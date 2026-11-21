@@ -1,7 +1,15 @@
 import AppKit
 import SwiftUI
 
+@main
 public final class AppDelegate: NSObject, NSApplicationDelegate {
+    public static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.run()
+    }
+
     public func applicationDidFinishLaunching(_ notification: Notification) {
         // Run as an accessory app (menu bar only, no dock icon, LSUIElement = true)
         NSApp.setActivationPolicy(.accessory)
@@ -12,21 +20,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = WellnessManager.shared
         _ = MeetingDetector.shared
 
-        print("Iris initialized successfully in menu bar.")
+        print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }
 
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
-    }
-}
-
-@main
-struct IrisApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
-        }
     }
 }
