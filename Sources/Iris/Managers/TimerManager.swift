@@ -12,7 +12,8 @@ public enum AppState: Equatable {
 public final class TimerManager: ObservableObject {
     public static let shared = TimerManager()
 
-    @Published public private(set) var state: AppState = .working
+    @Published public private(set) var isWorkModeActive: Bool = false
+    @Published public private(set) var state: AppState = .idle
     @Published public private(set) var timeRemaining: TimeInterval = 0
     @Published public private(set) var currentBreakDuration: TimeInterval = 0
     @Published public private(set) var totalWorkSecondsAccumulated: TimeInterval = 0
@@ -36,21 +37,22 @@ public final class TimerManager: ObservableObject {
         })
 
         setupIdleCallbacks()
-        startWorkTimer()
+        // Start initially stopped so user can launch it via "Start Iris"
+        self.isWorkModeActive = false
+        self.state = .idle
     }
 
     private func setupIdleCallbacks() {
         idleDetector.onUserBecameIdle = { [weak self] in
-            guard let self = self else { return }
+            guard let self = self, self.isWorkModeActive else { return }
             if case .working = self.state {
                 self.state = .idle
             }
         }
 
         idleDetector.onUserReturnedFromIdle = { [weak self] idleDuration in
-            guard let self = self else { return }
+            guard let self = self, self.isWorkModeActive else { return }
             if case .idle = self.state {
-                // If user was away longer than 10 minutes, reset cycle
                 if idleDuration >= 600 {
                     self.resetCycle()
                 } else {
@@ -60,8 +62,29 @@ public final class TimerManager: ObservableObject {
         }
     }
 
+    public func startWorkMode() {
+        isWorkModeActive = true
+        startWorkTimer()
+    }
+
+    public func stopWorkMode() {
+        isWorkModeActive = false
+        ticker?.cancel()
+        state = .idle
+        onBreakEnded?()
+    }
+
+    public func toggleWorkMode() {
+        if isWorkModeActive {
+            stopWorkMode()
+        } else {
+            startWorkMode()
+        }
+    }
+
     public func startWorkTimer() {
         ticker?.cancel()
+        isWorkModeActive = true
         state = .working
         timeRemaining = nextBreakInterval()
 
@@ -73,7 +96,6 @@ public final class TimerManager: ObservableObject {
     }
 
     private func nextBreakInterval() -> TimeInterval {
-        // Decide if next break should be long break or short break
         if totalWorkSecondsAccumulated + settings.shortBreakInterval >= settings.longBreakInterval {
             nextBreakType = .longBreak
             return max(60, settings.longBreakInterval - totalWorkSecondsAccumulated)
@@ -84,6 +106,8 @@ public final class TimerManager: ObservableObject {
     }
 
     private func tick() {
+        guard isWorkModeActive else { return }
+
         // Check meeting detector if smart pause is enabled
         if settings.pauseOnCameraMic || settings.pauseOnScreenShare {
             MeetingDetector.shared.checkStatus()
@@ -93,7 +117,6 @@ public final class TimerManager: ObservableObject {
                     return
                 }
             } else if case .paused(let reason) = state, reason != nil {
-                // Auto resume if it was paused due to meeting
                 state = .working
             }
         }
@@ -106,7 +129,6 @@ public final class TimerManager: ObservableObject {
             if timeRemaining > 1 {
                 timeRemaining -= 1
             } else {
-                // Time to trigger break!
                 triggerBreak(type: nextBreakType)
             }
 
@@ -118,7 +140,6 @@ public final class TimerManager: ObservableObject {
             }
 
         case .paused, .idle:
-            // Check if temporary pause expired
             if let resumeDate = pauseResumeTime, Date() >= resumeDate {
                 resume()
             }
@@ -131,10 +152,7 @@ public final class TimerManager: ObservableObject {
         timeRemaining = duration
         currentBreakDuration = duration
 
-        // Play sound
         AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
-
-        // Show window overlay
         onBreakStarted?(type)
     }
 
@@ -183,6 +201,8 @@ public final class TimerManager: ObservableObject {
 
     public func resetCycle() {
         totalWorkSecondsAccumulated = 0
-        startWorkTimer()
+        if isWorkModeActive {
+            startWorkTimer()
+        }
     }
 }
