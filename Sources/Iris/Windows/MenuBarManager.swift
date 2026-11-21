@@ -6,14 +6,14 @@ public final class MenuBarManager: NSObject {
     public static let shared = MenuBarManager()
 
     private var statusItem: NSStatusItem!
-    private var popover: NSPopover!
+    private var statusPanel: MenuBarStatusPanel?
     private var cancellables = Set<AnyCancellable>()
     private var settingsWindow: NSWindow?
 
     override private init() {
         super.init()
         setupStatusItem()
-        setupPopover()
+        setupStatusPanel()
         observeTimer()
     }
 
@@ -23,18 +23,14 @@ public final class MenuBarManager: NSObject {
             button.image = NSImage(systemSymbolName: "eye.circle", accessibilityDescription: "Iris")
             button.imagePosition = .imageLeading
             button.target = self
-            button.action = #selector(togglePopover)
+            button.action = #selector(togglePanel)
         }
     }
 
-    private func setupPopover() {
-        popover = NSPopover()
-        popover.contentSize = NSSize(width: 320, height: 325)
-        popover.behavior = .transient
-        popover.animates = true
-
+    private func setupStatusPanel() {
         let popoverView = MenuBarPopoverView()
-        popover.contentViewController = NSHostingController(rootView: popoverView)
+        let hostingController = NSHostingController(rootView: popoverView)
+        statusPanel = MenuBarStatusPanel(contentViewController: hostingController)
     }
 
     private func observeTimer() {
@@ -88,15 +84,9 @@ public final class MenuBarManager: NSObject {
         }
     }
 
-    @objc public func togglePopover() {
+    @objc public func togglePanel() {
         guard let button = statusItem.button else { return }
-
-        if popover.isShown {
-            popover.performClose(nil)
-        } else {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
-        }
+        statusPanel?.toggle(relativeTo: button)
     }
 
     // MARK: - Menu Actions (From Gear dropdown)
@@ -135,7 +125,7 @@ public final class MenuBarManager: NSObject {
     }
 
     @objc public func openSettings() {
-        popover.performClose(nil)
+        statusPanel?.closePanel()
 
         if let win = settingsWindow {
             win.makeKeyAndOrderFront(nil)
@@ -160,5 +150,114 @@ public final class MenuBarManager: NSObject {
 
     @objc public func quitApp() {
         NSApp.terminate(nil)
+    }
+}
+
+// MARK: - Floating Liquid Status Panel
+final class MenuBarStatusPanel: NSPanel {
+    private var globalMonitor: Any?
+    private var localMonitor: Any?
+    private var lastDismissTime: Date = .distantPast
+
+    init(contentViewController: NSViewController) {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 330, height: 320),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        self.contentViewController = contentViewController
+        self.isOpaque = false
+        self.backgroundColor = .clear
+        self.hasShadow = true
+        self.level = .popUpMenu
+        self.isMovable = false
+        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    }
+
+    override var canBecomeKey: Bool {
+        return true
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        closePanel()
+    }
+
+    func toggle(relativeTo button: NSStatusBarButton) {
+        if isVisible {
+            closePanel()
+        } else {
+            if Date().timeIntervalSince(lastDismissTime) < 0.25 {
+                return
+            }
+            show(relativeTo: button)
+        }
+    }
+
+    func show(relativeTo button: NSStatusBarButton) {
+        guard let buttonWindow = button.window else { return }
+        let buttonFrame = buttonWindow.convertToScreen(button.bounds)
+        guard let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
+
+        let panelWidth: CGFloat = 330
+        let panelHeight: CGFloat = 320
+
+        var x = buttonFrame.midX - (panelWidth / 2)
+        x = max(screen.visibleFrame.minX + 8, min(x, screen.visibleFrame.maxX - panelWidth - 8))
+        let y = buttonFrame.minY - panelHeight - 6
+
+        self.setFrame(NSRect(x: x, y: y, width: panelWidth, height: panelHeight), display: true)
+        self.alphaValue = 0
+        self.orderFrontRegardless()
+        self.makeKey()
+
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.16
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            self.animator().alphaValue = 1.0
+        }
+
+        startMonitoring(for: button)
+    }
+
+    func closePanel() {
+        guard isVisible else { return }
+        lastDismissTime = Date()
+        stopMonitoring()
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.12
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            self.animator().alphaValue = 0.0
+        }, completionHandler: { [weak self] in
+            self?.orderOut(nil)
+        })
+    }
+
+    private func startMonitoring(for button: NSStatusBarButton) {
+        stopMonitoring()
+
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            self?.closePanel()
+        }
+
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self = self else { return event }
+            if event.window != self {
+                self.closePanel()
+            }
+            return event
+        }
+    }
+
+    private func stopMonitoring() {
+        if let monitor = globalMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalMonitor = nil
+        }
+        if let monitor = localMonitor {
+            NSEvent.removeMonitor(monitor)
+            localMonitor = nil
+        }
     }
 }

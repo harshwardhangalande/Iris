@@ -110,9 +110,12 @@ public final class WellnessManager: ObservableObject {
 
         showFloatingWindow()
 
-        // Auto-dismiss after 15 seconds if not interacted with
+        // Auto-dismiss: 3.5s for quick center orbs, 15s for interactive hold/stack
+        let isOrb = AppSettings.shared.reminderAnimation == "orb" || item.kind == "blink" || item.kind == "posture"
+        let dismissDuration: TimeInterval = isOrb ? 3.5 : 15.0
+
         dismissTimer?.invalidate()
-        dismissTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: false) { [weak self] _ in
+        dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
             self?.dismissAll()
         }
     }
@@ -157,11 +160,14 @@ public final class WellnessManager: ObservableObject {
 
         let hostingView = NSHostingView(rootView: contentView)
         let fittingSize = hostingView.fittingSize
-        let windowWidth = max(fittingSize.width + 40, 320)
-        let windowHeight = max(fittingSize.height + 30, 80)
+        let isOrb = AppSettings.shared.reminderAnimation == "orb" || activeReminders.contains(where: { $0.kind == "blink" || $0.kind == "posture" })
+        let windowWidth: CGFloat = isOrb ? 240 : max(fittingSize.width + 40, 320)
+        let windowHeight: CGFloat = isOrb ? 200 : max(fittingSize.height + 30, 80)
 
         let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
-        let y = screen.frame.origin.y + (screen.frame.height - windowHeight - 120) // 120pt down from top of screen
+        let y = isOrb
+            ? screen.frame.origin.y + (screen.frame.height - windowHeight) / 2 // Dead center of screen (Matches Iris video)
+            : screen.frame.origin.y + (screen.frame.height - windowHeight - 120) // Top floating pill
 
         if let win = reminderWindow {
             win.contentView = hostingView

@@ -54,7 +54,48 @@ public struct MenuBarPopoverView: View {
     }
 
     public var body: some View {
-        LiquidGlassContainerView {
+        ZStack {
+            // 1. Ultra-thin material for native desktop blur
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+
+            // 2. Translucent surface dark/light tint
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(isDark ? Color.black.opacity(0.42) : Color.white.opacity(0.40))
+
+            // 3. Fluid Emerald Aura Glow (Trademark Iris aesthetic from screenshots)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(
+                    RadialGradient(
+                        gradient: Gradient(colors: [
+                            Color(red: 0.18, green: 0.88, blue: 0.50, opacity: 0.36),
+                            Color(red: 0.10, green: 0.70, blue: 0.45, opacity: 0.20),
+                            Color(red: 0.05, green: 0.45, blue: 0.35, opacity: 0.06),
+                            Color.clear
+                        ]),
+                        center: .bottomTrailing,
+                        startRadius: 20,
+                        endRadius: 230
+                    )
+                )
+
+            // 4. Specular liquid glass border highlight
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.38),
+                            Color.white.opacity(0.12),
+                            Color.white.opacity(0.04),
+                            Color.white.opacity(0.18)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+
+            // 5. Card Content
             VStack(spacing: 0) {
                 // Top Navigation Bar
                 topBar
@@ -73,10 +114,11 @@ public struct MenuBarPopoverView: View {
                         statsTabView
                     }
                 }
-                .frame(width: 320, height: 260)
+                .frame(width: 330, height: 260)
             }
-            .liquidGlassRounded(cornerRadius: 18)
         }
+        .frame(width: 330, height: 320)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     // MARK: - Top Navigation Bar
@@ -110,8 +152,15 @@ public struct MenuBarPopoverView: View {
                     vm.selectedTab = "Stats"
                 }
             }
-            .padding(2)
-            .liquidGlassCapsule()
+            .padding(3)
+            .background(
+                Capsule()
+                    .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(Color.white.opacity(0.15), lineWidth: 0.5)
+            )
 
             Spacer()
 
@@ -138,6 +187,10 @@ public struct MenuBarPopoverView: View {
                 .background(
                     Capsule()
                         .fill(isSelected ? (isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.12)) : Color.clear)
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isSelected ? Color.white.opacity(0.2) : Color.clear, lineWidth: 0.5)
                 )
         }
         .buttonStyle(.plain)

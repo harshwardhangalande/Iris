@@ -47,6 +47,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var newPlannedBreakDuration: Int = 60
     @Published var newPlannedBreakDays: [Int] = [1, 2, 3, 4, 5]
     @Published var newPlannedBreakIcon: String = "dumbbell.fill"
+    @Published var showCustomizeBreakScreen: Bool = false
 }
 
 public struct SettingsView: View {
@@ -174,21 +175,362 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - 1. Screen Breaks Detail (Split the Screen & Textures)
+    // MARK: - 1. Screen Breaks Detail (Matches Iris Screenshot 2)
+    @ViewBuilder
     private var screenBreaksDetail: some View {
+        if vm.showCustomizeBreakScreen {
+            customizeBreakScreenView
+        } else {
+            mainScreenBreaksView
+        }
+    }
+
+    private var mainScreenBreaksView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                // Header (matches Screenshot: leaf icon in pink badge + Screen Breaks)
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
+                            .frame(width: 24, height: 24)
+
+                        Image(systemName: "leaf.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
+
+                    Text("Screen Breaks")
+                        .font(.title3.bold())
+                }
+
+                // General Section
+                settingsCard(title: "General") {
+                    // Show breaks after
+                    HStack {
+                        Text("Show breaks after")
+                            .font(.system(size: 13))
+
+                        Spacer()
+
+                        HStack(spacing: 8) {
+                            Picker("", selection: Binding(
+                                get: { "custom" },
+                                set: { _ in }
+                            )) {
+                                Text("Custom").tag("custom")
+                                Text("20 min").tag("20m")
+                                Text("25 min").tag("25m")
+                                Text("30 min").tag("30m")
+                            }
+                            .labelsHidden()
+                            .frame(width: 90)
+
+                            HStack(spacing: 4) {
+                                Text("\(Int(settings.shortBreakInterval / 3600)) H")
+                                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                                Stepper("", value: Binding(
+                                    get: { Int(settings.shortBreakInterval / 3600) },
+                                    set: { newHours in
+                                        let currentMins = Int((settings.shortBreakInterval.truncatingRemainder(dividingBy: 3600)) / 60)
+                                        settings.shortBreakInterval = TimeInterval(max(0, newHours) * 3600 + max(1, currentMins) * 60)
+                                    }
+                                ), in: 0...12)
+                                .labelsHidden()
+
+                                Text("\(Int((settings.shortBreakInterval.truncatingRemainder(dividingBy: 3600)) / 60)) M")
+                                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                                Stepper("", value: Binding(
+                                    get: { Int((settings.shortBreakInterval.truncatingRemainder(dividingBy: 3600)) / 60) },
+                                    set: { newMins in
+                                        let currentHours = Int(settings.shortBreakInterval / 3600)
+                                        settings.shortBreakInterval = TimeInterval(currentHours * 3600 + max(1, newMins) * 60)
+                                    }
+                                ), in: 1...59)
+                                .labelsHidden()
+                            }
+
+                            Text("of focused screen time")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+
+                    Divider().padding(.vertical, 2)
+
+                    // Break duration
+                    HStack {
+                        Text("Break duration")
+                            .font(.system(size: 13))
+
+                        Spacer()
+
+                        Picker("", selection: $settings.shortBreakDuration) {
+                            Text("15 seconds").tag(15.0)
+                            Text("20 seconds").tag(20.0)
+                            Text("30 seconds").tag(30.0)
+                            Text("45 seconds").tag(45.0)
+                            Text("1 minute").tag(60.0)
+                            Text("2 minutes").tag(120.0)
+                        }
+                        .labelsHidden()
+                        .frame(width: 140)
+                    }
+
+                    Divider().padding(.vertical, 2)
+
+                    // Customize break screen row
+                    Button(action: {
+                        vm.showCustomizeBreakScreen = true
+                    }) {
+                        HStack(spacing: 10) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
+                                    .frame(width: 22, height: 22)
+                                Image(systemName: "paintpalette.fill")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(.white)
+                            }
+
+                            Text("Customize break screen")
+                                .font(.system(size: 13))
+                                .foregroundColor(.primary)
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider().padding(.vertical, 2)
+
+                    // Long breaks row
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
+                                .frame(width: 22, height: 22)
+                            Image(systemName: "cup.and.saucer.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+
+                        Text("Long breaks")
+                            .font(.system(size: 13))
+
+                        Spacer()
+
+                        Text("Every 3rd break is a 5 mins long break")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Divider().padding(.vertical, 2)
+
+                    // Office hours row
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
+                                .frame(width: 22, height: 22)
+                            Image(systemName: "briefcase.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+
+                        Text("Office hours")
+                            .font(.system(size: 13))
+
+                        Spacer()
+
+                        Text("08:00 to 02:00 everyday")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                // Break Enforcement Section (Screenshot 2: Casual, Balanced, Hardcore)
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Break enforcement")
+                        .font(.system(size: 13, weight: .semibold))
+
+                    HStack(spacing: 14) {
+                        // Casual Card
+                        enforcementCard(
+                            level: .gentle,
+                            title: "Casual",
+                            subtitle: "Skip anytime",
+                            gradientColors: [Color(red: 0.60, green: 0.28, blue: 0.38), Color(red: 0.85, green: 0.45, blue: 0.30)],
+                            icon: "forward.fill",
+                            isSelected: settings.discipline == .gentle
+                        )
+
+                        // Balanced Card
+                        enforcementCard(
+                            level: .firm,
+                            title: "Balanced",
+                            subtitle: "Skip after a pause",
+                            gradientColors: [Color(red: 0.50, green: 0.22, blue: 0.48), Color(red: 0.85, green: 0.48, blue: 0.28)],
+                            icon: "circle",
+                            isSelected: settings.discipline == .firm
+                        )
+
+                        // Hardcore Card
+                        enforcementCard(
+                            level: .strict,
+                            title: "Hardcore",
+                            subtitle: "No skips allowed",
+                            gradientColors: [Color(red: 0.45, green: 0.18, blue: 0.28), Color(red: 0.75, green: 0.38, blue: 0.28)],
+                            icon: "circle.slash",
+                            isSelected: settings.discipline == .strict
+                        )
+                    }
+
+                    HStack {
+                        Text("Snoozes allowed per day")
+                            .font(.system(size: 13))
+
+                        Spacer()
+
+                        HStack(spacing: 8) {
+                            Text("\(settings.dailySnoozeLimit)")
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            Stepper("", value: $settings.dailySnoozeLimit, in: 0...20)
+                                .labelsHidden()
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+
+                // More Section
+                settingsCard(title: "More") {
+                    HStack {
+                        Text("Double escape action on break screen")
+                            .font(.system(size: 13))
+
+                        Spacer()
+
+                        Picker("", selection: $settings.doubleEscapeAction) {
+                            Text("Snooze for 5 minutes").tag("snooze5m")
+                            Text("Skip break").tag("skip")
+                            Text("Do nothing").tag("none")
+                        }
+                        .labelsHidden()
+                        .frame(width: 170)
+                    }
+
+                    Divider().padding(.vertical, 2)
+
+                    Toggle("Let me \"End break\" early if nearly done", isOn: $settings.endBreakEarlyIfNearlyDone)
+                        .font(.system(size: 13))
+
+                    Divider().padding(.vertical, 2)
+
+                    Toggle("Lock my Mac automatically when a break starts", isOn: $settings.lockMacOnBreakStart)
+                        .font(.system(size: 13))
+                }
+            }
+            .padding(24)
+        }
+    }
+
+    private func enforcementCard(
+        level: DisciplineLevel,
+        title: String,
+        subtitle: String,
+        gradientColors: [Color],
+        icon: String,
+        isSelected: Bool
+    ) -> some View {
+        Button(action: {
+            settings.discipline = level
+        }) {
+            VStack(spacing: 8) {
+                // Gradient card with pill inside
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(
+                            LinearGradient(
+                                colors: gradientColors,
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+
+                    // Inner Pill Button
+                    HStack(spacing: 6) {
+                        Image(systemName: icon)
+                            .font(.system(size: 10, weight: .bold))
+                        Text("Skip Break")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundColor(.white.opacity(0.85))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.2)))
+                }
+                .frame(height: 78)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
+                )
+
+                // Label & description below card
+                VStack(spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundColor(.primary)
+
+                    Text(subtitle)
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Customize Break Screen View (Tactile Textures & Appearance)
+    private var customizeBreakScreenView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Header Bar matching Screenshot 2
-                HStack {
-                    Text("Customize Break Screen")
-                        .font(.title3.bold())
+                // Back Button & Header
+                HStack(spacing: 12) {
+                    Button(action: {
+                        vm.showCustomizeBreakScreen = false
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left")
+                            Text("Screen Breaks")
+                        }
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.teal)
+                    }
+                    .buttonStyle(.plain)
 
                     Spacer()
 
                     Button("▶ Show Preview") {
                         TimerManager.shared.triggerBreak(type: .shortBreak)
                     }
+                    .buttonStyle(.borderedProminent)
                 }
+
+                Text("Customize Break Screen")
+                    .font(.title3.bold())
 
                 // Appearance & Break Style
                 settingsCard(title: "Appearance") {
@@ -256,80 +598,6 @@ public struct SettingsView: View {
                             }
                             .padding(.top, 4)
                         }
-                    }
-                }
-
-                // Intervals
-                settingsCard(title: "Short Break (20-20-20 Rule)") {
-                    HStack {
-                        Text("Break every")
-                            .font(.system(size: 13))
-                        Spacer()
-                        Slider(
-                            value: Binding(
-                                get: { max(1, settings.shortBreakInterval / 60.0) },
-                                set: { settings.shortBreakInterval = max(1, $0) * 60.0 }
-                            ),
-                            in: 1...60,
-                            step: 1
-                        )
-                        .frame(width: 150)
-                        Text("\(Int(ceil(settings.shortBreakInterval / 60))) min")
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(.secondary)
-                            .frame(width: 55, alignment: .trailing)
-                    }
-
-                    HStack {
-                        Text("Duration")
-                            .font(.system(size: 13))
-                        Spacer()
-                        Slider(value: $settings.shortBreakDuration, in: 5...60, step: 5)
-                            .frame(width: 150)
-                        Text("\(Int(settings.shortBreakDuration)) sec")
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(.secondary)
-                            .frame(width: 55, alignment: .trailing)
-                    }
-                }
-
-                settingsCard(title: "Long Rest Break") {
-                    HStack {
-                        Text("Break every")
-                            .font(.system(size: 13))
-                        Spacer()
-                        Slider(
-                            value: Binding(
-                                get: { max(1, settings.longBreakInterval / 60.0) },
-                                set: { settings.longBreakInterval = max(1, $0) * 60.0 }
-                            ),
-                            in: 1...120,
-                            step: 1
-                        )
-                        .frame(width: 150)
-                        Text("\(Int(ceil(settings.longBreakInterval / 60))) min")
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(.secondary)
-                            .frame(width: 55, alignment: .trailing)
-                    }
-
-                    HStack {
-                        Text("Duration")
-                            .font(.system(size: 13))
-                        Spacer()
-                        Slider(
-                            value: Binding(
-                                get: { max(1, settings.longBreakDuration / 60.0) },
-                                set: { settings.longBreakDuration = max(1, $0) * 60.0 }
-                            ),
-                            in: 1...15,
-                            step: 1
-                        )
-                        .frame(width: 150)
-                        Text("\(Int(ceil(settings.longBreakDuration / 60))) min")
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(.secondary)
-                            .frame(width: 55, alignment: .trailing)
                     }
                 }
             }

@@ -18,11 +18,61 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var holdProgress: Double = 0.0
     @Published var isHolding: Bool = false
     @Published var orbWobble: CGFloat = 0.0
-    @Published var orbScale: CGFloat = 1.0
+    @Published var orbScale: CGFloat = 0.0
+    @Published var orbOpacity: Double = 0.0
+    @Published var isBlinking: Bool = false
+    @Published var postureOffset: CGFloat = 0.0
     var holdTimer: Timer?
 
     deinit {
         holdTimer?.invalidate()
+    }
+}
+
+// MARK: - Animated Blinking Eyelashes Vector View (Matches Video 1)
+struct BlinkingEyeView: View {
+    let isBlinking: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            singleEye
+            singleEye
+        }
+    }
+
+    private var singleEye: some View {
+        ZStack {
+            if isBlinking {
+                // Closed eyelid arc with cute eyelashes
+                Path { path in
+                    path.move(to: CGPoint(x: 2, y: 10))
+                    path.addQuadCurve(to: CGPoint(x: 18, y: 10), control: CGPoint(x: 10, y: 15))
+                    path.move(to: CGPoint(x: 6, y: 13))
+                    path.addLine(to: CGPoint(x: 4, y: 17))
+                    path.move(to: CGPoint(x: 10, y: 14))
+                    path.addLine(to: CGPoint(x: 10, y: 19))
+                    path.move(to: CGPoint(x: 14, y: 13))
+                    path.addLine(to: CGPoint(x: 16, y: 17))
+                }
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .frame(width: 20, height: 20)
+            } else {
+                // Open stylized eye with eyelid curves
+                Path { path in
+                    path.move(to: CGPoint(x: 2, y: 10))
+                    path.addQuadCurve(to: CGPoint(x: 18, y: 10), control: CGPoint(x: 10, y: 4))
+                    path.addQuadCurve(to: CGPoint(x: 2, y: 10), control: CGPoint(x: 10, y: 16))
+                }
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                .overlay(
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 5, height: 5)
+                )
+                .frame(width: 20, height: 20)
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: isBlinking)
     }
 }
 
@@ -48,13 +98,131 @@ public struct WellnessReminderFloatingView: View {
         Group {
             switch settings.reminderAnimation {
             case "orb":
-                glassOrbStyle
+                centerExpandingOrbStyle
             case "held":
                 heldButtonStyle
             case "combined":
                 combinedStackStyle
             default: // "pill"
                 liquidGlassPillStyle
+            }
+        }
+    }
+
+    // MARK: - 1. Center Expanding Liquid Glass Orb (Matches Videos 1 & 2)
+    private var centerExpandingOrbStyle: some View {
+        let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
+
+        return Button(action: {
+            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                vm.orbScale = 0.0
+                vm.orbOpacity = 0.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                onComplete(item)
+            }
+        }) {
+            VStack(spacing: 12) {
+                ZStack {
+                    // Outer Concentric Liquid Glass Ring
+                    Circle()
+                        .fill(.ultraThinMaterial.opacity(0.85))
+                        .frame(width: 96, height: 96)
+                        .overlay(
+                            Circle()
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(0.65), Color.white.opacity(0.15), Color.cyan.opacity(0.35)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 1.5
+                                )
+                        )
+                        .shadow(color: Color.black.opacity(0.35), radius: 20, y: 10)
+
+                    // Inner Vibrant Sunset Badge (Matches Screenshot & Videos: Pink-Orange Gradient)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.95, green: 0.32, blue: 0.58),
+                                    Color(red: 0.98, green: 0.55, blue: 0.22)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 72, height: 72)
+                        .shadow(color: Color(red: 0.95, green: 0.32, blue: 0.58).opacity(0.45), radius: 12, y: 5)
+
+                    // Center Animated Vector Glyphs
+                    if item.kind == "blink" {
+                        BlinkingEyeView(isBlinking: vm.isBlinking)
+                    } else if item.kind == "posture" {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundColor(.white)
+                            .offset(y: vm.postureOffset)
+                    } else {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundColor(.white)
+                    }
+                }
+
+                // Floating Title Pill beneath orb
+                Text(item.title)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 7)
+                    .liquidGlassCapsule()
+                    .shadow(color: Color.black.opacity(0.25), radius: 10, y: 5)
+            }
+        }
+        .buttonStyle(.plain)
+        .scaleEffect(vm.orbScale)
+        .opacity(vm.orbOpacity)
+        .onAppear {
+            // Expand from center with liquid glass spring
+            vm.orbScale = 0.0
+            vm.orbOpacity = 0.0
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
+                vm.orbScale = 1.0
+                vm.orbOpacity = 1.0
+            }
+
+            // Blinking eyes animation sequence
+            if item.kind == "blink" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    vm.isBlinking = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    vm.isBlinking = false
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                    vm.isBlinking = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) {
+                    vm.isBlinking = false
+                }
+            } else if item.kind == "posture" {
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    vm.postureOffset = -8.0
+                }
+            }
+
+            // Auto-collapse and dismiss after 2.9 seconds
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.9) {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                    vm.orbScale = 0.0
+                    vm.orbOpacity = 0.0
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    onComplete(item)
+                }
             }
         }
     }

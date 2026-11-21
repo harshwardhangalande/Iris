@@ -43,6 +43,9 @@ public final class AppSettings: ObservableObject {
         static let lockScreenOverScreenSaver = "iris_lockScreenOverScreenSaver"
         static let lockScreenVerticalOffset = "iris_lockScreenVerticalOffset"
         static let plannedBreaksData = "iris_plannedBreaksData"
+        static let doubleEscapeAction = "iris_doubleEscapeAction"
+        static let endBreakEarlyIfNearlyDone = "iris_endBreakEarlyIfNearlyDone"
+        static let lockMacOnBreakStart = "iris_lockMacOnBreakStart"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -178,6 +181,18 @@ public final class AppSettings: ObservableObject {
         }
     }
 
+    @Published public var doubleEscapeAction: String {
+        didSet { defaults.set(doubleEscapeAction, forKey: Keys.doubleEscapeAction) }
+    }
+
+    @Published public var endBreakEarlyIfNearlyDone: Bool {
+        didSet { defaults.set(endBreakEarlyIfNearlyDone, forKey: Keys.endBreakEarlyIfNearlyDone) }
+    }
+
+    @Published public var lockMacOnBreakStart: Bool {
+        didSet { defaults.set(lockMacOnBreakStart, forKey: Keys.lockMacOnBreakStart) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -223,6 +238,10 @@ public final class AppSettings: ObservableObject {
         self.lockScreenLiquidGlass = d.object(forKey: Keys.lockScreenLiquidGlass) != nil ? d.bool(forKey: Keys.lockScreenLiquidGlass) : true
         self.lockScreenOverScreenSaver = d.object(forKey: Keys.lockScreenOverScreenSaver) != nil ? d.bool(forKey: Keys.lockScreenOverScreenSaver) : true
         self.lockScreenVerticalOffset = d.object(forKey: Keys.lockScreenVerticalOffset) != nil ? d.double(forKey: Keys.lockScreenVerticalOffset) : 0.0
+
+        self.doubleEscapeAction = d.string(forKey: Keys.doubleEscapeAction) ?? "snooze5m"
+        self.endBreakEarlyIfNearlyDone = d.object(forKey: Keys.endBreakEarlyIfNearlyDone) != nil ? d.bool(forKey: Keys.endBreakEarlyIfNearlyDone) : true
+        self.lockMacOnBreakStart = d.object(forKey: Keys.lockMacOnBreakStart) != nil ? d.bool(forKey: Keys.lockMacOnBreakStart) : false
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

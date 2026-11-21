@@ -68,48 +68,53 @@ public struct BreakOverlayView: View {
     }
 
     public var body: some View {
-        ZStack {
-            // Background according to Break Style
-            if settings.breakStyle == "splitScreen" {
-                // Tactile physical texture canvas (Leather, Linen, Cutting Mat, Brushed Metal)
-                TacticalTextureCanvas(texture: settings.screenTexture, colorName: settings.textureColor)
-                    .ignoresSafeArea()
+        GeometryReader { geo in
+            let fullSplitOffset = geo.size.height / 2 + 80
 
-                // Split Desktop Curtain Reveal
-                VStack(spacing: 0) {
-                    // Top Curtain Panel
-                    Rectangle()
-                        .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
-                        .overlay(
-                            VStack {
-                                Spacer()
-                                Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
-                            }
-                        )
-                        .offset(y: -vm.splitOffset)
+            ZStack {
+                // Background according to Break Style
+                if settings.breakStyle == "splitScreen" {
+                    // Tactile physical texture canvas (Leather, Linen, Cutting Mat, Brushed Metal)
+                    TacticalTextureCanvas(texture: settings.screenTexture, colorName: settings.textureColor)
+                        .ignoresSafeArea()
 
-                    // Bottom Curtain Panel
-                    Rectangle()
-                        .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
-                        .overlay(
-                            VStack {
-                                Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
-                                Spacer()
-                            }
-                        )
-                        .offset(y: vm.splitOffset)
-                }
-                .ignoresSafeArea()
-                .onAppear {
-                    vm.splitOffset = 0.0
-                    withAnimation(.spring(response: 0.85, dampingFraction: 0.8)) {
-                        vm.splitOffset = 180.0
+                    // Split Desktop Curtain Reveal: slides completely offscreen to reveal full tactile texture
+                    VStack(spacing: 0) {
+                        // Top Curtain Panel
+                        Rectangle()
+                            .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
+                            .frame(height: geo.size.height / 2)
+                            .overlay(
+                                VStack {
+                                    Spacer()
+                                    Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1.5)
+                                }
+                            )
+                            .offset(y: -vm.splitOffset)
+
+                        // Bottom Curtain Panel
+                        Rectangle()
+                            .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
+                            .frame(height: geo.size.height / 2)
+                            .overlay(
+                                VStack {
+                                    Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1.5)
+                                    Spacer()
+                                }
+                            )
+                            .offset(y: vm.splitOffset)
                     }
-                }
-            } else {
-                AmbientBackgroundView(theme: settings.ambientVisual)
                     .ignoresSafeArea()
-            }
+                    .onAppear {
+                        vm.splitOffset = 0.0
+                        withAnimation(.spring(response: 0.95, dampingFraction: 0.82)) {
+                            vm.splitOffset = fullSplitOffset
+                        }
+                    }
+                } else {
+                    AmbientBackgroundView(theme: settings.ambientVisual)
+                        .ignoresSafeArea()
+                }
 
             LiquidGlassContainerView {
                 VStack(spacing: 36) {
@@ -130,13 +135,13 @@ public struct BreakOverlayView: View {
                     VStack(spacing: 28) {
                         // Header Category & Subtitle
                         VStack(spacing: 8) {
-                            Text(breakType.subtitle.uppercased())
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .tracking(2.5)
+                            Text(breakType == .shortBreak ? "20-20-20 RULE" : breakType.subtitle.uppercased())
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .tracking(3.0)
                                 .foregroundColor(.white.opacity(0.65))
 
-                            Text(breakType.title)
-                                .font(.system(size: 40, weight: .light, design: .serif))
+                            Text(breakType == .shortBreak ? "Look Away" : breakType.title)
+                                .font(.system(size: 42, weight: .light, design: .serif))
                                 .foregroundColor(.white)
                         }
 
@@ -273,5 +278,6 @@ public struct BreakOverlayView: View {
         .onAppear {
             vm.guidanceMessage = breakType.randomGuidanceMessage()
         }
+    }
     }
 }
