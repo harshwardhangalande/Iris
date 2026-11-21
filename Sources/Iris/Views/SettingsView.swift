@@ -3,6 +3,7 @@ import SwiftUI
 public struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var stats = StatsManager.shared
+    @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
 
     public init() {}
 
@@ -39,7 +40,7 @@ public struct SettingsView: View {
                 }
         }
         .padding(20)
-        .frame(width: 560, height: 500)
+        .frame(width: 580, height: 530)
     }
 
     // MARK: - Schedule Tab (Minimum 1 min for fast testing)
@@ -170,7 +171,7 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Appearance & Sound Tab (Live Visual & Audio Previews)
+    // MARK: - Appearance & Sound Tab (Live Visual, Audio Previews & Liquid Glass Sync)
     private var appearanceTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Ambient Break Visual").font(.headline)
@@ -195,18 +196,18 @@ public struct SettingsView: View {
             // Live Embedded Visual Theme Preview Card
             ZStack {
                 AmbientBackgroundView(theme: settings.ambientVisual)
-                    .frame(height: 100)
+                    .frame(height: 85)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
 
                 HStack(spacing: 16) {
                     ZStack {
                         Circle()
                             .stroke(Color.white.opacity(0.3), lineWidth: 4)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 40, height: 40)
                         Circle()
                             .trim(from: 0, to: 0.65)
                             .stroke(Color.teal, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                            .frame(width: 44, height: 44)
+                            .frame(width: 40, height: 40)
                             .rotationEffect(.degrees(-90))
                         Text("10s")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -214,10 +215,10 @@ public struct SettingsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Theme Live Preview: \(settings.ambientVisual.capitalized)")
+                        Text("Live Preview: \(settings.ambientVisual.capitalized)")
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .foregroundColor(.white)
-                        Text("Look at an object 20 feet away to relax eye muscles.")
+                        Text("Liquid Glass Intensity: \(Int(glassManager.effectiveIntensity * 100))%")
                             .font(.system(size: 11, weight: .regular, design: .rounded))
                             .foregroundColor(.white.opacity(0.75))
                     }
@@ -229,6 +230,35 @@ public struct SettingsView: View {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(Color.white.opacity(0.15), lineWidth: 1)
             )
+
+            // Liquid Glass System Sync
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Sync Liquid Glass with macOS System Settings", isOn: $glassManager.syncWithSystem)
+                    .font(.subheadline)
+
+                if glassManager.isReduceTransparencyActive {
+                    HStack(spacing: 6) {
+                        Image(systemName: "eye.slash.fill")
+                            .foregroundColor(.yellow)
+                        Text("macOS 'Reduce transparency' is ON: Iris is using high-contrast solid glass.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                } else {
+                    HStack {
+                        Text("Glass Intensity:")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Slider(value: $glassManager.manualIntensity, in: 0.2...1.0)
+                            .frame(width: 140)
+                        Text("\(Int(glassManager.effectiveIntensity * 100))%")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                }
+            }
+            .padding(.vertical, 2)
 
             Divider()
 
@@ -273,14 +303,14 @@ public struct SettingsView: View {
                         AudioPlayerService.shared.playTick()
                     }
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
 
             Spacer()
         }
     }
 
-    // MARK: - Wellness Tab (Crash-proof Posture & Blink Previews)
+    // MARK: - Wellness Tab
     private var wellnessTab: some View {
         Form {
             Section(header: Text("Blink Reminders").font(.headline)) {
@@ -364,7 +394,6 @@ public struct SettingsView: View {
     private var statsTab: some View {
         VStack(spacing: 24) {
             HStack(spacing: 20) {
-                // Eye Score Circular Badge
                 ZStack {
                     Circle()
                         .stroke(Color.secondary.opacity(0.2), lineWidth: 8)
