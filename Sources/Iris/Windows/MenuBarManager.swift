@@ -129,7 +129,7 @@ public final class MenuBarManager: NSObject {
     @objc public func checkForUpdates() {
         let alert = NSAlert()
         alert.messageText = "Iris is up to date"
-        alert.informativeText = "You are currently running version 2.5.0."
+        alert.informativeText = "You are currently running version 1.0.0."
         alert.addButton(withTitle: "OK")
         alert.runModal()
     }

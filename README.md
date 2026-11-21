@@ -1,12 +1,14 @@
-# Commercial Break Apps for macOS (Clean-Room Native Implementation)
+# Iris for macOS
 
-A native, lightweight macOS break reminder and eye-strain prevention application inspired by and built following the exact architecture of Commercial Break Apps.
+A native, lightweight macOS break reminder and eye-strain prevention application inspired by Commercial Break Apps.
 
 ## ✨ Features
 
 - **Menu Bar Resident (`LSUIElement = true`)**:
   - Unobtrusive status bar item displaying current work countdown (e.g. `18m`) or break countdown (`20s`).
-  - Dropdown menu with quick controls: start short break, start long break, snooze 5m/15m, pause for 30m/1h/today, and live daily Eye Score summary.
+  - Interactive popover with `[ Now | Stats ]` tabs, live countdown timer, and quick controls.
+  - Semicircular rainbow screen score gauge with relaxed eyes.
+  - Gear dropdown menu with quick actions, settings, and controls.
 - **20-20-20 Rule & Long Rest Cycles**:
   - **Short Breaks**: Every 20 minutes, 20 seconds of resting eyes on distant objects.
   - **Long Breaks**: Every 60 minutes, a 5-minute break to stand up, stretch, and hydrate.
@@ -28,11 +30,10 @@ A native, lightweight macOS break reminder and eye-strain prevention application
 - **Wellness Micro-Reminders**:
   - Periodic gentle chime and floating HUD pill to blink eyes or correct posture.
 - **Audio Experience**:
-  - Audio chimes for break start, break end, ticking, and micro-reminders across 8 sound themes (*Gentle Bell, Bubbles, Soft Flute, Acoustic Harp, Grand Piano, Twinkle, Whoosh, Original*).
+  - Audio chimes for break start, break end, ticking, and micro-reminders across 8 sound themes (*Gentle Bell, Bubbles, Soft Flute, Acoustic Harp, Grand Piano, Twinkle, Whoosh, Iris Classic*).
 - **Daily Statistics & Eye Health Score**:
   - Tracks completed, snoozed, and skipped breaks, as well as total screen time.
   - Calculates daily Eye Health Score (0–100%).
-  - Enforces daily snooze limits to avoid endless postponing.
 - **Full Settings Window**:
   - Native SwiftUI Preferences with tabs: *Schedule*, *Discipline*, *Theme & Sound*, *Wellness*, *Smart Pause*, and *Stats*.
 
@@ -44,10 +45,10 @@ A native, lightweight macOS break reminder and eye-strain prevention application
 Commercial Break Apps/
 ├── Package.swift                    # Swift Package definition
 ├── bundle.sh                        # Release build & .app packaging script
-├── Commercial Break Apps.app/                    # Ready-to-run macOS Application Bundle
+├── Iris.app/                        # Ready-to-run macOS Application Bundle
 │   └── Contents/
 │       ├── Info.plist               # LSUIElement: true, metadata
-│       ├── MacOS/Commercial Break Apps           # Compiled Universal arm64 binary
+│       ├── MacOS/Iris               # Compiled Universal arm64 binary
 │       └── Resources/               # AppIcon, Sounds, Fonts
 ├── Resources/
 │   ├── AppIcon.icns
@@ -55,9 +56,9 @@ Commercial Break Apps/
 │   ├── Fonts/
 │   └── Sounds/
 └── Sources/
-    └── Commercial Break Apps/
+    └── Iris/
         ├── App/
-        │   └── Commercial Break AppsApp.swift    # App entry point & NSApplicationDelegate
+        │   └── IrisApp.swift        # App entry point & NSApplicationDelegate
         ├── Models/
         │   ├── AppSettings.swift    # Persisted settings (UserDefaults)
         │   ├── BreakType.swift      # Break definitions & guidance messages
@@ -72,10 +73,11 @@ Commercial Break Apps/
         ├── Views/
         │   ├── AmbientBackgroundView.swift # Shaders & visual themes (Aurora, Waves, Fireflies)
         │   ├── BreakOverlayView.swift      # Full-screen break countdown interface
+        │   ├── MenuBarPopoverView.swift    # Rich menu bar popover (Now / Stats)
         │   └── SettingsView.swift          # Tabbed preferences interface
         └── Windows/
             ├── BreakOverlayController.swift# Multi-screen fullscreen window manager
-            └── MenuBarManager.swift        # NSStatusItem & menu dropdown
+            └── MenuBarManager.swift        # NSStatusItem & popover controller
 ```
 
 ---
@@ -83,11 +85,9 @@ Commercial Break Apps/
 ## 🚀 Running & Building
 
 ### 1. Launch the Ready App
-You can immediately launch the bundled app:
 ```bash
-open Commercial Break Apps.app
+open Iris.app
 ```
-Look for the eye icon in your macOS Menu Bar at the top right!
 
 ### 2. Run from Source (Debug Mode)
 ```bash

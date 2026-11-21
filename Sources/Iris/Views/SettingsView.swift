@@ -197,7 +197,7 @@ public struct SettingsView: View {
                         Text("Grand Piano").tag("piano")
                         Text("Twinkle").tag("twinkle")
                         Text("Subtle Whoosh").tag("whoosh")
-                        Text("Original Iris").tag("original")
+                        Text("Iris Classic").tag("original")
                     }
                     .pickerStyle(.menu)
 
