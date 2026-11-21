@@ -18,6 +18,8 @@ public struct AmbientBackgroundView: View {
                 .ignoresSafeArea()
 
             switch theme {
+            case "liquid-glass":
+                liquidGlassTheme
             case "waves":
                 wavesTheme
             case "fireflies":
@@ -31,6 +33,46 @@ public struct AmbientBackgroundView: View {
         .onAppear {
             vm.animate = true
         }
+    }
+
+    // MARK: - Liquid Glass Theme (Official Apple Material & Refraction)
+    private var liquidGlassTheme: some View {
+        ZStack {
+            // Fluid Caustic Refractions
+            RadialGradient(
+                colors: [Color.white.opacity(0.18), Color.cyan.opacity(0.15), Color.clear],
+                center: vm.animate ? .topLeading : .bottomTrailing,
+                startRadius: 50,
+                endRadius: 700
+            )
+            .animation(.easeInOut(duration: 9.0).repeatForever(autoreverses: true), value: vm.animate)
+
+            RadialGradient(
+                colors: [Color.indigo.opacity(0.20), Color.blue.opacity(0.12), Color.clear],
+                center: vm.animate ? .bottomLeading : .topTrailing,
+                startRadius: 80,
+                endRadius: 800
+            )
+            .animation(.easeInOut(duration: 11.0).repeatForever(autoreverses: true), value: vm.animate)
+
+            // Dynamic refractive highlights
+            ForEach(0..<4) { i in
+                Circle()
+                    .fill(Color.white.opacity(0.06))
+                    .frame(width: CGFloat(300 + i * 100), height: CGFloat(300 + i * 100))
+                    .offset(
+                        x: vm.animate ? CGFloat((i % 2 == 0 ? 1 : -1) * 80) : CGFloat((i % 2 == 0 ? -1 : 1) * 80),
+                        y: vm.animate ? CGFloat((i % 3 == 0 ? 1 : -1) * 60) : CGFloat((i % 3 == 0 ? -1 : 1) * 60)
+                    )
+                    .blur(radius: 60)
+                    .animation(
+                        .easeInOut(duration: Double(7 + i * 2))
+                            .repeatForever(autoreverses: true),
+                        value: vm.animate
+                    )
+            }
+        }
+        .liquidGlassRounded(cornerRadius: 0)
     }
 
     // MARK: - Aurora Theme
@@ -112,7 +154,7 @@ public struct AmbientBackgroundView: View {
     // MARK: - Minimal Theme
     private var minimalTheme: some View {
         Rectangle()
-            .fill(.ultraThinMaterial)
+            .liquidGlassRounded(cornerRadius: 0)
             .opacity(0.9)
     }
 }

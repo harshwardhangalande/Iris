@@ -21,35 +21,30 @@ public struct MenuBarPopoverView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Top Navigation Bar
-            topBar
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 12)
+        LiquidGlassContainerView {
+            VStack(spacing: 0) {
+                // Top Navigation Bar
+                topBar
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 12)
 
-            Divider()
-                .background(Color.white.opacity(0.12))
+                Divider()
+                    .background(Color.white.opacity(0.12))
 
-            // Tab Content
-            Group {
-                if vm.selectedTab == "Now" {
-                    nowTabView
-                } else {
-                    statsTabView
+                // Tab Content
+                Group {
+                    if vm.selectedTab == "Now" {
+                        nowTabView
+                    } else {
+                        statsTabView
+                    }
                 }
+                .frame(width: 320, height: 260)
             }
-            .frame(width: 320, height: 260)
+            .liquidGlassRounded(cornerRadius: 18)
+            .preferredColorScheme(.dark)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18)
-                        .stroke(Color.white.opacity(0.15), lineWidth: 1)
-                )
-        )
-        .preferredColorScheme(.dark)
     }
 
     // MARK: - Top Navigation Bar
@@ -58,7 +53,6 @@ public struct MenuBarPopoverView: View {
             // Left icon (Calendar shown when on Stats tab, matches Screenshot 2)
             if vm.selectedTab == "Stats" {
                 Button(action: {
-                    // Reset to today
                     vm.selectedDateOffset = 0
                 }) {
                     Image(systemName: "calendar")
@@ -74,7 +68,7 @@ public struct MenuBarPopoverView: View {
 
             Spacer()
 
-            // Center: Segmented Control [ Now | Stats ]
+            // Center: Segmented Control [ Now | Stats ] using Liquid Glass
             HStack(spacing: 2) {
                 tabButton(title: "Now", isSelected: vm.selectedTab == "Now") {
                     vm.selectedTab = "Now"
@@ -85,10 +79,7 @@ public struct MenuBarPopoverView: View {
                 }
             }
             .padding(2)
-            .background(
-                Capsule()
-                    .fill(Color.white.opacity(0.12))
-            )
+            .liquidGlassCapsule()
 
             Spacer()
 
@@ -192,7 +183,7 @@ public struct MenuBarPopoverView: View {
                             .foregroundColor(.white)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
-                            .background(Capsule().fill(Color.white.opacity(0.15)))
+                            .liquidGlassCapsule()
                     }
                     .buttonStyle(.plain)
                 }
@@ -216,7 +207,7 @@ public struct MenuBarPopoverView: View {
     // MARK: - Stats Tab (Screenshots 2 & 4)
     private var statsTabView: some View {
         VStack(spacing: 14) {
-            // Date Switcher: < Today's Screen Score > (Screenshot 4)
+            // Date Switcher: < Today's Screen Score > (Screenshot 4) with Liquid Glass
             HStack(spacing: 8) {
                 Button(action: { vm.selectedDateOffset -= 1 }) {
                     Image(systemName: "chevron.left")
@@ -241,10 +232,7 @@ public struct MenuBarPopoverView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .background(
-                Capsule()
-                    .fill(Color.white.opacity(0.08))
-            )
+            .liquidGlassCapsule()
             .padding(.top, 8)
 
             // Iris Rainbow Gauge with Relaxed Eyes (Screenshots 2 & 4)
@@ -432,7 +420,6 @@ public struct MenuBarPopoverView: View {
         quitItem.target = MenuBarManager.shared
         menu.addItem(quitItem)
 
-        // Pop up the menu right under the mouse
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 }

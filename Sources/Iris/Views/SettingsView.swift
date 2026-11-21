@@ -175,6 +175,7 @@ public struct SettingsView: View {
         Form {
             Section(header: Text("Ambient Break Visual").font(.headline)) {
                 Picker("Visual Style", selection: $settings.ambientVisual) {
+                    Text("Apple Liquid Glass").tag("liquid-glass")
                     Text("Aurora Glow").tag("aurora")
                     Text("Flowing Waves").tag("waves")
                     Text("Fireflies").tag("fireflies")
