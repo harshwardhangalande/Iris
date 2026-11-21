@@ -148,6 +148,8 @@ public final class MenuBarManager: NSObject {
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Iris Settings"
         window.styleMask = [.titled, .closable, .miniaturizable]
+        window.setContentSize(NSSize(width: 580, height: 530))
+        window.minSize = NSSize(width: 540, height: 480)
         window.center()
         window.isReleasedWhenClosed = false
 
