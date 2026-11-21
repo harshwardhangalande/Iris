@@ -9,36 +9,53 @@ public final class AudioPlayerService {
 
     private init() {}
 
-    public func playSound(named name: String, volume: Double = 0.8) {
-        guard AppSettings.shared.soundEnabled else { return }
+    private func findSoundURL(named name: String) -> URL? {
+        // 1. Check inside App Bundle Resources
+        if let resourceURL = Bundle.main.resourceURL {
+            // Check Resources/Sounds/
+            let mp3InSounds = resourceURL.appendingPathComponent("Sounds").appendingPathComponent("\(name).mp3")
+            if FileManager.default.fileExists(atPath: mp3InSounds.path) { return mp3InSounds }
 
-        // Try Bundle.module first, then Bundle.main, then relative resources directory
-        var soundURL: URL? = Bundle.module.url(forResource: name, withExtension: "mp3", subdirectory: "Resources/Sounds")
-        if soundURL == nil {
-            soundURL = Bundle.module.url(forResource: name, withExtension: "m4a", subdirectory: "Resources/Sounds")
-        }
-        if soundURL == nil {
-            soundURL = Bundle.main.url(forResource: name, withExtension: "mp3")
-        }
-        if soundURL == nil {
-            soundURL = Bundle.main.url(forResource: name, withExtension: "m4a")
+            let m4aInSounds = resourceURL.appendingPathComponent("Sounds").appendingPathComponent("\(name).m4a")
+            if FileManager.default.fileExists(atPath: m4aInSounds.path) { return m4aInSounds }
+
+            // Check direct in Resources/
+            let directMp3 = resourceURL.appendingPathComponent("\(name).mp3")
+            if FileManager.default.fileExists(atPath: directMp3.path) { return directMp3 }
+
+            let directM4a = resourceURL.appendingPathComponent("\(name).m4a")
+            if FileManager.default.fileExists(atPath: directM4a.path) { return directM4a }
+
+            // Check if nested in SPM Iris_Iris.bundle
+            let spmMp3 = resourceURL.appendingPathComponent("Iris_Iris.bundle").appendingPathComponent("Contents/Resources/Resources/Sounds/\(name).mp3")
+            if FileManager.default.fileExists(atPath: spmMp3.path) { return spmMp3 }
+
+            let spmM4a = resourceURL.appendingPathComponent("Iris_Iris.bundle").appendingPathComponent("Contents/Resources/Resources/Sounds/\(name).m4a")
+            if FileManager.default.fileExists(atPath: spmM4a.path) { return spmM4a }
         }
 
-        // Fallback search in working folder if running via swift run
-        if soundURL == nil {
-            let directPath = "Sources/Iris/Resources/Sounds/\(name).mp3"
-            if FileManager.default.fileExists(atPath: directPath) {
-                soundURL = URL(fileURLWithPath: directPath)
-            } else {
-                let m4aPath = "Sources/Iris/Resources/Sounds/\(name).m4a"
-                if FileManager.default.fileExists(atPath: m4aPath) {
-                    soundURL = URL(fileURLWithPath: m4aPath)
-                }
+        // 2. Relative paths when running via 'swift run'
+        let relativeCandidates = [
+            "Resources/Sounds/\(name).mp3",
+            "Resources/Sounds/\(name).m4a",
+            "Sources/Iris/Resources/Sounds/\(name).mp3",
+            "Sources/Iris/Resources/Sounds/\(name).m4a"
+        ]
+
+        for path in relativeCandidates {
+            if FileManager.default.fileExists(atPath: path) {
+                return URL(fileURLWithPath: path)
             }
         }
 
-        guard let url = soundURL else {
-            // Fallback system beep/chime
+        return nil
+    }
+
+    public func playSound(named name: String, volume: Double = 0.8) {
+        guard AppSettings.shared.soundEnabled else { return }
+
+        guard let url = findSoundURL(named: name) else {
+            print("AudioPlayerService: sound not found for '\(name)', playing system beep.")
             NSSound.beep()
             return
         }
@@ -50,6 +67,7 @@ public final class AudioPlayerService {
             player?.play()
         } catch {
             print("AudioPlayerService error playing \(name): \(error)")
+            NSSound.beep()
         }
     }
 

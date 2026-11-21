@@ -36,4 +36,11 @@ if [ -d "Resources/Fonts" ]; then
     cp -R Resources/Fonts/* "$RESOURCES/Fonts/"
 fi
 
+# Copy SPM resource bundle if present
+SPM_BUNDLE=$(find .build -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
+if [ -n "$SPM_BUNDLE" ] && [ -d "$SPM_BUNDLE" ]; then
+    echo "Bundling SPM resource bundle: $SPM_BUNDLE"
+    cp -R "$SPM_BUNDLE" "$RESOURCES/"
+fi
+
 echo "Successfully built and packaged: $APP_DIR"

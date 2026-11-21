@@ -39,10 +39,10 @@ public struct SettingsView: View {
                 }
         }
         .padding(20)
-        .frame(width: 540, height: 460)
+        .frame(width: 560, height: 500)
     }
 
-    // MARK: - Schedule Tab
+    // MARK: - Schedule Tab (Minimum 1 min for fast testing)
     private var scheduleTab: some View {
         Form {
             Section(header: Text("Short Break (20-20-20 Rule)").font(.headline)) {
@@ -51,14 +51,14 @@ public struct SettingsView: View {
                     Spacer()
                     Slider(
                         value: Binding(
-                            get: { settings.shortBreakInterval / 60.0 },
-                            set: { settings.shortBreakInterval = $0 * 60.0 }
+                            get: { max(1, settings.shortBreakInterval / 60.0) },
+                            set: { settings.shortBreakInterval = max(1, $0) * 60.0 }
                         ),
-                        in: 5...60,
-                        step: 5
+                        in: 1...60,
+                        step: 1
                     )
                     .frame(width: 140)
-                    Text("\(Int(settings.shortBreakInterval / 60)) min")
+                    Text("\(Int(ceil(settings.shortBreakInterval / 60))) min")
                         .frame(width: 55, alignment: .trailing)
                 }
 
@@ -67,7 +67,7 @@ public struct SettingsView: View {
                     Spacer()
                     Slider(
                         value: $settings.shortBreakDuration,
-                        in: 10...60,
+                        in: 5...60,
                         step: 5
                     )
                     .frame(width: 140)
@@ -84,14 +84,14 @@ public struct SettingsView: View {
                     Spacer()
                     Slider(
                         value: Binding(
-                            get: { settings.longBreakInterval / 60.0 },
-                            set: { settings.longBreakInterval = $0 * 60.0 }
+                            get: { max(1, settings.longBreakInterval / 60.0) },
+                            set: { settings.longBreakInterval = max(1, $0) * 60.0 }
                         ),
-                        in: 30...120,
-                        step: 15
+                        in: 1...120,
+                        step: 1
                     )
                     .frame(width: 140)
-                    Text("\(Int(settings.longBreakInterval / 60)) min")
+                    Text("\(Int(ceil(settings.longBreakInterval / 60))) min")
                         .frame(width: 55, alignment: .trailing)
                 }
 
@@ -100,14 +100,14 @@ public struct SettingsView: View {
                     Spacer()
                     Slider(
                         value: Binding(
-                            get: { settings.longBreakDuration / 60.0 },
-                            set: { settings.longBreakDuration = $0 * 60.0 }
+                            get: { max(1, settings.longBreakDuration / 60.0) },
+                            set: { settings.longBreakDuration = max(1, $0) * 60.0 }
                         ),
-                        in: 2...15,
+                        in: 1...15,
                         step: 1
                     )
                     .frame(width: 140)
-                    Text("\(Int(settings.longBreakDuration / 60)) min")
+                    Text("\(Int(ceil(settings.longBreakDuration / 60))) min")
                         .frame(width: 55, alignment: .trailing)
                 }
             }
@@ -120,14 +120,14 @@ public struct SettingsView: View {
                     Spacer()
                     Slider(
                         value: Binding(
-                            get: { settings.idleThreshold / 60.0 },
-                            set: { settings.idleThreshold = $0 * 60.0 }
+                            get: { max(1, settings.idleThreshold / 60.0) },
+                            set: { settings.idleThreshold = max(1, $0) * 60.0 }
                         ),
                         in: 1...10,
                         step: 1
                     )
                     .frame(width: 140)
-                    Text("\(Int(settings.idleThreshold / 60)) min")
+                    Text("\(Int(ceil(settings.idleThreshold / 60))) min")
                         .frame(width: 55, alignment: .trailing)
                 }
             }
@@ -170,11 +170,13 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Appearance & Sound Tab
+    // MARK: - Appearance & Sound Tab (Live Visual & Audio Previews)
     private var appearanceTab: some View {
-        Form {
-            Section(header: Text("Ambient Break Visual").font(.headline)) {
-                Picker("Visual Style", selection: $settings.ambientVisual) {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Ambient Break Visual").font(.headline)
+
+            HStack(spacing: 16) {
+                Picker("Theme", selection: $settings.ambientVisual) {
                     Text("Apple Liquid Glass").tag("liquid-glass")
                     Text("Aurora Glow").tag("aurora")
                     Text("Flowing Waves").tag("waves")
@@ -182,14 +184,60 @@ public struct SettingsView: View {
                     Text("Minimal Frosted Glass").tag("minimal")
                 }
                 .pickerStyle(.menu)
+                .frame(width: 220)
+
+                Button("▶ Preview Full-Screen") {
+                    TimerManager.shared.triggerBreak(type: .custom(duration: 10, title: "Theme Preview"))
+                }
+                .buttonStyle(.borderedProminent)
             }
+
+            // Live Embedded Visual Theme Preview Card
+            ZStack {
+                AmbientBackgroundView(theme: settings.ambientVisual)
+                    .frame(height: 100)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                HStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.white.opacity(0.3), lineWidth: 4)
+                            .frame(width: 44, height: 44)
+                        Circle()
+                            .trim(from: 0, to: 0.65)
+                            .stroke(Color.teal, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .frame(width: 44, height: 44)
+                            .rotationEffect(.degrees(-90))
+                        Text("10s")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Theme Live Preview: \(settings.ambientVisual.capitalized)")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white)
+                        Text("Look at an object 20 feet away to relax eye muscles.")
+                            .font(.system(size: 11, weight: .regular, design: .rounded))
+                            .foregroundColor(.white.opacity(0.75))
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(Color.white.opacity(0.15), lineWidth: 1)
+            )
 
             Divider()
 
-            Section(header: Text("Audio Effects").font(.headline)) {
-                Toggle("Enable Sound Chimes", isOn: $settings.soundEnabled)
+            Text("Audio Effects").font(.headline)
 
-                if settings.soundEnabled {
+            Toggle("Enable Sound Chimes", isOn: $settings.soundEnabled)
+
+            if settings.soundEnabled {
+                HStack {
                     Picker("Sound Theme", selection: $settings.soundTheme) {
                         Text("Gentle Bell").tag("bell")
                         Text("Bubbles").tag("bubbles")
@@ -201,30 +249,38 @@ public struct SettingsView: View {
                         Text("Iris Classic").tag("original")
                     }
                     .pickerStyle(.menu)
-
-                    HStack {
-                        Text("Volume:")
-                        Spacer()
-                        Slider(value: $settings.soundVolume, in: 0.1...1.0)
-                            .frame(width: 160)
+                    .frame(width: 220)
+                    .onChange(of: settings.soundTheme) { newTheme in
+                        AudioPlayerService.shared.playBreakStart(theme: newTheme)
                     }
 
-                    HStack(spacing: 12) {
-                        Button("Preview Start Sound") {
-                            AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
-                        }
+                    Spacer()
 
-                        Button("Preview End Sound") {
-                            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                        }
-                    }
-                    .padding(.top, 6)
+                    Slider(value: $settings.soundVolume, in: 0.1...1.0)
+                        .frame(width: 120)
                 }
+
+                HStack(spacing: 10) {
+                    Button("▶ Preview Start") {
+                        AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
+                    }
+
+                    Button("▶ Preview End") {
+                        AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+                    }
+
+                    Button("▶ Preview Tick") {
+                        AudioPlayerService.shared.playTick()
+                    }
+                }
+                .padding(.top, 4)
             }
+
+            Spacer()
         }
     }
 
-    // MARK: - Wellness Tab
+    // MARK: - Wellness Tab (Crash-proof Posture & Blink Previews)
     private var wellnessTab: some View {
         Form {
             Section(header: Text("Blink Reminders").font(.headline)) {
@@ -236,18 +292,18 @@ public struct SettingsView: View {
                         Spacer()
                         Slider(
                             value: Binding(
-                                get: { settings.blinkReminderInterval / 60.0 },
-                                set: { settings.blinkReminderInterval = $0 * 60.0 }
+                                get: { max(1, settings.blinkReminderInterval / 60.0) },
+                                set: { settings.blinkReminderInterval = max(1, $0) * 60.0 }
                             ),
-                            in: 2...15,
+                            in: 1...15,
                             step: 1
                         )
                         .frame(width: 140)
-                        Text("\(Int(settings.blinkReminderInterval / 60)) min")
+                        Text("\(Int(ceil(settings.blinkReminderInterval / 60))) min")
                             .frame(width: 55, alignment: .trailing)
                     }
 
-                    Button("Preview Blink Reminder") {
+                    Button("▶ Preview Blink Reminder") {
                         WellnessManager.shared.triggerBlinkReminder()
                     }
                 }
@@ -264,18 +320,18 @@ public struct SettingsView: View {
                         Spacer()
                         Slider(
                             value: Binding(
-                                get: { settings.postureReminderInterval / 60.0 },
-                                set: { settings.postureReminderInterval = $0 * 60.0 }
+                                get: { max(1, settings.postureReminderInterval / 60.0) },
+                                set: { settings.postureReminderInterval = max(1, $0) * 60.0 }
                             ),
-                            in: 5...30,
-                            step: 5
+                            in: 1...30,
+                            step: 1
                         )
                         .frame(width: 140)
-                        Text("\(Int(settings.postureReminderInterval / 60)) min")
+                        Text("\(Int(ceil(settings.postureReminderInterval / 60))) min")
                             .frame(width: 55, alignment: .trailing)
                     }
 
-                    Button("Preview Posture Reminder") {
+                    Button("▶ Preview Posture Reminder") {
                         WellnessManager.shared.triggerPostureReminder()
                     }
                 }
