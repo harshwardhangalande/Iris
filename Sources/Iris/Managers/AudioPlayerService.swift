@@ -2,49 +2,85 @@ import Foundation
 import AVFoundation
 import AppKit
 
-public final class AudioPlayerService {
+import Foundation
+import AVFoundation
+import AppKit
+
+public enum SoundTheme: String, CaseIterable, Identifiable {
+    case bell = "bell"
+    case bubbles = "bubbles"
+    case coin = "coin"
+    case flute = "flute"
+    case harp = "harp"
+    case original = "original"
+    case piano = "piano"
+    case twinkle = "twinkle"
+    case v2 = "v2"
+    case whoosh = "whoosh"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .bell: return "Gentle Bell"
+        case .bubbles: return "Soft Bubbles"
+        case .coin: return "Chime Coin"
+        case .flute: return "Zen Flute"
+        case .harp: return "Harp Caress"
+        case .original: return "Classic Original"
+        case .piano: return "Peaceful Piano"
+        case .twinkle: return "Starlight Twinkle"
+        case .v2: return "Modern Iris v2"
+        case .whoosh: return "Subtle Whoosh"
+        }
+    }
+}
+
+public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
     public static let shared = AudioPlayerService()
 
-    private var player: AVAudioPlayer?
+    private var activePlayers = [AVAudioPlayer]()
+    private let playerLock = NSLock()
 
-    private init() {}
+    override private init() {
+        super.init()
+    }
 
     private func findSoundURL(named name: String) -> URL? {
+        // Security sanitization: strip any directory traversal characters
+        let safeName = name.replacingOccurrences(of: "[^a-zA-Z0-9_-]", with: "", options: .regularExpression)
+        guard !safeName.isEmpty else { return nil }
+
         // 1. Check inside App Bundle Resources
         if let resourceURL = Bundle.main.resourceURL {
-            // Check Resources/Sounds/
-            let mp3InSounds = resourceURL.appendingPathComponent("Sounds").appendingPathComponent("\(name).mp3")
-            if FileManager.default.fileExists(atPath: mp3InSounds.path) { return mp3InSounds }
+            let candidates = [
+                resourceURL.appendingPathComponent("Sounds").appendingPathComponent("\(safeName).mp3"),
+                resourceURL.appendingPathComponent("Sounds").appendingPathComponent("\(safeName).m4a"),
+                resourceURL.appendingPathComponent("\(safeName).mp3"),
+                resourceURL.appendingPathComponent("\(safeName).m4a"),
+                resourceURL.appendingPathComponent("Iris_Iris.bundle").appendingPathComponent("Contents/Resources/Resources/Sounds/\(safeName).mp3"),
+                resourceURL.appendingPathComponent("Iris_Iris.bundle").appendingPathComponent("Contents/Resources/Resources/Sounds/\(safeName).m4a")
+            ]
 
-            let m4aInSounds = resourceURL.appendingPathComponent("Sounds").appendingPathComponent("\(name).m4a")
-            if FileManager.default.fileExists(atPath: m4aInSounds.path) { return m4aInSounds }
-
-            // Check direct in Resources/
-            let directMp3 = resourceURL.appendingPathComponent("\(name).mp3")
-            if FileManager.default.fileExists(atPath: directMp3.path) { return directMp3 }
-
-            let directM4a = resourceURL.appendingPathComponent("\(name).m4a")
-            if FileManager.default.fileExists(atPath: directM4a.path) { return directM4a }
-
-            // Check if nested in SPM Iris_Iris.bundle
-            let spmMp3 = resourceURL.appendingPathComponent("Iris_Iris.bundle").appendingPathComponent("Contents/Resources/Resources/Sounds/\(name).mp3")
-            if FileManager.default.fileExists(atPath: spmMp3.path) { return spmMp3 }
-
-            let spmM4a = resourceURL.appendingPathComponent("Iris_Iris.bundle").appendingPathComponent("Contents/Resources/Resources/Sounds/\(name).m4a")
-            if FileManager.default.fileExists(atPath: spmM4a.path) { return spmM4a }
+            for candidate in candidates {
+                if FileManager.default.fileExists(atPath: candidate.path) {
+                    return candidate
+                }
+            }
         }
 
         // 2. Relative paths when running via 'swift run'
         let relativeCandidates = [
-            "Resources/Sounds/\(name).mp3",
-            "Resources/Sounds/\(name).m4a",
-            "Sources/Iris/Resources/Sounds/\(name).mp3",
-            "Sources/Iris/Resources/Sounds/\(name).m4a"
+            "Resources/Sounds/\(safeName).mp3",
+            "Resources/Sounds/\(safeName).m4a",
+            "Sources/Iris/Resources/Sounds/\(safeName).mp3",
+            "Sources/Iris/Resources/Sounds/\(safeName).m4a"
         ]
 
         for path in relativeCandidates {
-            if FileManager.default.fileExists(atPath: path) {
-                return URL(fileURLWithPath: path)
+            let fullURL = URL(fileURLWithPath: path)
+            if FileManager.default.fileExists(atPath: fullURL.path) {
+                return fullURL
             }
         }
 
@@ -61,23 +97,50 @@ public final class AudioPlayerService {
         }
 
         do {
-            player = try AVAudioPlayer(contentsOf: url)
-            player?.volume = Float(volume)
-            player?.prepareToPlay()
-            player?.play()
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.delegate = self
+            player.volume = Float(max(0.0, min(1.0, volume)))
+            player.prepareToPlay()
+            player.play()
+
+            playerLock.lock()
+            activePlayers.append(player)
+            playerLock.unlock()
         } catch {
             print("AudioPlayerService error playing \(name): \(error)")
             NSSound.beep()
         }
     }
 
+    public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        playerLock.lock()
+        activePlayers.removeAll(where: { $0 === player })
+        playerLock.unlock()
+    }
+
     public func playBreakStart(theme: String) {
-        let soundName = "\(theme)-start"
+        let validTheme = SoundTheme(rawValue: theme.lowercased())?.rawValue ?? "bell"
+        let soundName: String
+        if validTheme == "coin" {
+            soundName = "coin-prefix"
+        } else if validTheme == "v2" {
+            soundName = "v2-break-start"
+        } else {
+            soundName = "\(validTheme)-start"
+        }
         playSound(named: soundName, volume: AppSettings.shared.soundVolume)
     }
 
     public func playBreakEnd(theme: String) {
-        let soundName = "\(theme)-end"
+        let validTheme = SoundTheme(rawValue: theme.lowercased())?.rawValue ?? "bell"
+        let soundName: String
+        if validTheme == "coin" {
+            soundName = "coin-suffix"
+        } else if validTheme == "v2" {
+            soundName = "v2-break-end"
+        } else {
+            soundName = "\(validTheme)-end"
+        }
         playSound(named: soundName, volume: AppSettings.shared.soundVolume)
     }
 

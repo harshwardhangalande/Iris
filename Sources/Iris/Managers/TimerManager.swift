@@ -2,6 +2,13 @@ import Foundation
 import Combine
 import AppKit
 
+public extension Notification.Name {
+    static let irisBreakStarted = Notification.Name("irisBreakStarted")
+    static let irisBreakEnded = Notification.Name("irisBreakEnded")
+    static let irisBreakSkipped = Notification.Name("irisBreakSkipped")
+    static let irisBreakSnoozed = Notification.Name("irisBreakSnoozed")
+}
+
 public enum AppState: Equatable {
     case working
     case inBreak(BreakType)
@@ -23,9 +30,11 @@ public final class TimerManager: ObservableObject {
     public var onBreakEnded: (() -> Void)?
 
     private var ticker: AnyCancellable?
+    private var plannedBreakTicker: AnyCancellable?
     private var idleDetector: IdleDetector!
     private var settings = AppSettings.shared
     private var pauseResumeTime: Date?
+    private var isAutoPausedByMeeting = false
 
     private init() {
         self.timeRemaining = settings.shortBreakInterval
@@ -37,9 +46,20 @@ public final class TimerManager: ObservableObject {
         })
 
         setupIdleCallbacks()
+        setupPlannedBreakWatcher()
+
         // Start initially stopped so user can launch it via "Start Iris"
         self.isWorkModeActive = false
         self.state = .idle
+    }
+
+    private func setupPlannedBreakWatcher() {
+        // Runs independently every 30s so fixed scheduled breaks fire even when work mode is stopped
+        plannedBreakTicker = Timer.publish(every: 30.0, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.checkPlannedBreaks()
+            }
     }
 
     private func setupIdleCallbacks() {
@@ -96,9 +116,10 @@ public final class TimerManager: ObservableObject {
     }
 
     private func nextBreakInterval() -> TimeInterval {
-        if totalWorkSecondsAccumulated + settings.shortBreakInterval >= settings.longBreakInterval {
+        let safeLongInterval = max(settings.longBreakInterval, settings.shortBreakInterval + 180)
+        if totalWorkSecondsAccumulated + settings.shortBreakInterval >= safeLongInterval {
             nextBreakType = .longBreak
-            return max(60, settings.longBreakInterval - totalWorkSecondsAccumulated)
+            return max(60, safeLongInterval - totalWorkSecondsAccumulated)
         } else {
             nextBreakType = .shortBreak
             return settings.shortBreakInterval
@@ -121,7 +142,8 @@ public final class TimerManager: ObservableObject {
 
         for pb in settings.plannedBreaks where pb.isEnabled {
             if pb.timeString == currentHM && pb.repeatDays.contains(isoWeekday) {
-                triggerBreak(type: .longBreak)
+                let duration = TimeInterval(max(1, pb.durationMinutes) * 60)
+                triggerBreak(type: .custom(duration: duration, title: pb.name))
                 break
             }
         }
@@ -138,11 +160,15 @@ public final class TimerManager: ObservableObject {
             MeetingDetector.shared.checkStatus()
             if MeetingDetector.shared.isMeetingOrRecordingActive {
                 if case .working = state {
+                    isAutoPausedByMeeting = true
                     state = .paused(reason: MeetingDetector.shared.activeReason ?? "Meeting or Screen Sharing active")
                     return
                 }
-            } else if case .paused(let reason) = state, reason != nil {
-                state = .working
+            } else if isAutoPausedByMeeting {
+                isAutoPausedByMeeting = false
+                if case .paused = state {
+                    state = .working
+                }
             }
         }
 
@@ -173,23 +199,34 @@ public final class TimerManager: ObservableObject {
 
     public func triggerBreak(type: BreakType) {
         state = .inBreak(type)
-        let duration = (type == .shortBreak) ? settings.shortBreakDuration : ((type == .longBreak) ? settings.longBreakDuration : type.defaultDuration)
+        let duration: TimeInterval
+        switch type {
+        case .shortBreak:
+            duration = settings.shortBreakDuration
+        case .longBreak:
+            duration = settings.longBreakDuration
+        case .custom(let customDuration, _):
+            duration = customDuration
+        }
+
         timeRemaining = duration
         currentBreakDuration = duration
 
         AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
         onBreakStarted?(type)
+        NotificationCenter.default.post(name: .irisBreakStarted, object: self, userInfo: ["breakType": type])
     }
 
     public func completeBreak(type: BreakType) {
         AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
         StatsManager.shared.recordBreakCompleted()
 
-        if type == .longBreak {
+        if case .longBreak = type {
             totalWorkSecondsAccumulated = 0
         }
 
         onBreakEnded?()
+        NotificationCenter.default.post(name: .irisBreakEnded, object: self)
         startWorkTimer()
     }
 
@@ -197,6 +234,7 @@ public final class TimerManager: ObservableObject {
         guard case .inBreak = state else { return }
         StatsManager.shared.recordBreakSkipped()
         onBreakEnded?()
+        NotificationCenter.default.post(name: .irisBreakSkipped, object: self)
         startWorkTimer()
     }
 
@@ -205,6 +243,7 @@ public final class TimerManager: ObservableObject {
         StatsManager.shared.recordBreakSnoozed()
 
         onBreakEnded?()
+        NotificationCenter.default.post(name: .irisBreakSnoozed, object: self)
         state = .working
         timeRemaining = seconds
     }

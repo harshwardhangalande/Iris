@@ -19,6 +19,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = BreakOverlayController.shared
         _ = WellnessManager.shared
         _ = MeetingDetector.shared
+        _ = AutomationManager.shared
+        _ = ScreenEdgeGlowController.shared
+        _ = LockScreenWidgetController.shared
 
         print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }

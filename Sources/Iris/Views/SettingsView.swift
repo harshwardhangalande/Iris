@@ -465,12 +465,17 @@ public struct SettingsView: View {
                                 vm.isAddingPlannedBreak = false
                             }
                             Button("Save Break") {
+                                let trimmed = vm.newPlannedBreakTime.trimmingCharacters(in: .whitespacesAndNewlines)
+                                let regex = try? NSRegularExpression(pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+                                let isValid = regex?.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)) != nil
+                                let formattedTime = isValid ? (trimmed.count == 4 ? "0" + trimmed : trimmed) : "13:00"
+                                
                                 let newPB = PlannedBreak(
-                                    name: vm.newPlannedBreakName,
-                                    timeString: vm.newPlannedBreakTime,
-                                    durationMinutes: vm.newPlannedBreakDuration,
+                                    name: vm.newPlannedBreakName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Planned Break" : vm.newPlannedBreakName,
+                                    timeString: formattedTime,
+                                    durationMinutes: max(1, vm.newPlannedBreakDuration),
                                     repeatDays: [1, 2, 3, 4, 5, 6, 7],
-                                    icon: "fork.knife"
+                                    icon: "cup.and.saucer.fill"
                                 )
                                 settings.plannedBreaks.append(newPB)
                                 vm.isAddingPlannedBreak = false

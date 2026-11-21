@@ -16,9 +16,7 @@ public final class MeetingDetector: ObservableObject {
         "com.microsoft.teams2",
         "com.cisco.webexmeetingsapp",
         "com.apple.FaceTime",
-        "com.tinyspeck.slackmacgap",
-        "com.obsproject.obs-studio",
-        "com.apple.QuickTimePlayerX"
+        "com.obsproject.obs-studio"
     ]
 
     private init() {
@@ -37,18 +35,41 @@ public final class MeetingDetector: ObservableObject {
         checkTimer = nil
     }
 
+    /// Queries CoreAudio HAL to check whether microphone/audio input is actively streaming anywhere on macOS
+    public static func isAudioInputActive() -> Bool {
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var dev: AudioDeviceID = 0
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let err = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev)
+        guard err == noErr, dev != kAudioDeviceUnknown else { return false }
+
+        var running: UInt32 = 0
+        size = UInt32(MemoryLayout<UInt32>.size)
+        addr.mSelector = kAudioDevicePropertyDeviceIsRunningSomewhere
+        let err2 = AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &running)
+        return err2 == noErr && running != 0
+    }
+
     public func checkStatus() {
-        // Check if any video conferencing or screen capture app is active
-        let runningApps = NSWorkspace.shared.runningApplications
-        for app in runningApps {
-            if let bundleId = app.bundleIdentifier, videoCallBundleIdentifiers.contains(bundleId) {
-                // If it's active or frontmost
-                if app.isActive {
-                    isMeetingOrRecordingActive = true
-                    activeReason = "\(app.localizedName ?? "Meeting app") is active"
-                    return
-                }
-            }
+        // 1. Check if microphone input is actively streaming (Zoom, Meet, Teams, FaceTime, Slack Huddles, Discord)
+        if Self.isAudioInputActive() {
+            isMeetingOrRecordingActive = true
+            activeReason = "Microphone / Call in progress"
+            return
+        }
+
+        // 2. Check if a dedicated video conferencing application is frontmost
+        let frontmostApp = NSWorkspace.shared.frontmostApplication
+        if let frontmost = frontmostApp,
+           let bundleId = frontmost.bundleIdentifier,
+           videoCallBundleIdentifiers.contains(bundleId) {
+            isMeetingOrRecordingActive = true
+            activeReason = "\(frontmost.localizedName ?? "Meeting app") is active"
+            return
         }
 
         isMeetingOrRecordingActive = false

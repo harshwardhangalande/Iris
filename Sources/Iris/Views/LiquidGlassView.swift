@@ -28,7 +28,7 @@ public final class LiquidGlassIntensityManager: ObservableObject {
 
         updateFromSystem()
 
-        NotificationCenter.default.addObserver(
+        NSWorkspace.shared.notificationCenter.addObserver(
             self,
             selector: #selector(handleDisplayOptionsChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,

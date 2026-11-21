@@ -2,6 +2,16 @@ import AppKit
 import SwiftUI
 import Combine
 
+import AppKit
+import SwiftUI
+import Combine
+
+/// A non-activating, non-key status panel that never steals focus or intercepts input
+final class NonInteractiveStatusPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 public final class LockScreenWidgetController {
     public static let shared = LockScreenWidgetController()
 
@@ -9,7 +19,7 @@ public final class LockScreenWidgetController {
     private var cancellables = Set<AnyCancellable>()
 
     private init() {
-        // Observe Lock Screen Notifications
+        // Observe Lock Screen Notifications (Distributed)
         DistributedNotificationCenter.default().addObserver(
             self,
             selector: #selector(handleScreenLocked),
@@ -21,6 +31,33 @@ public final class LockScreenWidgetController {
             self,
             selector: #selector(handleScreenUnlocked),
             name: NSNotification.Name("com.apple.screenIsUnlocked"),
+            object: nil
+        )
+
+        // Also observe standard NSWorkspace session & screen sleep notifications
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleScreenLocked),
+            name: NSWorkspace.screensDidSleepNotification,
+            object: nil
+        )
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleScreenUnlocked),
+            name: NSWorkspace.screensDidWakeNotification,
+            object: nil
+        )
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleScreenLocked),
+            name: NSWorkspace.sessionDidResignActiveNotification,
+            object: nil
+        )
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleScreenUnlocked),
+            name: NSWorkspace.sessionDidBecomeActiveNotification,
             object: nil
         )
 
@@ -60,28 +97,31 @@ public final class LockScreenWidgetController {
         let width: CGFloat = max(size.width + 30, 240)
         let height: CGFloat = 48
 
-        let x = (screen.frame.width - width) / 2
+        let x = screen.frame.origin.x + (screen.frame.width - width) / 2
         // Positioned under macOS big lock screen clock
-        let defaultY = screen.frame.height * 0.58
+        let defaultY = screen.frame.origin.y + (screen.frame.height * 0.58)
         let y = defaultY + CGFloat(settings.lockScreenVerticalOffset)
 
-        let window = NSWindow(
+        let window = NonInteractiveStatusPanel(
             contentRect: NSRect(x: x, y: y, width: width, height: height),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false,
             screen: screen
         )
 
+        // Safe level that doesn't obscure system alerts or steal focus
         window.level = settings.lockScreenOverScreenSaver ? .screenSaver : .floating
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.backgroundColor = .clear
         window.isOpaque = false
         window.hasShadow = true
+        window.ignoresMouseEvents = true // Security fix: pass all keystrokes and clicks through to macOS lock UI
         window.contentView = hostingView
         window.alphaValue = 0.0
 
-        window.makeKeyAndOrderFront(nil)
+        // Security fix: Use orderFrontRegardless() instead of makeKeyAndOrderFront()
+        window.orderFrontRegardless()
         widgetWindows.append(window)
 
         NSAnimationContext.runAnimationGroup { context in

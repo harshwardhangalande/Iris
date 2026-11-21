@@ -349,11 +349,12 @@ public struct MenuBarPopoverView: View {
                 }
                 .padding(.vertical, 8)
             } else {
-                // Active Stats Display
+                // Active Stats Display for selected day (today or yesterday)
+                let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
                 VStack(spacing: 6) {
                     HStack(spacing: 24) {
                         VStack(spacing: 2) {
-                            Text("\(stats.todayStats.breaksCompleted)")
+                            Text("\(currentDisplayStats.breaksCompleted)")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .foregroundColor(primaryText)
                             Text("Taken")
@@ -362,7 +363,7 @@ public struct MenuBarPopoverView: View {
                         }
 
                         VStack(spacing: 2) {
-                            Text("\(stats.todayStats.breaksSnoozed)")
+                            Text("\(currentDisplayStats.breaksSnoozed)")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .foregroundColor(primaryText)
                             Text("Snoozed")
@@ -371,7 +372,7 @@ public struct MenuBarPopoverView: View {
                         }
 
                         VStack(spacing: 2) {
-                            Text("\(Int(stats.todayStats.workTimeSeconds / 60))m")
+                            Text("\(Int(currentDisplayStats.workTimeSeconds / 60))m")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .foregroundColor(primaryText)
                             Text("Work Time")
@@ -381,7 +382,7 @@ public struct MenuBarPopoverView: View {
                     }
                     .padding(.top, 4)
 
-                    Text("Eye Health Score: \(stats.todayStats.eyeScore)%")
+                    Text("Eye Health Score: \(currentDisplayStats.eyeScore)%")
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundColor(.teal)
                         .padding(.top, 4)

@@ -1,0 +1,156 @@
+import AppKit
+import SwiftUI
+import Combine
+
+final class NonInteractiveGlowPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+public final class ScreenEdgeGlowController {
+    public static let shared = ScreenEdgeGlowController()
+
+    private var glowWindows: [NSWindow] = []
+    private var isGlowVisible: Bool = false
+    private var cancellables = Set<AnyCancellable>()
+
+    private init() {
+        // Observe timer remaining time to trigger glow 30s before break
+        TimerManager.shared.$timeRemaining
+            .receive(on: RunLoop.main)
+            .sink { [weak self] remaining in
+                guard let self = self else { return }
+                let state = TimerManager.shared.state
+                if case .working = state, remaining <= 30 && remaining > 0 {
+                    if !self.isGlowVisible {
+                        self.showGlow()
+                    }
+                } else {
+                    if self.isGlowVisible {
+                        self.hideGlow()
+                    }
+                }
+            }
+            .store(in: &cancellables)
+
+        TimerManager.shared.$state
+            .receive(on: RunLoop.main)
+            .sink { [weak self] state in
+                if case .inBreak = state {
+                    self?.hideGlow()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    public func showGlow() {
+        guard !isGlowVisible else { return }
+        isGlowVisible = true
+
+        for screen in NSScreen.screens {
+            let window = NonInteractiveGlowPanel(
+                contentRect: screen.frame,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false,
+                screen: screen
+            )
+
+            window.level = .floating
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.hasShadow = false
+            window.ignoresMouseEvents = true // Pass all clicks directly through to underlying apps
+            window.alphaValue = 0.0
+
+            let contentView = ScreenEdgeGlowView()
+            window.contentView = NSHostingView(rootView: contentView)
+
+            window.orderFrontRegardless()
+            glowWindows.append(window)
+
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.6
+                window.animator().alphaValue = 1.0
+            }
+        }
+    }
+
+    public func hideGlow() {
+        guard isGlowVisible else { return }
+        isGlowVisible = false
+
+        let windowsToClose = glowWindows
+        glowWindows.removeAll()
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.4
+            for window in windowsToClose {
+                window.animator().alphaValue = 0.0
+            }
+        }, completionHandler: {
+            for window in windowsToClose {
+                window.orderOut(nil)
+            }
+        })
+    }
+}
+
+public struct ScreenEdgeGlowView: View {
+    @StateObject private var vm = ScreenEdgeGlowViewModel()
+
+    public init() {}
+
+    public var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                // Top Edge Glow
+                LinearGradient(
+                    colors: [Color.teal.opacity(vm.glowOpacity), Color.clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 28)
+                .position(x: geo.size.width / 2, y: 14)
+
+                // Bottom Edge Glow
+                LinearGradient(
+                    colors: [Color.teal.opacity(vm.glowOpacity), Color.clear],
+                    startPoint: .bottom,
+                    endPoint: .top
+                )
+                .frame(height: 28)
+                .position(x: geo.size.width / 2, y: geo.size.height - 14)
+
+                // Left Edge Glow
+                LinearGradient(
+                    colors: [Color.cyan.opacity(vm.glowOpacity), Color.clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 28)
+                .position(x: 14, y: geo.size.height / 2)
+
+                // Right Edge Glow
+                LinearGradient(
+                    colors: [Color.cyan.opacity(vm.glowOpacity), Color.clear],
+                    startPoint: .trailing,
+                    endPoint: .leading
+                )
+                .frame(width: 28)
+                .position(x: geo.size.width - 14, y: geo.size.height / 2)
+            }
+        }
+        .ignoresSafeArea()
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
+                vm.glowOpacity = 0.55
+            }
+        }
+    }
+}
+
+final class ScreenEdgeGlowViewModel: ObservableObject {
+    @Published var glowOpacity: Double = 0.18
+}

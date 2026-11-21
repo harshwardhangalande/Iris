@@ -2,6 +2,20 @@ import SwiftUI
 
 // MARK: - Tactical Textures for Iris "Split the Screen" Break Style
 
+/// Deterministic random generator so tactile textures remain stable without flickering on redraws
+struct SeededRandomNumberGenerator: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64 = 0xDEADBEEFCAFE) {
+        self.state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return state
+    }
+}
+
 public struct LeatherTextureView: View {
     let colorName: String
 
@@ -50,7 +64,7 @@ public struct LeatherTextureView: View {
 
             // Tactile Leather Micro-Pores and Grain Pattern
             Canvas { context, size in
-                var rng = SystemRandomNumberGenerator()
+                var rng = SeededRandomNumberGenerator(seed: 98765)
                 for _ in 0..<1800 {
                     let x = CGFloat.random(in: 0...size.width, using: &rng)
                     let y = CGFloat.random(in: 0...size.height, using: &rng)
@@ -242,7 +256,7 @@ public struct BrushedMetalTextureView: View {
 
             // Fine vertical brushed hairline scratches
             Canvas { context, size in
-                var rng = SystemRandomNumberGenerator()
+                var rng = SeededRandomNumberGenerator(seed: 54321)
                 for _ in 0..<2400 {
                     let x = CGFloat.random(in: 0...size.width, using: &rng)
                     let y = CGFloat.random(in: 0...size.height, using: &rng)

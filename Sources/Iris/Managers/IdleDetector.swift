@@ -1,5 +1,5 @@
 import Foundation
-import IOKit
+import CoreGraphics
 import Combine
 
 public final class IdleDetector: ObservableObject {
@@ -18,26 +18,15 @@ public final class IdleDetector: ObservableObject {
         startMonitoring()
     }
 
+    /// Returns idle time in seconds using sandbox-compliant CoreGraphics API
     public static func getHIDIdleTime() -> Double {
-        var iterator: io_iterator_t = 0
-        let matching = IOServiceMatching("IOHIDSystem")
-        let result = IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator)
-        guard result == KERN_SUCCESS else { return 0 }
-        defer { IOObjectRelease(iterator) }
-
-        let entry = IOIteratorNext(iterator)
-        guard entry != 0 else { return 0 }
-        defer { IOObjectRelease(entry) }
-
-        var dict: Unmanaged<CFMutableDictionary>?
-        let kr = IORegistryEntryCreateCFProperties(entry, &dict, kCFAllocatorDefault, 0)
-        guard kr == KERN_SUCCESS,
-              let properties = dict?.takeRetainedValue() as? [String: Any],
-              let nanoseconds = properties["HIDIdleTime"] as? NSNumber else {
-            return 0
+        if let eventType = CGEventType(rawValue: ~0) {
+            let seconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: eventType)
+            if seconds >= 0 {
+                return seconds
+            }
         }
-
-        return nanoseconds.doubleValue / 1_000_000_000.0
+        return 0
     }
 
     public func startMonitoring() {

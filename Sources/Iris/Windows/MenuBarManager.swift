@@ -29,7 +29,7 @@ public final class MenuBarManager: NSObject {
 
     private func setupPopover() {
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 320, height: 300)
+        popover.contentSize = NSSize(width: 320, height: 325)
         popover.behavior = .transient
         popover.animates = true
 

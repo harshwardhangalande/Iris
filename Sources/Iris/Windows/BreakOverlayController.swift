@@ -7,11 +7,20 @@ public final class BreakOverlayController {
     private var overlayWindows: [NSWindow] = []
 
     private init() {
-        TimerManager.shared.onBreakStarted = { [weak self] breakType in
+        NotificationCenter.default.addObserver(
+            forName: .irisBreakStarted,
+            object: nil,
+            queue: .main
+        ) { [weak self] notif in
+            let breakType = (notif.userInfo?["breakType"] as? BreakType) ?? .shortBreak
             self?.presentOverlay(for: breakType)
         }
 
-        TimerManager.shared.onBreakEnded = { [weak self] in
+        NotificationCenter.default.addObserver(
+            forName: .irisBreakEnded,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
             self?.dismissOverlay()
         }
     }
@@ -28,7 +37,8 @@ public final class BreakOverlayController {
                 screen: screen
             )
 
-            window.level = .screenSaver
+            // Safe overlay level: below system modal/auth prompts (Touch ID / Keychain)
+            window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 1)
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
             window.backgroundColor = .clear
             window.isOpaque = false
@@ -79,11 +89,37 @@ final class BreakOverlayWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
+    private static var lastEscapeTime: Date?
+
     override func keyDown(with event: NSEvent) {
         // Escape key code is 53
         if event.keyCode == 53 {
-            if AppSettings.shared.discipline == .gentle {
+            // Emergency Escape Hatch (Command + Shift + Escape) works in all modes
+            if event.modifierFlags.contains([.command, .shift]) {
                 TimerManager.shared.skipBreak()
+                return
+            }
+
+            let discipline = AppSettings.shared.discipline
+            switch discipline {
+            case .gentle:
+                TimerManager.shared.skipBreak()
+                return
+
+            case .firm:
+                let now = Date()
+                if let last = Self.lastEscapeTime, now.timeIntervalSince(last) <= 0.8 {
+                    Self.lastEscapeTime = nil
+                    TimerManager.shared.skipBreak()
+                    return
+                } else {
+                    Self.lastEscapeTime = now
+                    return
+                }
+
+            case .strict:
+                // Strict mode: single Esc is disabled, ⌘⇧Esc emergency escape hatch works
+                NSSound.beep()
                 return
             }
         }

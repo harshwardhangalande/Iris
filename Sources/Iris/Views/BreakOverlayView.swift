@@ -7,6 +7,10 @@ final class BreakOverlayViewModel: ObservableObject {
     @Published var splitOffset: CGFloat = 0.0
     private var holdTimer: Timer?
 
+    deinit {
+        holdTimer?.invalidate()
+    }
+
     func startHoldTimer(onComplete: @escaping () -> Void) {
         isHolding = true
         holdProgress = 0.0
@@ -15,7 +19,10 @@ final class BreakOverlayViewModel: ObservableObject {
         let totalDuration = 3.0 // 3 seconds to skip in firm mode
 
         holdTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] timer in
-            guard let self = self else { return }
+            guard let self = self else {
+                timer.invalidate()
+                return
+            }
             self.holdProgress += interval / totalDuration
             if self.holdProgress >= 1.0 {
                 timer.invalidate()
@@ -246,11 +253,17 @@ public struct BreakOverlayView: View {
                             )
 
                         case .strict:
-                            Text("Strict rest mode active")
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundColor(.white.opacity(0.4))
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
+                            VStack(spacing: 4) {
+                                Text("Strict rest mode active")
+                                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                                    .foregroundColor(.white.opacity(0.4))
+
+                                Text("Emergency Exit: ⌘⇧Esc")
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundColor(.white.opacity(0.25))
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
                         }
                     }
                     .padding(.bottom, 48)

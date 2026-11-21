@@ -13,8 +13,17 @@ public final class WellnessManager: ObservableObject {
     private var reminderWindow: NSWindow?
     private var dismissTimer: Timer?
 
+    private var settingsCancellable: AnyCancellable?
+
     private init() {
         restartTimers()
+
+        // Automatically reload timers when AppSettings are updated
+        settingsCancellable = AppSettings.shared.objectWillChange
+            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.restartTimers()
+            }
     }
 
     public func restartTimers() {
@@ -23,40 +32,45 @@ public final class WellnessManager: ObservableObject {
         let settings = AppSettings.shared
 
         // 1. Blink Timer
-        if settings.blinkReminderEnabled && settings.blinkReminderInterval > 0 {
-            Timer.publish(every: settings.blinkReminderInterval, on: .main, in: .common)
+        if settings.blinkReminderEnabled {
+            let interval = max(10.0, settings.blinkReminderInterval)
+            Timer.publish(every: interval, on: .main, in: .common)
                 .autoconnect()
                 .sink { [weak self] _ in self?.triggerBlinkReminder() }
                 .store(in: &cancellables)
         }
 
         // 2. Posture Timer
-        if settings.postureReminderEnabled && settings.postureReminderInterval > 0 {
-            Timer.publish(every: settings.postureReminderInterval, on: .main, in: .common)
+        if settings.postureReminderEnabled {
+            let interval = max(10.0, settings.postureReminderInterval)
+            Timer.publish(every: interval, on: .main, in: .common)
                 .autoconnect()
                 .sink { [weak self] _ in self?.triggerPostureReminder() }
                 .store(in: &cancellables)
         }
 
         // 3. Water Timer
-        if settings.waterReminderEnabled && settings.waterReminderInterval > 0 {
-            Timer.publish(every: settings.waterReminderInterval, on: .main, in: .common)
+        if settings.waterReminderEnabled {
+            let interval = max(10.0, settings.waterReminderInterval)
+            Timer.publish(every: interval, on: .main, in: .common)
                 .autoconnect()
                 .sink { [weak self] _ in self?.triggerWaterReminder() }
                 .store(in: &cancellables)
         }
 
         // 4. Stretch Timer
-        if settings.stretchReminderEnabled && settings.stretchReminderInterval > 0 {
-            Timer.publish(every: settings.stretchReminderInterval, on: .main, in: .common)
+        if settings.stretchReminderEnabled {
+            let interval = max(10.0, settings.stretchReminderInterval)
+            Timer.publish(every: interval, on: .main, in: .common)
                 .autoconnect()
                 .sink { [weak self] _ in self?.triggerStretchReminder() }
                 .store(in: &cancellables)
         }
 
         // 5. Deep Breath Timer
-        if settings.deepBreathReminderEnabled && settings.deepBreathReminderInterval > 0 {
-            Timer.publish(every: settings.deepBreathReminderInterval, on: .main, in: .common)
+        if settings.deepBreathReminderEnabled {
+            let interval = max(10.0, settings.deepBreathReminderInterval)
+            Timer.publish(every: interval, on: .main, in: .common)
                 .autoconnect()
                 .sink { [weak self] _ in self?.triggerDeepBreathReminder() }
                 .store(in: &cancellables)
@@ -146,13 +160,13 @@ public final class WellnessManager: ObservableObject {
         let windowWidth = max(fittingSize.width + 40, 320)
         let windowHeight = max(fittingSize.height + 30, 80)
 
-        let x = (screen.frame.width - windowWidth) / 2
-        let y = screen.frame.height - windowHeight - 120 // 120pt down from top of screen
+        let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
+        let y = screen.frame.origin.y + (screen.frame.height - windowHeight - 120) // 120pt down from top of screen
 
         if let win = reminderWindow {
             win.contentView = hostingView
             win.setFrame(NSRect(x: x, y: y, width: windowWidth, height: windowHeight), display: true, animate: true)
-            win.makeKeyAndOrderFront(nil)
+            win.orderFrontRegardless()
             win.alphaValue = 1.0
             return
         }
@@ -165,7 +179,7 @@ public final class WellnessManager: ObservableObject {
         )
 
         window.level = .floating
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.backgroundColor = .clear
         window.isOpaque = false
         window.hasShadow = false
@@ -173,7 +187,7 @@ public final class WellnessManager: ObservableObject {
         window.alphaValue = 0.0
 
         self.reminderWindow = window
-        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.35

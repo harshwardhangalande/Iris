@@ -20,6 +20,10 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var orbWobble: CGFloat = 0.0
     @Published var orbScale: CGFloat = 1.0
     var holdTimer: Timer?
+
+    deinit {
+        holdTimer?.invalidate()
+    }
 }
 
 public struct WellnessReminderFloatingView: View {
@@ -283,7 +287,10 @@ public struct WellnessReminderFloatingView: View {
         let total = 1.4 // 1.4 seconds to hold
 
         vm.holdTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak vm] timer in
-            guard let vm = vm else { return }
+            guard let vm = vm else {
+                timer.invalidate()
+                return
+            }
             vm.holdProgress += interval / total
             if vm.holdProgress >= 1.0 {
                 timer.invalidate()

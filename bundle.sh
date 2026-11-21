@@ -43,4 +43,11 @@ if [ -n "$SPM_BUNDLE" ] && [ -d "$SPM_BUNDLE" ]; then
     cp -R "$SPM_BUNDLE" "$RESOURCES/"
 fi
 
-echo "Successfully built and packaged: $APP_DIR"
+echo "Signing application bundle with hardened runtime..."
+if [ -f "Resources/Iris.entitlements" ]; then
+    codesign --force --options runtime --deep --sign - --entitlements Resources/Iris.entitlements "$APP_DIR"
+else
+    codesign --force --options runtime --deep --sign - "$APP_DIR"
+fi
+
+echo "Successfully built, packaged, and signed: $APP_DIR"
