@@ -10,8 +10,41 @@ public struct MenuBarPopoverView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var stats = StatsManager.shared
     @StateObject private var vm = PopoverViewModel()
+    @Environment(\.colorScheme) var colorScheme
 
     public init() {}
+
+    private var isDark: Bool {
+        colorScheme == .dark
+    }
+
+    private var primaryText: Color {
+        isDark ? .white : .black
+    }
+
+    private var secondaryText: Color {
+        isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.6)
+    }
+
+    private var mutedText: Color {
+        isDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45)
+    }
+
+    private var iconTint: Color {
+        isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75)
+    }
+
+    private var dividerColor: Color {
+        isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.1)
+    }
+
+    private var primaryButtonBg: Color {
+        isDark ? Color.white.opacity(0.92) : Color.black.opacity(0.9)
+    }
+
+    private var primaryButtonFg: Color {
+        isDark ? .black : .white
+    }
 
     private var formattedRemainingTime: String {
         let seconds = Int(timerManager.timeRemaining)
@@ -30,7 +63,7 @@ public struct MenuBarPopoverView: View {
                     .padding(.bottom, 12)
 
                 Divider()
-                    .background(Color.white.opacity(0.12))
+                    .background(dividerColor)
 
                 // Tab Content
                 Group {
@@ -43,7 +76,6 @@ public struct MenuBarPopoverView: View {
                 .frame(width: 320, height: 260)
             }
             .liquidGlassRounded(cornerRadius: 18)
-            .preferredColorScheme(.dark)
         }
     }
 
@@ -57,7 +89,7 @@ public struct MenuBarPopoverView: View {
                 }) {
                     Image(systemName: "calendar")
                         .font(.system(size: 13, weight: .regular))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(iconTint)
                 }
                 .buttonStyle(.plain)
                 .frame(width: 28, alignment: .leading)
@@ -89,7 +121,7 @@ public struct MenuBarPopoverView: View {
             }) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 14, weight: .regular))
-                    .foregroundColor(.white.opacity(0.85))
+                    .foregroundColor(iconTint)
             }
             .buttonStyle(.plain)
             .frame(width: 28, alignment: .trailing)
@@ -100,12 +132,12 @@ public struct MenuBarPopoverView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundColor(isSelected ? .white : .white.opacity(0.6))
+                .foregroundColor(isSelected ? primaryText : secondaryText)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
                 .background(
                     Capsule()
-                        .fill(isSelected ? Color.white.opacity(0.24) : Color.clear)
+                        .fill(isSelected ? (isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.12)) : Color.clear)
                 )
         }
         .buttonStyle(.plain)
@@ -120,17 +152,17 @@ public struct MenuBarPopoverView: View {
                 // Stopped State (Matches Screenshot 1)
                 ZStack {
                     Circle()
-                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
+                        .stroke(isDark ? Color.white.opacity(0.4) : Color.black.opacity(0.35), lineWidth: 2)
                         .frame(width: 24, height: 24)
 
                     Circle()
-                        .fill(Color.white.opacity(0.7))
+                        .fill(isDark ? Color.white.opacity(0.7) : Color.black.opacity(0.65))
                         .frame(width: 6, height: 6)
                 }
 
                 Text("Start Iris to enable screen breaks and\nwellness reminders")
                     .font(.system(size: 13, weight: .regular, design: .rounded))
-                    .foregroundColor(.white.opacity(0.65))
+                    .foregroundColor(secondaryText)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
                     .padding(.horizontal, 20)
@@ -140,12 +172,12 @@ public struct MenuBarPopoverView: View {
                 }) {
                     Text("Start Iris")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundColor(.black)
+                        .foregroundColor(primaryButtonFg)
                         .padding(.horizontal, 22)
                         .padding(.vertical, 8)
                         .background(
                             Capsule()
-                                .fill(Color.white.opacity(0.92))
+                                .fill(primaryButtonBg)
                         )
                 }
                 .buttonStyle(.plain)
@@ -155,11 +187,11 @@ public struct MenuBarPopoverView: View {
                 VStack(spacing: 6) {
                     Text(formattedRemainingTime)
                         .font(.system(size: 36, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white)
+                        .foregroundColor(primaryText)
 
                     Text("Until next \(timerManager.nextBreakType.title) (\(timerManager.nextBreakType == .shortBreak ? "20s" : "5m"))")
                         .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.6))
+                        .foregroundColor(secondaryText)
                 }
 
                 HStack(spacing: 12) {
@@ -168,10 +200,10 @@ public struct MenuBarPopoverView: View {
                     }) {
                         Text("Take Break Now")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.black)
+                            .foregroundColor(primaryButtonFg)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 7)
-                            .background(Capsule().fill(Color.white.opacity(0.92)))
+                            .background(Capsule().fill(primaryButtonBg))
                     }
                     .buttonStyle(.plain)
 
@@ -180,7 +212,7 @@ public struct MenuBarPopoverView: View {
                     }) {
                         Text("Snooze 5m")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundColor(primaryText)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
                             .liquidGlassCapsule()
@@ -193,7 +225,7 @@ public struct MenuBarPopoverView: View {
                 }) {
                     Text("Stop Iris")
                         .font(.system(size: 11, weight: .regular, design: .rounded))
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(mutedText)
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 4)
@@ -212,20 +244,20 @@ public struct MenuBarPopoverView: View {
                 Button(action: { vm.selectedDateOffset -= 1 }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white.opacity(0.6))
+                        .foregroundColor(secondaryText)
                 }
                 .buttonStyle(.plain)
 
                 Text(vm.selectedDateOffset == 0 ? "Today's Screen Score" : "Yesterday's Screen Score")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.9))
+                    .foregroundColor(primaryText.opacity(0.9))
 
                 Button(action: {
                     if vm.selectedDateOffset < 0 { vm.selectedDateOffset += 1 }
                 }) {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(vm.selectedDateOffset < 0 ? .white.opacity(0.6) : .white.opacity(0.2))
+                        .foregroundColor(vm.selectedDateOffset < 0 ? secondaryText : mutedText.opacity(0.4))
                 }
                 .buttonStyle(.plain)
                 .disabled(vm.selectedDateOffset >= 0)
@@ -270,11 +302,11 @@ public struct MenuBarPopoverView: View {
                 // Relaxed Eyes in center "--  --"
                 HStack(spacing: 8) {
                     Capsule()
-                        .fill(Color.white.opacity(0.85))
+                        .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
                         .frame(width: 10, height: 3)
 
                     Capsule()
-                        .fill(Color.white.opacity(0.85))
+                        .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
                         .frame(width: 10, height: 3)
                 }
                 .offset(y: -4)
@@ -287,16 +319,16 @@ public struct MenuBarPopoverView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "snowflake")
                             .font(.system(size: 13))
-                            .foregroundColor(.white.opacity(0.8))
+                            .foregroundColor(iconTint)
 
                         Text("Today's stats are frozen")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundColor(primaryText)
                     }
 
                     Text("Iris is currently stopped, so no activity is being tracked. Start Iris to resume recording.")
                         .font(.system(size: 11, weight: .regular, design: .rounded))
-                        .foregroundColor(.white.opacity(0.6))
+                        .foregroundColor(secondaryText)
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
                         .padding(.horizontal, 10)
@@ -308,10 +340,10 @@ public struct MenuBarPopoverView: View {
                     }) {
                         Text("Start Iris")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.black)
+                            .foregroundColor(primaryButtonFg)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.white.opacity(0.92)))
+                            .background(Capsule().fill(primaryButtonBg))
                     }
                     .buttonStyle(.plain)
                 }
@@ -323,28 +355,28 @@ public struct MenuBarPopoverView: View {
                         VStack(spacing: 2) {
                             Text("\(stats.todayStats.breaksCompleted)")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
+                                .foregroundColor(primaryText)
                             Text("Taken")
                                 .font(.system(size: 10, design: .rounded))
-                                .foregroundColor(.white.opacity(0.5))
+                                .foregroundColor(mutedText)
                         }
 
                         VStack(spacing: 2) {
                             Text("\(stats.todayStats.breaksSnoozed)")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
+                                .foregroundColor(primaryText)
                             Text("Snoozed")
                                 .font(.system(size: 10, design: .rounded))
-                                .foregroundColor(.white.opacity(0.5))
+                                .foregroundColor(mutedText)
                         }
 
                         VStack(spacing: 2) {
                             Text("\(Int(stats.todayStats.workTimeSeconds / 60))m")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
+                                .foregroundColor(primaryText)
                             Text("Work Time")
                                 .font(.system(size: 10, design: .rounded))
-                                .foregroundColor(.white.opacity(0.5))
+                                .foregroundColor(mutedText)
                         }
                     }
                     .padding(.top, 4)

@@ -28,7 +28,6 @@ public final class LiquidGlassIntensityManager: ObservableObject {
 
         updateFromSystem()
 
-        // Listen for live system changes in macOS System Settings -> Accessibility -> Display
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleDisplayOptionsChanged),
@@ -60,11 +59,12 @@ public final class LiquidGlassIntensityManager: ObservableObject {
     }
 }
 
-// MARK: - Official Apple Liquid Glass SDK Integration
+// MARK: - Official Apple Liquid Glass SDK Integration with Light & Dark Mode Adaptation
 
 public struct LiquidGlassCard<Content: View, S: Shape>: View {
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @Environment(\.accessibilityReduceTransparency) var envReduceTransparency
+    @Environment(\.colorScheme) var colorScheme
 
     let shape: S
     let content: Content
@@ -76,25 +76,47 @@ public struct LiquidGlassCard<Content: View, S: Shape>: View {
 
     public var body: some View {
         let reduceTransparency = glassManager.syncWithSystem ? (glassManager.systemReduceTransparency || envReduceTransparency) : false
+        let isDark = colorScheme == .dark
 
         if reduceTransparency {
-            // High-contrast, opaque accessible surface syncing with system setting
+            // Accessible high-contrast solid surface adapted for Light/Dark mode
             content
                 .background(
                     shape
-                        .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
-                        .overlay(shape.stroke(Color.white.opacity(0.35), lineWidth: 1.5))
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .overlay(
+                            shape.stroke(
+                                isDark ? Color.white.opacity(0.35) : Color.black.opacity(0.2),
+                                lineWidth: 1.5
+                            )
+                        )
                 )
         } else if #available(macOS 26.0, *) {
-            // Native Apple Liquid Glass SDK with dynamic intensity
+            // Apple Liquid Glass with adaptive Light/Dark refractive tint
+            let glassTint = isDark
+                ? Color.white.opacity(glassManager.effectiveIntensity * 0.15)
+                : Color.black.opacity(glassManager.effectiveIntensity * 0.05)
+
             content
-                .glassEffect(.regular.interactive().tint(Color.white.opacity(glassManager.effectiveIntensity * 0.18)), in: shape)
+                .glassEffect(.regular.interactive().tint(glassTint), in: shape)
+                .overlay(
+                    shape.stroke(
+                        isDark ? Color.white.opacity(0.12 * glassManager.effectiveIntensity) : Color.black.opacity(0.08 * glassManager.effectiveIntensity),
+                        lineWidth: 1
+                    )
+                )
         } else {
+            // Adaptive Material Fallback for older macOS
             content
                 .background(
                     shape
                         .fill(.ultraThinMaterial.opacity(glassManager.effectiveIntensity))
-                        .overlay(shape.stroke(Color.white.opacity(0.18 * glassManager.effectiveIntensity), lineWidth: 1))
+                        .overlay(
+                            shape.stroke(
+                                isDark ? Color.white.opacity(0.15 * glassManager.effectiveIntensity) : Color.black.opacity(0.1 * glassManager.effectiveIntensity),
+                                lineWidth: 1
+                            )
+                        )
                 )
         }
     }
