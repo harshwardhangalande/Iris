@@ -1,18 +1,37 @@
 import SwiftUI
 import AppKit
 
-final class PopoverViewModel: ObservableObject {
-    @Published var selectedTab: String = "Now" // "Now" or "Stats"
-    @Published var selectedDateOffset: Int = 0  // 0 = today, -1 = yesterday
+public final class PopoverViewModel: ObservableObject {
+    public static let shared = PopoverViewModel()
+
+    @Published public var selectedTab: String = "Now" // "Now" or "Stats"
+    @Published public var selectedDateOffset: Int = 0  // 0 = today, -1 = yesterday
+    @Published public var appearanceScale: CGFloat = 1.0
+    @Published public var appearanceOpacity: Double = 1.0
+
+    public init() {}
+
+    public func triggerOpenAnimation() {
+        // Appears directly in place at 96% scale anchored to the top menu bar, then gives a crisp spring expand to 100%
+        appearanceScale = 0.96
+        appearanceOpacity = 0.5
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
+            appearanceScale = 1.0
+            appearanceOpacity = 1.0
+        }
+    }
 }
 
 public struct MenuBarPopoverView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var stats = StatsManager.shared
-    @StateObject private var vm = PopoverViewModel()
+    @ObservedObject var vm: PopoverViewModel
+
     @Environment(\.colorScheme) var colorScheme
 
-    public init() {}
+    public init(vm: PopoverViewModel = .shared) {
+        self.vm = vm
+    }
 
     private var isDark: Bool {
         colorScheme == .dark
@@ -119,6 +138,8 @@ public struct MenuBarPopoverView: View {
         }
         .frame(width: 330, height: 320)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .scaleEffect(vm.appearanceScale, anchor: .top)
+        .opacity(vm.appearanceOpacity)
     }
 
     // MARK: - Top Navigation Bar

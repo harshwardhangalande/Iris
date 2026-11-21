@@ -28,9 +28,9 @@ public final class MenuBarManager: NSObject {
     }
 
     private func setupStatusPanel() {
-        let popoverView = MenuBarPopoverView()
+        let popoverView = MenuBarPopoverView(vm: PopoverViewModel.shared)
         let hostingController = NSHostingController(rootView: popoverView)
-        statusPanel = MenuBarStatusPanel(contentViewController: hostingController)
+        statusPanel = MenuBarStatusPanel(contentViewController: hostingController, viewModel: PopoverViewModel.shared)
     }
 
     private func observeTimer() {
@@ -158,8 +158,10 @@ final class MenuBarStatusPanel: NSPanel {
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var lastDismissTime: Date = .distantPast
+    private let viewModel: PopoverViewModel
 
-    init(contentViewController: NSViewController) {
+    init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
+        self.viewModel = viewModel
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 330, height: 320),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -173,6 +175,7 @@ final class MenuBarStatusPanel: NSPanel {
         self.level = .popUpMenu
         self.isMovable = false
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        self.animationBehavior = .none
     }
 
     override var canBecomeKey: Bool {
@@ -207,15 +210,12 @@ final class MenuBarStatusPanel: NSPanel {
         let y = buttonFrame.minY - panelHeight - 6
 
         self.setFrame(NSRect(x: x, y: y, width: panelWidth, height: panelHeight), display: true)
-        self.alphaValue = 0
+        self.alphaValue = 1.0
         self.orderFrontRegardless()
         self.makeKey()
 
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.16
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            self.animator().alphaValue = 1.0
-        }
+        // Opens directly in place and slightly expands from top with spring physics
+        viewModel.triggerOpenAnimation()
 
         startMonitoring(for: button)
     }
@@ -226,7 +226,7 @@ final class MenuBarStatusPanel: NSPanel {
         stopMonitoring()
 
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.12
+            ctx.duration = 0.10
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             self.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
