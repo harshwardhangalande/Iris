@@ -26,6 +26,23 @@ public final class AppSettings: ObservableObject {
         static let postureReminderEnabled = "Iris_postureReminderEnabled"
         static let postureReminderInterval = "Iris_postureReminderInterval"
         static let dailySnoozeLimit = "Iris_dailySnoozeLimit"
+
+        // New Features (Iris 2.5 replicate)
+        static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
+        static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
+        static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
+        static let reminderAnimation = "iris_reminderAnimation" // "pill", "orb", "held", "combined"
+        static let waterReminderEnabled = "iris_waterReminderEnabled"
+        static let waterReminderInterval = "iris_waterReminderInterval"
+        static let stretchReminderEnabled = "iris_stretchReminderEnabled"
+        static let stretchReminderInterval = "iris_stretchReminderInterval"
+        static let deepBreathReminderEnabled = "iris_deepBreathReminderEnabled"
+        static let deepBreathReminderInterval = "iris_deepBreathReminderInterval"
+        static let lockScreenWidgetEnabled = "iris_lockScreenWidgetEnabled"
+        static let lockScreenLiquidGlass = "iris_lockScreenLiquidGlass"
+        static let lockScreenOverScreenSaver = "iris_lockScreenOverScreenSaver"
+        static let lockScreenVerticalOffset = "iris_lockScreenVerticalOffset"
+        static let plannedBreaksData = "iris_plannedBreaksData"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -96,6 +113,71 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(dailySnoozeLimit, forKey: Keys.dailySnoozeLimit) }
     }
 
+    // MARK: - Iris 2.5 Additions
+    @Published public var breakStyle: String {
+        didSet { defaults.set(breakStyle, forKey: Keys.breakStyle) }
+    }
+
+    @Published public var screenTexture: String {
+        didSet { defaults.set(screenTexture, forKey: Keys.screenTexture) }
+    }
+
+    @Published public var textureColor: String {
+        didSet { defaults.set(textureColor, forKey: Keys.textureColor) }
+    }
+
+    @Published public var reminderAnimation: String {
+        didSet { defaults.set(reminderAnimation, forKey: Keys.reminderAnimation) }
+    }
+
+    @Published public var waterReminderEnabled: Bool {
+        didSet { defaults.set(waterReminderEnabled, forKey: Keys.waterReminderEnabled) }
+    }
+
+    @Published public var waterReminderInterval: TimeInterval {
+        didSet { defaults.set(waterReminderInterval, forKey: Keys.waterReminderInterval) }
+    }
+
+    @Published public var stretchReminderEnabled: Bool {
+        didSet { defaults.set(stretchReminderEnabled, forKey: Keys.stretchReminderEnabled) }
+    }
+
+    @Published public var stretchReminderInterval: TimeInterval {
+        didSet { defaults.set(stretchReminderInterval, forKey: Keys.stretchReminderInterval) }
+    }
+
+    @Published public var deepBreathReminderEnabled: Bool {
+        didSet { defaults.set(deepBreathReminderEnabled, forKey: Keys.deepBreathReminderEnabled) }
+    }
+
+    @Published public var deepBreathReminderInterval: TimeInterval {
+        didSet { defaults.set(deepBreathReminderInterval, forKey: Keys.deepBreathReminderInterval) }
+    }
+
+    @Published public var lockScreenWidgetEnabled: Bool {
+        didSet { defaults.set(lockScreenWidgetEnabled, forKey: Keys.lockScreenWidgetEnabled) }
+    }
+
+    @Published public var lockScreenLiquidGlass: Bool {
+        didSet { defaults.set(lockScreenLiquidGlass, forKey: Keys.lockScreenLiquidGlass) }
+    }
+
+    @Published public var lockScreenOverScreenSaver: Bool {
+        didSet { defaults.set(lockScreenOverScreenSaver, forKey: Keys.lockScreenOverScreenSaver) }
+    }
+
+    @Published public var lockScreenVerticalOffset: Double {
+        didSet { defaults.set(lockScreenVerticalOffset, forKey: Keys.lockScreenVerticalOffset) }
+    }
+
+    @Published public var plannedBreaks: [PlannedBreak] {
+        didSet {
+            if let encoded = try? JSONEncoder().encode(plannedBreaks) {
+                defaults.set(encoded, forKey: Keys.plannedBreaksData)
+            }
+        }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -114,7 +196,7 @@ public final class AppSettings: ObservableObject {
         self.soundTheme = d.string(forKey: Keys.soundTheme) ?? "bell"
         self.soundEnabled = d.object(forKey: Keys.soundEnabled) != nil ? d.bool(forKey: Keys.soundEnabled) : true
         self.soundVolume = d.object(forKey: Keys.soundVolume) != nil ? d.double(forKey: Keys.soundVolume) : 0.8
-        self.ambientVisual = d.string(forKey: Keys.ambientVisual) ?? "aurora"
+        self.ambientVisual = d.string(forKey: Keys.ambientVisual) ?? "liquid-glass"
         self.pauseOnScreenShare = d.object(forKey: Keys.pauseOnScreenShare) != nil ? d.bool(forKey: Keys.pauseOnScreenShare) : true
         self.pauseOnCameraMic = d.object(forKey: Keys.pauseOnCameraMic) != nil ? d.bool(forKey: Keys.pauseOnCameraMic) : true
 
@@ -123,5 +205,30 @@ public final class AppSettings: ObservableObject {
         self.postureReminderEnabled = d.object(forKey: Keys.postureReminderEnabled) != nil ? d.bool(forKey: Keys.postureReminderEnabled) : true
         self.postureReminderInterval = d.object(forKey: Keys.postureReminderInterval) != nil ? d.double(forKey: Keys.postureReminderInterval) : 15 * 60
         self.dailySnoozeLimit = d.object(forKey: Keys.dailySnoozeLimit) != nil ? d.integer(forKey: Keys.dailySnoozeLimit) : 5
+
+        // Iris 2.5 defaults
+        self.breakStyle = d.string(forKey: Keys.breakStyle) ?? "splitScreen"
+        self.screenTexture = d.string(forKey: Keys.screenTexture) ?? "leather"
+        self.textureColor = d.string(forKey: Keys.textureColor) ?? "tan"
+        self.reminderAnimation = d.string(forKey: Keys.reminderAnimation) ?? "pill"
+
+        self.waterReminderEnabled = d.object(forKey: Keys.waterReminderEnabled) != nil ? d.bool(forKey: Keys.waterReminderEnabled) : true
+        self.waterReminderInterval = d.object(forKey: Keys.waterReminderInterval) != nil ? d.double(forKey: Keys.waterReminderInterval) : 30 * 60
+        self.stretchReminderEnabled = d.object(forKey: Keys.stretchReminderEnabled) != nil ? d.bool(forKey: Keys.stretchReminderEnabled) : true
+        self.stretchReminderInterval = d.object(forKey: Keys.stretchReminderInterval) != nil ? d.double(forKey: Keys.stretchReminderInterval) : 45 * 60
+        self.deepBreathReminderEnabled = d.object(forKey: Keys.deepBreathReminderEnabled) != nil ? d.bool(forKey: Keys.deepBreathReminderEnabled) : true
+        self.deepBreathReminderInterval = d.object(forKey: Keys.deepBreathReminderInterval) != nil ? d.double(forKey: Keys.deepBreathReminderInterval) : 20 * 60
+
+        self.lockScreenWidgetEnabled = d.object(forKey: Keys.lockScreenWidgetEnabled) != nil ? d.bool(forKey: Keys.lockScreenWidgetEnabled) : true
+        self.lockScreenLiquidGlass = d.object(forKey: Keys.lockScreenLiquidGlass) != nil ? d.bool(forKey: Keys.lockScreenLiquidGlass) : true
+        self.lockScreenOverScreenSaver = d.object(forKey: Keys.lockScreenOverScreenSaver) != nil ? d.bool(forKey: Keys.lockScreenOverScreenSaver) : true
+        self.lockScreenVerticalOffset = d.object(forKey: Keys.lockScreenVerticalOffset) != nil ? d.double(forKey: Keys.lockScreenVerticalOffset) : 0.0
+
+        if let data = d.data(forKey: Keys.plannedBreaksData),
+           let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {
+            self.plannedBreaks = decoded
+        } else {
+            self.plannedBreaks = PlannedBreak.defaults
+        }
     }
 }

@@ -105,8 +105,33 @@ public final class TimerManager: ObservableObject {
         }
     }
 
+    private var lastCheckedPlannedBreakMinute: String = ""
+
+    private func checkPlannedBreaks() {
+        let now = Date()
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        let currentHM = formatter.string(from: now)
+        guard currentHM != lastCheckedPlannedBreakMinute else { return }
+        lastCheckedPlannedBreakMinute = currentHM
+
+        let calendar = Calendar.current
+        let weekday = calendar.component(.weekday, from: now)
+        let isoWeekday = weekday == 1 ? 7 : weekday - 1
+
+        for pb in settings.plannedBreaks where pb.isEnabled {
+            if pb.timeString == currentHM && pb.repeatDays.contains(isoWeekday) {
+                triggerBreak(type: .longBreak)
+                break
+            }
+        }
+    }
+
     private func tick() {
         guard isWorkModeActive else { return }
+
+        // Check for planned breaks
+        checkPlannedBreaks()
 
         // Check meeting detector if smart pause is enabled
         if settings.pauseOnCameraMic || settings.pauseOnScreenShare {

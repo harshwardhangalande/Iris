@@ -1,14 +1,16 @@
 import Foundation
 import Combine
 import AppKit
+import SwiftUI
 
 public final class WellnessManager: ObservableObject {
     public static let shared = WellnessManager()
 
     @Published public var activeMicroNotification: String?
+    @Published public var activeReminders: [WellnessReminderItem] = []
 
-    private var blinkTimer: AnyCancellable?
-    private var postureTimer: AnyCancellable?
+    private var cancellables = Set<AnyCancellable>()
+    private var reminderWindow: NSWindow?
     private var dismissTimer: Timer?
 
     private init() {
@@ -16,43 +18,166 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func restartTimers() {
-        blinkTimer?.cancel()
-        postureTimer?.cancel()
+        cancellables.removeAll()
 
         let settings = AppSettings.shared
 
+        // 1. Blink Timer
         if settings.blinkReminderEnabled && settings.blinkReminderInterval > 0 {
-            blinkTimer = Timer.publish(every: settings.blinkReminderInterval, on: .main, in: .common)
+            Timer.publish(every: settings.blinkReminderInterval, on: .main, in: .common)
                 .autoconnect()
-                .sink { [weak self] _ in
-                    self?.triggerBlinkReminder()
-                }
+                .sink { [weak self] _ in self?.triggerBlinkReminder() }
+                .store(in: &cancellables)
         }
 
+        // 2. Posture Timer
         if settings.postureReminderEnabled && settings.postureReminderInterval > 0 {
-            postureTimer = Timer.publish(every: settings.postureReminderInterval, on: .main, in: .common)
+            Timer.publish(every: settings.postureReminderInterval, on: .main, in: .common)
                 .autoconnect()
-                .sink { [weak self] _ in
-                    self?.triggerPostureReminder()
-                }
+                .sink { [weak self] _ in self?.triggerPostureReminder() }
+                .store(in: &cancellables)
+        }
+
+        // 3. Water Timer
+        if settings.waterReminderEnabled && settings.waterReminderInterval > 0 {
+            Timer.publish(every: settings.waterReminderInterval, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in self?.triggerWaterReminder() }
+                .store(in: &cancellables)
+        }
+
+        // 4. Stretch Timer
+        if settings.stretchReminderEnabled && settings.stretchReminderInterval > 0 {
+            Timer.publish(every: settings.stretchReminderInterval, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in self?.triggerStretchReminder() }
+                .store(in: &cancellables)
+        }
+
+        // 5. Deep Breath Timer
+        if settings.deepBreathReminderEnabled && settings.deepBreathReminderInterval > 0 {
+            Timer.publish(every: settings.deepBreathReminderInterval, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in self?.triggerDeepBreathReminder() }
+                .store(in: &cancellables)
         }
     }
 
     public func triggerBlinkReminder() {
         AudioPlayerService.shared.playBlinkReminder()
-        showNotification(text: "👁️ Blink your eyes gently")
+        presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
     }
 
     public func triggerPostureReminder() {
         AudioPlayerService.shared.playPostureReminder()
-        showNotification(text: "🧘 Check your posture: sit tall & relax shoulders")
+        presentReminder(item: WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture"))
     }
 
-    private func showNotification(text: String) {
-        activeMicroNotification = text
+    public func triggerWaterReminder() {
+        AudioPlayerService.shared.playBreakStart(theme: "bell")
+        presentReminder(item: WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water"))
+    }
+
+    public func triggerStretchReminder() {
+        AudioPlayerService.shared.playPostureReminder()
+        presentReminder(item: WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch"))
+    }
+
+    public func triggerDeepBreathReminder() {
+        AudioPlayerService.shared.playTick()
+        presentReminder(item: WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath"))
+    }
+
+    public func presentReminder(item: WellnessReminderItem) {
+        if !activeReminders.contains(where: { $0.kind == item.kind }) {
+            activeReminders.append(item)
+        }
+        activeMicroNotification = item.title
+
+        showFloatingWindow()
+
+        // Auto-dismiss after 15 seconds if not interacted with
         dismissTimer?.invalidate()
-        dismissTimer = Timer.scheduledTimer(withTimeInterval: 4.0, repeats: false) { [weak self] _ in
-            self?.activeMicroNotification = nil
+        dismissTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: false) { [weak self] _ in
+            self?.dismissAll()
+        }
+    }
+
+    public func completeReminder(_ item: WellnessReminderItem) {
+        activeReminders.removeAll { $0.id == item.id }
+        if activeReminders.isEmpty {
+            dismissAll()
+        } else {
+            showFloatingWindow()
+        }
+    }
+
+    public func dismissAll() {
+        activeReminders.removeAll()
+        activeMicroNotification = nil
+        dismissTimer?.invalidate()
+
+        if let win = reminderWindow {
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.3
+                win.animator().alphaValue = 0.0
+            }, completionHandler: { [weak self] in
+                self?.reminderWindow?.orderOut(nil)
+                self?.reminderWindow = nil
+            })
+        }
+    }
+
+    private func showFloatingWindow() {
+        guard let screen = NSScreen.main else { return }
+
+        let contentView = WellnessReminderFloatingView(
+            items: activeReminders,
+            onComplete: { [weak self] item in
+                self?.completeReminder(item)
+            },
+            onDismissAll: { [weak self] in
+                self?.dismissAll()
+            }
+        )
+
+        let hostingView = NSHostingView(rootView: contentView)
+        let fittingSize = hostingView.fittingSize
+        let windowWidth = max(fittingSize.width + 40, 320)
+        let windowHeight = max(fittingSize.height + 30, 80)
+
+        let x = (screen.frame.width - windowWidth) / 2
+        let y = screen.frame.height - windowHeight - 120 // 120pt down from top of screen
+
+        if let win = reminderWindow {
+            win.contentView = hostingView
+            win.setFrame(NSRect(x: x, y: y, width: windowWidth, height: windowHeight), display: true, animate: true)
+            win.makeKeyAndOrderFront(nil)
+            win.alphaValue = 1.0
+            return
+        }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: x, y: y, width: windowWidth, height: windowHeight),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+
+        window.level = .floating
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.contentView = hostingView
+        window.alphaValue = 0.0
+
+        self.reminderWindow = window
+        window.makeKeyAndOrderFront(nil)
+
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.35
+            window.animator().alphaValue = 1.0
         }
     }
 }

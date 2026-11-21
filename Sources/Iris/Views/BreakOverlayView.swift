@@ -4,6 +4,7 @@ final class BreakOverlayViewModel: ObservableObject {
     @Published var guidanceMessage: String = ""
     @Published var holdProgress: Double = 0.0
     @Published var isHolding: Bool = false
+    @Published var splitOffset: CGFloat = 0.0
     private var holdTimer: Timer?
 
     func startHoldTimer(onComplete: @escaping () -> Void) {
@@ -61,8 +62,47 @@ public struct BreakOverlayView: View {
 
     public var body: some View {
         ZStack {
-            AmbientBackgroundView(theme: settings.ambientVisual)
+            // Background according to Break Style
+            if settings.breakStyle == "splitScreen" {
+                // Tactile physical texture canvas (Leather, Linen, Cutting Mat, Brushed Metal)
+                TacticalTextureCanvas(texture: settings.screenTexture, colorName: settings.textureColor)
+                    .ignoresSafeArea()
+
+                // Split Desktop Curtain Reveal
+                VStack(spacing: 0) {
+                    // Top Curtain Panel
+                    Rectangle()
+                        .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
+                        .overlay(
+                            VStack {
+                                Spacer()
+                                Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
+                            }
+                        )
+                        .offset(y: -vm.splitOffset)
+
+                    // Bottom Curtain Panel
+                    Rectangle()
+                        .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
+                        .overlay(
+                            VStack {
+                                Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
+                                Spacer()
+                            }
+                        )
+                        .offset(y: vm.splitOffset)
+                }
                 .ignoresSafeArea()
+                .onAppear {
+                    vm.splitOffset = 0.0
+                    withAnimation(.spring(response: 0.85, dampingFraction: 0.8)) {
+                        vm.splitOffset = 180.0
+                    }
+                }
+            } else {
+                AmbientBackgroundView(theme: settings.ambientVisual)
+                    .ignoresSafeArea()
+            }
 
             LiquidGlassContainerView {
                 VStack(spacing: 36) {
