@@ -103,6 +103,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func presentReminder(item: WellnessReminderItem) {
+        HapticFeedbackService.shared.wellnessAlert()
         if !activeReminders.contains(where: { $0.kind == item.kind }) {
             activeReminders.append(item)
         }
@@ -121,6 +122,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func completeReminder(_ item: WellnessReminderItem) {
+        HapticFeedbackService.shared.buttonTap()
         StatsManager.shared.recordWellnessCompleted()
         activeReminders.removeAll { $0.id == item.id }
         if activeReminders.isEmpty {

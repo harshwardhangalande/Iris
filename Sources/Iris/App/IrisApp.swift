@@ -32,7 +32,10 @@ final class IPCReceiver: NSObject {
             ("com.iris.testLockScreen", #selector(handleTestLockScreen)),
             ("com.iris.dismissLockScreen", #selector(handleDismissLockScreen)),
             ("com.iris.resetTodayStats", #selector(handleResetTodayStats)),
-            ("com.iris.resetAllStats", #selector(handleResetAllStats))
+            ("com.iris.resetAllStats", #selector(handleResetAllStats)),
+            ("com.iris.testHapticTap", #selector(handleTestHapticTap)),
+            ("com.iris.testHapticPulse", #selector(handleTestHapticPulse)),
+            ("com.iris.testHapticTick", #selector(handleTestHapticTick))
         ]
 
         for (name, selector) in actions {
@@ -123,6 +126,15 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleResetAllStats() {
         StatsManager.shared.resetAllStats()
+    }
+    @objc private func handleTestHapticTap() {
+        HapticFeedbackService.shared.buttonTap()
+    }
+    @objc private func handleTestHapticPulse() {
+        HapticFeedbackService.shared.breakCompleted()
+    }
+    @objc private func handleTestHapticTick() {
+        HapticFeedbackService.shared.countdownTick()
     }
 }
 

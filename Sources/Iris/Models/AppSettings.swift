@@ -50,6 +50,7 @@ public final class AppSettings: ObservableObject {
         static let lockMacOnBreakStart = "iris_lockMacOnBreakStart"
         static let autoStartOnLaunch = "iris_autoStartOnLaunch"
         static let pauseMediaOnBreak = "iris_pauseMediaOnBreak"
+        static let trackpadHapticsEnabled = "iris_trackpadHapticsEnabled"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -213,6 +214,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(pauseMediaOnBreak, forKey: Keys.pauseMediaOnBreak) }
     }
 
+    @Published public var trackpadHapticsEnabled: Bool {
+        didSet { defaults.set(trackpadHapticsEnabled, forKey: Keys.trackpadHapticsEnabled) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -266,6 +271,7 @@ public final class AppSettings: ObservableObject {
         self.lockMacOnBreakStart = d.object(forKey: Keys.lockMacOnBreakStart) != nil ? d.bool(forKey: Keys.lockMacOnBreakStart) : false
         self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
         self.pauseMediaOnBreak = d.object(forKey: Keys.pauseMediaOnBreak) != nil ? d.bool(forKey: Keys.pauseMediaOnBreak) : true
+        self.trackpadHapticsEnabled = d.object(forKey: Keys.trackpadHapticsEnabled) != nil ? d.bool(forKey: Keys.trackpadHapticsEnabled) : true
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

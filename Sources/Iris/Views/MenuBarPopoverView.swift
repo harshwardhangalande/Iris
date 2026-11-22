@@ -260,7 +260,10 @@ public struct MenuBarPopoverView: View {
     }
 
     private func tabButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button(action: {
+            HapticFeedbackService.shared.tabSwitch()
+            action()
+        }) {
             Text(title)
                 .font(.system(size: 12, weight: .medium, design: .rounded))
                 .foregroundColor(isSelected ? primaryText : secondaryText)
@@ -304,6 +307,7 @@ public struct MenuBarPopoverView: View {
                     .padding(.horizontal, 20)
 
                 Button(action: {
+                    HapticFeedbackService.shared.buttonTap()
                     timerManager.startWorkMode()
                 }) {
                     Text("Start Iris")
@@ -392,6 +396,7 @@ public struct MenuBarPopoverView: View {
                 .satisfyingPopOnHover()
 
                 Button(action: {
+                    HapticFeedbackService.shared.buttonTap()
                     timerManager.stopWorkMode()
                 }) {
                     Text("Stop Iris")
@@ -425,6 +430,7 @@ public struct MenuBarPopoverView: View {
             // Date Switcher: < Today's Screen Score > (Allows changing to previous days and returning to today)
             HStack(spacing: 8) {
                 Button(action: {
+                    HapticFeedbackService.shared.dateStep()
                     withAnimation(.easeInOut(duration: 0.15)) {
                         vm.selectedDateOffset -= 1
                     }
@@ -442,6 +448,7 @@ public struct MenuBarPopoverView: View {
 
                 Button(action: {
                     if vm.selectedDateOffset < 0 {
+                        HapticFeedbackService.shared.dateStep()
                         withAnimation(.easeInOut(duration: 0.15)) {
                             vm.selectedDateOffset += 1
                         }

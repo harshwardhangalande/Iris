@@ -1184,7 +1184,7 @@ public struct SettingsView: View {
     private var soundsDetail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Audio Effects & Chimes")
+                Text("Audio Effects & Trackpad Haptics")
                     .font(.title3.bold())
 
                 settingsCard(title: "Chime Settings") {
@@ -1230,6 +1230,27 @@ public struct SettingsView: View {
                             Button("▶ Start") { AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme, force: true) }
                             Button("▶ End") { AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme, force: true) }
                             Button("▶ Tick") { AudioPlayerService.shared.playTick() }
+                        }
+                    }
+                }
+
+                settingsCard(title: "Force Touch Trackpad Haptics") {
+                    Toggle("Enable Trackpad Haptics", isOn: $settings.trackpadHapticsEnabled)
+                    Text("Provides physical tactile feedback on your Mac trackpad when breaks start, finish, countdown, and when interacting with controls.")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+
+                    if settings.trackpadHapticsEnabled {
+                        Divider()
+
+                        HStack(spacing: 12) {
+                            Text("Test Haptics:")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Button("Click Tap") { HapticFeedbackService.shared.buttonTap() }
+                            Button("Heartbeat Pulse") { HapticFeedbackService.shared.breakCompleted() }
+                            Button("Countdown Tick") { HapticFeedbackService.shared.countdownTick() }
                         }
                     }
                 }

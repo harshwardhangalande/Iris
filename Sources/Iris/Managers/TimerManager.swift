@@ -197,6 +197,9 @@ public final class TimerManager: ObservableObject {
         case .inBreak(let type):
             if timeRemaining > 1 {
                 timeRemaining -= 1
+                if timeRemaining <= 3 && timeRemaining >= 1 {
+                    HapticFeedbackService.shared.countdownTick()
+                }
             } else {
                 completeBreak(type: type)
             }
@@ -225,6 +228,7 @@ public final class TimerManager: ObservableObject {
 
         MediaPlaybackManager.shared.pauseMediaOnBreakStart()
         AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
+        HapticFeedbackService.shared.breakStarted()
         onBreakStarted?(type)
         NotificationCenter.default.post(name: .irisBreakStarted, object: self, userInfo: ["breakType": type])
     }
@@ -232,6 +236,7 @@ public final class TimerManager: ObservableObject {
     public func completeBreak(type: BreakType) {
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+        HapticFeedbackService.shared.breakCompleted()
         StatsManager.shared.recordBreakCompleted()
 
         if case .longBreak = type {
@@ -245,6 +250,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func skipBreak() {
+        HapticFeedbackService.shared.buttonTap()
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         if case .inBreak = state {
             StatsManager.shared.recordBreakSkipped()
@@ -257,6 +263,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func advanceSkipUpcomingBreak() {
+        HapticFeedbackService.shared.buttonTap()
         StatsManager.shared.recordAdvanceSkip()
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSkipped, object: self)
@@ -265,6 +272,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func snoozeBreak(seconds: TimeInterval = 300) {
+        HapticFeedbackService.shared.buttonTap()
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         if StatsManager.shared.remainingSnoozesToday > 0 {
             StatsManager.shared.recordBreakSnoozed()
