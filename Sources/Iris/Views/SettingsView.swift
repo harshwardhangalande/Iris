@@ -2378,14 +2378,23 @@ public struct SettingsView: View {
         VStack(spacing: 16) {
             Spacer()
 
-            Image(systemName: "eye.circle.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.teal)
+            if let appIcon = NSImage(named: NSImage.applicationIconName) {
+                Image(nsImage: appIcon)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 80, height: 80)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+            } else {
+                Image(systemName: "eye.circle.fill")
+                    .font(.system(size: 64))
+                    .foregroundColor(.teal)
+            }
 
             Text("Iris")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
 
-            Text("Version 2.5.0 (macOS Liquid Glass Edition)")
+            Text("Version 1.0.0 (macOS Liquid Glass Edition)")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
 
