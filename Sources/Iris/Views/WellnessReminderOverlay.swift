@@ -343,7 +343,7 @@ public struct WellnessReminderFloatingView: View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
         let circleSize: CGFloat = 52
         let titleLength = CGFloat(item.title.count)
-        let targetPillWidth = max(240, min(330, titleLength * 8.0 + 96))
+        let targetPillWidth = max(200, min(300, titleLength * 8.5 + 64))
         let currentPillWidth = circleSize + (targetPillWidth - circleSize) * vm.morphProgress
 
         // Mathematically anchored offsets:
@@ -351,10 +351,6 @@ public struct WellnessReminderFloatingView: View {
         // At morphProgress = 1: icon glides smoothly towards the left dome (-targetPillWidth/2 + 28)
         let targetIconOffset = -targetPillWidth / 2 + 28
         let currentIconOffset = targetIconOffset * vm.morphProgress
-
-        // Trailing checkmark offset:
-        let targetCheckmarkOffset = targetPillWidth / 2 - 28
-        let currentCheckmarkOffset = targetCheckmarkOffset * vm.morphProgress
 
         return Button(action: {
             vm.triggerCompletionBurst()
@@ -365,7 +361,7 @@ public struct WellnessReminderFloatingView: View {
         }) {
             ZStack {
                 // 1. Native macOS hardware glass blur (crystal clear, blends with underlying windows/desktop)
-                VisualEffectBlur(material: .menu, blendingMode: .behindWindow)
+                VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.60)
                     .clipShape(Capsule())
 
                 // 2. Ultra-transparent liquid glass tint (zero violet, zero green, zero heavy black)
@@ -411,7 +407,7 @@ public struct WellnessReminderFloatingView: View {
                 .frame(width: 36, height: 36)
                 .offset(x: currentIconOffset)
 
-                // 2. Title Text: centered, smoothly reveals as capsule widens
+                // 2. Title Text: smoothly reveals as capsule widens (clean, without tick icon)
                 if vm.morphProgress > 0.08 {
                     Text(item.title)
                         .font(.system(size: 14, weight: .semibold, design: .rounded))
@@ -420,22 +416,7 @@ public struct WellnessReminderFloatingView: View {
                         .opacity(vm.contentOpacity)
                         .offset(x: (1.0 - vm.contentOpacity) * -8)
                         .padding(.leading, 46)
-                        .padding(.trailing, 46)
-                }
-
-                // 3. Trailing Checkmark Circle: appears on right edge
-                if vm.morphProgress > 0.15 {
-                    ZStack {
-                        Circle()
-                            .fill(Color.white.opacity(0.15))
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.white.opacity(0.9))
-                    }
-                    .frame(width: 24, height: 24)
-                    .offset(x: currentCheckmarkOffset)
-                    .scaleEffect(vm.checkmarkScale)
-                    .opacity(vm.contentOpacity)
+                        .padding(.trailing, 22)
                 }
             }
             .frame(width: currentPillWidth, height: circleSize)
@@ -518,24 +499,18 @@ public struct WellnessReminderFloatingView: View {
             }
 
             // Expandable Text Label
-            HStack(spacing: 8) {
+            Button(action: {
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+                onComplete(item)
+            }) {
                 Text(item.title)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundColor(.white)
-
-                Button(action: {
-                    AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                    onComplete(item)
-                }) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.teal)
-                        .font(.system(size: 16))
-                }
-                .buttonStyle(.plain)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+                    .liquidGlassCapsule()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .liquidGlassCapsule()
+            .buttonStyle(.plain)
         }
     }
 
@@ -593,32 +568,26 @@ public struct WellnessReminderFloatingView: View {
     private var combinedStackStyle: some View {
         VStack(spacing: 10) {
             ForEach(items) { item in
-                HStack(spacing: 12) {
-                    Image(systemName: item.icon)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
-
-                    Text(item.title)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(.white)
-
-                    Spacer()
-
-                    Button(action: {
-                        AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                        onComplete(item)
-                    }) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                Button(action: {
+                    AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+                    onComplete(item)
+                }) {
+                    HStack(spacing: 12) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(.white)
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(Color.white.opacity(0.15)))
+
+                        Text(item.title)
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundColor(.white)
+
+                        Spacer()
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .liquidGlassCapsule()
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .liquidGlassCapsule()
+                .buttonStyle(.plain)
             }
 
             if items.count > 1 {

@@ -199,6 +199,7 @@ final class MenuBarStatusPanel: NSPanel {
 
         contentViewController.view.wantsLayer = true
         contentViewController.view.layer?.backgroundColor = NSColor.clear.cgColor
+        contentViewController.view.layer?.isOpaque = false
     }
 
     override var canBecomeKey: Bool {

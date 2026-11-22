@@ -39,18 +39,21 @@ public final class PopoverViewModel: ObservableObject {
 
 // Native macOS Hardware Visual Effect Blur
 public struct VisualEffectBlur: NSViewRepresentable {
-    public var material: NSVisualEffectView.Material = .menu
+    public var material: NSVisualEffectView.Material = .popover
     public var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
     public var state: NSVisualEffectView.State = .active
+    public var alpha: CGFloat = 1.0
 
     public init(
-        material: NSVisualEffectView.Material = .menu,
+        material: NSVisualEffectView.Material = .popover,
         blendingMode: NSVisualEffectView.BlendingMode = .behindWindow,
-        state: NSVisualEffectView.State = .active
+        state: NSVisualEffectView.State = .active,
+        alpha: CGFloat = 1.0
     ) {
         self.material = material
         self.blendingMode = blendingMode
         self.state = state
+        self.alpha = alpha
     }
 
     public func makeNSView(context: Context) -> NSVisualEffectView {
@@ -59,6 +62,7 @@ public struct VisualEffectBlur: NSViewRepresentable {
         view.blendingMode = blendingMode
         view.state = state
         view.wantsLayer = true
+        view.alphaValue = alpha
         return view
     }
 
@@ -66,6 +70,7 @@ public struct VisualEffectBlur: NSViewRepresentable {
         nsView.material = material
         nsView.blendingMode = blendingMode
         nsView.state = state
+        nsView.alphaValue = alpha
     }
 }
 
@@ -168,54 +173,39 @@ public struct MenuBarPopoverView: View {
 
     public var body: some View {
         ZStack {
-            // 1. Native macOS hardware glass blur (reveals wallpaper text clearly like Antigravity menu)
-            VisualEffectBlur(material: .menu, blendingMode: .behindWindow)
+            // 1. Native macOS hardware popover blur with high transparency
+            VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.50)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-            // 2. Almost transparent liquid glass tint (crystal-clear, lets desktop show through)
+            // 2. Ultra-sheer liquid glass wash (zero colored tint, maximum crystal-clear visibility)
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.04) : Color.white.opacity(0.12))
+                .fill(isDark ? Color.black.opacity(0.08) : Color.white.opacity(0.05))
 
-            // 3. Ethereal, faint emerald accent at bottom edge (whisper-thin glow)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(
-                    RadialGradient(
-                        gradient: Gradient(colors: [
-                            Color(red: 0.15, green: 0.95, blue: 0.65, opacity: 0.09),
-                            Color(red: 0.10, green: 0.80, blue: 0.55, opacity: 0.03),
-                            Color.clear
-                        ]),
-                        center: .bottomTrailing,
-                        startRadius: 10,
-                        endRadius: 180
-                    )
-                )
-
-            // 4. Specular Top Edge Glare
+            // 3. Subtle specular top edge glare
             VStack {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(isDark ? 0.18 : 0.35),
-                        Color.white.opacity(0.02),
+                        Color.white.opacity(isDark ? 0.12 : 0.20),
+                        Color.white.opacity(0.01),
                         Color.clear
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: 38)
+                .frame(height: 32)
                 Spacer()
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-            // 5. Delicate translucent border (like Antigravity menu in Image 2)
+            // 4. Delicate translucent border (like Antigravity menu in Image 2)
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.32),
-                            Color.white.opacity(0.12),
+                            Color.white.opacity(0.24),
                             Color.white.opacity(0.08),
-                            Color.white.opacity(0.18)
+                            Color.white.opacity(0.04),
+                            Color.white.opacity(0.14)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
