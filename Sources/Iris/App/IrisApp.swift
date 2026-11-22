@@ -18,7 +18,6 @@ final class IPCReceiver: NSObject {
             ("com.iris.showPopover", #selector(handleShowPopover)),
             ("com.iris.showPopoverNow", #selector(handleShowPopoverNow)),
             ("com.iris.showPopoverStats", #selector(handleShowPopoverStats)),
-            ("com.iris.showPopoverTomorrow", #selector(handleShowPopoverTomorrow)),
             ("com.iris.showPopoverYesterday", #selector(handleShowPopoverYesterday)),
             ("com.iris.openStatsOverall", #selector(handleOpenStatsOverall)),
             ("com.iris.openStatsMonthly", #selector(handleOpenStatsMonthly)),
@@ -71,10 +70,6 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleShowPopoverStats() {
         MenuBarManager.shared.showPopover(tab: "Stats")
-    }
-    @objc private func handleShowPopoverTomorrow() {
-        MenuBarManager.shared.showPopover(tab: "Stats")
-        PopoverViewModel.shared.selectedDateOffset = 1
     }
     @objc private func handleShowPopoverYesterday() {
         MenuBarManager.shared.showPopover(tab: "Stats")

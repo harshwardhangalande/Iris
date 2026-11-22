@@ -17,8 +17,6 @@ public final class PopoverViewModel: ObservableObject {
             return "Today's Screen Score"
         } else if offset == -1 {
             return "Yesterday's Screen Score"
-        } else if offset == 1 {
-            return "Tomorrow's Screen Score"
         } else {
             let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
             let formatter = DateFormatter()
@@ -246,12 +244,6 @@ public struct MenuBarPopoverView: View {
             // Left icon (Calendar shown when on Stats tab, matches Screenshot 2)
             if vm.selectedTab == "Stats" {
                 Menu {
-                    Button(action: { vm.selectedDateOffset = 1 }) {
-                        HStack {
-                            Text("Tomorrow")
-                            if vm.selectedDateOffset == 1 { Image(systemName: "checkmark") }
-                        }
-                    }
                     Button(action: { vm.selectedDateOffset = 0 }) {
                         HStack {
                             Text("Today")
@@ -263,6 +255,16 @@ public struct MenuBarPopoverView: View {
                             Text("Yesterday")
                             if vm.selectedDateOffset == -1 { Image(systemName: "checkmark") }
                         }
+                    }
+                    Divider()
+                    Button(action: { vm.selectedDateOffset = -2 }) {
+                        Text("2 Days Ago")
+                    }
+                    Button(action: { vm.selectedDateOffset = -3 }) {
+                        Text("3 Days Ago")
+                    }
+                    Button(action: { vm.selectedDateOffset = -7 }) {
+                        Text("1 Week Ago")
                     }
                 } label: {
                     Image(systemName: "calendar")
@@ -476,7 +478,7 @@ public struct MenuBarPopoverView: View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
 
         return VStack(spacing: 7) {
-            // Date Switcher: < Today's Screen Score > (Allows changing to yesterday and tomorrow)
+            // Date Switcher: < Today's Screen Score > (Allows changing to previous days and returning to today)
             HStack(spacing: 6) {
                 Button(action: {
                     vm.selectedDateOffset -= 1
@@ -488,12 +490,6 @@ public struct MenuBarPopoverView: View {
                 .buttonStyle(.plain)
 
                 Menu {
-                    Button(action: { vm.selectedDateOffset = 1 }) {
-                        HStack {
-                            Text("Tomorrow's Score")
-                            if vm.selectedDateOffset == 1 { Image(systemName: "checkmark") }
-                        }
-                    }
                     Button(action: { vm.selectedDateOffset = 0 }) {
                         HStack {
                             Text("Today's Score")
@@ -524,16 +520,16 @@ public struct MenuBarPopoverView: View {
                 .fixedSize()
 
                 Button(action: {
-                    if vm.selectedDateOffset < 1 {
+                    if vm.selectedDateOffset < 0 {
                         vm.selectedDateOffset += 1
                     }
                 }) {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(vm.selectedDateOffset < 1 ? secondaryText.opacity(0.8) : secondaryText.opacity(0.25))
+                        .foregroundColor(vm.selectedDateOffset < 0 ? secondaryText.opacity(0.8) : secondaryText.opacity(0.2))
                 }
                 .buttonStyle(.plain)
-                .disabled(vm.selectedDateOffset >= 1)
+                .disabled(vm.selectedDateOffset >= 0)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
@@ -634,7 +630,7 @@ public struct MenuBarPopoverView: View {
             // Speech Bubble Notch Pill / Health Index Badge
             if !currentDisplayStats.hasEnoughScreenTime {
                 HStack(spacing: 5) {
-                    Text(vm.selectedDateOffset > 0 ? "Tomorrow's score will start as breaks are tracked" : (vm.selectedDateOffset < 0 ? "No screen time recorded for this day" : "Not enough screen time to calculate the score"))
+                    Text(vm.selectedDateOffset < 0 ? "No screen time recorded for this day" : "Not enough screen time to calculate the score")
                         .font(.system(size: 11.5, weight: .regular, design: .rounded))
                         .foregroundColor(Color.white.opacity(0.55))
                 }
