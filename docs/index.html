@@ -163,15 +163,15 @@
       width: 100%;
     }
     .showcase-masonry {
-      column-count: 3;
-      column-gap: 24px;
+      column-count: 2;
+      column-gap: 28px;
       width: 100%;
-      max-width: 1180px;
+      max-width: 1100px;
       margin: 0 auto;
     }
     .card {
       break-inside: avoid;
-      margin-bottom: 24px;
+      margin-bottom: 28px;
       background: rgba(22, 24, 30, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 20px;
@@ -249,7 +249,7 @@
       transform: scale(1);
     }
     .card-content {
-      padding: 22px;
+      padding: 24px;
       text-align: left;
     }
     .card-tag {
@@ -268,26 +268,26 @@
     .tag-coral { color: #ff453a; }
 
     .card-content h3 {
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 600;
       margin-bottom: 8px;
       color: #fff;
       letter-spacing: -0.3px;
     }
     .card-content p {
-      font-size: 13.5px;
+      font-size: 14px;
       color: var(--text-muted);
       line-height: 1.55;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .card-pills {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
     }
     .pill {
-      font-size: 11px;
-      padding: 4px 9px;
+      font-size: 11.5px;
+      padding: 4px 10px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.08);
@@ -397,10 +397,7 @@
       text-decoration: none;
     }
 
-    @media (max-width: 1080px) {
-      .showcase-masonry { column-count: 2; column-gap: 20px; }
-    }
-    @media (max-width: 680px) {
+    @media (max-width: 768px) {
       h1 { font-size: 38px; }
       .showcase-masonry { column-count: 1; }
     }
@@ -430,11 +427,12 @@
       <p class="meta-note">Version 1.0.0 • Universal arm64 & x86_64 • Zero telemetry</p>
     </header>
 
-    <!-- Showcase Section (Pinterest / Bento Masonry Layout) -->
+    <!-- Showcase Section (Pinterest Masonry Layout - One Big, One Small) -->
     <section class="showcase">
       <div class="showcase-masonry">
         
-        <!-- Card 1: Menu Bar Popover -->
+        <!-- ==================== COLUMN 1 (LEFT) ==================== -->
+        <!-- Card 1 (BIG): Menu Bar Popover -->
         <div class="card">
           <div class="card-image-wrap">
             <span class="card-pin-badge">⚡️ Live Menu Bar</span>
@@ -454,64 +452,7 @@
           </div>
         </div>
 
-        <!-- Card 2: Fullscreen Rest Overlay -->
-        <div class="card">
-          <div class="card-image-wrap">
-            <span class="card-pin-badge">🖥 4K Multi-Monitor</span>
-            <span class="card-pin-action">Fullscreen</span>
-            <img src="screenshots/mockup_break.jpg" alt="Iris Cinematic Multi-Display 20-20-20 Rest Overlay">
-          </div>
-          <div class="card-content">
-            <span class="card-tag tag-purple">Multi-Display Experience</span>
-            <h3>Cinematic Rest Overlay</h3>
-            <p>Non-jarring full-screen coverage across all connected external monitors simultaneously, featuring distance eye relaxation prompts and guided breathing.</p>
-            <div class="card-pills">
-              <span class="pill">Multi-Monitor Sync</span>
-              <span class="pill">Guided Breathing</span>
-              <span class="pill">Gentle & Strict Modes</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 3: Scheduled Planned Breaks -->
-        <div class="card">
-          <div class="card-image-wrap">
-            <span class="card-pin-badge">⏰ 24h Rhythm</span>
-            <span class="card-pin-action">Schedule</span>
-            <img src="screenshots/mockup_settings.jpg" alt="Iris Planned Breaks Custom Schedule Editor">
-          </div>
-          <div class="card-content">
-            <span class="card-tag tag-amber">Circadian Rhythms</span>
-            <h3>Scheduled Planned Breaks</h3>
-            <p>Set custom recurring pauses for Lunch, Gym, Afternoon Walks, or Evening Wind Down with precision 24h start times, custom SF Symbols, and day-of-week repeat pills.</p>
-            <div class="card-pills">
-              <span class="pill">24h Schedule</span>
-              <span class="pill">Custom SF Symbols</span>
-              <span class="pill">Weekdays & Weekends</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 4: Force Touch Trackpad Haptics -->
-        <div class="card">
-          <div class="card-image-wrap">
-            <span class="card-pin-badge">📳 Force Touch</span>
-            <span class="card-pin-action">Haptics</span>
-            <img src="screenshots/mockup_haptics.jpg" alt="Iris Force Touch Trackpad Haptic Feedback and Chimes">
-          </div>
-          <div class="card-content">
-            <span class="card-tag tag-coral">Tactile Sensory Feedback</span>
-            <h3>Trackpad Haptics & Chimes</h3>
-            <p>Physical sensations delivered directly to your MacBook Force Touch trackpad. Feel break start snaps, a gentle heartbeat pulse upon rest completion, and stepping notch countdown ticks.</p>
-            <div class="card-pills">
-              <span class="pill">Force Touch Heartbeat</span>
-              <span class="pill">3-2-1 Countdown Ticks</span>
-              <span class="pill">Gentle Bell & Modern Iris</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 5: Floating Micro-Wellness HUD -->
+        <!-- Card 2 (SMALL): Floating Micro-Wellness HUD -->
         <div class="card">
           <div class="card-image-wrap">
             <span class="card-pin-badge">💧 Micro-HUD</span>
@@ -530,7 +471,65 @@
           </div>
         </div>
 
-        <!-- Card 6: Smart Pause & Zero Telemetry -->
+        <!-- Card 3 (BIG): Fullscreen Rest Overlay -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <span class="card-pin-badge">🖥 4K Multi-Monitor</span>
+            <span class="card-pin-action">Fullscreen</span>
+            <img src="screenshots/mockup_break.jpg" alt="Iris Cinematic Multi-Display 20-20-20 Rest Overlay">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-purple">Multi-Display Experience</span>
+            <h3>Cinematic Rest Overlay</h3>
+            <p>Non-jarring full-screen coverage across all connected external monitors simultaneously, featuring distance eye relaxation prompts and guided breathing.</p>
+            <div class="card-pills">
+              <span class="pill">Multi-Monitor Sync</span>
+              <span class="pill">Guided Breathing</span>
+              <span class="pill">Gentle & Strict Modes</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== COLUMN 2 (RIGHT) ==================== -->
+        <!-- Card 4 (SMALL): Force Touch Trackpad Haptics -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <span class="card-pin-badge">📳 Force Touch</span>
+            <span class="card-pin-action">Haptics</span>
+            <img src="screenshots/mockup_haptics.jpg" alt="Iris Force Touch Trackpad Haptic Feedback and Chimes">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-coral">Tactile Sensory Feedback</span>
+            <h3>Trackpad Haptics & Chimes</h3>
+            <p>Physical sensations delivered directly to your MacBook Force Touch trackpad. Feel break start snaps, a gentle heartbeat pulse upon rest completion, and stepping notch countdown ticks.</p>
+            <div class="card-pills">
+              <span class="pill">Force Touch Heartbeat</span>
+              <span class="pill">3-2-1 Countdown Ticks</span>
+              <span class="pill">Gentle Bell & Modern Iris</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 5 (BIG): Scheduled Planned Breaks -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <span class="card-pin-badge">⏰ 24h Rhythm</span>
+            <span class="card-pin-action">Schedule</span>
+            <img src="screenshots/mockup_settings.jpg" alt="Iris Planned Breaks Custom Schedule Editor">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-amber">Circadian Rhythms</span>
+            <h3>Scheduled Planned Breaks</h3>
+            <p>Set custom recurring pauses for Lunch, Gym, Afternoon Walks, or Evening Wind Down with precision 24h start times, custom SF Symbols, and day-of-week repeat pills.</p>
+            <div class="card-pills">
+              <span class="pill">24h Schedule</span>
+              <span class="pill">Custom SF Symbols</span>
+              <span class="pill">Weekdays & Weekends</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 6 (SMALL): Smart Pause & Zero Telemetry -->
         <div class="card">
           <div class="card-image-wrap">
             <span class="card-pin-badge">🛡 100% Offline</span>
