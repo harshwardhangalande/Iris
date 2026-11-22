@@ -14,41 +14,60 @@ public struct LottieView: NSViewRepresentable {
         self.speed = speed
     }
 
-    public func makeNSView(context: Context) -> NSView {
-        let container = NSView()
+    public func makeNSView(context: Context) -> LottieAnimationView {
         let animView = LottieAnimationView()
-        animView.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(animView)
+        animView.contentMode = .scaleAspectFit
+        animView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        animView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        animView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        animView.setContentHuggingPriority(.defaultLow, for: .vertical)
 
-        NSLayoutConstraint.activate([
-            animView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            animView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            animView.topAnchor.constraint(equalTo: container.topAnchor),
-            animView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-
-        // Look in Bundle.main and Bundle.module and file path
-        let anim = LottieAnimation.named(animationName, bundle: .main)
-            ?? LottieAnimation.named(animationName, bundle: Bundle.module)
-            ?? loadFromFile(name: animationName)
-
-        if let anim = anim {
+        if let anim = resolveAnimation(name: animationName) {
             animView.animation = anim
-            animView.contentMode = .scaleAspectFit
             animView.loopMode = loopMode
             animView.animationSpeed = speed
             animView.play()
         }
 
-        return container
+        return animView
     }
 
-    public func updateNSView(_ nsView: NSView, context: Context) {}
+    public func updateNSView(_ animView: LottieAnimationView, context: Context) {
+        if animView.animation == nil {
+            if let anim = resolveAnimation(name: animationName) {
+                animView.animation = anim
+                animView.loopMode = loopMode
+                animView.animationSpeed = speed
+                animView.play()
+            }
+        }
+    }
 
-    private func loadFromFile(name: String) -> LottieAnimation? {
-        if let path = Bundle.main.path(forResource: name, ofType: "json", inDirectory: "Animations")
-            ?? Bundle.main.path(forResource: name, ofType: "json") {
-            return LottieAnimation.filepath(path)
+    private func resolveAnimation(name: String) -> LottieAnimation? {
+        // 1. Bundle.main in Animations subdirectory
+        if let path = Bundle.main.path(forResource: name, ofType: "json", inDirectory: "Animations") {
+            if let anim = LottieAnimation.filepath(path) { return anim }
+        }
+        // 2. Bundle.main at root
+        if let path = Bundle.main.path(forResource: name, ofType: "json") {
+            if let anim = LottieAnimation.filepath(path) { return anim }
+        }
+        // 3. Bundle.module in SPM resource bundle
+        if let modulePath = Bundle.module.path(forResource: name, ofType: "json", inDirectory: "Animations")
+            ?? Bundle.module.path(forResource: name, ofType: "json") {
+            if let anim = LottieAnimation.filepath(modulePath) { return anim }
+        }
+        // 4. Fallback search inside app bundle Resources directory
+        if let resURL = Bundle.main.resourceURL {
+            let animURL = resURL.appendingPathComponent("Animations/\(name).json")
+            if FileManager.default.fileExists(atPath: animURL.path), let anim = LottieAnimation.filepath(animURL.path) {
+                return anim
+            }
+        }
+        // 5. Hardcoded workspace fallback
+        let devPath = "Resources/Animations/\(name).json"
+        if FileManager.default.fileExists(atPath: devPath) {
+            return LottieAnimation.filepath(devPath)
         }
         return nil
     }

@@ -802,9 +802,17 @@ public struct SettingsView: View {
                         HStack(spacing: 16) {
                             // Lottie Blink Preview
                             VStack(spacing: 6) {
-                                LottieView(name: "blink", speed: 1.2)
-                                    .frame(width: 54, height: 54)
-                                    .background(Circle().fill(Color.white.opacity(0.08)))
+                                Button(action: {
+                                    wellness.triggerBlinkReminder()
+                                }) {
+                                    LottieView(name: "blink", speed: 1.2)
+                                        .frame(width: 54, height: 54)
+                                        .background(Circle().fill(Color.cyan.opacity(0.12)))
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .satisfyingPopOnHover()
+
                                 Text("Lottie Blink")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
@@ -813,9 +821,17 @@ public struct SettingsView: View {
 
                             // Lottie Water Ripple
                             VStack(spacing: 6) {
-                                LottieView(name: "water", speed: 1.0)
-                                    .frame(width: 54, height: 54)
-                                    .background(Circle().fill(Color.white.opacity(0.08)))
+                                Button(action: {
+                                    wellness.triggerWaterReminder()
+                                }) {
+                                    LottieView(name: "water", speed: 1.0)
+                                        .frame(width: 54, height: 54)
+                                        .background(Circle().fill(Color.blue.opacity(0.12)))
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .satisfyingPopOnHover()
+
                                 Text("Lottie Water")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
