@@ -1,6 +1,6 @@
 # Iris for macOS
 
-A native, lightweight macOS break reminder and eye-strain prevention application inspired by Commercial Break Apps.
+A native, lightweight macOS break reminder and eye-strain prevention application.
 
 ## ✨ Features
 
@@ -42,7 +42,7 @@ A native, lightweight macOS break reminder and eye-strain prevention application
 ## 📁 Project Structure
 
 ```
-Commercial Break Apps/
+Iris/
 ├── Package.swift                    # Swift Package definition
 ├── bundle.sh                        # Release build & .app packaging script
 ├── Iris.app/                        # Ready-to-run macOS Application Bundle

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Tactical Textures for Iris "Split the Screen" Break Style
+// MARK: - Tactile Textures for Iris "Split the Screen" Break Style
 
 /// Deterministic random generator so tactile textures remain stable without flickering on redraws
 struct SeededRandomNumberGenerator: RandomNumberGenerator {

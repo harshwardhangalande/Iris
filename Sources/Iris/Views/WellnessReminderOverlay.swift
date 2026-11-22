@@ -447,7 +447,7 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - 2. Glowing Glass Orb (Video 4 Iris GlassOrb)
+    // MARK: - 2. Glowing Glass Orb (Iris GlassOrb)
     private var glassOrbStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
 

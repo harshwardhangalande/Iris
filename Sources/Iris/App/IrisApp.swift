@@ -14,6 +14,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.openStats", #selector(handleOpenStats)),
             ("com.iris.openGeneral", #selector(handleOpenGeneral)),
             ("com.iris.openSounds", #selector(handleOpenSounds)),
+            ("com.iris.openPlannedBreaks", #selector(handleOpenPlannedBreaks)),
+            ("com.iris.editFirstPlannedBreak", #selector(handleEditFirstPlannedBreak)),
             ("com.iris.toggleLaunchAtLogin", #selector(handleToggleLaunchAtLogin)),
             ("com.iris.showPopover", #selector(handleShowPopover)),
             ("com.iris.showPopoverNow", #selector(handleShowPopoverNow)),
@@ -63,6 +65,15 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleOpenSounds() {
         MenuBarManager.shared.openSettingsTab(section: .sounds)
+    }
+    @objc private func handleOpenPlannedBreaks() {
+        MenuBarManager.shared.openSettingsTab(section: .plannedBreaks)
+    }
+    @objc private func handleEditFirstPlannedBreak() {
+        MenuBarManager.shared.openSettingsTab(section: .plannedBreaks)
+        if let first = AppSettings.shared.plannedBreaks.first {
+            SettingsViewModel.shared.startEditing(plannedBreak: first)
+        }
     }
     @objc private func handleToggleLaunchAtLogin() {
         LaunchAtLoginManager.shared.toggle()
@@ -161,10 +172,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = LockScreenWidgetController.shared
         _ = MediaPlaybackManager.shared
 
-        // Automatically start counter when app starts at login or on launch (default 20 min Iris interval)
+        // Automatically start counter when app starts at login or on launch (default 20 min break interval)
         if AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled {
             TimerManager.shared.startWorkMode()
-            print("Iris started automatically: 20-minute countdown active towards next Look Away break.")
+            print("Iris started automatically: 20-minute countdown active towards next vision rest break.")
         }
 
         // Start Distributed Notification IPC Listener with .deliverImmediately

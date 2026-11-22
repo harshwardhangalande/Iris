@@ -9,27 +9,27 @@ public final class AppSettings: ObservableObject {
 
     // Keys
     private enum Keys {
-        static let shortBreakInterval = "Iris_shortBreakInterval"
-        static let shortBreakDuration = "Iris_shortBreakDuration"
-        static let longBreakInterval = "Iris_longBreakInterval"
-        static let longBreakDuration = "Iris_longBreakDuration"
-        static let idleThreshold = "Iris_idleThreshold"
-        static let discipline = "Iris_discipline"
-        static let soundTheme = "Iris_soundTheme"
-        static let soundEnabled = "Iris_soundEnabled"
-        static let soundVolume = "Iris_soundVolume"
+        static let shortBreakInterval = "iris_shortBreakInterval"
+        static let shortBreakDuration = "iris_shortBreakDuration"
+        static let longBreakInterval = "iris_longBreakInterval"
+        static let longBreakDuration = "iris_longBreakDuration"
+        static let idleThreshold = "iris_idleThreshold"
+        static let discipline = "iris_discipline"
+        static let soundTheme = "iris_soundTheme"
+        static let soundEnabled = "iris_soundEnabled"
+        static let soundVolume = "iris_soundVolume"
         static let playStartSound = "iris_playStartSound"
         static let playEndSound = "iris_playEndSound"
-        static let ambientVisual = "Iris_ambientVisual"
-        static let pauseOnScreenShare = "Iris_pauseOnScreenShare"
-        static let pauseOnCameraMic = "Iris_pauseOnCameraMic"
-        static let blinkReminderEnabled = "Iris_blinkReminderEnabled"
-        static let blinkReminderInterval = "Iris_blinkReminderInterval"
-        static let postureReminderEnabled = "Iris_postureReminderEnabled"
-        static let postureReminderInterval = "Iris_postureReminderInterval"
-        static let dailySnoozeLimit = "Iris_dailySnoozeLimit"
+        static let ambientVisual = "iris_ambientVisual"
+        static let pauseOnScreenShare = "iris_pauseOnScreenShare"
+        static let pauseOnCameraMic = "iris_pauseOnCameraMic"
+        static let blinkReminderEnabled = "iris_blinkReminderEnabled"
+        static let blinkReminderInterval = "iris_blinkReminderInterval"
+        static let postureReminderEnabled = "iris_postureReminderEnabled"
+        static let postureReminderInterval = "iris_postureReminderInterval"
+        static let dailySnoozeLimit = "iris_dailySnoozeLimit"
 
-        // New Features (Iris 2.5 replicate)
+        // Tactile & Visual Features
         static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
         static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
         static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
@@ -129,7 +129,7 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(dailySnoozeLimit, forKey: Keys.dailySnoozeLimit) }
     }
 
-    // MARK: - Iris 2.5 Additions
+    // MARK: - Tactile & Visual Features
     @Published public var breakStyle: String {
         didSet { defaults.set(breakStyle, forKey: Keys.breakStyle) }
     }
@@ -248,7 +248,7 @@ public final class AppSettings: ObservableObject {
         self.postureReminderInterval = d.object(forKey: Keys.postureReminderInterval) != nil ? d.double(forKey: Keys.postureReminderInterval) : 15 * 60
         self.dailySnoozeLimit = d.object(forKey: Keys.dailySnoozeLimit) != nil ? d.integer(forKey: Keys.dailySnoozeLimit) : 5
 
-        // Iris 2.5 defaults
+        // Tactile & Visual defaults
         self.breakStyle = d.string(forKey: Keys.breakStyle) ?? "splitScreen"
         self.screenTexture = d.string(forKey: Keys.screenTexture) ?? "leather"
         self.textureColor = d.string(forKey: Keys.textureColor) ?? "tan"

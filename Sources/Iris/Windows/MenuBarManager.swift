@@ -132,19 +132,19 @@ public final class MenuBarManager: NSObject {
     }
 
     @objc public func openRoadmap() {
-        if let url = URL(string: "https://Iris.app/roadmap") {
+        if let url = URL(string: "https://github.com/harshwardhangalande/Iris#roadmap") {
             NSWorkspace.shared.open(url)
         }
     }
 
     @objc public func openDocs() {
-        if let url = URL(string: "https://Iris.app/docs") {
+        if let url = URL(string: "https://github.com/harshwardhangalande/Iris#readme") {
             NSWorkspace.shared.open(url)
         }
     }
 
     @objc public func openDiscord() {
-        if let url = URL(string: "https://discord.gg/Iris") {
+        if let url = URL(string: "https://github.com/harshwardhangalande/Iris/discussions") {
             NSWorkspace.shared.open(url)
         }
     }

@@ -60,6 +60,68 @@ final class SettingsViewModel: ObservableObject {
     @Published var newPlannedBreakDays: [Int] = [1, 2, 3, 4, 5]
     @Published var newPlannedBreakIcon: String = "dumbbell.fill"
     @Published var showCustomizeBreakScreen: Bool = false
+
+    // Edit Planned Break state
+    @Published var editingPlannedBreakId: UUID? = nil
+    @Published var editPlannedBreakName: String = ""
+    @Published var editPlannedBreakTime: String = "13:00"
+    @Published var editPlannedBreakDuration: Int = 30
+    @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
+    @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
+
+    func startEditing(plannedBreak: PlannedBreak) {
+        editingPlannedBreakId = plannedBreak.id
+        editPlannedBreakName = plannedBreak.name
+        editPlannedBreakTime = plannedBreak.timeString
+        editPlannedBreakDuration = plannedBreak.durationMinutes
+        editPlannedBreakDays = plannedBreak.repeatDays
+        editPlannedBreakIcon = plannedBreak.icon
+        isAddingPlannedBreak = false
+    }
+
+    func cancelEditing() {
+        editingPlannedBreakId = nil
+    }
+
+    func saveEditing(settings: AppSettings) {
+        guard let id = editingPlannedBreakId,
+              let index = settings.plannedBreaks.firstIndex(where: { $0.id == id }) else {
+            editingPlannedBreakId = nil
+            return
+        }
+
+        let trimmed = editPlannedBreakTime.trimmingCharacters(in: .whitespacesAndNewlines)
+        let regex = try? NSRegularExpression(pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+        let isValid = regex?.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)) != nil
+        let formattedTime = isValid ? (trimmed.count == 4 ? "0" + trimmed : trimmed) : "13:00"
+
+        var updated = settings.plannedBreaks[index]
+        updated.name = editPlannedBreakName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Planned Break" : editPlannedBreakName
+        updated.timeString = formattedTime
+        updated.durationMinutes = max(1, editPlannedBreakDuration)
+        updated.repeatDays = editPlannedBreakDays.isEmpty ? [1, 2, 3, 4, 5, 6, 7] : editPlannedBreakDays
+        updated.icon = editPlannedBreakIcon
+
+        settings.plannedBreaks[index] = updated
+        editingPlannedBreakId = nil
+    }
+
+    func saveNewPlannedBreak(settings: AppSettings) {
+        let trimmed = newPlannedBreakTime.trimmingCharacters(in: .whitespacesAndNewlines)
+        let regex = try? NSRegularExpression(pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+        let isValid = regex?.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)) != nil
+        let formattedTime = isValid ? (trimmed.count == 4 ? "0" + trimmed : trimmed) : "13:00"
+
+        let newPB = PlannedBreak(
+            name: newPlannedBreakName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Planned Break" : newPlannedBreakName,
+            timeString: formattedTime,
+            durationMinutes: max(1, newPlannedBreakDuration),
+            repeatDays: newPlannedBreakDays.isEmpty ? [1, 2, 3, 4, 5, 6, 7] : newPlannedBreakDays,
+            icon: newPlannedBreakIcon
+        )
+        settings.plannedBreaks.append(newPB)
+        isAddingPlannedBreak = false
+    }
 }
 
 public struct SettingsView: View {
@@ -192,7 +254,7 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - 1. Screen Breaks Detail (Matches Iris Screenshot 2)
+    // MARK: - 1. Screen Breaks Detail
     @ViewBuilder
     private var screenBreaksDetail: some View {
         if vm.showCustomizeBreakScreen {
@@ -625,7 +687,7 @@ public struct SettingsView: View {
                     }
                 }
 
-                // Tactile Textures Selector (Iris 2.5)
+                // Tactile Textures Selector (Split Screen)
                 if settings.breakStyle == "splitScreen" {
                     settingsCard(title: "Texture") {
                         // Texture Cards Row (Linen, Leather, Cutting Mat, Brushed Metal)
@@ -723,7 +785,27 @@ public struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 2. Planned Breaks Detail (Screenshot 4 & 5)
+    // MARK: - 2. Planned Breaks Detail
+    private func daysSummary(_ days: [Int]) -> String {
+        let sorted = days.sorted()
+        if sorted == [1, 2, 3, 4, 5, 6, 7] {
+            return "Every day"
+        } else if sorted == [1, 2, 3, 4, 5] {
+            return "Weekdays"
+        } else if sorted == [6, 7] {
+            return "Weekends"
+        } else if days.isEmpty {
+            return "Never"
+        } else {
+            let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            let dayNames = sorted.compactMap { d -> String? in
+                guard d >= 1 && d <= 7 else { return nil }
+                return names[d - 1]
+            }
+            return dayNames.joined(separator: ", ")
+        }
+    }
+
     private var plannedBreaksDetail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -739,100 +821,302 @@ public struct SettingsView: View {
 
                 settingsCard(title: "Scheduled Breaks") {
                     ForEach($settings.plannedBreaks) { $pb in
-                        HStack(spacing: 12) {
-                            Toggle("", isOn: $pb.isEnabled)
-                                .labelsHidden()
+                        VStack(spacing: 10) {
+                            HStack(spacing: 12) {
+                                Toggle("", isOn: $pb.isEnabled)
+                                    .labelsHidden()
 
-                            Image(systemName: pb.icon)
-                                .font(.system(size: 14))
-                                .frame(width: 24)
-                                .foregroundColor(.teal)
+                                Image(systemName: pb.icon)
+                                    .font(.system(size: 14))
+                                    .frame(width: 24)
+                                    .foregroundColor(.teal)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(pb.name)
-                                    .font(.system(size: 13, weight: .semibold))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(pb.name)
+                                        .font(.system(size: 13, weight: .semibold))
 
-                                Text("\(pb.timeString) for \(pb.durationMinutes) mins • \(pb.repeatDays.count == 7 ? "Every day" : "\(pb.repeatDays.count) days/week")")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-
-                            Spacer()
-
-                            Button(action: {
-                                if let idx = settings.plannedBreaks.firstIndex(where: { $0.id == pb.id }) {
-                                    settings.plannedBreaks.remove(at: idx)
+                                    Text("\(pb.timeString) for \(pb.durationMinutes) mins • \(daysSummary(pb.repeatDays))")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.secondary)
                                 }
-                            }) {
-                                Image(systemName: "trash")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.red.opacity(0.7))
+
+                                Spacer()
+
+                                Button(action: {
+                                    if vm.editingPlannedBreakId == pb.id {
+                                        vm.cancelEditing()
+                                    } else {
+                                        vm.startEditing(plannedBreak: pb)
+                                    }
+                                }) {
+                                    Image(systemName: "pencil")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(vm.editingPlannedBreakId == pb.id ? .teal : .secondary)
+                                        .padding(4)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .fill(vm.editingPlannedBreakId == pb.id ? Color.teal.opacity(0.15) : Color.clear)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .help("Edit Break")
+
+                                Button(action: {
+                                    if let idx = settings.plannedBreaks.firstIndex(where: { $0.id == pb.id }) {
+                                        settings.plannedBreaks.remove(at: idx)
+                                    }
+                                    if vm.editingPlannedBreakId == pb.id {
+                                        vm.cancelEditing()
+                                    }
+                                }) {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(.red.opacity(0.7))
+                                        .padding(4)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Delete Break")
                             }
-                            .buttonStyle(.plain)
+
+                            if vm.editingPlannedBreakId == pb.id {
+                                plannedBreakEditorCard(
+                                    title: "Edit Break: \(pb.name)",
+                                    name: $vm.editPlannedBreakName,
+                                    time: $vm.editPlannedBreakTime,
+                                    duration: $vm.editPlannedBreakDuration,
+                                    days: $vm.editPlannedBreakDays,
+                                    icon: $vm.editPlannedBreakIcon,
+                                    saveButtonTitle: "Save Changes",
+                                    onSave: {
+                                        vm.saveEditing(settings: settings)
+                                    },
+                                    onCancel: {
+                                        vm.cancelEditing()
+                                    }
+                                )
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
                         }
                         Divider()
                     }
 
-                    Button("+ Add Planned Break") {
-                        vm.isAddingPlannedBreak.toggle()
+                    if !vm.isAddingPlannedBreak {
+                        Button("+ Add Planned Break") {
+                            vm.cancelEditing()
+                            vm.isAddingPlannedBreak = true
+                        }
+                        .padding(.top, 4)
                     }
-                    .padding(.top, 4)
                 }
 
                 if vm.isAddingPlannedBreak {
-                    settingsCard(title: "New Planned Break") {
-                        TextField("Name (e.g. Lunch Break, Gym)", text: $vm.newPlannedBreakName)
-                            .textFieldStyle(.roundedBorder)
-
-                        HStack {
-                            Text("Starts at:")
-                                .font(.system(size: 13))
-                            TextField("13:00", text: $vm.newPlannedBreakTime)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 80)
-
-                            Spacer()
-
-                            Text("Duration:")
-                                .font(.system(size: 13))
-                            Picker("", selection: $vm.newPlannedBreakDuration) {
-                                Text("15 min").tag(15)
-                                Text("30 min").tag(30)
-                                Text("45 min").tag(45)
-                                Text("1 hour").tag(60)
-                            }
-                            .labelsHidden()
-                            .frame(width: 100)
+                    plannedBreakEditorCard(
+                        title: "New Planned Break",
+                        name: $vm.newPlannedBreakName,
+                        time: $vm.newPlannedBreakTime,
+                        duration: $vm.newPlannedBreakDuration,
+                        days: $vm.newPlannedBreakDays,
+                        icon: $vm.newPlannedBreakIcon,
+                        saveButtonTitle: "Add Break",
+                        onSave: {
+                            vm.saveNewPlannedBreak(settings: settings)
+                        },
+                        onCancel: {
+                            vm.isAddingPlannedBreak = false
                         }
-
-                        HStack(spacing: 8) {
-                            Spacer()
-                            Button("Cancel") {
-                                vm.isAddingPlannedBreak = false
-                            }
-                            Button("Save Break") {
-                                let trimmed = vm.newPlannedBreakTime.trimmingCharacters(in: .whitespacesAndNewlines)
-                                let regex = try? NSRegularExpression(pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
-                                let isValid = regex?.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)) != nil
-                                let formattedTime = isValid ? (trimmed.count == 4 ? "0" + trimmed : trimmed) : "13:00"
-                                
-                                let newPB = PlannedBreak(
-                                    name: vm.newPlannedBreakName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Planned Break" : vm.newPlannedBreakName,
-                                    timeString: formattedTime,
-                                    durationMinutes: max(1, vm.newPlannedBreakDuration),
-                                    repeatDays: [1, 2, 3, 4, 5, 6, 7],
-                                    icon: "cup.and.saucer.fill"
-                                )
-                                settings.plannedBreaks.append(newPB)
-                                vm.isAddingPlannedBreak = false
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    }
+                    )
                 }
             }
             .padding(24)
         }
+    }
+
+    private func plannedBreakEditorCard(
+        title: String,
+        name: Binding<String>,
+        time: Binding<String>,
+        duration: Binding<Int>,
+        days: Binding<[Int]>,
+        icon: Binding<String>,
+        saveButtonTitle: String,
+        onSave: @escaping () -> Void,
+        onCancel: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.primary)
+
+            // Name
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Break Name:")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.secondary)
+                TextField("e.g. Lunch Break, Gym, Afternoon Walk", text: name)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            // Time & Duration
+            HStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Starts At (24h):")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                    TextField("13:00", text: time)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 80)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Duration:")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                    Picker("", selection: duration) {
+                        Text("5 min").tag(5)
+                        Text("10 min").tag(10)
+                        Text("15 min").tag(15)
+                        Text("20 min").tag(20)
+                        Text("30 min").tag(30)
+                        Text("45 min").tag(45)
+                        Text("1 hour").tag(60)
+                        Text("90 min").tag(90)
+                        Text("2 hours").tag(120)
+                    }
+                    .labelsHidden()
+                    .frame(width: 110)
+                }
+                Spacer()
+            }
+
+            // Icon Picker
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Icon:")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.secondary)
+
+                let availableIcons = [
+                    "dumbbell.fill",
+                    "fork.knife",
+                    "takeoutbag.and.cup.and.straw.fill",
+                    "cup.and.saucer.fill",
+                    "figure.walk",
+                    "moon.fill",
+                    "book.fill",
+                    "brain.head.profile",
+                    "heart.fill"
+                ]
+
+                HStack(spacing: 8) {
+                    ForEach(availableIcons, id: \.self) { sym in
+                        Button(action: {
+                            icon.wrappedValue = sym
+                        }) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(icon.wrappedValue == sym ? Color.teal.opacity(0.2) : Color.white.opacity(0.05))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(icon.wrappedValue == sym ? Color.teal : Color.white.opacity(0.1), lineWidth: 1)
+                                    )
+                                Image(systemName: sym)
+                                    .font(.system(size: 13))
+                                    .foregroundColor(icon.wrappedValue == sym ? .teal : .secondary)
+                            }
+                            .frame(width: 32, height: 32)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            // Days of the Week
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Repeat on:")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button("Every Day") {
+                        days.wrappedValue = [1, 2, 3, 4, 5, 6, 7]
+                    }
+                    .font(.system(size: 10))
+                    .buttonStyle(.link)
+
+                    Text("•").font(.system(size: 10)).foregroundColor(.secondary)
+
+                    Button("Weekdays") {
+                        days.wrappedValue = [1, 2, 3, 4, 5]
+                    }
+                    .font(.system(size: 10))
+                    .buttonStyle(.link)
+
+                    Text("•").font(.system(size: 10)).foregroundColor(.secondary)
+
+                    Button("Weekends") {
+                        days.wrappedValue = [6, 7]
+                    }
+                    .font(.system(size: 10))
+                    .buttonStyle(.link)
+                }
+
+                let dayLabels = [
+                    (1, "Mon"),
+                    (2, "Tue"),
+                    (3, "Wed"),
+                    (4, "Thu"),
+                    (5, "Fri"),
+                    (6, "Sat"),
+                    (7, "Sun")
+                ]
+
+                HStack(spacing: 6) {
+                    ForEach(dayLabels, id: \.0) { num, label in
+                        let isSelected = days.wrappedValue.contains(num)
+                        Button(action: {
+                            if isSelected {
+                                days.wrappedValue.removeAll { $0 == num }
+                            } else {
+                                days.wrappedValue.append(num)
+                                days.wrappedValue.sort()
+                            }
+                        }) {
+                            Text(label)
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(isSelected ? Color.teal.opacity(0.25) : Color.white.opacity(0.05))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(isSelected ? Color.teal : Color.white.opacity(0.1), lineWidth: 1)
+                                )
+                                .foregroundColor(isSelected ? .teal : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            // Buttons
+            HStack(spacing: 10) {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                Button(saveButtonTitle, action: onSave)
+                    .buttonStyle(.borderedProminent)
+            }
+            .padding(.top, 4)
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
     }
 
     // MARK: - 3. Wellness Reminders & Animation Styles (The User's Core Request)

@@ -98,7 +98,7 @@ struct RainbowArc: Shape {
     }
 }
 
-// Sleek capsule shape with top speech-bubble notch pointing to rainbow arc (Iris style)
+// Sleek capsule shape with top speech-bubble notch pointing to rainbow arc
 struct SpeechBubbleNotchShape: Shape {
     var cornerRadius: CGFloat = 13
     var notchWidth: CGFloat = 14
@@ -474,7 +474,7 @@ public struct MenuBarPopoverView: View {
             )
             .padding(.top, 2)
 
-            // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes (Increased, matches Iris Image 2)
+            // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes
             ZStack(alignment: .bottom) {
                 // Background tracks (faint translucent tracks showing complete semicircle)
                 RainbowArc(radius: 64)
@@ -542,7 +542,7 @@ public struct MenuBarPopoverView: View {
                     }
                     .padding(.bottom, 6)
                 } else {
-                    // Relaxed Eyes in center "--  --" (Iris Image 2 style)
+                    // Relaxed Eyes in center "--  --"
                     HStack(spacing: 10) {
                         Capsule()
                             .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
@@ -617,7 +617,7 @@ public struct MenuBarPopoverView: View {
             .buttonStyle(.plain)
 
             if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
-                // Today's stats are frozen card (Iris Image 2 style)
+                // Today's stats are frozen card
                 VStack(spacing: 6) {
                     Image(systemName: "snowflake")
                         .font(.system(size: 22, weight: .light))

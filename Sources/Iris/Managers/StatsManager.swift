@@ -285,9 +285,6 @@ public final class StatsManager: ObservableObject {
             if k.hasPrefix("\(statsKey)_") {
                 let suffix = String(k.dropFirst("\(statsKey)_".count))
                 if !suffix.isEmpty { dateSet.insert(suffix) }
-            } else if k.hasPrefix("Iris_daily_stats_") {
-                let suffix = String(k.dropFirst("Iris_daily_stats_".count))
-                if !suffix.isEmpty { dateSet.insert(suffix) }
             }
         }
         dateSet.insert(key)
@@ -410,9 +407,6 @@ public final class StatsManager: ObservableObject {
             } else if let data = defaults.data(forKey: "\(statsKey)_\(dateStr)"),
                       let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
                 list.append(loaded)
-            } else if let data = defaults.data(forKey: "Iris_daily_stats_\(dateStr)"),
-                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
-                list.append(loaded)
             }
         }
         if !list.contains(where: { $0.dateString == todayKey }) {
@@ -518,9 +512,6 @@ public final class StatsManager: ObservableObject {
             if dayKey == todayStats.dateString {
                 dayStat = todayStats
             } else if let data = defaults.data(forKey: "\(statsKey)_\(dayKey)"),
-                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
-                dayStat = loaded
-            } else if let data = defaults.data(forKey: "Iris_daily_stats_\(dayKey)"),
                       let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
                 dayStat = loaded
             } else {
@@ -661,7 +652,6 @@ public final class StatsManager: ObservableObject {
             return
         }
         defaults.removeObject(forKey: "\(statsKey)_\(dateString)")
-        defaults.removeObject(forKey: "Iris_daily_stats_\(dateString)")
         recordedDates.removeAll(where: { $0 == dateString })
         defaults.set(recordedDates, forKey: allDatesKey)
         objectWillChange.send()
@@ -677,11 +667,9 @@ public final class StatsManager: ObservableObject {
     public func resetAllStats() {
         for d in recordedDates {
             defaults.removeObject(forKey: "\(statsKey)_\(d)")
-            defaults.removeObject(forKey: "Iris_daily_stats_\(d)")
         }
         let todayKey = Self.todayKey()
         defaults.removeObject(forKey: "\(statsKey)_\(todayKey)")
-        defaults.removeObject(forKey: "Iris_daily_stats_\(todayKey)")
         recordedDates = [todayKey]
         defaults.set(recordedDates, forKey: allDatesKey)
         todayStats = DailyStats(dateString: todayKey)

@@ -64,7 +64,7 @@ public struct BreakOverlayView: View {
             ZStack {
                 // 1. Background according to Break Style
                 if settings.breakStyle == "splitScreen" {
-                    // Dark charcoal backdrop across the whole screen (Matches Iris Screenshot)
+                    // Dark charcoal backdrop across the whole screen
                     Color(red: 0.16, green: 0.16, blue: 0.17)
                         .ignoresSafeArea()
 
