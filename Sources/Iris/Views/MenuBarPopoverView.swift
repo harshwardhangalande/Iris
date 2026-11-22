@@ -23,6 +23,38 @@ public final class PopoverViewModel: ObservableObject {
     }
 }
 
+// Native macOS Hardware Visual Effect Blur
+public struct VisualEffectBlur: NSViewRepresentable {
+    public var material: NSVisualEffectView.Material = .menu
+    public var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+    public var state: NSVisualEffectView.State = .active
+
+    public init(
+        material: NSVisualEffectView.Material = .menu,
+        blendingMode: NSVisualEffectView.BlendingMode = .behindWindow,
+        state: NSVisualEffectView.State = .active
+    ) {
+        self.material = material
+        self.blendingMode = blendingMode
+        self.state = state
+    }
+
+    public func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = state
+        view.wantsLayer = true
+        return view
+    }
+
+    public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+        nsView.state = state
+    }
+}
+
 public struct MenuBarPopoverView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var stats = StatsManager.shared
@@ -75,64 +107,62 @@ public struct MenuBarPopoverView: View {
 
     public var body: some View {
         ZStack {
-            // 1. Ultra-thin material for native desktop blur
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
+            // 1. Native macOS hardware glass blur (reveals wallpaper text clearly like Antigravity menu)
+            VisualEffectBlur(material: .menu, blendingMode: .behindWindow)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-            // 2. Crystal liquid translucent tint (reveals the blurred desktop wallpaper)
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(isDark ? Color.black.opacity(0.18) : Color.white.opacity(0.20))
+            // 2. Almost transparent liquid glass tint (crystal-clear, lets desktop show through)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(isDark ? Color.white.opacity(0.04) : Color.white.opacity(0.12))
 
-            // 3. Fluid Emerald / Cyan Aura Glow (Iris aesthetic)
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            // 3. Ethereal, faint emerald accent at bottom edge (whisper-thin glow)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(
                     RadialGradient(
                         gradient: Gradient(colors: [
-                            Color(red: 0.12, green: 0.90, blue: 0.58, opacity: 0.32),
-                            Color(red: 0.08, green: 0.72, blue: 0.50, opacity: 0.18),
-                            Color(red: 0.04, green: 0.45, blue: 0.38, opacity: 0.06),
+                            Color(red: 0.15, green: 0.95, blue: 0.65, opacity: 0.09),
+                            Color(red: 0.10, green: 0.80, blue: 0.55, opacity: 0.03),
                             Color.clear
                         ]),
                         center: .bottomTrailing,
-                        startRadius: 20,
-                        endRadius: 240
+                        startRadius: 10,
+                        endRadius: 180
                     )
                 )
 
-            // 4. Specular Curved Top Glare (gives the curved meniscus reflection of liquid glass)
+            // 4. Specular Top Edge Glare
             VStack {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(isDark ? 0.22 : 0.45),
-                        Color.white.opacity(0.04),
+                        Color.white.opacity(isDark ? 0.18 : 0.35),
+                        Color.white.opacity(0.02),
                         Color.clear
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: 52)
+                .frame(height: 38)
                 Spacer()
             }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-            // 5. Prismatic Chromatic Liquid Glass Border Highlight
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            // 5. Delicate translucent border (like Antigravity menu in Image 2)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.65),
-                            Color.cyan.opacity(0.40),
-                            Color.purple.opacity(0.25),
-                            Color.white.opacity(0.10),
-                            Color.teal.opacity(0.35)
+                            Color.white.opacity(0.32),
+                            Color.white.opacity(0.12),
+                            Color.white.opacity(0.08),
+                            Color.white.opacity(0.18)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.2
+                    lineWidth: 1
                 )
 
-            // 5. Card Content
+            // 6. Card Content
             VStack(spacing: 0) {
                 // Top Navigation Bar
                 topBar
@@ -155,7 +185,7 @@ public struct MenuBarPopoverView: View {
             }
         }
         .frame(width: 330, height: 320)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .scaleEffect(vm.appearanceScale, anchor: .top)
         .opacity(vm.appearanceOpacity)
     }

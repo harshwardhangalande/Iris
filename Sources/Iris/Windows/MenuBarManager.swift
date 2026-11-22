@@ -162,7 +162,6 @@ final class MenuBarStatusPanel: NSPanel {
     private var localMonitor: Any?
     private var lastDismissTime: Date = .distantPast
     private let viewModel: PopoverViewModel
-    private let visualEffectView = NSVisualEffectView()
 
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
@@ -172,6 +171,7 @@ final class MenuBarStatusPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
+        self.contentViewController = contentViewController
         self.isOpaque = false
         self.backgroundColor = .clear
         self.hasShadow = true
@@ -180,23 +180,8 @@ final class MenuBarStatusPanel: NSPanel {
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.animationBehavior = .none
 
-        // Hardware-accelerated macOS backdrop blur
-        visualEffectView.frame = NSRect(x: 0, y: 0, width: 330, height: 320)
-        visualEffectView.autoresizingMask = [.width, .height]
-        visualEffectView.material = .hudWindow
-        visualEffectView.blendingMode = .behindWindow
-        visualEffectView.state = .active
-        visualEffectView.wantsLayer = true
-        visualEffectView.layer?.cornerRadius = 22
-        visualEffectView.layer?.masksToBounds = true
-
-        contentViewController.view.frame = visualEffectView.bounds
-        contentViewController.view.autoresizingMask = [.width, .height]
         contentViewController.view.wantsLayer = true
-        contentViewController.view.layer?.backgroundColor = .clear
-
-        visualEffectView.addSubview(contentViewController.view)
-        self.contentView = visualEffectView
+        contentViewController.view.layer?.backgroundColor = NSColor.clear.cgColor
     }
 
     override var canBecomeKey: Bool {
