@@ -153,7 +153,7 @@ public struct BreakOverlayView: View {
                     .tracking(3.0)
                     .foregroundColor(.white.opacity(0.65))
 
-                Text(breakType == .shortBreak ? "Look Away" : breakType.title)
+                Text(breakType == .shortBreak ? "Rest Your Eyes" : breakType.title)
                     .font(.system(size: 40, weight: .light, design: .serif))
                     .foregroundColor(.white)
             }

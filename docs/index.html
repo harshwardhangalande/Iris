@@ -156,40 +156,38 @@
       color: var(--text-muted);
     }
 
-    /* Screenshots Showcase */
+    /* Screenshots Showcase (Pinterest / Bento Masonry) */
     .showcase {
       margin: 60px 0 90px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .showcase-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 32px;
       width: 100%;
-      max-width: 1040px;
+    }
+    .showcase-masonry {
+      column-count: 2;
+      column-gap: 28px;
+      width: 100%;
+      max-width: 1080px;
       margin: 0 auto;
     }
     .card {
+      break-inside: avoid;
+      margin-bottom: 28px;
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: 20px;
       overflow: hidden;
       backdrop-filter: blur(20px);
-      transition: transform 0.3s ease, border-color 0.3s ease;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
     .card:hover {
       transform: translateY(-4px);
       border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     }
     .card-image-wrap {
       width: 100%;
-      aspect-ratio: 14 / 9;
       background: #0d0f14;
       overflow: hidden;
       display: flex;
@@ -199,19 +197,34 @@
     }
     .card-image-wrap img {
       width: 100%;
-      height: 100%;
-      object-fit: cover;
+      height: auto;
       display: block;
+      transition: transform 0.35s ease;
+    }
+    .card:hover .card-image-wrap img {
+      transform: scale(1.02);
     }
     .card-content {
       padding: 24px;
       text-align: left;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
     }
+    .card-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: inline-block;
+    }
+    .tag-blue { color: #2997ff; }
+    .tag-purple { color: #bf5af2; }
+    .tag-amber { color: #ff9f0a; }
+    .tag-green { color: #30d158; }
+    .tag-indigo { color: #5e5ce6; }
+    .tag-coral { color: #ff453a; }
+
     .card-content h3 {
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 600;
       margin-bottom: 8px;
       color: #fff;
@@ -220,6 +233,20 @@
       font-size: 14px;
       color: var(--text-muted);
       line-height: 1.5;
+      margin-bottom: 16px;
+    }
+    .card-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #a1a1a6;
     }
 
     /* Features Grid */
@@ -327,7 +354,7 @@
 
     @media (max-width: 768px) {
       h1 { font-size: 38px; }
-      .showcase-grid { grid-template-columns: 1fr; }
+      .showcase-masonry { column-count: 1; }
     }
   </style>
 </head>
@@ -355,27 +382,113 @@
       <p class="meta-note">Version 1.0.0 • Universal arm64 & x86_64 • Zero telemetry</p>
     </header>
 
-    <!-- Showcase Section -->
+    <!-- Showcase Section (Pinterest / Bento Masonry Layout) -->
     <section class="showcase">
-      <div class="showcase-grid">
+      <div class="showcase-masonry">
+        
+        <!-- Card 1: Menu Bar Popover -->
         <div class="card">
           <div class="card-image-wrap">
             <img src="screenshots/mockup_popover.jpg" alt="Iris Menu Bar Liquid Glass Popover with Rainbow Screen Score">
           </div>
           <div class="card-content">
-            <h3>Menu Bar Liquid Glass Popover</h3>
-            <p>Live countdown, daily Screen Score rainbow gauge, and itemized compliance statistics.</p>
+            <span class="card-tag tag-blue">Menu Bar Companion</span>
+            <h3>Liquid Glass Popover</h3>
+            <p>Live resident countdown in your macOS menu bar, dynamic daily Screen Score rainbow gauge, and real-time compliance metrics with zero window overlap.</p>
+            <div class="card-pills">
+              <span class="pill">20-20-20 Countdown</span>
+              <span class="pill">Rainbow Screen Score</span>
+              <span class="pill">Live Chimes</span>
+              <span class="pill">Itemized Compliance</span>
+            </div>
           </div>
         </div>
+
+        <!-- Card 2: Fullscreen Rest Overlay -->
         <div class="card">
           <div class="card-image-wrap">
-            <img src="screenshots/mockup_settings.jpg" alt="Iris Planned Breaks Editor for Gym, Lunch, and Sleep Routines">
+            <img src="screenshots/mockup_break.jpg" alt="Iris Cinematic Multi-Display 20-20-20 Rest Overlay">
           </div>
           <div class="card-content">
-            <h3>Scheduled Planned Breaks</h3>
-            <p>Customize fixed recurring breaks for Lunch, Gym, Walks, or Wind Down with repeat days.</p>
+            <span class="card-tag tag-purple">Multi-Display Experience</span>
+            <h3>Cinematic Rest Overlay</h3>
+            <p>Non-jarring full-screen coverage across all connected external monitors simultaneously, featuring distance eye relaxation prompts and guided breathing.</p>
+            <div class="card-pills">
+              <span class="pill">Multi-Monitor Sync</span>
+              <span class="pill">Guided Breathing</span>
+              <span class="pill">Gentle & Strict Modes</span>
+            </div>
           </div>
         </div>
+
+        <!-- Card 3: Scheduled Planned Breaks -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <img src="screenshots/mockup_settings.jpg" alt="Iris Planned Breaks Custom Schedule Editor">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-amber">Circadian Rhythms</span>
+            <h3>Scheduled Planned Breaks</h3>
+            <p>Set custom recurring pauses for Lunch, Gym, Afternoon Walks, or Evening Wind Down with precision 24h start times, custom SF Symbols, and day-of-week repeat pills.</p>
+            <div class="card-pills">
+              <span class="pill">24h Schedule</span>
+              <span class="pill">Custom SF Symbols</span>
+              <span class="pill">Weekdays & Weekends</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Force Touch Trackpad Haptics -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <img src="screenshots/mockup_haptics.jpg" alt="Iris Force Touch Trackpad Haptic Feedback and Chimes">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-coral">Tactile Sensory Feedback</span>
+            <h3>Trackpad Haptics & Chimes</h3>
+            <p>Physical sensations delivered directly to your MacBook Force Touch trackpad. Feel break start snaps, a gentle heartbeat pulse upon rest completion, and stepping notch countdown ticks.</p>
+            <div class="card-pills">
+              <span class="pill">Force Touch Heartbeat</span>
+              <span class="pill">3-2-1 Countdown Ticks</span>
+              <span class="pill">Gentle Bell & Modern Iris</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 5: Floating Micro-Wellness HUD -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <img src="screenshots/mockup_wellness.jpg" alt="Iris Floating Micro Wellness Reminders for Water, Blink, and Posture">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-green">Habit Formation</span>
+            <h3>Floating Wellness Reminders</h3>
+            <p>Unobtrusive liquid glass HUD micro-prompts for eye blinking, mindful hydration, and ergonomic posture correction with subtle animated completions.</p>
+            <div class="card-pills">
+              <span class="pill">Blink Refresh</span>
+              <span class="pill">Water Hydration</span>
+              <span class="pill">Posture Alignment</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 6: Smart Pause & Zero Telemetry -->
+        <div class="card">
+          <div class="card-image-wrap">
+            <img src="screenshots/mockup_smart_pause.jpg" alt="Iris Smart Pause Meeting Detection and Offline Security">
+          </div>
+          <div class="card-content">
+            <span class="card-tag tag-indigo">System Intelligence</span>
+            <h3>Smart Pause & 100% Offline</h3>
+            <p>Intelligently pauses breaks during Zoom, Google Meet, Teams, or FaceTime calls and screen sharing. Fully private with zero network tracking or external telemetry.</p>
+            <div class="card-pills">
+              <span class="pill">Meeting Auto-Pause</span>
+              <span class="pill">IOKit Idle Sensor</span>
+              <span class="pill">Zero Telemetry</span>
+            </div>
+          </div>
+        </div>
+
       </div>
     </section>
 
