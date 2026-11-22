@@ -1,100 +1,181 @@
-# Iris for macOS
+# Iris for macOS 👁️✨
 
-A native, lightweight macOS break reminder and eye-strain prevention application.
+<p align="center">
+  <img src="Resources/AppIcon.icns" width="128" height="128" alt="Iris macOS App Icon" />
+</p>
 
-## ✨ Features
+<p align="center">
+  <strong>Native, lightweight macOS break reminder and eye-strain prevention application.</strong><br>
+  Protect your eyesight, combat digital eye strain with the 20-20-20 rule, and build mindful work rhythms.
+</p>
 
-- **Menu Bar Resident (`LSUIElement = true`)**:
-  - Unobtrusive status bar item displaying current work countdown (e.g. `18m`) or break countdown (`20s`).
-  - Interactive popover with `[ Now | Stats ]` tabs, live countdown timer, and quick controls.
-  - Semicircular rainbow screen score gauge with relaxed eyes.
-  - Gear dropdown menu with quick actions, settings, and controls.
-- **20-20-20 Rule & Long Rest Cycles**:
-  - **Short Breaks**: Every 20 minutes, 20 seconds of resting eyes on distant objects.
-  - **Long Breaks**: Every 60 minutes, a 5-minute break to stand up, stretch, and hydrate.
-  - Custom rotating guidance messages for vision relaxation, posture, and breathing.
-- **Full-Screen Multi-Display Overlay**:
-  - Full-screen `NSWindow` across all connected displays (`.screenSaver` window level).
-  - Ambient animated visual themes: *Aurora Glow*, *Flowing Waves*, *Floating Fireflies*, and *Minimal Frosted Glass*.
-  - Smooth animated progress ring with live second-by-second countdown.
-- **System Idle Detection (IOKit HID)**:
-  - Uses `IOHIDSystem` (`HIDIdleTime`) to detect when you step away from your Mac.
-  - Automatically pauses work timer while away and seamlessly resets/resumes upon return.
-- **Discipline Modes**:
-  - **Gentle**: Skip breaks with a single click or the Escape key.
-  - **Firm**: Hold the skip button for 3 seconds to ensure intentional skips.
-  - **Strict**: Breaks cannot be skipped; enforces the full break period.
-- **Smart Pause & Meeting Detection**:
-  - Automatically pauses during video calls (Zoom, Microsoft Teams, Webex, Google Meet, FaceTime, Slack calls).
-  - Pauses during screen sharing or recording (OBS, QuickTime).
-- **Wellness Micro-Reminders**:
-  - Periodic gentle chime and floating HUD pill to blink eyes or correct posture.
-- **Audio Experience**:
-  - Audio chimes for break start, break end, ticking, and micro-reminders across 8 sound themes (*Gentle Bell, Bubbles, Soft Flute, Acoustic Harp, Grand Piano, Twinkle, Whoosh, Iris Classic*).
-- **Daily Statistics & Eye Health Score**:
-  - Tracks completed, snoozed, and skipped breaks, as well as total screen time.
-  - Calculates daily Eye Health Score (0–100%).
-- **Full Settings Window**:
-  - Native SwiftUI Preferences with tabs: *Schedule*, *Discipline*, *Theme & Sound*, *Wellness*, *Smart Pause*, and *Stats*.
+<p align="center">
+  <a href="https://github.com/harshwardhangalande/Iris/releases/latest"><img src="https://img.shields.io/github/v/release/harshwardhangalande/Iris?color=007AFF&style=flat-square" alt="Latest Release"></a>
+  <a href="https://github.com/harshwardhangalande/Iris/releases"><img src="https://img.shields.io/github/downloads/harshwardhangalande/Iris/total?color=34C759&style=flat-square" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%2013.0%2B-lightgrey?style=flat-square" alt="Platform macOS 13+">
+  <img src="https://img.shields.io/badge/architecture-Universal%20(Apple%20Silicon%20%26%20Intel)-FF9500?style=flat-square" alt="Architecture Universal">
+  <img src="https://img.shields.io/badge/swift-5.9%2B-F05138?style=flat-square" alt="Swift 5.9+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License MIT"></a>
+</p>
+
+<p align="center">
+  <a href="#-quick-download">Quick Download</a> •
+  <a href="#-features">Features</a> •
+  <a href="#-screenshots">Screenshots</a> •
+  <a href="#-comparison">Comparison</a> •
+  <a href="#-faq">FAQ</a> •
+  <a href="#-build-from-source">Build from Source</a>
+</p>
 
 ---
 
-## 📁 Project Structure
+## 🎯 What is Iris?
 
-```
-Iris/
-├── Package.swift                    # Swift Package definition
-├── bundle.sh                        # Release build & .app packaging script
-├── Iris.app/                        # Ready-to-run macOS Application Bundle
-│   └── Contents/
-│       ├── Info.plist               # LSUIElement: true, metadata
-│       ├── MacOS/Iris               # Compiled Universal arm64 binary
-│       └── Resources/               # AppIcon, Sounds, Fonts
-├── Resources/
-│   ├── AppIcon.icns
-│   ├── Info.plist
-│   ├── Fonts/
-│   └── Sounds/
-└── Sources/
-    └── Iris/
-        ├── App/
-        │   └── IrisApp.swift        # App entry point & NSApplicationDelegate
-        ├── Models/
-        │   ├── AppSettings.swift    # Persisted settings (UserDefaults)
-        │   ├── BreakType.swift      # Break definitions & guidance messages
-        │   └── DisciplineLevel.swift# Gentle / Firm / Strict modes
-        ├── Managers/
-        │   ├── AudioPlayerService.swift # Sound playback engine
-        │   ├── IdleDetector.swift       # IOKit HID idle time monitoring
-        │   ├── MeetingDetector.swift    # Smart pause during calls & screen recording
-        │   ├── StatsManager.swift       # Daily metrics & eye score calculation
-        │   ├── TimerManager.swift       # Core work/break state machine
-        │   └── WellnessManager.swift    # Blink & posture micro-reminders
-        ├── Views/
-        │   ├── AmbientBackgroundView.swift # Shaders & visual themes (Aurora, Waves, Fireflies)
-        │   ├── BreakOverlayView.swift      # Full-screen break countdown interface
-        │   ├── MenuBarPopoverView.swift    # Rich menu bar popover (Now / Stats)
-        │   └── SettingsView.swift          # Tabbed preferences interface
-        └── Windows/
-            ├── BreakOverlayController.swift# Multi-screen fullscreen window manager
-            └── MenuBarManager.swift        # NSStatusItem & popover controller
-```
+**Iris** is an open-source, menu bar resident macOS utility engineered to combat Computer Vision Syndrome (CVS), headaches, and eye fatigue caused by prolonged screen time. 
+
+Built natively in **SwiftUI** and **AppKit** with Apple's Liquid Glass aesthetics, Iris automatically guides you through the scientifically proven **20-20-20 rule**: *every 20 minutes, look at an object 20 feet (6 meters) away for at least 20 seconds*.
+
+Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, runs entirely without dock clutter (`LSUIElement = true`), respects your privacy with **zero telemetry or analytics**, and integrates deeply with native macOS technologies like **Force Touch Trackpad Haptics**, **IOKit HID Idle Detection**, and **CoreAudio / MediaRemote**.
 
 ---
 
-## 🚀 Running & Building
+## 📸 Screenshots
 
-### 1. Launch the Ready App
+| Menu Bar Screen Score & Stats | Full-Screen 20-20-20 Rest Overlay |
+| :---: | :---: |
+| <img src="docs/screenshots/popover_stats.png" width="440" alt="Iris Menu Bar Popover with Rainbow Screen Score and Stats" /> | <img src="docs/screenshots/break_overlay.jpg" width="440" alt="Iris Full-Screen 20-20-20 Break Overlay on macOS" /> |
+
+| Scheduled Planned Breaks Editor | Force Touch Trackpad Haptics & Sounds |
+| :---: | :---: |
+| <img src="docs/screenshots/planned_breaks_editor.png" width="440" alt="Iris Planned Breaks Custom Schedule Editor" /> | <img src="docs/screenshots/haptics_settings.png" width="440" alt="Iris Force Touch Trackpad Haptic Feedback Settings" /> |
+
+---
+
+## ✨ Core Features
+
+### 1. Liquid Glass Menu Bar Popover
+* **Live Resident Countdown**: Displays remaining work time (`18m`) or break duration (`20s`) directly in the macOS menu bar.
+* **Rainbow Screen Score Gauge**: Visual health indicator tracking your daily eye care compliance with a multi-arc rainbow meter.
+* **Now & Stats Views**: Review completed breaks, snooze counts, skip penalties, and daily focus time.
+* **Zero-Overlap Native Glass**: Built with macOS `NSVisualEffectView` behind-window blending for blur and depth matching macOS Sonoma & Sequoia.
+
+### 2. 20-20-20 Rest & Long Breaks
+* **Short Breaks (20-20-20 Rule)**: Automatically triggers every 20 minutes for 20 seconds with breathing and distance relaxation prompts.
+* **Long Rest Cycles**: Configurable longer breaks (e.g. 5 minutes every hour) to stretch, hydrate, and move.
+* **Multi-Display Coverage**: Covers all connected external monitors and laptops simultaneously at `.screenSaver` window level.
+* **Visual Themes**: Choose between ambient fluid animations (*Aurora Glow*, *Flowing Waves*, *Floating Fireflies*, *Frosted Glass*) or tactile screen-split textures (*Leather*, *Linen*, *Cutting Mat*, *Brushed Metal*).
+
+### 3. Scheduled Planned Breaks
+* **Fixed Daily Routines**: Schedule recurring breaks for Gym, Lunch, Dinner, Walks, or Evening Wind Down.
+* **Rich Inline Editor**: Customize start times (24h format), durations (5m to 2h), custom SF Symbols, and day-of-week repeat rules (Every Day, Weekdays, Weekends).
+
+### 4. Apple Force Touch Trackpad Haptics
+* **Physical Tactile Feedback**: Uses macOS `NSHapticFeedbackManager` to deliver subtle physical sensations directly to your MacBook Force Touch trackpad.
+* **Sensory Highlights**:
+  * *Break Completion Heartbeat*: Physical latch click (`.alignment`) followed by a gentle secondary echo pulse.
+  * *Break Start Snap*: Mechanical snap when entering rest mode.
+  * *Final 3-Second Ticks*: Stepping notch clicks (`.levelChange`) on 3, 2, 1 countdown.
+  * *Control Taps*: Crisp feedback for buttons, toggles, and date navigation.
+
+### 5. Smart Pause & System Intelligence
+* **Meeting & Call Detection**: Automatically pauses break reminders during Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, and Slack calls.
+* **Screen Sharing & Recording**: Suppresses prompts when sharing screens via OBS, QuickTime, or conferencing tools.
+* **System Idle Detection**: Uses `IOHIDSystem` (`HIDIdleTime`) to detect when you walk away from your desk, automatically pausing and resetting counters upon your return.
+* **Automatic Media Pause**: Integrates with macOS MediaRemote to pause music or video on break start, and seamlessly resume when the break finishes.
+
+### 6. Discipline Modes
+* **Gentle**: Skip breaks with a single tap or the `Esc` key.
+* **Firm**: Requires holding the skip button for 3 seconds to prevent accidental or impulsive skips.
+* **Strict**: Unskippable break screen ensuring full eye relaxation.
+
+### 7. Floating Wellness HUD Reminders
+* Micro-reminders for **Blinking**, **Drinking Water**, and **Posture Correction**.
+* Four physical animation styles: *Liquid Glass Pill*, *Glowing Glass Orb*, *Hold-to-Complete*, and *Combined Stack*.
+
+---
+
+## 📊 Feature Comparison
+
+| Feature | Iris (Free & Open Source) | Commercial Break Apps | Time Out | Generic Pomodoro |
+| :--- | :---: | :---: | :---: | :---: |
+| **Native macOS Architecture** | **SwiftUI + AppKit (Universal)** | Swift | Swift | Often Electron |
+| **Force Touch Trackpad Haptics** | **Yes (Heartbeat, ticks, snaps)** | No | No | No |
+| **Liquid Glass Menu Bar UI** | **Yes (Sonoma/Sequoia blur)** | Yes | No | No |
+| **Multi-Display Fullscreen Overlay** | **Yes** | Yes | Yes | Rarely |
+| **Meeting & Screen Share Auto-Pause** | **Yes** | Yes | Partial | No |
+| **Hardware HID Idle Detection** | **Yes** | Yes | Yes | No |
+| **Planned Scheduled Breaks** | **Yes (Gym, Lunch, Wind Down)** | Yes | No | No |
+| **Telemetry & Tracking** | **Zero (100% Offline)** | Proprietary | Proprietary | Varies |
+
+---
+
+## 📥 Quick Download
+
+### Option 1: DMG Installer (Recommended)
+Download the latest disk image from the [Releases Page](https://github.com/harshwardhangalande/Iris/releases/latest):
+* ⬇️ **[Download Iris-v1.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg)** (10 MB)
+* Open the DMG and drag **Iris** to your **Applications** folder.
+
+### Option 2: Direct Zip
+* ⬇️ **[Download Iris-v1.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip)** (9.6 MB)
+* Extract and move `Iris.app` into `/Applications`.
+
+### Option 3: Terminal One-Liner
 ```bash
+curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" -o "/tmp/Iris.dmg" && \
+hdiutil attach "/tmp/Iris.dmg" -nobrowse -mountpoint "/Volumes/Iris" && \
+cp -R "/Volumes/Iris/Iris.app" "/Applications/" && \
+hdiutil detach "/Volumes/Iris" && rm "/tmp/Iris.dmg"
+```
+
+---
+
+## ❓ Frequently Asked Questions (FAQ)
+
+### What is the 20-20-20 rule and why does it help prevent eye strain?
+The 20-20-20 rule is an optometry guideline recommended by the American Academy of Ophthalmology: every 20 minutes spent looking at a digital screen, look at an object at least 20 feet away for at least 20 seconds. Looking into the distance allows the ciliary muscles in your eyes to completely relax, preventing dry eyes, blurred vision, headaches, and computer fatigue.
+
+### How does Iris differ from standard Pomodoro timers?
+Standard Pomodoro apps focus strictly on 25-minute productivity sprints and task management. Iris is specifically engineered for **ocular health and ergonomics**: it enforces rapid 20-second distance-focus breaks, offers micro-reminders to blink and hydrate, monitors camera/mic activity to avoid interrupting client meetings, and calculates a personalized daily Eye Health Score.
+
+### Does Iris work across multiple monitors?
+Yes. Iris automatically detects all active screens, including built-in Retina displays, external 4K/5K monitors, and Sidecar iPads, presenting synchronous relaxation overlays across all connected displays simultaneously.
+
+### Does Iris consume battery or run heavy background processes?
+No. Iris is written in pure native Swift with no web wrappers (Electron/Chromium). When not in a break, Iris is purely event-driven and draws virtually 0.0% CPU, making it battery-friendly for MacBook users on the go.
+
+### Is my activity tracked or sent to the cloud?
+No. Iris operates 100% locally on your machine. All settings and eye health scores are stored locally in macOS `UserDefaults`. No network requests are made, no user analytics are collected, and no accounts are required.
+
+---
+
+## 🛠️ Build from Source
+
+### Prerequisites
+* macOS 13.0 (Ventura) or later
+* Xcode 15+ / Command Line Tools with Swift 5.9+
+
+### Build & Package
+```bash
+# Clone the repository
+git clone https://github.com/harshwardhangalande/Iris.git
+cd Iris
+
+# Build release bundle
+./bundle.sh
+
+# Launch the app
 open Iris.app
 ```
 
-### 2. Run from Source (Debug Mode)
-```bash
-swift run
-```
+---
 
-### 3. Rebuild and Repackage Release
-```bash
-./bundle.sh
-```
+## 🤝 Contributing & Feedback
+Contributions, feature suggestions, and bug reports are warmly welcome!
+* Submit issues and feedback on the [GitHub Issues](https://github.com/harshwardhangalande/Iris/issues) page.
+* Join community discussions on [GitHub Discussions](https://github.com/harshwardhangalande/Iris/discussions).
+
+---
+
+## 📄 License
+Iris is licensed under the [MIT License](LICENSE). Feel free to use, modify, and distribute it freely.
