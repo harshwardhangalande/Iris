@@ -397,6 +397,77 @@
       text-decoration: none;
     }
 
+    /* Motion / Animate UI Blur Reveal Primitives */
+    .blur-word {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(24px);
+      filter: blur(12px);
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .blur-word.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+
+    .reveal-blur {
+      opacity: 0;
+      transform: translateY(32px);
+      filter: blur(12px);
+      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .reveal-blur.is-revealed {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+
+    .hero-icon {
+      opacity: 0;
+      transform: translateY(20px) scale(0.92);
+      filter: blur(12px) drop-shadow(0 14px 28px rgba(0,0,0,0.55));
+      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .hero-icon.is-revealed {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: drop-shadow(0 14px 28px rgba(0,0,0,0.55));
+    }
+
+    .hero-badge, .hero-cta-btn, .hero-meta-note {
+      opacity: 0;
+      transform: translateY(18px);
+      filter: blur(10px);
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .hero-badge.is-revealed, .hero-cta-btn.is-revealed, .hero-meta-note.is-revealed {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .blur-word, .reveal-blur, .hero-icon, .hero-badge, .hero-cta-btn, .hero-meta-note {
+        opacity: 1 !important;
+        transform: none !important;
+        filter: none !important;
+        transition: none !important;
+      }
+    }
+
     @media (max-width: 768px) {
       h1 { font-size: 38px; }
       .showcase-masonry { column-count: 1; }
@@ -407,33 +478,33 @@
 
   <div class="container">
     <header>
-      <img src="app_icon.png" width="96" height="96" alt="Iris macOS App Icon" style="display: block; margin: 0 auto 24px; border-radius: 22px; filter: drop-shadow(0 14px 28px rgba(0,0,0,0.55));">
-      <div class="badge">100% Free & Open Source • macOS Ventura, Sonoma, Sequoia</div>
-      <h1>Iris for macOS</h1>
-      <p class="subtitle">A native, lightweight eye-care companion and break reminder engineered around the scientifically proven 20-20-20 rule.</p>
+      <img src="app_icon.png" width="96" height="96" alt="Iris macOS App Icon" class="hero-icon" style="display: block; margin: 0 auto 24px; border-radius: 22px;">
+      <div class="badge hero-badge">100% Free & Open Source • macOS Ventura, Sonoma, Sequoia</div>
+      <h1 class="hero-title" data-blur-text>Iris for macOS</h1>
+      <p class="subtitle hero-subtitle" data-blur-text>A native, lightweight eye-care companion and break reminder engineered around the scientifically proven 20-20-20 rule.</p>
       
       <div class="cta-group">
-        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" class="btn btn-primary">
+        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" class="btn btn-primary hero-cta-btn">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink: 0;"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
           Download for Mac (.dmg)
         </a>
-        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip" class="btn btn-secondary">
+        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip" class="btn btn-secondary hero-cta-btn">
           Download .zip Archive
         </a>
-        <a href="https://github.com/harshwardhangalande/Iris" class="btn btn-secondary">
+        <a href="https://github.com/harshwardhangalande/Iris" class="btn btn-secondary hero-cta-btn">
           View on GitHub
         </a>
       </div>
-      <p class="meta-note">Version 1.0.0 • Universal arm64 & x86_64 • Zero telemetry</p>
+      <p class="meta-note hero-meta-note">Version 1.0.0 • Universal arm64 & x86_64 • Zero telemetry</p>
     </header>
 
     <!-- Showcase Section (Pinterest Masonry Layout - One Big, One Small) -->
     <section class="showcase">
-      <div class="showcase-masonry">
+      <div class="showcase-masonry" data-stagger-group>
         
         <!-- ==================== COLUMN 1 (LEFT) ==================== -->
         <!-- Card 1 (BIG): Menu Bar Popover -->
-        <div class="card">
+        <div class="card reveal-blur">
           <div class="card-image-wrap">
             <span class="card-pin-badge">⚡️ Live Menu Bar</span>
             <span class="card-pin-action">Preview</span>
@@ -453,7 +524,7 @@
         </div>
 
         <!-- Card 2 (SMALL): Floating Micro-Wellness HUD -->
-        <div class="card">
+        <div class="card reveal-blur">
           <div class="card-image-wrap">
             <span class="card-pin-badge">💧 Micro-HUD</span>
             <span class="card-pin-action">Wellness</span>
@@ -472,7 +543,7 @@
         </div>
 
         <!-- Card 3 (BIG): Fullscreen Rest Overlay -->
-        <div class="card">
+        <div class="card reveal-blur">
           <div class="card-image-wrap">
             <span class="card-pin-badge">🖥 4K Multi-Monitor</span>
             <span class="card-pin-action">Fullscreen</span>
@@ -492,7 +563,7 @@
 
         <!-- ==================== COLUMN 2 (RIGHT) ==================== -->
         <!-- Card 4 (SMALL): Force Touch Trackpad Haptics -->
-        <div class="card">
+        <div class="card reveal-blur">
           <div class="card-image-wrap">
             <span class="card-pin-badge">📳 Force Touch</span>
             <span class="card-pin-action">Haptics</span>
@@ -511,7 +582,7 @@
         </div>
 
         <!-- Card 5 (BIG): Scheduled Planned Breaks -->
-        <div class="card">
+        <div class="card reveal-blur">
           <div class="card-image-wrap">
             <span class="card-pin-badge">⏰ 24h Rhythm</span>
             <span class="card-pin-action">Schedule</span>
@@ -530,7 +601,7 @@
         </div>
 
         <!-- Card 6 (SMALL): Smart Pause & Zero Telemetry -->
-        <div class="card">
+        <div class="card reveal-blur">
           <div class="card-image-wrap">
             <span class="card-pin-badge">🛡 100% Offline</span>
             <span class="card-pin-action">Privacy</span>
@@ -553,11 +624,11 @@
 
     <!-- Features Section -->
     <section class="features">
-      <h2 class="section-title">Why Iris is Different</h2>
-      <p class="section-subtitle">Crafted natively for macOS without Electron or background bloat.</p>
+      <h2 class="section-title" data-blur-text>Why Iris is Different</h2>
+      <p class="section-subtitle" data-blur-text>Crafted natively for macOS without Electron or background bloat.</p>
 
-      <div class="feature-grid">
-        <div class="feature-item">
+      <div class="feature-grid" data-stagger-group>
+        <div class="feature-item reveal-blur">
           <div class="feature-icon icon-vision">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
@@ -568,7 +639,7 @@
           <p>Every 20 minutes, 20 seconds of looking 20 feet away to relax eye ciliary muscles and eliminate screen fatigue.</p>
         </div>
 
-        <div class="feature-item">
+        <div class="feature-item reveal-blur">
           <div class="feature-icon icon-haptics">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="5" y="3" width="14" height="18" rx="2.5"/>
@@ -580,7 +651,7 @@
           <p>Physical tactile feedback on your Mac trackpad: break completion heartbeat pulse, start snap, and 3-2-1 countdown notches.</p>
         </div>
 
-        <div class="feature-item">
+        <div class="feature-item reveal-blur">
           <div class="feature-icon icon-schedule">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
@@ -594,7 +665,7 @@
           <p>Set custom daily rest periods for Lunch, Gym, or Evening Wind Down with SF Symbols and customizable durations.</p>
         </div>
 
-        <div class="feature-item">
+        <div class="feature-item reveal-blur">
           <div class="feature-icon icon-meeting">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/>
@@ -606,7 +677,7 @@
           <p>Automatically detects Zoom, Google Meet, Teams, and FaceTime calls or screen sharing, pausing reminders gracefully.</p>
         </div>
 
-        <div class="feature-item">
+        <div class="feature-item reveal-blur">
           <div class="feature-icon icon-idle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="9"/>
@@ -618,7 +689,7 @@
           <p>Detects when you step away from your Mac, pausing the timer and resetting seamlessly upon your return.</p>
         </div>
 
-        <div class="feature-item">
+        <div class="feature-item reveal-blur">
           <div class="feature-icon icon-privacy">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
@@ -633,36 +704,150 @@
 
     <!-- FAQ Section -->
     <section class="faq">
-      <h2 class="section-title">Frequently Asked Questions</h2>
-      <p class="section-subtitle">Common questions about Iris and eye strain prevention.</p>
+      <h2 class="section-title" data-blur-text>Frequently Asked Questions</h2>
+      <p class="section-subtitle" data-blur-text>Common questions about Iris and eye strain prevention.</p>
 
-      <div class="faq-list">
-        <div class="faq-item">
+      <div class="faq-list" data-stagger-group>
+        <div class="faq-item reveal-blur">
           <h4>What is the 20-20-20 rule?</h4>
           <p>The 20-20-20 rule is an optometric guideline: every 20 minutes of screen work, look at an object at least 20 feet (6 meters) away for at least 20 seconds. It relaxes eye muscles and relieves digital eye strain (Computer Vision Syndrome).</p>
         </div>
 
-        <div class="faq-item">
+        <div class="faq-item reveal-blur">
           <h4>How does Iris compare to other macOS break reminder apps?</h4>
           <p>Iris is 100% free and open-source under the MIT license. It offers native Liquid Glass menu bar aesthetics, Force Touch trackpad haptics, smart meeting auto-pause, planned breaks, and zero tracking.</p>
         </div>
 
-        <div class="faq-item">
+        <div class="faq-item reveal-blur">
           <h4>Does Iris support multiple monitors?</h4>
           <p>Yes. Iris automatically detects multi-monitor setups and displays full-screen ambient break overlays across all connected displays simultaneously.</p>
         </div>
 
-        <div class="faq-item">
+        <div class="faq-item reveal-blur">
           <h4>How do I install Iris?</h4>
           <p>Download the .dmg installer from the top of this page, open the disk image, and drag Iris into your Applications folder.</p>
         </div>
       </div>
     </section>
 
-    <footer>
+    <footer class="reveal-blur">
       <p>&copy; 2026 Harshwardhan Galande. Licensed under the MIT License.</p>
       <p><a href="https://github.com/harshwardhangalande/Iris">GitHub Repository</a> • <a href="https://github.com/harshwardhangalande/Iris/releases">Releases</a> • <a href="https://github.com/harshwardhangalande/Iris/issues">Bug Reports</a></p>
     </footer>
+  </div>
+
+  <!-- Motion Library (animate-ui.com engine) -->
+  <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js"></script>
+  <script>
+    (function() {
+      // Split text into word spans for blur-reveal
+      function splitTextIntoWords(element) {
+        if (!element || element.dataset.splitDone) return;
+        element.dataset.splitDone = "true";
+        var text = element.textContent.trim();
+        var words = text.split(/\s+/);
+        element.innerHTML = "";
+        words.forEach(function(word, i) {
+          var span = document.createElement("span");
+          span.className = "blur-word";
+          span.textContent = word;
+          element.appendChild(span);
+          if (i < words.length - 1) {
+            element.appendChild(document.createTextNode(" "));
+          }
+        });
+      }
+
+      // Animate word spans with staggered blur-to-focus transition
+      function animateWords(container, startDelay, staggerMs) {
+        startDelay = startDelay || 0;
+        staggerMs = staggerMs || 45;
+        var words = container.querySelectorAll(".blur-word");
+        words.forEach(function(word, idx) {
+          var delay = startDelay + idx * staggerMs;
+          word.style.transitionDelay = delay + "ms";
+          requestAnimationFrame(function() {
+            word.classList.add("is-visible");
+          });
+        });
+      }
+
+      // Initialize all data-blur-text elements
+      var textTargets = document.querySelectorAll("[data-blur-text]");
+      textTargets.forEach(function(el) {
+        splitTextIntoWords(el);
+      });
+
+      // 1. Initial Page Load Animations (Hero Section)
+      function initHeroAnimations() {
+        var heroIcon = document.querySelector(".hero-icon");
+        if (heroIcon) setTimeout(function() { heroIcon.classList.add("is-revealed"); }, 50);
+
+        var heroBadge = document.querySelector(".hero-badge");
+        if (heroBadge) setTimeout(function() { heroBadge.classList.add("is-revealed"); }, 150);
+
+        var heroTitle = document.querySelector(".hero-title");
+        if (heroTitle) animateWords(heroTitle, 220, 80);
+
+        var heroSubtitle = document.querySelector(".hero-subtitle");
+        if (heroSubtitle) animateWords(heroSubtitle, 480, 35);
+
+        setTimeout(function() {
+          document.querySelectorAll(".hero-cta-btn").forEach(function(btn, i) {
+            setTimeout(function() { btn.classList.add("is-revealed"); }, i * 90);
+          });
+          var metaNote = document.querySelector(".hero-meta-note");
+          if (metaNote) setTimeout(function() { metaNote.classList.add("is-revealed"); }, 280);
+        }, 800);
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initHeroAnimations);
+      } else {
+        initHeroAnimations();
+      }
+
+      // 2. Scroll-Triggered Pull-Up & Blur Reveal (First time in viewport)
+      if ("IntersectionObserver" in window) {
+        var scrollObserver = new IntersectionObserver(function(entries, observer) {
+          entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+              var target = entry.target;
+
+              if (target.hasAttribute("data-blur-text")) {
+                animateWords(target, 40, 40);
+              } else if (target.hasAttribute("data-stagger-group")) {
+                var children = target.querySelectorAll(".reveal-blur");
+                children.forEach(function(child, i) {
+                  setTimeout(function() {
+                    child.classList.add("is-revealed");
+                  }, i * 90);
+                });
+              } else {
+                target.classList.add("is-revealed");
+              }
+
+              // Disconnect element so animation triggers strictly once
+              observer.unobserve(target);
+            }
+          });
+        }, {
+          threshold: 0.12,
+          rootMargin: "0px 0px -40px 0px"
+        });
+
+        // Observe section headers, groups, and cards
+        document.querySelectorAll("[data-blur-text]:not(.hero-title):not(.hero-subtitle), [data-stagger-group], footer.reveal-blur").forEach(function(el) {
+          scrollObserver.observe(el);
+        });
+      } else {
+        // Fallback for older browsers
+        document.querySelectorAll(".reveal-blur, .blur-word").forEach(function(el) {
+          el.classList.add("is-revealed", "is-visible");
+        });
+      }
+    })();
+  </script>
   </div>
 
 </body>
