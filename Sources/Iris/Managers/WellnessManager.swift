@@ -165,7 +165,9 @@ public final class WellnessManager: ObservableObject {
         let windowHeight: CGFloat = isOrb ? 220 : 120
 
         let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
-        let y = screen.frame.origin.y + (screen.frame.height - windowHeight) / 2 // Centered on screen, expands from center
+        // Positioned between 15% and 25% from top of screen (20% from top of screen)
+        let topOffsetRatio: CGFloat = 0.20
+        let y = screen.frame.origin.y + (screen.frame.height * (1.0 - topOffsetRatio)) - (windowHeight / 2)
 
         if let win = reminderWindow {
             win.contentView = hostingView

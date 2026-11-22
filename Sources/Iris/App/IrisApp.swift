@@ -33,6 +33,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             lastIPCActionTime = now
             WellnessManager.shared.triggerWaterReminder()
         }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerBlink"), object: nil, queue: .main) { _ in
+            let now = Date()
+            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
+            lastIPCActionTime = now
+            WellnessManager.shared.triggerBlinkReminder()
+        }
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerPosture"), object: nil, queue: .main) { _ in
             let now = Date()
             guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }

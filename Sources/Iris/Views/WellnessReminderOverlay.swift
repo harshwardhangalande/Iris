@@ -204,6 +204,7 @@ public struct WellnessReminderFloatingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .id(items.first?.id ?? UUID())
     }
 
     // MARK: - 1. Center Expanding Liquid Glass Orb (Matches Videos 1 & 2)
