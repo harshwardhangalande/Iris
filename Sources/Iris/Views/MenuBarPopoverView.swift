@@ -173,19 +173,19 @@ public struct MenuBarPopoverView: View {
 
     public var body: some View {
         ZStack {
-            // 1. Native macOS hardware popover blur with refined solidness
-            VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.82)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-            // 2. Liquid glass wash (balanced solidness for high legibility while preserving glass blur)
+            // 1. Native Apple Liquid Glass Material (provides living vibrancy, color saturation, and refraction as on other native UI)
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isDark ? Color.black.opacity(0.24) : Color.white.opacity(0.12))
+                .fill(.regularMaterial)
+
+            // 2. Liquid glass adaptive solidness tint (adds body and contrast without flattening the glass)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(isDark ? Color.black.opacity(0.18) : Color.white.opacity(0.08))
 
             // 3. Subtle specular top edge glare
             VStack {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(isDark ? 0.16 : 0.25),
+                        Color.white.opacity(isDark ? 0.18 : 0.30),
                         Color.white.opacity(0.02),
                         Color.clear
                     ],
@@ -197,15 +197,15 @@ public struct MenuBarPopoverView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-            // 4. Delicate translucent border
+            // 4. Specular Liquid Glass Border (delicate refractive rim)
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.28),
-                            Color.white.opacity(0.10),
-                            Color.white.opacity(0.06),
-                            Color.white.opacity(0.16)
+                            Color.white.opacity(isDark ? 0.30 : 0.45),
+                            Color.white.opacity(isDark ? 0.10 : 0.18),
+                            Color.white.opacity(isDark ? 0.05 : 0.10),
+                            Color.white.opacity(isDark ? 0.18 : 0.28)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
