@@ -642,9 +642,55 @@ public final class StatsManager: ObservableObject {
         objectWillChange.send()
     }
 
-    public func resetStatsForTesting() {
+    public func resetSpecificDayScore(offset: Int) {
+        if offset == 0 {
+            resetTodayStats()
+            return
+        }
+        let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let key = Self.dateKey(for: targetDate)
+        resetSpecificDayScore(dateString: key)
+    }
+
+    public func resetSpecificDayScore(dateString: String) {
+        if dateString == todayStats.dateString {
+            todayStats = DailyStats(dateString: todayStats.dateString)
+            snoozesUsedToday = 0
+            saveImmediate()
+            objectWillChange.send()
+            return
+        }
+        defaults.removeObject(forKey: "\(statsKey)_\(dateString)")
+        defaults.removeObject(forKey: "Iris_daily_stats_\(dateString)")
+        recordedDates.removeAll(where: { $0 == dateString })
+        defaults.set(recordedDates, forKey: allDatesKey)
+        objectWillChange.send()
+    }
+
+    public func resetTodayStats() {
         todayStats = DailyStats(dateString: Self.todayKey())
         snoozesUsedToday = 0
         saveImmediate()
+        objectWillChange.send()
+    }
+
+    public func resetAllStats() {
+        for d in recordedDates {
+            defaults.removeObject(forKey: "\(statsKey)_\(d)")
+            defaults.removeObject(forKey: "Iris_daily_stats_\(d)")
+        }
+        let todayKey = Self.todayKey()
+        defaults.removeObject(forKey: "\(statsKey)_\(todayKey)")
+        defaults.removeObject(forKey: "Iris_daily_stats_\(todayKey)")
+        recordedDates = [todayKey]
+        defaults.set(recordedDates, forKey: allDatesKey)
+        todayStats = DailyStats(dateString: todayKey)
+        snoozesUsedToday = 0
+        saveImmediate()
+        objectWillChange.send()
+    }
+
+    public func resetStatsForTesting() {
+        resetTodayStats()
     }
 }

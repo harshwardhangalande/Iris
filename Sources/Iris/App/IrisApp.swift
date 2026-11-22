@@ -30,7 +30,9 @@ final class IPCReceiver: NSObject {
             ("com.iris.resumeMedia", #selector(handleResumeMedia)),
             ("com.iris.checkMedia", #selector(handleCheckMedia)),
             ("com.iris.testLockScreen", #selector(handleTestLockScreen)),
-            ("com.iris.dismissLockScreen", #selector(handleDismissLockScreen))
+            ("com.iris.dismissLockScreen", #selector(handleDismissLockScreen)),
+            ("com.iris.resetTodayStats", #selector(handleResetTodayStats)),
+            ("com.iris.resetAllStats", #selector(handleResetAllStats))
         ]
 
         for (name, selector) in actions {
@@ -115,6 +117,12 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleDismissLockScreen() {
         LockScreenWidgetController.shared.dismissWidget()
+    }
+    @objc private func handleResetTodayStats() {
+        StatsManager.shared.resetTodayStats()
+    }
+    @objc private func handleResetAllStats() {
+        StatsManager.shared.resetAllStats()
     }
 }
 

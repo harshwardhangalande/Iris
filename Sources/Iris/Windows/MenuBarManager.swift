@@ -111,6 +111,22 @@ public final class MenuBarManager: NSObject {
         TimerManager.shared.toggleWorkMode()
     }
 
+    @objc public func resetTodayStatsFromMenu() {
+        StatsManager.shared.resetTodayStats()
+    }
+
+    @objc public func resetAllStatsFromMenu() {
+        let alert = NSAlert()
+        alert.messageText = "Reset All Eye Health Scores & Stats?"
+        alert.informativeText = "This will permanently clear all recorded history, monthly reports, and all-time statistics back to clean baseline."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Reset All")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            StatsManager.shared.resetAllStats()
+        }
+    }
+
     @objc public func toggleStartAtLogin() {
         LaunchAtLoginManager.shared.toggle()
     }

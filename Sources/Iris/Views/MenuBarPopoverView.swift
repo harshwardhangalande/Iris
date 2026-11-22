@@ -243,36 +243,18 @@ public struct MenuBarPopoverView: View {
         HStack {
             // Left icon (Calendar shown when on Stats tab, matches Screenshot 2)
             if vm.selectedTab == "Stats" {
-                Menu {
-                    Button(action: { vm.selectedDateOffset = 0 }) {
-                        HStack {
-                            Text("Today")
-                            if vm.selectedDateOffset == 0 { Image(systemName: "checkmark") }
-                        }
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        vm.selectedDateOffset = 0
                     }
-                    Button(action: { vm.selectedDateOffset = -1 }) {
-                        HStack {
-                            Text("Yesterday")
-                            if vm.selectedDateOffset == -1 { Image(systemName: "checkmark") }
-                        }
-                    }
-                    Divider()
-                    Button(action: { vm.selectedDateOffset = -2 }) {
-                        Text("2 Days Ago")
-                    }
-                    Button(action: { vm.selectedDateOffset = -3 }) {
-                        Text("3 Days Ago")
-                    }
-                    Button(action: { vm.selectedDateOffset = -7 }) {
-                        Text("1 Week Ago")
-                    }
-                } label: {
+                }) {
                     Image(systemName: "calendar")
                         .font(.system(size: 13, weight: .regular))
-                        .foregroundColor(iconTint)
+                        .foregroundColor(vm.selectedDateOffset == 0 ? primaryText : secondaryText.opacity(0.7))
                 }
-                .menuStyle(.borderlessButton)
+                .buttonStyle(.plain)
                 .frame(width: 28, alignment: .leading)
+                .help("Jump to Today")
             } else {
                 Spacer()
                     .frame(width: 28)
@@ -479,49 +461,28 @@ public struct MenuBarPopoverView: View {
 
         return VStack(spacing: 7) {
             // Date Switcher: < Today's Screen Score > (Allows changing to previous days and returning to today)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Button(action: {
-                    vm.selectedDateOffset -= 1
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        vm.selectedDateOffset -= 1
+                    }
                 }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(secondaryText.opacity(0.8))
                 }
                 .buttonStyle(.plain)
+                .help("Previous Day")
 
-                Menu {
-                    Button(action: { vm.selectedDateOffset = 0 }) {
-                        HStack {
-                            Text("Today's Score")
-                            if vm.selectedDateOffset == 0 { Image(systemName: "checkmark") }
-                        }
-                    }
-                    Button(action: { vm.selectedDateOffset = -1 }) {
-                        HStack {
-                            Text("Yesterday's Score")
-                            if vm.selectedDateOffset == -1 { Image(systemName: "checkmark") }
-                        }
-                    }
-                    Divider()
-                    Button("2 Days Ago") { vm.selectedDateOffset = -2 }
-                    Button("3 Days Ago") { vm.selectedDateOffset = -3 }
-                    Button("1 Week Ago") { vm.selectedDateOffset = -7 }
-                } label: {
-                    HStack(spacing: 3) {
-                        Text(vm.dateTitle(for: vm.selectedDateOffset))
-                            .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                            .foregroundColor(primaryText.opacity(0.9))
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 7))
-                            .foregroundColor(secondaryText.opacity(0.5))
-                    }
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                Text(vm.dateTitle(for: vm.selectedDateOffset))
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .foregroundColor(primaryText.opacity(0.9))
 
                 Button(action: {
                     if vm.selectedDateOffset < 0 {
-                        vm.selectedDateOffset += 1
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            vm.selectedDateOffset += 1
+                        }
                     }
                 }) {
                     Image(systemName: "chevron.right")
@@ -530,8 +491,9 @@ public struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(vm.selectedDateOffset >= 0)
+                .help("Next Day")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .padding(.vertical, 4)
             .background(
                 Capsule()
@@ -669,21 +631,43 @@ public struct MenuBarPopoverView: View {
                 )
             }
 
-            // What is screen score button
-            Button(action: {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    vm.showScreenScoreExplainer = true
+            // Explainer link & Reset Day Score
+            HStack(spacing: 8) {
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        vm.showScreenScoreExplainer = true
+                    }
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 10))
+                        Text("What is screen score?")
+                            .font(.system(size: 11, weight: .regular, design: .rounded))
+                    }
+                    .foregroundColor(Color.white.opacity(0.40))
                 }
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 10))
-                    Text("What is screen score?")
-                        .font(.system(size: 11, weight: .regular, design: .rounded))
+                .buttonStyle(.plain)
+
+                Text("•")
+                    .font(.system(size: 9))
+                    .foregroundColor(Color.white.opacity(0.25))
+
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        stats.resetSpecificDayScore(offset: vm.selectedDateOffset)
+                    }
+                }) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 9))
+                        Text(vm.selectedDateOffset == 0 ? "Reset Today" : "Reset Day")
+                            .font(.system(size: 11, weight: .regular, design: .rounded))
+                    }
+                    .foregroundColor(Color.white.opacity(0.40))
                 }
-                .foregroundColor(Color.white.opacity(0.40))
+                .buttonStyle(.plain)
+                .help("Reset score and stats for this day")
             }
-            .buttonStyle(.plain)
 
             if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
                 // Today's stats are frozen card (Iris Image 2 style)
@@ -875,6 +859,18 @@ public struct MenuBarPopoverView: View {
         toggleItem.keyEquivalentModifierMask = [.command, .shift]
         toggleItem.target = MenuBarManager.shared
         menu.addItem(toggleItem)
+
+        menu.addItem(NSMenuItem.separator())
+
+        let resetDayItem = NSMenuItem(title: "Reset Today's Score", action: #selector(MenuBarManager.shared.resetTodayStatsFromMenu), keyEquivalent: "")
+        resetDayItem.target = MenuBarManager.shared
+        menu.addItem(resetDayItem)
+
+        let resetAllItem = NSMenuItem(title: "Reset All Scores & Stats...", action: #selector(MenuBarManager.shared.resetAllStatsFromMenu), keyEquivalent: "")
+        resetAllItem.target = MenuBarManager.shared
+        menu.addItem(resetAllItem)
+
+        menu.addItem(NSMenuItem.separator())
 
         // Start at Login toggle item
         let startAtLoginItem = NSMenuItem(title: "Start at Login", action: #selector(MenuBarManager.shared.toggleStartAtLogin), keyEquivalent: "")

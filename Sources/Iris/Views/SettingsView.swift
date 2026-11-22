@@ -1406,24 +1406,47 @@ public struct SettingsView: View {
 
             scoreCalculationRulesCard
 
-            settingsCard(title: "Testing & Diagnostics") {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Reset Today's Stats")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("Clears all break history and resets benchmark for testing.")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+            settingsCard(title: "Score & Data Management") {
+                VStack(spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Reset Today's Score")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("Clears today's breaks, snoozes, skips, and resets today's benchmark to 100%.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button(action: {
+                            stats.resetTodayStats()
+                        }) {
+                            Text("Reset Today")
+                                .font(.system(size: 12, weight: .medium))
+                        }
                     }
 
-                    Spacer()
+                    Divider()
 
-                    Button(action: {
-                        stats.resetStatsForTesting()
-                    }) {
-                        Text("Reset Stats")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.red)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Reset All Scores & History")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("Permanently erases all historical daily stats, monthly reports, and all-time scores.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button(action: {
+                            stats.resetAllStats()
+                        }) {
+                            Text("Reset All")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.red)
+                        }
                     }
                 }
             }
@@ -1548,6 +1571,28 @@ public struct SettingsView: View {
             }
 
             scoreCalculationRulesCard
+
+            settingsCard(title: "Score & Data Management") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reset All Scores & History")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("Permanently erases all historical daily stats, monthly reports, and all-time scores.")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        stats.resetAllStats()
+                    }) {
+                        Text("Reset All")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.red)
+                    }
+                }
+            }
         }
     }
 
@@ -1727,24 +1772,48 @@ public struct SettingsView: View {
                 }
             }
 
-            // Diagnostics Card with "Generate Sample Month Data"
+            // Diagnostics Card with "Generate Sample Month Data" and "Reset All"
             settingsCard(title: "Monthly Testing & Diagnostics") {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Generate Sample Month History")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("Populates past days in the month with realistic sample break history for reporting.")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                VStack(spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Generate Sample Month History")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("Populates past days in the month with realistic sample break history for reporting.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button(action: {
+                            stats.seedSampleMonthDataForTesting()
+                        }) {
+                            Text("Generate Sample Data")
+                                .font(.system(size: 12, weight: .medium))
+                        }
                     }
 
-                    Spacer()
+                    Divider()
 
-                    Button(action: {
-                        stats.seedSampleMonthDataForTesting()
-                    }) {
-                        Text("Generate Sample Data")
-                            .font(.system(size: 12, weight: .medium))
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Reset All Scores & History")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("Permanently erases all historical daily stats, monthly reports, and all-time scores.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button(action: {
+                            stats.resetAllStats()
+                        }) {
+                            Text("Reset All")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.red)
+                        }
                     }
                 }
             }
@@ -1827,6 +1896,13 @@ public struct SettingsView: View {
                         RoundedRectangle(cornerRadius: 8)
                             .stroke(isToday ? Color.accentColor.opacity(0.8) : Color.clear, lineWidth: 1.2)
                     )
+                    .contextMenu {
+                        if isActive {
+                            Button("Reset Score for \(dayStat.dateString)") {
+                                stats.resetSpecificDayScore(dateString: dayStat.dateString)
+                            }
+                        }
+                    }
                 }
             }
         }
