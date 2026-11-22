@@ -24,10 +24,18 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var pillOpacity: Double = 0.0
     @Published var isBlinking: Bool = false
     @Published var postureOffset: CGFloat = 0.0
+    @Published var isCompletedTriggered: Bool = false
     var holdTimer: Timer?
 
     deinit {
         holdTimer?.invalidate()
+    }
+
+    func triggerCompletionBurst() {
+        isCompletedTriggered = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            self?.isCompletedTriggered = false
+        }
     }
 }
 
@@ -159,20 +167,25 @@ public struct WellnessReminderFloatingView: View {
                         .frame(width: 72, height: 72)
                         .shadow(color: Color(red: 0.95, green: 0.32, blue: 0.58).opacity(0.45), radius: 12, y: 5)
 
-                    // Center Animated Vector Glyphs
+                    // Center Animated Vector Glyphs with Airbnb Lottie
                     if item.kind == "blink" {
-                        BlinkingEyeView(isBlinking: vm.isBlinking)
+                        LottieView(name: "blink", speed: 1.2)
+                            .frame(width: 48, height: 48)
                     } else if item.kind == "posture" {
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 26, weight: .bold))
-                            .foregroundColor(.white)
-                            .offset(y: vm.postureOffset)
+                        LottieView(name: "posture", speed: 1.0)
+                            .frame(width: 44, height: 44)
+                    } else if item.kind == "water" {
+                        LottieView(name: "water", speed: 1.0)
+                            .frame(width: 46, height: 46)
                     } else {
                         Image(systemName: item.icon)
                             .font(.system(size: 26, weight: .bold))
                             .foregroundColor(.white)
                     }
                 }
+                .withPowBurst(isTriggered: vm.isCompletedTriggered)
+                .withPowRipple(isTriggered: vm.isCompletedTriggered)
+                .satisfyingPopOnHover()
 
                 // Floating Title Pill beneath orb
                 Text(item.title)
@@ -234,11 +247,22 @@ public struct WellnessReminderFloatingView: View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
 
         return HStack(spacing: 12) {
-            // Main Text Capsule with Apple Liquid Glass
+            // Main Text Capsule with Apple Liquid Glass & Lottie Icon
             HStack(spacing: 12) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.white)
+                if item.kind == "water" {
+                    LottieView(name: "water", speed: 1.0)
+                        .frame(width: 24, height: 24)
+                } else if item.kind == "blink" {
+                    LottieView(name: "blink", speed: 1.2)
+                        .frame(width: 24, height: 24)
+                } else if item.kind == "posture" {
+                    LottieView(name: "posture", speed: 1.0)
+                        .frame(width: 24, height: 24)
+                } else {
+                    Image(systemName: item.icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white)
+                }
 
                 Text(item.title)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
@@ -273,14 +297,15 @@ public struct WellnessReminderFloatingView: View {
                 }
             )
 
-            // Circular Checkmark Button with matching Liquid Glass
+            // Circular Checkmark Button with Pow Particle Burst & Liquid Glass Ripple
             Button(action: {
+                vm.triggerCompletionBurst()
                 AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                     vm.pillScale = 0.0
                     vm.pillOpacity = 0.0
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                     onComplete(item)
                 }
             }) {
@@ -303,6 +328,9 @@ public struct WellnessReminderFloatingView: View {
                         .foregroundColor(.white)
                 }
                 .frame(width: 48, height: 48)
+                .withPowBurst(isTriggered: vm.isCompletedTriggered)
+                .withPowRipple(isTriggered: vm.isCompletedTriggered)
+                .satisfyingPopOnHover()
             }
             .buttonStyle(.plain)
         }

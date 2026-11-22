@@ -160,9 +160,10 @@ public struct SettingsView: View {
                     .foregroundColor(.primary)
             }
 
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 content()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 12)
@@ -789,6 +790,80 @@ public struct SettingsView: View {
                         }
                     }
                     .padding(.top, 6)
+                }
+
+                // Lottie, Rive & Pow Satisfying Animation Studio
+                settingsCard(title: "Satisfying Animation Engine (Lottie, Rive & Pow)") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Hardware-accelerated vector and physics animations active across reminders:")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+
+                        HStack(spacing: 16) {
+                            // Lottie Blink Preview
+                            VStack(spacing: 6) {
+                                LottieView(name: "blink", speed: 1.2)
+                                    .frame(width: 54, height: 54)
+                                    .background(Circle().fill(Color.white.opacity(0.08)))
+                                Text("Lottie Blink")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            // Lottie Water Ripple
+                            VStack(spacing: 6) {
+                                LottieView(name: "water", speed: 1.0)
+                                    .frame(width: 54, height: 54)
+                                    .background(Circle().fill(Color.white.opacity(0.08)))
+                                Text("Lottie Water")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            // Pow Burst Interactive Button
+                            VStack(spacing: 6) {
+                                Button(action: {
+                                    wellness.triggerWaterReminder()
+                                }) {
+                                    Image(systemName: "sparkles")
+                                        .font(.system(size: 20, weight: .bold))
+                                        .foregroundColor(.teal)
+                                        .frame(width: 54, height: 54)
+                                        .background(Circle().fill(Color.teal.opacity(0.15)))
+                                }
+                                .buttonStyle(.plain)
+                                .satisfyingPopOnHover()
+
+                                Text("Pow Sparkles")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            // Rive Squash & Stretch Button
+                            VStack(spacing: 6) {
+                                Button(action: {
+                                    wellness.triggerStretchReminder()
+                                }) {
+                                    Image(systemName: "figure.stand")
+                                        .font(.system(size: 20, weight: .bold))
+                                        .foregroundColor(.orange)
+                                        .frame(width: 54, height: 54)
+                                        .background(Circle().fill(Color.orange.opacity(0.15)))
+                                }
+                                .buttonStyle(.plain)
+                                .satisfyingPopOnHover()
+
+                                Text("Rive Physics")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(.vertical, 6)
+                    }
                 }
 
                 // Reminders

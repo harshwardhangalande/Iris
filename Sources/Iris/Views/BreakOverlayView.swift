@@ -57,48 +57,45 @@ public struct BreakOverlayView: View {
 
     public var body: some View {
         GeometryReader { geo in
-            let fullSplitOffset = geo.size.height / 2 + 80
-
             ZStack {
                 // Background according to Break Style
                 if settings.breakStyle == "splitScreen" {
-                    // Tactile physical texture canvas (Leather, Linen, Cutting Mat, Brushed Metal)
-                    TacticalTextureCanvas(texture: settings.screenTexture, colorName: settings.textureColor)
+                    // 1. Dark charcoal backdrop across the whole screen (Matches Iris Screenshot)
+                    Color(red: 0.16, green: 0.16, blue: 0.17)
                         .ignoresSafeArea()
 
-                    // Split Desktop Curtain Reveal: slides completely offscreen to reveal full tactile texture
-                    VStack(spacing: 0) {
-                        // Top Curtain Panel
-                        Rectangle()
-                            .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
-                            .frame(height: geo.size.height / 2)
-                            .overlay(
-                                VStack {
-                                    Spacer()
-                                    Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1.5)
-                                }
-                            )
-                            .offset(y: -vm.splitOffset)
+                    // 2. Horizontal Tactile Banner Splitting the Screen Horizontally
+                    let bannerHeight = min(420, max(360, geo.size.height * 0.44))
+                    VStack {
+                        Spacer()
+                        ZStack {
+                            // Tactile physical texture canvas (Leather, Linen, Cutting Mat, Brushed Metal)
+                            TacticalTextureCanvas(texture: settings.screenTexture, colorName: settings.textureColor)
 
-                        // Bottom Curtain Panel
-                        Rectangle()
-                            .fill(Color(nsColor: .windowBackgroundColor).opacity(0.96))
-                            .frame(height: geo.size.height / 2)
-                            .overlay(
-                                VStack {
-                                    Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1.5)
-                                    Spacer()
+                            // Top stitched dashed line with indented groove
+                            VStack {
+                                HStack {
+                                    Rectangle()
+                                        .stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [8, 6]))
+                                        .frame(height: 2)
                                 }
-                            )
-                            .offset(y: vm.splitOffset)
+                                .padding(.top, 14)
+                                Spacer()
+                                // Bottom stitched dashed line with indented groove
+                                HStack {
+                                    Rectangle()
+                                        .stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [8, 6]))
+                                        .frame(height: 2)
+                                }
+                                .padding(.bottom, 14)
+                            }
+                        }
+                        .frame(width: geo.size.width, height: bannerHeight)
+                        .shadow(color: Color.black.opacity(0.55), radius: 24, y: 12)
+                        .shadow(color: Color.black.opacity(0.40), radius: 24, y: -12)
+                        Spacer()
                     }
                     .ignoresSafeArea()
-                    .onAppear {
-                        vm.splitOffset = 0.0
-                        withAnimation(.spring(response: 0.95, dampingFraction: 0.82)) {
-                            vm.splitOffset = fullSplitOffset
-                        }
-                    }
                 } else {
                     AmbientBackgroundView(theme: settings.ambientVisual)
                         .ignoresSafeArea()
@@ -199,6 +196,7 @@ public struct BreakOverlayView: View {
                                 .liquidGlassCapsule()
                             }
                             .buttonStyle(.plain)
+                            .satisfyingPopOnHover()
                         }
 
                         // Skip Button based on Discipline
@@ -220,6 +218,7 @@ public struct BreakOverlayView: View {
                                 .liquidGlassCapsule()
                             }
                             .buttonStyle(.plain)
+                            .satisfyingPopOnHover()
 
                         case .firm:
                             Button(action: {
@@ -242,6 +241,7 @@ public struct BreakOverlayView: View {
                                 .liquidGlassCapsule()
                             }
                             .buttonStyle(.plain)
+                            .satisfyingPopOnHover()
 
                         case .strict:
                             Button(action: {
@@ -260,6 +260,7 @@ public struct BreakOverlayView: View {
                                 .liquidGlassCapsule()
                             }
                             .buttonStyle(.plain)
+                            .satisfyingPopOnHover()
                         }
                     }
                     .padding(.bottom, 48)

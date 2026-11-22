@@ -14,9 +14,15 @@ let package = Package(
     ],
     dependencies: [],
     targets: [
+        .binaryTarget(
+            name: "Lottie",
+            path: "Frameworks/Lottie.xcframework"
+        ),
         .executableTarget(
             name: "Iris",
-            dependencies: [],
+            dependencies: [
+                "Lottie"
+            ],
             path: "Sources/Iris",
             resources: [
                 .copy("Resources")

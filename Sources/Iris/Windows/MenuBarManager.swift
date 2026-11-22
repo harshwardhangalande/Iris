@@ -30,6 +30,9 @@ public final class MenuBarManager: NSObject {
     private func setupStatusPanel() {
         let popoverView = MenuBarPopoverView(vm: PopoverViewModel.shared)
         let hostingController = NSHostingController(rootView: popoverView)
+        hostingController.view.wantsLayer = true
+        hostingController.view.layer?.backgroundColor = .clear
+
         statusPanel = MenuBarStatusPanel(contentViewController: hostingController, viewModel: PopoverViewModel.shared)
     }
 
@@ -159,6 +162,7 @@ final class MenuBarStatusPanel: NSPanel {
     private var localMonitor: Any?
     private var lastDismissTime: Date = .distantPast
     private let viewModel: PopoverViewModel
+    private let visualEffectView = NSVisualEffectView()
 
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
@@ -168,7 +172,6 @@ final class MenuBarStatusPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
-        self.contentViewController = contentViewController
         self.isOpaque = false
         self.backgroundColor = .clear
         self.hasShadow = true
@@ -176,6 +179,24 @@ final class MenuBarStatusPanel: NSPanel {
         self.isMovable = false
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.animationBehavior = .none
+
+        // Hardware-accelerated macOS backdrop blur
+        visualEffectView.frame = NSRect(x: 0, y: 0, width: 330, height: 320)
+        visualEffectView.autoresizingMask = [.width, .height]
+        visualEffectView.material = .hudWindow
+        visualEffectView.blendingMode = .behindWindow
+        visualEffectView.state = .active
+        visualEffectView.wantsLayer = true
+        visualEffectView.layer?.cornerRadius = 22
+        visualEffectView.layer?.masksToBounds = true
+
+        contentViewController.view.frame = visualEffectView.bounds
+        contentViewController.view.autoresizingMask = [.width, .height]
+        contentViewController.view.wantsLayer = true
+        contentViewController.view.layer?.backgroundColor = .clear
+
+        visualEffectView.addSubview(contentViewController.view)
+        self.contentView = visualEffectView
     }
 
     override var canBecomeKey: Bool {
@@ -214,7 +235,7 @@ final class MenuBarStatusPanel: NSPanel {
         self.orderFrontRegardless()
         self.makeKey()
 
-        // Opens directly in place and slightly expands from top with spring physics
+        // Opens directly in place and slightly expands from top menu bar anchor with spring physics
         viewModel.triggerOpenAnimation()
 
         startMonitoring(for: button)

@@ -14,10 +14,11 @@ public final class PopoverViewModel: ObservableObject {
     public func triggerOpenAnimation() {
         // Appears directly in place at 96% scale anchored to the top menu bar, then gives a crisp spring expand to 100%
         appearanceScale = 0.96
-        appearanceOpacity = 0.5
-        withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
-            appearanceScale = 1.0
-            appearanceOpacity = 1.0
+        appearanceOpacity = 1.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
+                self?.appearanceScale = 1.0
+            }
         }
     }
 }
@@ -78,40 +79,57 @@ public struct MenuBarPopoverView: View {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(.ultraThinMaterial)
 
-            // 2. Translucent surface dark/light tint
+            // 2. Crystal liquid translucent tint (reveals the blurred desktop wallpaper)
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(isDark ? Color.black.opacity(0.42) : Color.white.opacity(0.40))
+                .fill(isDark ? Color.black.opacity(0.18) : Color.white.opacity(0.20))
 
-            // 3. Fluid Emerald Aura Glow (Trademark Iris aesthetic from screenshots)
+            // 3. Fluid Emerald / Cyan Aura Glow (Iris aesthetic)
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(
                     RadialGradient(
                         gradient: Gradient(colors: [
-                            Color(red: 0.18, green: 0.88, blue: 0.50, opacity: 0.36),
-                            Color(red: 0.10, green: 0.70, blue: 0.45, opacity: 0.20),
-                            Color(red: 0.05, green: 0.45, blue: 0.35, opacity: 0.06),
+                            Color(red: 0.12, green: 0.90, blue: 0.58, opacity: 0.32),
+                            Color(red: 0.08, green: 0.72, blue: 0.50, opacity: 0.18),
+                            Color(red: 0.04, green: 0.45, blue: 0.38, opacity: 0.06),
                             Color.clear
                         ]),
                         center: .bottomTrailing,
                         startRadius: 20,
-                        endRadius: 230
+                        endRadius: 240
                     )
                 )
 
-            // 4. Specular liquid glass border highlight
+            // 4. Specular Curved Top Glare (gives the curved meniscus reflection of liquid glass)
+            VStack {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(isDark ? 0.22 : 0.45),
+                        Color.white.opacity(0.04),
+                        Color.clear
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 52)
+                Spacer()
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+            // 5. Prismatic Chromatic Liquid Glass Border Highlight
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.38),
-                            Color.white.opacity(0.12),
-                            Color.white.opacity(0.04),
-                            Color.white.opacity(0.18)
+                            Color.white.opacity(0.65),
+                            Color.cyan.opacity(0.40),
+                            Color.purple.opacity(0.25),
+                            Color.white.opacity(0.10),
+                            Color.teal.opacity(0.35)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1
+                    lineWidth: 1.2
                 )
 
             // 5. Card Content
@@ -215,6 +233,7 @@ public struct MenuBarPopoverView: View {
                 )
         }
         .buttonStyle(.plain)
+        .satisfyingPopOnHover()
     }
 
     // MARK: - Now Tab (Screenshot 1)
@@ -255,6 +274,7 @@ public struct MenuBarPopoverView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .satisfyingPopOnHover()
 
             } else {
                 // Running Active State
