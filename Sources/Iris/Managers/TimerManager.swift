@@ -227,25 +227,41 @@ public final class TimerManager: ObservableObject {
 
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+        BreakOverlayController.shared.dismissOverlay()
         startWorkTimer()
     }
 
     public func skipBreak() {
-        guard case .inBreak = state else { return }
-        StatsManager.shared.recordBreakSkipped()
+        if case .inBreak = state {
+            StatsManager.shared.recordBreakSkipped()
+        }
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSkipped, object: self)
+        NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+        BreakOverlayController.shared.dismissOverlay()
         startWorkTimer()
     }
 
     public func snoozeBreak(seconds: TimeInterval = 300) {
-        guard StatsManager.shared.remainingSnoozesToday > 0 else { return }
-        StatsManager.shared.recordBreakSnoozed()
+        if StatsManager.shared.remainingSnoozesToday > 0 {
+            StatsManager.shared.recordBreakSnoozed()
+        }
 
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSnoozed, object: self)
+        NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+        BreakOverlayController.shared.dismissOverlay()
+
+        isWorkModeActive = true
         state = .working
         timeRemaining = seconds
+
+        ticker?.cancel()
+        ticker = Timer.publish(every: 1.0, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.tick()
+            }
     }
 
     public func pause(duration: TimeInterval? = nil, reason: String? = nil) {

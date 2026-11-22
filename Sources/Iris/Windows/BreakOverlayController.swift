@@ -23,6 +23,22 @@ public final class BreakOverlayController {
         ) { [weak self] _ in
             self?.dismissOverlay()
         }
+
+        NotificationCenter.default.addObserver(
+            forName: .irisBreakSkipped,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.dismissOverlay()
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: .irisBreakSnoozed,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.dismissOverlay()
+        }
     }
 
     public func presentOverlay(for breakType: BreakType) {
@@ -65,9 +81,14 @@ public final class BreakOverlayController {
         let windowsToClose = overlayWindows
         overlayWindows.removeAll()
 
+        // Unblock mouse and system interaction immediately
+        for window in windowsToClose {
+            window.ignoresMouseEvents = true
+        }
+
         if animated {
             NSAnimationContext.runAnimationGroup({ context in
-                context.duration = 0.4
+                context.duration = 0.25
                 for window in windowsToClose {
                     window.animator().alphaValue = 0.0
                 }
@@ -97,6 +118,7 @@ final class BreakOverlayWindow: NSWindow {
             // Emergency Escape Hatch (Command + Shift + Escape) works in all modes
             if event.modifierFlags.contains([.command, .shift]) {
                 TimerManager.shared.skipBreak()
+                BreakOverlayController.shared.dismissOverlay()
                 return
             }
 
@@ -104,16 +126,25 @@ final class BreakOverlayWindow: NSWindow {
             switch discipline {
             case .gentle:
                 TimerManager.shared.skipBreak()
+                BreakOverlayController.shared.dismissOverlay()
                 return
 
             case .firm:
                 let now = Date()
                 if let last = Self.lastEscapeTime, now.timeIntervalSince(last) <= 0.8 {
                     Self.lastEscapeTime = nil
-                    TimerManager.shared.skipBreak()
+                    let action = AppSettings.shared.doubleEscapeAction
+                    if action == "snooze5m" {
+                        TimerManager.shared.snoozeBreak(seconds: 300)
+                    } else {
+                        TimerManager.shared.skipBreak()
+                    }
+                    BreakOverlayController.shared.dismissOverlay()
                     return
                 } else {
                     Self.lastEscapeTime = now
+                    TimerManager.shared.skipBreak()
+                    BreakOverlayController.shared.dismissOverlay()
                     return
                 }
 

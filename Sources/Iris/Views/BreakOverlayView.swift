@@ -2,41 +2,29 @@ import SwiftUI
 
 final class BreakOverlayViewModel: ObservableObject {
     @Published var guidanceMessage: String = ""
-    @Published var holdProgress: Double = 0.0
-    @Published var isHolding: Bool = false
     @Published var splitOffset: CGFloat = 0.0
-    private var holdTimer: Timer?
+    @Published var pauseRemaining: Int = 3
+    private var pauseTimer: Timer?
 
     deinit {
-        holdTimer?.invalidate()
+        pauseTimer?.invalidate()
     }
 
-    func startHoldTimer(onComplete: @escaping () -> Void) {
-        isHolding = true
-        holdProgress = 0.0
-        holdTimer?.invalidate()
-        let interval = 0.05
-        let totalDuration = 3.0 // 3 seconds to skip in firm mode
-
-        holdTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] timer in
+    func startPauseCountdown() {
+        pauseRemaining = 3
+        pauseTimer?.invalidate()
+        pauseTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
             guard let self = self else {
                 timer.invalidate()
                 return
             }
-            self.holdProgress += interval / totalDuration
-            if self.holdProgress >= 1.0 {
+            if self.pauseRemaining > 0 {
+                self.pauseRemaining -= 1
+            } else {
                 timer.invalidate()
-                self.isHolding = false
-                onComplete()
+                self.pauseTimer = nil
             }
         }
-    }
-
-    func cancelHoldTimer() {
-        isHolding = false
-        holdProgress = 0.0
-        holdTimer?.invalidate()
-        holdTimer = nil
     }
 }
 
@@ -198,6 +186,7 @@ public struct BreakOverlayView: View {
                         if stats.remainingSnoozesToday > 0 && settings.discipline != .strict {
                             Button(action: {
                                 timerManager.snoozeBreak(seconds: 300)
+                                BreakOverlayController.shared.dismissOverlay()
                             }) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "clock.arrow.circlepath")
@@ -217,58 +206,60 @@ public struct BreakOverlayView: View {
                         case .gentle:
                             Button(action: {
                                 timerManager.skipBreak()
+                                BreakOverlayController.shared.dismissOverlay()
                             }) {
-                                Text("Skip Break")
-                                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                                    .foregroundColor(.white.opacity(0.75))
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    .liquidGlassCapsule()
+                                HStack(spacing: 6) {
+                                    Image(systemName: "forward.fill")
+                                        .font(.system(size: 11))
+                                    Text("Skip Break")
+                                }
+                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .foregroundColor(.white.opacity(0.85))
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .liquidGlassCapsule()
                             }
                             .buttonStyle(.plain)
 
                         case .firm:
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(Color.white.opacity(0.08))
-                                    .frame(width: 140, height: 36)
-
-                                Capsule()
-                                    .fill(Color.white.opacity(0.28))
-                                    .frame(width: 140 * CGFloat(vm.holdProgress), height: 36)
-
-                                Text(vm.isHolding ? "Keep holding..." : "Hold to Skip")
-                                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                                    .foregroundColor(.white.opacity(0.85))
-                                    .frame(width: 140, height: 36)
+                            Button(action: {
+                                timerManager.skipBreak()
+                                BreakOverlayController.shared.dismissOverlay()
+                            }) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "circle")
+                                        .font(.system(size: 11, weight: .bold))
+                                    if vm.pauseRemaining > 0 {
+                                        Text("Skip Break (\(vm.pauseRemaining)s)")
+                                    } else {
+                                        Text("Skip Break")
+                                    }
+                                }
+                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .foregroundColor(.white.opacity(0.85))
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .liquidGlassCapsule()
                             }
-                            .liquidGlassCapsule()
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { _ in
-                                        if !vm.isHolding {
-                                            vm.startHoldTimer {
-                                                timerManager.skipBreak()
-                                            }
-                                        }
-                                    }
-                                    .onEnded { _ in
-                                        vm.cancelHoldTimer()
-                                    }
-                            )
+                            .buttonStyle(.plain)
 
                         case .strict:
-                            VStack(spacing: 4) {
-                                Text("Strict rest mode active")
-                                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                                    .foregroundColor(.white.opacity(0.4))
-
-                                Text("Emergency Exit: ⌘⇧Esc")
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.25))
+                            Button(action: {
+                                timerManager.skipBreak()
+                                BreakOverlayController.shared.dismissOverlay()
+                            }) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "circle.slash")
+                                        .font(.system(size: 11))
+                                    Text("Emergency Skip (⌘⇧Esc)")
+                                }
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundColor(.white.opacity(0.5))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .liquidGlassCapsule()
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.bottom, 48)
@@ -277,6 +268,7 @@ public struct BreakOverlayView: View {
         }
         .onAppear {
             vm.guidanceMessage = breakType.randomGuidanceMessage()
+            vm.startPauseCountdown()
         }
     }
     }
