@@ -110,9 +110,9 @@ public final class WellnessManager: ObservableObject {
 
         showFloatingWindow()
 
-        // Auto-dismiss: 3.5s for quick center orbs, 15s for interactive hold/stack
-        let isOrb = AppSettings.shared.reminderAnimation == "orb" || item.kind == "blink" || item.kind == "posture"
-        let dismissDuration: TimeInterval = isOrb ? 3.5 : 15.0
+        // Auto-dismiss safety timer (SwiftUI handles graceful physics animation at 4.2s / 12s)
+        let isOrb = AppSettings.shared.reminderAnimation == "orb"
+        let dismissDuration: TimeInterval = isOrb ? 5.0 : 16.0
 
         dismissTimer?.invalidate()
         dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
@@ -159,10 +159,9 @@ public final class WellnessManager: ObservableObject {
         )
 
         let hostingView = NSHostingView(rootView: contentView)
-        let fittingSize = hostingView.fittingSize
-        let isOrb = AppSettings.shared.reminderAnimation == "orb" || activeReminders.contains(where: { $0.kind == "blink" || $0.kind == "posture" })
-        let windowWidth: CGFloat = isOrb ? 240 : max(fittingSize.width + 60, 360)
-        let windowHeight: CGFloat = isOrb ? 200 : max(fittingSize.height + 40, 100)
+        let isOrb = AppSettings.shared.reminderAnimation == "orb"
+        let windowWidth: CGFloat = isOrb ? 240 : 420
+        let windowHeight: CGFloat = isOrb ? 220 : 120
 
         let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
         let y = screen.frame.origin.y + (screen.frame.height - windowHeight) / 2 // Centered on screen, expands from center
