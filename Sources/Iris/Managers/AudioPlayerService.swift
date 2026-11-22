@@ -114,7 +114,8 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         playerLock.unlock()
     }
 
-    public func playBreakStart(theme: String) {
+    public func playBreakStart(theme: String, force: Bool = false) {
+        guard force || AppSettings.shared.playStartSound else { return }
         let validTheme = SoundTheme(rawValue: theme.lowercased())?.rawValue ?? "bell"
         let soundName: String
         if validTheme == "coin" {
@@ -127,7 +128,8 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         playSound(named: soundName, volume: AppSettings.shared.soundVolume)
     }
 
-    public func playBreakEnd(theme: String) {
+    public func playBreakEnd(theme: String, force: Bool = false) {
+        guard force || AppSettings.shared.playEndSound else { return }
         let validTheme = SoundTheme(rawValue: theme.lowercased())?.rawValue ?? "bell"
         let soundName: String
         if validTheme == "coin" {

@@ -13,6 +13,7 @@ final class IPCReceiver: NSObject {
             ("com.iris.openSettings", #selector(handleOpenSettings)),
             ("com.iris.openStats", #selector(handleOpenStats)),
             ("com.iris.openGeneral", #selector(handleOpenGeneral)),
+            ("com.iris.openSounds", #selector(handleOpenSounds)),
             ("com.iris.toggleLaunchAtLogin", #selector(handleToggleLaunchAtLogin)),
             ("com.iris.showPopover", #selector(handleShowPopover)),
             ("com.iris.showPopoverNow", #selector(handleShowPopoverNow)),
@@ -55,6 +56,9 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleOpenGeneral() {
         MenuBarManager.shared.openSettingsTab(section: .general)
+    }
+    @objc private func handleOpenSounds() {
+        MenuBarManager.shared.openSettingsTab(section: .sounds)
     }
     @objc private func handleToggleLaunchAtLogin() {
         LaunchAtLoginManager.shared.toggle()

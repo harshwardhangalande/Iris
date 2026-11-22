@@ -18,6 +18,8 @@ public final class AppSettings: ObservableObject {
         static let soundTheme = "Iris_soundTheme"
         static let soundEnabled = "Iris_soundEnabled"
         static let soundVolume = "Iris_soundVolume"
+        static let playStartSound = "iris_playStartSound"
+        static let playEndSound = "iris_playEndSound"
         static let ambientVisual = "Iris_ambientVisual"
         static let pauseOnScreenShare = "Iris_pauseOnScreenShare"
         static let pauseOnCameraMic = "Iris_pauseOnCameraMic"
@@ -80,6 +82,14 @@ public final class AppSettings: ObservableObject {
 
     @Published public var soundEnabled: Bool {
         didSet { defaults.set(soundEnabled, forKey: Keys.soundEnabled) }
+    }
+
+    @Published public var playStartSound: Bool {
+        didSet { defaults.set(playStartSound, forKey: Keys.playStartSound) }
+    }
+
+    @Published public var playEndSound: Bool {
+        didSet { defaults.set(playEndSound, forKey: Keys.playEndSound) }
     }
 
     @Published public var soundVolume: Double {
@@ -220,6 +230,8 @@ public final class AppSettings: ObservableObject {
 
         self.soundTheme = d.string(forKey: Keys.soundTheme) ?? "bell"
         self.soundEnabled = d.object(forKey: Keys.soundEnabled) != nil ? d.bool(forKey: Keys.soundEnabled) : true
+        self.playStartSound = d.object(forKey: Keys.playStartSound) != nil ? d.bool(forKey: Keys.playStartSound) : true
+        self.playEndSound = d.object(forKey: Keys.playEndSound) != nil ? d.bool(forKey: Keys.playEndSound) : true
         self.soundVolume = d.object(forKey: Keys.soundVolume) != nil ? d.double(forKey: Keys.soundVolume) : 0.8
         self.ambientVisual = d.string(forKey: Keys.ambientVisual) ?? "liquid-glass"
         self.pauseOnScreenShare = d.object(forKey: Keys.pauseOnScreenShare) != nil ? d.bool(forKey: Keys.pauseOnScreenShare) : true

@@ -1193,6 +1193,11 @@ public struct SettingsView: View {
                     if settings.soundEnabled {
                         Divider()
 
+                        Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
+                        Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
+
+                        Divider()
+
                         HStack {
                             Text("Sound Theme")
                             Spacer()
@@ -1222,8 +1227,8 @@ public struct SettingsView: View {
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
                             Spacer()
-                            Button("▶ Start") { AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme) }
-                            Button("▶ End") { AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme) }
+                            Button("▶ Start") { AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme, force: true) }
+                            Button("▶ End") { AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme, force: true) }
                             Button("▶ Tick") { AudioPlayerService.shared.playTick() }
                         }
                     }
