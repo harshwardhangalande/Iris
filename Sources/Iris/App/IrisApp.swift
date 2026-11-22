@@ -72,6 +72,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.advanceSkip"), object: nil, queue: .main) { _ in
             TimerManager.shared.advanceSkipUpcomingBreak()
         }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerBreak"), object: nil, queue: .main) { _ in
+            TimerManager.shared.triggerBreak(type: .shortBreak)
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.dismissBreak"), object: nil, queue: .main) { _ in
+            BreakOverlayController.shared.dismissOverlay()
+        }
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.startWork"), object: nil, queue: .main) { _ in
             TimerManager.shared.startWorkMode()
         }
