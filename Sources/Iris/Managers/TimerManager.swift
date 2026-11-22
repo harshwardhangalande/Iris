@@ -242,6 +242,14 @@ public final class TimerManager: ObservableObject {
         startWorkTimer()
     }
 
+    public func advanceSkipUpcomingBreak() {
+        StatsManager.shared.recordAdvanceSkip()
+        onBreakEnded?()
+        NotificationCenter.default.post(name: .irisBreakSkipped, object: self)
+        NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+        startWorkTimer()
+    }
+
     public func snoozeBreak(seconds: TimeInterval = 300) {
         if StatsManager.shared.remainingSnoozesToday > 0 {
             StatsManager.shared.recordBreakSnoozed()

@@ -92,6 +92,19 @@ public final class MenuBarManager: NSObject {
         statusPanel?.toggle(relativeTo: button)
     }
 
+    public func showPopover(tab: String? = nil) {
+        if let tab = tab {
+            PopoverViewModel.shared.selectedTab = tab
+        }
+        guard let button = statusItem.button else { return }
+        statusPanel?.show(relativeTo: button)
+    }
+
+    public func openSettingsTab(section: SettingsSidebarSection) {
+        SettingsViewModel.shared.selectedSection = section
+        openSettings()
+    }
+
     // MARK: - Menu Actions (From Gear dropdown)
     @objc public func toggleWorkModeFromMenu() {
         TimerManager.shared.toggleWorkMode()

@@ -45,6 +45,27 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             lastIPCActionTime = now
             MenuBarManager.shared.openSettings()
         }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.openStats"), object: nil, queue: .main) { _ in
+            let now = Date()
+            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
+            lastIPCActionTime = now
+            MenuBarManager.shared.openSettingsTab(section: .stats)
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopover"), object: nil, queue: .main) { _ in
+            MenuBarManager.shared.showPopover()
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopoverNow"), object: nil, queue: .main) { _ in
+            MenuBarManager.shared.showPopover(tab: "Now")
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopoverStats"), object: nil, queue: .main) { _ in
+            MenuBarManager.shared.showPopover(tab: "Stats")
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.advanceSkip"), object: nil, queue: .main) { _ in
+            TimerManager.shared.advanceSkipUpcomingBreak()
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.startWork"), object: nil, queue: .main) { _ in
+            TimerManager.shared.startWorkMode()
+        }
 
         print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }

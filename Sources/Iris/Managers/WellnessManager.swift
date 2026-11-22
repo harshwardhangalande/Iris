@@ -121,6 +121,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func completeReminder(_ item: WellnessReminderItem) {
+        StatsManager.shared.recordWellnessCompleted()
         activeReminders.removeAll { $0.id == item.id }
         if activeReminders.isEmpty {
             dismissAll()
