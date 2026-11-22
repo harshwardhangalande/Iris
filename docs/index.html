@@ -106,9 +106,7 @@
       letter-spacing: -1.5px;
       line-height: 1.1;
       margin-bottom: 16px;
-      background: linear-gradient(180deg, #ffffff 0%, #a1a1a6 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: #ffffff;
     }
     .subtitle {
       font-size: 20px;
@@ -401,11 +399,13 @@
     .blur-word {
       display: inline-block;
       opacity: 0;
-      transform: translateY(24px);
-      filter: blur(12px);
-      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(16px);
+      filter: blur(8px);
+      color: inherit;
+      -webkit-text-fill-color: currentColor;
+      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.45s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: opacity, transform, filter;
     }
     .blur-word.is-visible {
@@ -414,13 +414,58 @@
       filter: blur(0px);
     }
 
+    /* Homebrew Terminal Command Box */
+    .homebrew-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(18, 20, 27, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 18px;
+      margin: 16px auto 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 13.5px;
+    }
+    .homebrew-box code {
+      color: #79c0ff;
+      user-select: all;
+    }
+    .homebrew-box .prompt {
+      color: #8b949e;
+      font-weight: 600;
+    }
+    .homebrew-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f0f6fc;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      margin-left: 8px;
+    }
+    .homebrew-copy-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
     .reveal-blur {
       opacity: 0;
-      transform: translateY(32px);
-      filter: blur(12px);
-      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(24px);
+      filter: blur(8px);
+      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.5s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: opacity, transform, filter;
     }
     .reveal-blur.is-revealed {
@@ -431,26 +476,26 @@
 
     .hero-icon {
       opacity: 0;
-      transform: translateY(20px) scale(0.92);
-      filter: blur(12px) drop-shadow(0 14px 28px rgba(0,0,0,0.55));
-      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(16px) scale(0.95);
+      filter: blur(8px) drop-shadow(0 14px 28px rgba(0,0,0,0.55));
+      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.5s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: opacity, transform, filter;
     }
     .hero-icon.is-revealed {
       opacity: 1;
       transform: translateY(0) scale(1);
-      filter: drop-shadow(0 14px 28px rgba(0,0,0,0.55));
+      filter: blur(0px) drop-shadow(0 14px 28px rgba(0,0,0,0.55));
     }
 
     .hero-badge, .hero-cta-btn, .hero-meta-note {
       opacity: 0;
-      transform: translateY(18px);
-      filter: blur(10px);
-      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(14px);
+      filter: blur(6px);
+      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.45s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: opacity, transform, filter;
     }
     .hero-badge.is-revealed, .hero-cta-btn.is-revealed, .hero-meta-note.is-revealed {
@@ -495,6 +540,16 @@
           View on GitHub
         </a>
       </div>
+
+      <div class="homebrew-box hero-cta-btn">
+        <span class="prompt">$</span>
+        <code>brew install --cask harshwardhangalande/iris/iris</code>
+        <button class="homebrew-copy-btn" onclick="navigator.clipboard.writeText('brew install --cask harshwardhangalande/iris/iris'); this.innerHTML='<svg width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\'><polyline points=\'20 6 9 17 4 12\'/></svg> Copied!'; setTimeout(()=>{this.innerHTML='<svg width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\'><rect x=\'9\' y=\'9\' width=\'13\' height=\'13\' rx=\'2\' ry=\'2\'/><path d=\'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1\'/></svg> Copy'}, 2000)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy
+        </button>
+      </div>
+
       <p class="meta-note hero-meta-note">Version 1.0.0 • Universal arm64 & x86_64 • Zero telemetry</p>
     </header>
 
@@ -781,23 +836,37 @@
       // 1. Initial Page Load Animations (Hero Section)
       function initHeroAnimations() {
         var heroIcon = document.querySelector(".hero-icon");
-        if (heroIcon) setTimeout(function() { heroIcon.classList.add("is-revealed"); }, 50);
+        if (heroIcon) setTimeout(function() { heroIcon.classList.add("is-revealed"); }, 40);
 
         var heroBadge = document.querySelector(".hero-badge");
-        if (heroBadge) setTimeout(function() { heroBadge.classList.add("is-revealed"); }, 150);
+        if (heroBadge) setTimeout(function() { heroBadge.classList.add("is-revealed"); }, 100);
 
         var heroTitle = document.querySelector(".hero-title");
-        if (heroTitle) animateWords(heroTitle, 220, 80);
+        if (heroTitle) animateWords(heroTitle, 80, 50);
 
         var heroSubtitle = document.querySelector(".hero-subtitle");
-        if (heroSubtitle) animateWords(heroSubtitle, 480, 35);
+        if (heroSubtitle) animateWords(heroSubtitle, 240, 25);
 
         setTimeout(function() {
           document.querySelectorAll(".hero-cta-btn").forEach(function(btn, i) {
-            setTimeout(function() { btn.classList.add("is-revealed"); }, i * 90);
+            setTimeout(function() { btn.classList.add("is-revealed"); }, i * 70);
           });
           var metaNote = document.querySelector(".hero-meta-note");
-          if (metaNote) setTimeout(function() { metaNote.classList.add("is-revealed"); }, 280);
+          if (metaNote) setTimeout(function() { metaNote.classList.add("is-revealed"); }, 200);
+        }, 500);
+
+        // Fail-safe guarantee: ensure all hero elements and words are fully revealed after 800ms
+        setTimeout(function() {
+          document.querySelectorAll(".hero-title .blur-word, .hero-subtitle .blur-word").forEach(function(w) {
+            w.classList.add("is-visible");
+          });
+          var icon = document.querySelector(".hero-icon");
+          if (icon) icon.classList.add("is-revealed");
+          var badge = document.querySelector(".hero-badge");
+          if (badge) badge.classList.add("is-revealed");
+          document.querySelectorAll(".hero-cta-btn, .hero-meta-note").forEach(function(el) {
+            el.classList.add("is-revealed");
+          });
         }, 800);
       }
 
