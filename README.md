@@ -111,16 +111,21 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 
 ## 📥 Quick Download
 
-### Option 1: DMG Installer (Recommended)
+### Option 1: Homebrew (Recommended)
+```bash
+brew install --cask harshwardhangalande/iris/iris
+```
+
+### Option 2: DMG Installer
 Download the latest disk image from the [Releases Page](https://github.com/harshwardhangalande/Iris/releases/latest):
-* ⬇️ **[Download Iris-v1.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg)** (10 MB)
+* ⬇️ **[Download Iris-v1.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg)**
 * Open the DMG and drag **Iris** to your **Applications** folder.
 
-### Option 2: Direct Zip
-* ⬇️ **[Download Iris-v1.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip)** (9.6 MB)
+### Option 3: Direct Zip
+* ⬇️ **[Download Iris-v1.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip)**
 * Extract and move `Iris.app` into `/Applications`.
 
-### Option 3: Terminal One-Liner
+### Option 4: Terminal One-Liner
 ```bash
 curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" -o "/tmp/Iris.dmg" && \
 hdiutil attach "/tmp/Iris.dmg" -nobrowse -mountpoint "/Volumes/Iris" && \
