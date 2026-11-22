@@ -6,7 +6,7 @@ public final class MenuBarManager: NSObject {
     public static let shared = MenuBarManager()
 
     private var statusItem: NSStatusItem!
-    private var statusPanel: MenuBarStatusPanel?
+    var statusPanel: MenuBarStatusPanel?
     private var cancellables = Set<AnyCancellable>()
     private var settingsWindow: NSWindow?
 
@@ -198,16 +198,29 @@ final class MenuBarStatusPanel: NSPanel {
     private var localMonitor: Any?
     private var lastDismissTime: Date = .distantPast
     private let viewModel: PopoverViewModel
+    private let visualEffectView: NSVisualEffectView
 
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
+
+        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 384, height: 285))
+        effect.material = .menu
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 14
+        effect.layer?.masksToBounds = true
+        effect.layer?.borderWidth = 0.5
+        effect.layer?.borderColor = NSColor(white: 1.0, alpha: 0.14).cgColor
+        self.visualEffectView = effect
+
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 384, height: 285),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        self.contentViewController = contentViewController
+
         self.isOpaque = false
         self.backgroundColor = .clear
         self.hasShadow = true
@@ -216,9 +229,14 @@ final class MenuBarStatusPanel: NSPanel {
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.animationBehavior = .none
 
+        contentViewController.view.frame = effect.bounds
+        contentViewController.view.autoresizingMask = [.width, .height]
         contentViewController.view.wantsLayer = true
         contentViewController.view.layer?.backgroundColor = NSColor.clear.cgColor
         contentViewController.view.layer?.isOpaque = false
+
+        effect.addSubview(contentViewController.view)
+        self.contentView = effect
     }
 
     override var canBecomeKey: Bool {

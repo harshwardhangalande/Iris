@@ -179,40 +179,25 @@ public struct MenuBarPopoverView: View {
     }
 
     public var body: some View {
-        ZStack {
-            // 1. Native macOS Menu Glass Material (copied exactly from the sub-dialog / NSMenu / Macs Fan Control)
-            VisualEffectBlur(material: .menu, blendingMode: .behindWindow, state: .active, cornerRadius: 14, alpha: 1.0)
+        VStack(spacing: 0) {
+            // Top Navigation Bar
+            topBar
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
 
-            // 2. Exact native macOS hairline border (matches the sub dialog's crisp rim)
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10),
-                    lineWidth: 0.5
-                )
-
-            // 3. Card Content
-            VStack(spacing: 0) {
-                // Top Navigation Bar
-                topBar
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 6)
-
-                // Tab Content
-                Group {
-                    if vm.selectedTab == "Now" {
-                        nowTabView
-                    } else {
-                        statsTabView
-                    }
+            // Tab Content
+            Group {
+                if vm.selectedTab == "Now" {
+                    nowTabView
+                } else {
+                    statsTabView
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 384, height: 285)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .scaleEffect(vm.appearanceScale, anchor: .top)
-        .opacity(vm.appearanceOpacity)
+        .background(Color.clear)
     }
 
     // MARK: - Top Navigation Bar
@@ -608,43 +593,21 @@ public struct MenuBarPopoverView: View {
                 )
             }
 
-            // Explainer link & Reset Day Score
-            HStack(spacing: 8) {
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        vm.showScreenScoreExplainer = true
-                    }
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "questionmark.circle")
-                            .font(.system(size: 10))
-                        Text("What is screen score?")
-                            .font(.system(size: 11, weight: .regular, design: .rounded))
-                    }
-                    .foregroundColor(Color.white.opacity(0.40))
+            // What is screen score button
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    vm.showScreenScoreExplainer = true
                 }
-                .buttonStyle(.plain)
-
-                Text("•")
-                    .font(.system(size: 9))
-                    .foregroundColor(Color.white.opacity(0.25))
-
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        stats.resetSpecificDayScore(offset: vm.selectedDateOffset)
-                    }
-                }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 9))
-                        Text(vm.selectedDateOffset == 0 ? "Reset Today" : "Reset Day")
-                            .font(.system(size: 11, weight: .regular, design: .rounded))
-                    }
-                    .foregroundColor(Color.white.opacity(0.40))
+            }) {
+                HStack(spacing: 4) {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 10))
+                    Text("What is screen score?")
+                        .font(.system(size: 11, weight: .regular, design: .rounded))
                 }
-                .buttonStyle(.plain)
-                .help("Reset score and stats for this day")
+                .foregroundColor(Color.white.opacity(0.40))
             }
+            .buttonStyle(.plain)
 
             if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
                 // Today's stats are frozen card (Iris Image 2 style)
@@ -903,9 +866,15 @@ public struct MenuBarPopoverView: View {
         quitItem.target = MenuBarManager.shared
         menu.addItem(quitItem)
 
-        if let window = NSApp.keyWindow, let contentView = window.contentView {
-            let locationInWindow = window.mouseLocationOutsideOfEventStream
-            menu.popUp(positioning: nil, at: locationInWindow, in: contentView)
+        // Position menu directly below the main popover window to prevent overlapping
+        if let panel = MenuBarManager.shared.statusPanel {
+            let menuX = panel.frame.maxX - 220
+            let menuY = panel.frame.minY - 4
+            menu.popUp(positioning: nil, at: NSPoint(x: menuX, y: menuY), in: nil)
+        } else if let window = NSApp.keyWindow {
+            let menuX = window.frame.maxX - 220
+            let menuY = window.frame.minY - 4
+            menu.popUp(positioning: nil, at: NSPoint(x: menuX, y: menuY), in: nil)
         } else {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
