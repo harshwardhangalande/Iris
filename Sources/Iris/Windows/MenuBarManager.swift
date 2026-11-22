@@ -148,6 +148,7 @@ public final class MenuBarManager: NSObject {
         statusPanel?.closePanel()
 
         if let win = settingsWindow {
+            win.level = .floating
             win.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -161,6 +162,7 @@ public final class MenuBarManager: NSObject {
         window.setContentSize(NSSize(width: 760, height: 560))
         window.minSize = NSSize(width: 680, height: 500)
         window.center()
+        window.level = .floating
         window.isReleasedWhenClosed = false
 
         self.settingsWindow = window

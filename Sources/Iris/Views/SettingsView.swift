@@ -365,6 +365,31 @@ public struct SettingsView: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.secondary)
                     }
+                    Divider().padding(.vertical, 2)
+
+                    // Pause background media during breaks
+                    Toggle(isOn: $settings.pauseMediaOnBreak) {
+                        HStack(spacing: 10) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
+                                    .frame(width: 22, height: 22)
+                                Image(systemName: "pause.rectangle.fill")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(.white)
+                            }
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Pause background media on break")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.primary)
+                                Text("Pause YouTube, video players, and music during 20s Look Away, and resume when done")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    .toggleStyle(.checkbox)
                 }
 
                 // Break Enforcement Section (Screenshot 2: Casual, Balanced, Hardcore)
@@ -1067,6 +1092,13 @@ public struct SettingsView: View {
 
                     Toggle("Pause breaks during Screen Sharing or Recording", isOn: $settings.pauseOnScreenShare)
                     Text("Suppresses full-screen breaks when recording or presenting with OBS, QuickTime, or meeting software.")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+
+                settingsCard(title: "Background Media Control") {
+                    Toggle("Pause background media during breaks", isOn: $settings.pauseMediaOnBreak)
+                    Text("Automatically pauses YouTube, video streams, and audio playback when a 20s Look Away break starts, and resumes playback when the break ends.")
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                 }

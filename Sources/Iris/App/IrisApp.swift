@@ -1,6 +1,85 @@
 import AppKit
 import SwiftUI
 
+final class IPCReceiver: NSObject {
+    static let shared = IPCReceiver()
+
+    func startListening() {
+        let center = DistributedNotificationCenter.default()
+        let actions: [(String, Selector)] = [
+            ("com.iris.triggerWater", #selector(handleTriggerWater)),
+            ("com.iris.triggerBlink", #selector(handleTriggerBlink)),
+            ("com.iris.triggerPosture", #selector(handleTriggerPosture)),
+            ("com.iris.openSettings", #selector(handleOpenSettings)),
+            ("com.iris.openStats", #selector(handleOpenStats)),
+            ("com.iris.openGeneral", #selector(handleOpenGeneral)),
+            ("com.iris.toggleLaunchAtLogin", #selector(handleToggleLaunchAtLogin)),
+            ("com.iris.showPopover", #selector(handleShowPopover)),
+            ("com.iris.showPopoverNow", #selector(handleShowPopoverNow)),
+            ("com.iris.showPopoverStats", #selector(handleShowPopoverStats)),
+            ("com.iris.advanceSkip", #selector(handleAdvanceSkip)),
+            ("com.iris.triggerBreak", #selector(handleTriggerBreak)),
+            ("com.iris.dismissBreak", #selector(handleDismissBreak)),
+            ("com.iris.startWork", #selector(handleStartWork)),
+            ("com.iris.pauseMedia", #selector(handlePauseMedia)),
+            ("com.iris.resumeMedia", #selector(handleResumeMedia))
+        ]
+
+        for (name, selector) in actions {
+            center.addObserver(self, selector: selector, name: NSNotification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
+        }
+    }
+
+    @objc private func handleTriggerWater() {
+        WellnessManager.shared.triggerWaterReminder()
+    }
+    @objc private func handleTriggerBlink() {
+        WellnessManager.shared.triggerBlinkReminder()
+    }
+    @objc private func handleTriggerPosture() {
+        WellnessManager.shared.triggerPostureReminder()
+    }
+    @objc private func handleOpenSettings() {
+        MenuBarManager.shared.openSettings()
+    }
+    @objc private func handleOpenStats() {
+        MenuBarManager.shared.openSettingsTab(section: .stats)
+    }
+    @objc private func handleOpenGeneral() {
+        MenuBarManager.shared.openSettingsTab(section: .general)
+    }
+    @objc private func handleToggleLaunchAtLogin() {
+        LaunchAtLoginManager.shared.toggle()
+    }
+    @objc private func handleShowPopover() {
+        MenuBarManager.shared.showPopover()
+    }
+    @objc private func handleShowPopoverNow() {
+        MenuBarManager.shared.showPopover(tab: "Now")
+    }
+    @objc private func handleShowPopoverStats() {
+        MenuBarManager.shared.showPopover(tab: "Stats")
+    }
+    @objc private func handleAdvanceSkip() {
+        TimerManager.shared.advanceSkipUpcomingBreak()
+    }
+    @objc private func handleTriggerBreak() {
+        TimerManager.shared.triggerBreak(type: .shortBreak)
+    }
+    @objc private func handleDismissBreak() {
+        TimerManager.shared.skipBreak()
+    }
+    @objc private func handleStartWork() {
+        TimerManager.shared.startWorkMode()
+    }
+    @objc private func handlePauseMedia() {
+        MediaPlaybackManager.shared.pauseMediaOnBreakStart()
+    }
+    @objc private func handleResumeMedia() {
+        MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+    }
+}
+
 @main
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     public static func main() {
@@ -22,6 +101,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = AutomationManager.shared
         _ = ScreenEdgeGlowController.shared
         _ = LockScreenWidgetController.shared
+        _ = MediaPlaybackManager.shared
 
         // Automatically start counter when app starts at login or on launch (default 20 min Iris interval)
         if AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled {
@@ -29,70 +109,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             print("Iris started automatically: 20-minute countdown active towards next Look Away break.")
         }
 
-        // Distributed Notifications for CLI / Automated Testing with Rate-Limiting Protection
-        var lastIPCActionTime = Date.distantPast
-        let minimumIPCInterval: TimeInterval = 1.0
-
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerWater"), object: nil, queue: .main) { _ in
-            let now = Date()
-            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
-            lastIPCActionTime = now
-            WellnessManager.shared.triggerWaterReminder()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerBlink"), object: nil, queue: .main) { _ in
-            let now = Date()
-            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
-            lastIPCActionTime = now
-            WellnessManager.shared.triggerBlinkReminder()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerPosture"), object: nil, queue: .main) { _ in
-            let now = Date()
-            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
-            lastIPCActionTime = now
-            WellnessManager.shared.triggerPostureReminder()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.openSettings"), object: nil, queue: .main) { _ in
-            let now = Date()
-            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
-            lastIPCActionTime = now
-            MenuBarManager.shared.openSettings()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.openStats"), object: nil, queue: .main) { _ in
-            let now = Date()
-            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
-            lastIPCActionTime = now
-            MenuBarManager.shared.openSettingsTab(section: .stats)
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.openGeneral"), object: nil, queue: .main) { _ in
-            let now = Date()
-            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
-            lastIPCActionTime = now
-            MenuBarManager.shared.openSettingsTab(section: .general)
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.toggleLaunchAtLogin"), object: nil, queue: .main) { _ in
-            LaunchAtLoginManager.shared.toggle()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopover"), object: nil, queue: .main) { _ in
-            MenuBarManager.shared.showPopover()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopoverNow"), object: nil, queue: .main) { _ in
-            MenuBarManager.shared.showPopover(tab: "Now")
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopoverStats"), object: nil, queue: .main) { _ in
-            MenuBarManager.shared.showPopover(tab: "Stats")
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.advanceSkip"), object: nil, queue: .main) { _ in
-            TimerManager.shared.advanceSkipUpcomingBreak()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerBreak"), object: nil, queue: .main) { _ in
-            TimerManager.shared.triggerBreak(type: .shortBreak)
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.dismissBreak"), object: nil, queue: .main) { _ in
-            BreakOverlayController.shared.dismissOverlay()
-        }
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.startWork"), object: nil, queue: .main) { _ in
-            TimerManager.shared.startWorkMode()
-        }
+        // Start Distributed Notification IPC Listener with .deliverImmediately
+        IPCReceiver.shared.startListening()
 
         print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }

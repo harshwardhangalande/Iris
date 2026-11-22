@@ -47,6 +47,7 @@ public final class AppSettings: ObservableObject {
         static let endBreakEarlyIfNearlyDone = "iris_endBreakEarlyIfNearlyDone"
         static let lockMacOnBreakStart = "iris_lockMacOnBreakStart"
         static let autoStartOnLaunch = "iris_autoStartOnLaunch"
+        static let pauseMediaOnBreak = "iris_pauseMediaOnBreak"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -198,6 +199,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(autoStartOnLaunch, forKey: Keys.autoStartOnLaunch) }
     }
 
+    @Published public var pauseMediaOnBreak: Bool {
+        didSet { defaults.set(pauseMediaOnBreak, forKey: Keys.pauseMediaOnBreak) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -248,6 +253,7 @@ public final class AppSettings: ObservableObject {
         self.endBreakEarlyIfNearlyDone = d.object(forKey: Keys.endBreakEarlyIfNearlyDone) != nil ? d.bool(forKey: Keys.endBreakEarlyIfNearlyDone) : true
         self.lockMacOnBreakStart = d.object(forKey: Keys.lockMacOnBreakStart) != nil ? d.bool(forKey: Keys.lockMacOnBreakStart) : false
         self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
+        self.pauseMediaOnBreak = d.object(forKey: Keys.pauseMediaOnBreak) != nil ? d.bool(forKey: Keys.pauseMediaOnBreak) : true
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

@@ -88,10 +88,21 @@ public final class TimerManager: ObservableObject {
     }
 
     public func stopWorkMode() {
+        let wasInBreak: Bool
+        if case .inBreak = state {
+            wasInBreak = true
+        } else {
+            wasInBreak = false
+        }
         isWorkModeActive = false
         ticker?.cancel()
         state = .idle
         onBreakEnded?()
+        if wasInBreak {
+            MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+            NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+            BreakOverlayController.shared.dismissOverlay()
+        }
     }
 
     public func toggleWorkMode() {
@@ -212,12 +223,14 @@ public final class TimerManager: ObservableObject {
         timeRemaining = duration
         currentBreakDuration = duration
 
+        MediaPlaybackManager.shared.pauseMediaOnBreakStart()
         AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
         onBreakStarted?(type)
         NotificationCenter.default.post(name: .irisBreakStarted, object: self, userInfo: ["breakType": type])
     }
 
     public func completeBreak(type: BreakType) {
+        MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
         StatsManager.shared.recordBreakCompleted()
 
@@ -232,6 +245,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func skipBreak() {
+        MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         if case .inBreak = state {
             StatsManager.shared.recordBreakSkipped()
         }
@@ -251,6 +265,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func snoozeBreak(seconds: TimeInterval = 300) {
+        MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         if StatsManager.shared.remainingSnoozesToday > 0 {
             StatsManager.shared.recordBreakSnoozed()
         }
