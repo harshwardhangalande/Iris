@@ -22,7 +22,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.dismissBreak", #selector(handleDismissBreak)),
             ("com.iris.startWork", #selector(handleStartWork)),
             ("com.iris.pauseMedia", #selector(handlePauseMedia)),
-            ("com.iris.resumeMedia", #selector(handleResumeMedia))
+            ("com.iris.resumeMedia", #selector(handleResumeMedia)),
+            ("com.iris.checkMedia", #selector(handleCheckMedia))
         ]
 
         for (name, selector) in actions {
@@ -77,6 +78,12 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleResumeMedia() {
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+    }
+    @objc private func handleCheckMedia() {
+        MediaPlaybackManager.shared.checkIsPlaying { isPlaying in
+            print("IPC checkMedia isPlaying: \(isPlaying)")
+            fflush(stdout)
+        }
     }
 }
 

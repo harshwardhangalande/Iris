@@ -12,16 +12,16 @@ public final class MediaPlaybackManager: ObservableObject {
     private typealias MRGetInfoBlock = @convention(block) (CFDictionary?) -> Void
     private typealias MRGetInfoFunc = @convention(c) (DispatchQueue, AnyObject) -> Void
 
-    private typealias MRGetIsPlayingBlock = @convention(block) (Bool) -> Void
-    private typealias MRGetIsPlayingFunc = @convention(c) (DispatchQueue, AnyObject) -> Void
-
+    private typealias MRSetCanBeNowPlayingFunc = @convention(c) (Bool) -> Void
     private typealias MRSendCommand = @convention(c) (Int32, AnyObject?) -> Bool
     private typealias MRRegisterNotifs = @convention(c) (DispatchQueue) -> Void
 
     private var getInfoFn: MRGetInfoFunc?
     private var sendCommandFn: MRSendCommand?
-    private var getPlayingFn: MRGetIsPlayingFunc?
+    private var setCanBeNowPlayingFn: MRSetCanBeNowPlayingFunc?
     private var registerNotifsFn: MRRegisterNotifs?
+
+    private var isBreakActive: Bool = false
 
     // MediaRemote Command Constants
     private enum MRCommand: Int32 {
@@ -48,8 +48,9 @@ public final class MediaPlaybackManager: ObservableObject {
         if let sym = dlsym(handle, "MRMediaRemoteSendCommand") {
             sendCommandFn = unsafeBitCast(sym, to: MRSendCommand.self)
         }
-        if let sym = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying") {
-            getPlayingFn = unsafeBitCast(sym, to: MRGetIsPlayingFunc.self)
+        if let sym = dlsym(handle, "MRMediaRemoteSetCanBeNowPlayingApplication") {
+            setCanBeNowPlayingFn = unsafeBitCast(sym, to: MRSetCanBeNowPlayingFunc.self)
+            setCanBeNowPlayingFn?(false)
         }
         if let sym = dlsym(handle, "MRMediaRemoteRegisterForNowPlayingNotifications") {
             registerNotifsFn = unsafeBitCast(sym, to: MRRegisterNotifs.self)
@@ -57,6 +58,7 @@ public final class MediaPlaybackManager: ObservableObject {
         }
 
         print("MediaPlaybackManager: MediaRemote initialized successfully.")
+        fflush(stdout)
     }
 
     private func setupNotificationObservers() {
@@ -108,39 +110,59 @@ public final class MediaPlaybackManager: ObservableObject {
     // MARK: - Query Playback Status
 
     public func checkIsPlaying(completion: @escaping (Bool) -> Void) {
-        if let fn = getInfoFn {
-            let block: MRGetInfoBlock = { [weak self] dict in
-                if let d = dict as? [String: Any] {
-                    if let title = d["kMRMediaRemoteNowPlayingInfoTitle"] as? String {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/swift")
+            task.arguments = ["-e", """
+            import Foundation
+            let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW)
+            typealias MRGetInfoBlock = @convention(block) (CFDictionary?) -> Void
+            typealias MRGetInfoFunc = @convention(c) (DispatchQueue, AnyObject) -> Void
+            let infoFn = unsafeBitCast(dlsym(handle, "MRMediaRemoteGetNowPlayingInfo"), to: MRGetInfoFunc.self)
+            let sema = DispatchSemaphore(value: 0)
+            infoFn(DispatchQueue.global(), ({ d in
+                if let dict = d as? [String: Any], let rate = dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber {
+                    print(rate.doubleValue)
+                    if let title = dict["kMRMediaRemoteNowPlayingInfoTitle"] as? String {
+                        print(title)
+                    }
+                } else {
+                    print("-1")
+                }
+                sema.signal()
+            } as MRGetInfoBlock) as AnyObject)
+            _ = sema.wait(timeout: .now() + 1.2)
+            exit(0)
+            """]
+
+            let pipe = Pipe()
+            task.standardOutput = pipe
+            do {
+                try task.run()
+                task.waitUntilExit()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                let output = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let lines = output.components(separatedBy: .newlines)
+                let rate = Double(lines.first ?? "") ?? -1.0
+                let title = lines.count > 1 ? lines[1] : ""
+                let isPlaying = rate > 0.0
+
+                DispatchQueue.main.async {
+                    self?.isMediaPlaying = isPlaying
+                    if !title.isEmpty {
                         self?.lastKnownPlayingTitle = title
                     }
-                    if let rate = d["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber {
-                        let playing = rate.doubleValue > 0
-                        self?.isMediaPlaying = playing
-                        completion(playing)
-                        return
-                    }
+                    print("MediaPlaybackManager: checkIsPlaying result -> rate=\(rate), title='\(title)', isPlaying=\(isPlaying)")
+                    fflush(stdout)
+                    completion(isPlaying)
                 }
-                // Fallback to getPlayingFn if dict has no rate
-                if let isPlayingFn = self?.getPlayingFn {
-                    let playingBlock: MRGetIsPlayingBlock = { playing in
-                        self?.isMediaPlaying = playing
-                        completion(playing)
-                    }
-                    isPlayingFn(DispatchQueue.main, playingBlock as AnyObject)
-                } else {
+            } catch {
+                print("MediaPlaybackManager: checkIsPlaying process failed: \(error)")
+                fflush(stdout)
+                DispatchQueue.main.async {
                     completion(false)
                 }
             }
-            fn(DispatchQueue.main, block as AnyObject)
-        } else if let isPlayingFn = getPlayingFn {
-            let block: MRGetIsPlayingBlock = { [weak self] playing in
-                self?.isMediaPlaying = playing
-                completion(playing)
-            }
-            isPlayingFn(DispatchQueue.main, block as AnyObject)
-        } else {
-            completion(false)
         }
     }
 
@@ -149,7 +171,7 @@ public final class MediaPlaybackManager: ObservableObject {
             let block: MRGetInfoBlock = { dict in
                 completion(dict as? [String: Any])
             }
-            fn(DispatchQueue.main, block as AnyObject)
+            fn(DispatchQueue.global(qos: .userInitiated), block as AnyObject)
         } else {
             completion(nil)
         }
@@ -163,39 +185,60 @@ public final class MediaPlaybackManager: ObservableObject {
             return
         }
 
-        // Direct explicit Pause command via MediaRemote
-        if let sendCmd = self.sendCommandFn {
-            _ = sendCmd(MRCommand.pause.rawValue, nil)
-            self.wasMediaPausedByBreak = true
-            print("MediaPlaybackManager: Paused background media on break start.")
-        } else {
-            self.postMediaKeyEvent()
-            self.wasMediaPausedByBreak = true
+        // Avoid re-triggering if break is already active
+        if isBreakActive {
+            return
         }
+        isBreakActive = true
+        wasMediaPausedByBreak = false
 
-        // Retrieve video / media title for logging/UI display
-        self.fetchNowPlayingInfo { [weak self] info in
-            if let title = info?["kMRMediaRemoteNowPlayingInfoTitle"] as? String {
-                self?.lastKnownPlayingTitle = title
+        // Check whether media is ACTUALLY actively playing right now before pausing
+        checkIsPlaying { [weak self] isPlaying in
+            guard let self = self else { return }
+
+            // Guard against the break having already ended while the check was in flight
+            guard self.isBreakActive else { return }
+
+            if isPlaying {
+                // Media was actively playing when break started! Pause it and mark that Iris paused it
+                self.wasMediaPausedByBreak = true
+                if let sendCmd = self.sendCommandFn {
+                    _ = sendCmd(MRCommand.pause.rawValue, nil)
+                } else {
+                    self.postMediaKeyEvent()
+                }
+                print("MediaPlaybackManager: Background media was actively playing. Paused by Iris for break.")
+                fflush(stdout)
+            } else {
+                // Media was ALREADY paused (or nothing is playing)!
+                // Do NOT send pause, and CRITICALLY do NOT set wasMediaPausedByBreak to true.
+                self.wasMediaPausedByBreak = false
+                print("MediaPlaybackManager: Background media is already paused or stopped. Will NOT auto-play on break end.")
+                fflush(stdout)
             }
         }
     }
 
     public func resumeMediaOnBreakEnd() {
+        guard isBreakActive else { return }
+        isBreakActive = false
+
         guard AppSettings.shared.pauseMediaOnBreak else {
+            wasMediaPausedByBreak = false
             return
         }
 
         guard wasMediaPausedByBreak else {
+            print("MediaPlaybackManager: Media was not paused by Iris break (was already paused or stopped). Skipping resume.")
             return
         }
 
         wasMediaPausedByBreak = false
 
-        // Direct explicit Play command via MediaRemote
+        // Direct explicit Play command via MediaRemote to restore playback
         if let sendCmd = self.sendCommandFn {
             _ = sendCmd(MRCommand.play.rawValue, nil)
-            print("MediaPlaybackManager: Resumed background media playback.")
+            print("MediaPlaybackManager: Resumed background media playback ('\(lastKnownPlayingTitle)').")
         } else {
             self.postMediaKeyEvent()
         }
