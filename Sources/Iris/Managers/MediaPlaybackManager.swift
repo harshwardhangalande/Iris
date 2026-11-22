@@ -204,8 +204,6 @@ public final class MediaPlaybackManager: ObservableObject {
                 self.wasMediaPausedByBreak = true
                 if let sendCmd = self.sendCommandFn {
                     _ = sendCmd(MRCommand.pause.rawValue, nil)
-                } else {
-                    self.postMediaKeyEvent()
                 }
                 print("MediaPlaybackManager: Background media was actively playing. Paused by Iris for break.")
                 fflush(stdout)
@@ -239,31 +237,6 @@ public final class MediaPlaybackManager: ObservableObject {
         if let sendCmd = self.sendCommandFn {
             _ = sendCmd(MRCommand.play.rawValue, nil)
             print("MediaPlaybackManager: Resumed background media playback ('\(lastKnownPlayingTitle)').")
-        } else {
-            self.postMediaKeyEvent()
-        }
-    }
-
-    // MARK: - Low-Level Media Key Simulation
-
-    private func postMediaKeyEvent() {
-        let NX_KEYTYPE_PLAY: Int32 = 16
-        for state in [true, false] {
-            let flags: NSEvent.ModifierFlags = state ? NSEvent.ModifierFlags(rawValue: 0xa00) : NSEvent.ModifierFlags(rawValue: 0xb00)
-            let data1 = Int((NX_KEYTYPE_PLAY << 16) | (state ? 0xa00 : 0xb00))
-            if let ev = NSEvent.otherEvent(
-                with: .systemDefined,
-                location: .zero,
-                modifierFlags: flags,
-                timestamp: 0,
-                windowNumber: 0,
-                context: nil,
-                subtype: 8,
-                data1: data1,
-                data2: -1
-            ), let cg = ev.cgEvent {
-                cg.post(tap: .cgSessionEventTap)
-            }
         }
     }
 }

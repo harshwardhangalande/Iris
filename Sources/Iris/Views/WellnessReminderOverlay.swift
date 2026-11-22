@@ -361,26 +361,35 @@ public struct WellnessReminderFloatingView: View {
             }
         }) {
             ZStack {
-                // 1. Native macOS hardware glass blur (crystal clear, blends with underlying windows/desktop)
-                VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.60)
+                // 1. Native macOS hardware glass blur with rich refractive liquid glass
+                VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.95)
                     .clipShape(Capsule())
 
-                // 2. Ultra-transparent liquid glass tint (zero violet, zero green, zero heavy black)
+                // 2. Adaptive solidness backing: dark charcoal glass body (gives balanced physical body & solidness)
                 Capsule()
-                    .fill(Color.white.opacity(0.08))
+                    .fill(Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.38))
 
-                // 3. Whisper-thin dark wash (0.08) purely to ensure crisp white text readability on bright windows
+                // 3. Subtle specular ambient light reflection across top
                 Capsule()
-                    .fill(Color.black.opacity(0.08))
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.14),
+                                Color.white.opacity(0.02)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
 
-                // 4. Specular crisp translucent glass border (pure white gradient)
+                // 4. Specular crisp translucent glass border (pure white gradient with subtle highlight)
                 Capsule()
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.40),
-                                Color.white.opacity(0.10),
-                                Color.white.opacity(0.22)
+                                Color.white.opacity(0.48),
+                                Color.white.opacity(0.14),
+                                Color.white.opacity(0.26)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -429,7 +438,7 @@ public struct WellnessReminderFloatingView: View {
         .buttonStyle(.plain)
         .scaleEffect(vm.entranceScale * vm.exitScale, anchor: .center)
         .opacity(vm.exitOpacity)
-        .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 5)
+        .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 7)
         .onAppear {
             let autoDismiss: TimeInterval? = (item.kind == "blink" || item.kind == "posture") ? 4.5 : 10.0
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {

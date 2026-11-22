@@ -92,16 +92,20 @@ public struct LiquidGlassCard<Content: View, S: Shape>: View {
                         )
                 )
         } else if #available(macOS 26.0, *) {
-            // Apple Liquid Glass with adaptive Light/Dark refractive tint
+            // Apple Liquid Glass with balanced solidness and adaptive Light/Dark refractive tint
+            let baseSolidness = isDark
+                ? Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.28 * glassManager.effectiveIntensity)
+                : Color.white.opacity(0.20 * glassManager.effectiveIntensity)
             let glassTint = isDark
                 ? Color.white.opacity(glassManager.effectiveIntensity * 0.15)
                 : Color.black.opacity(glassManager.effectiveIntensity * 0.05)
 
             content
+                .background(shape.fill(baseSolidness))
                 .glassEffect(.regular.interactive().tint(glassTint), in: shape)
                 .overlay(
                     shape.stroke(
-                        isDark ? Color.white.opacity(0.12 * glassManager.effectiveIntensity) : Color.black.opacity(0.08 * glassManager.effectiveIntensity),
+                        isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),
                         lineWidth: 1
                     )
                 )
@@ -109,14 +113,16 @@ public struct LiquidGlassCard<Content: View, S: Shape>: View {
             // Adaptive Material Fallback for older macOS
             content
                 .background(
-                    shape
-                        .fill(.ultraThinMaterial.opacity(glassManager.effectiveIntensity))
-                        .overlay(
-                            shape.stroke(
-                                isDark ? Color.white.opacity(0.15 * glassManager.effectiveIntensity) : Color.black.opacity(0.1 * glassManager.effectiveIntensity),
-                                lineWidth: 1
-                            )
-                        )
+                    ZStack {
+                        shape.fill(.regularMaterial.opacity(glassManager.effectiveIntensity))
+                        shape.fill(isDark ? Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.30) : Color.white.opacity(0.16))
+                    }
+                )
+                .overlay(
+                    shape.stroke(
+                        isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),
+                        lineWidth: 1
+                    )
                 )
         }
     }
