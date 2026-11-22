@@ -1,7 +1,7 @@
 # Iris for macOS 👁️✨
 
 <p align="center">
-  <img src="Resources/AppIcon.icns" width="128" height="128" alt="Iris macOS App Icon" />
+  <img src="docs/app_icon.png" width="128" height="128" alt="Iris macOS App Icon" />
 </p>
 
 <p align="center">
