@@ -157,56 +157,99 @@
       color: var(--text-muted);
     }
 
-    /* Screenshots Showcase (Pinterest / Bento Masonry) */
+    /* Screenshots Showcase (Pinterest Masonry) */
     .showcase {
-      margin: 60px 0 90px;
+      margin: 60px 0 100px;
       width: 100%;
     }
     .showcase-masonry {
-      column-count: 2;
-      column-gap: 28px;
+      column-count: 3;
+      column-gap: 24px;
       width: 100%;
-      max-width: 1080px;
+      max-width: 1180px;
       margin: 0 auto;
     }
     .card {
       break-inside: avoid;
-      margin-bottom: 28px;
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
+      margin-bottom: 24px;
+      background: rgba(22, 24, 30, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 20px;
       overflow: hidden;
       backdrop-filter: blur(20px);
-      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      -webkit-backdrop-filter: blur(20px);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.28s ease;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
     }
     .card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(255, 255, 255, 0.2);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      transform: translateY(-6px);
+      border-color: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
     }
     .card-image-wrap {
+      position: relative;
       width: 100%;
       background: #0d0f14;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      border-bottom: 1px solid var(--card-border);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
     .card-image-wrap img {
       width: 100%;
       height: auto;
       display: block;
-      transition: transform 0.35s ease;
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .card:hover .card-image-wrap img {
-      transform: scale(1.02);
+      transform: scale(1.04);
+    }
+    .card-pin-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15, 17, 23, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f5f5f7;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .card-pin-action {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 2;
+      opacity: 0;
+      transform: scale(0.9);
+      transition: all 0.22s ease;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #2997ff;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(41, 151, 255, 0.45);
+    }
+    .card:hover .card-pin-action {
+      opacity: 1;
+      transform: scale(1);
     }
     .card-content {
-      padding: 24px;
+      padding: 22px;
       text-align: left;
     }
     .card-tag {
@@ -225,25 +268,26 @@
     .tag-coral { color: #ff453a; }
 
     .card-content h3 {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 600;
       margin-bottom: 8px;
       color: #fff;
+      letter-spacing: -0.3px;
     }
     .card-content p {
-      font-size: 14px;
+      font-size: 13.5px;
       color: var(--text-muted);
-      line-height: 1.5;
-      margin-bottom: 16px;
+      line-height: 1.55;
+      margin-bottom: 14px;
     }
     .card-pills {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
     }
     .pill {
-      font-size: 12px;
-      padding: 4px 10px;
+      font-size: 11px;
+      padding: 4px 9px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.08);
@@ -353,7 +397,10 @@
       text-decoration: none;
     }
 
-    @media (max-width: 768px) {
+    @media (max-width: 1080px) {
+      .showcase-masonry { column-count: 2; column-gap: 20px; }
+    }
+    @media (max-width: 680px) {
       h1 { font-size: 38px; }
       .showcase-masonry { column-count: 1; }
     }
@@ -390,6 +437,8 @@
         <!-- Card 1: Menu Bar Popover -->
         <div class="card">
           <div class="card-image-wrap">
+            <span class="card-pin-badge">⚡️ Live Menu Bar</span>
+            <span class="card-pin-action">Preview</span>
             <img src="screenshots/mockup_popover.jpg" alt="Iris Menu Bar Liquid Glass Popover with Rainbow Screen Score">
           </div>
           <div class="card-content">
@@ -408,6 +457,8 @@
         <!-- Card 2: Fullscreen Rest Overlay -->
         <div class="card">
           <div class="card-image-wrap">
+            <span class="card-pin-badge">🖥 4K Multi-Monitor</span>
+            <span class="card-pin-action">Fullscreen</span>
             <img src="screenshots/mockup_break.jpg" alt="Iris Cinematic Multi-Display 20-20-20 Rest Overlay">
           </div>
           <div class="card-content">
@@ -425,6 +476,8 @@
         <!-- Card 3: Scheduled Planned Breaks -->
         <div class="card">
           <div class="card-image-wrap">
+            <span class="card-pin-badge">⏰ 24h Rhythm</span>
+            <span class="card-pin-action">Schedule</span>
             <img src="screenshots/mockup_settings.jpg" alt="Iris Planned Breaks Custom Schedule Editor">
           </div>
           <div class="card-content">
@@ -442,6 +495,8 @@
         <!-- Card 4: Force Touch Trackpad Haptics -->
         <div class="card">
           <div class="card-image-wrap">
+            <span class="card-pin-badge">📳 Force Touch</span>
+            <span class="card-pin-action">Haptics</span>
             <img src="screenshots/mockup_haptics.jpg" alt="Iris Force Touch Trackpad Haptic Feedback and Chimes">
           </div>
           <div class="card-content">
@@ -459,6 +514,8 @@
         <!-- Card 5: Floating Micro-Wellness HUD -->
         <div class="card">
           <div class="card-image-wrap">
+            <span class="card-pin-badge">💧 Micro-HUD</span>
+            <span class="card-pin-action">Wellness</span>
             <img src="screenshots/mockup_wellness.jpg" alt="Iris Floating Micro Wellness Reminders for Water, Blink, and Posture">
           </div>
           <div class="card-content">
@@ -476,6 +533,8 @@
         <!-- Card 6: Smart Pause & Zero Telemetry -->
         <div class="card">
           <div class="card-image-wrap">
+            <span class="card-pin-badge">🛡 100% Offline</span>
+            <span class="card-pin-action">Privacy</span>
             <img src="screenshots/mockup_smart_pause.jpg" alt="Iris Smart Pause Meeting Detection and Offline Security">
           </div>
           <div class="card-content">
