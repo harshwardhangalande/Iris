@@ -148,15 +148,109 @@ public struct DailyStats: Codable, Equatable {
     }
 }
 
+// MARK: - Overall Stats Report Model
+public struct OverallStatsReport: Equatable {
+    public var totalDaysTracked: Int
+    public var totalScreenTimeSeconds: TimeInterval
+    public var totalBreaksCompleted: Int
+    public var totalBreaksSnoozed: Int
+    public var totalBreaksSkipped: Int
+    public var totalAdvanceSkips: Int
+    public var totalWellnessCompleted: Int
+    public var overallScore: Int
+    public var overallIndexLevel: ScreenScoreIndex
+    public var breakComplianceRatio: Double
+    public var wellnessRatio: Double
+
+    public var totalBreaksScheduled: Int {
+        totalBreaksCompleted + totalBreaksSnoozed + totalBreaksSkipped + totalAdvanceSkips
+    }
+
+    public var formattedTotalWorkTime: String {
+        let totalMinutes = Int(totalScreenTimeSeconds / 60)
+        let hours = totalMinutes / 60
+        let mins = totalMinutes % 60
+        if hours > 0 {
+            return "\(hours)h \(mins)m"
+        } else {
+            return "\(mins)m"
+        }
+    }
+
+    public var averageDailyScreenTime: String {
+        guard totalDaysTracked > 0 else { return "0m" }
+        let avgSeconds = totalScreenTimeSeconds / Double(totalDaysTracked)
+        let totalMinutes = Int(avgSeconds / 60)
+        let hours = totalMinutes / 60
+        let mins = totalMinutes % 60
+        if hours > 0 {
+            return "\(hours)h \(mins)m / day"
+        } else {
+            return "\(mins)m / day"
+        }
+    }
+}
+
+// MARK: - Monthly Stats Report Model
+public struct MonthStatsReport: Identifiable, Equatable {
+    public var id: String { "\(year)-\(String(format: "%02d", month))" }
+    public var year: Int
+    public var month: Int
+    public var monthTitle: String // e.g. "November 2026"
+    public var totalScreenTimeSeconds: TimeInterval
+    public var totalBreaksCompleted: Int
+    public var totalBreaksSnoozed: Int
+    public var totalBreaksSkipped: Int
+    public var totalAdvanceSkips: Int
+    public var totalWellnessCompleted: Int
+    public var activeDaysCount: Int
+    public var daysInMonth: Int
+    public var dailyStats: [DailyStats]
+    public var averageEyeScore: Int
+    public var overallIndexLevel: ScreenScoreIndex
+    public var averageBreakComplianceRatio: Double
+    public var averageWellnessRatio: Double
+
+    public var totalBreaksScheduled: Int {
+        totalBreaksCompleted + totalBreaksSnoozed + totalBreaksSkipped + totalAdvanceSkips
+    }
+
+    public var formattedTotalWorkTime: String {
+        let totalMinutes = Int(totalScreenTimeSeconds / 60)
+        let hours = totalMinutes / 60
+        let mins = totalMinutes % 60
+        if hours > 0 {
+            return "\(hours)h \(mins)m"
+        } else {
+            return "\(mins)m"
+        }
+    }
+
+    public var formattedAvgDailyWorkTime: String {
+        guard activeDaysCount > 0 else { return "0m" }
+        let avgSeconds = totalScreenTimeSeconds / Double(activeDaysCount)
+        let totalMinutes = Int(avgSeconds / 60)
+        let hours = totalMinutes / 60
+        let mins = totalMinutes % 60
+        if hours > 0 {
+            return "\(hours)h \(mins)m / day"
+        } else {
+            return "\(mins)m / day"
+        }
+    }
+}
+
 // MARK: - Stats Manager Service
 public final class StatsManager: ObservableObject {
     public static let shared = StatsManager()
 
     @Published public private(set) var todayStats: DailyStats
     @Published public private(set) var snoozesUsedToday: Int = 0
+    @Published public private(set) var recordedDates: [String] = []
 
     private let defaults = UserDefaults.standard
     private let statsKey = "iris_daily_stats_v2"
+    private let allDatesKey = "iris_recorded_dates_v1"
     private var isDirty = false
     private var autoSaveTimer: AnyCancellable?
 
@@ -184,6 +278,21 @@ public final class StatsManager: ObservableObject {
             self.todayStats = DailyStats(dateString: key)
             self.snoozesUsedToday = 0
         }
+
+        // Auto-index recorded dates from UserDefaults
+        var dateSet = Set<String>(defaults.stringArray(forKey: allDatesKey) ?? [])
+        for k in defaults.dictionaryRepresentation().keys {
+            if k.hasPrefix("\(statsKey)_") {
+                let suffix = String(k.dropFirst("\(statsKey)_".count))
+                if !suffix.isEmpty { dateSet.insert(suffix) }
+            } else if k.hasPrefix("Iris_daily_stats_") {
+                let suffix = String(k.dropFirst("Iris_daily_stats_".count))
+                if !suffix.isEmpty { dateSet.insert(suffix) }
+            }
+        }
+        dateSet.insert(key)
+        self.recordedDates = dateSet.sorted(by: >)
+        defaults.set(self.recordedDates, forKey: allDatesKey)
 
         // Periodically flush dirty stats to disk every 30 seconds
         autoSaveTimer = Timer.publish(every: 30.0, on: .main, in: .common)
@@ -285,6 +394,252 @@ public final class StatsManager: ObservableObject {
         if let data = try? JSONEncoder().encode(todayStats) {
             defaults.set(data, forKey: "\(statsKey)_\(key)")
         }
+        if !recordedDates.contains(key) {
+            recordedDates.append(key)
+            recordedDates.sort(by: >)
+            defaults.set(recordedDates, forKey: allDatesKey)
+        }
+    }
+
+    public func allRecordedStats() -> [DailyStats] {
+        var list: [DailyStats] = []
+        let todayKey = todayStats.dateString
+        for dateStr in recordedDates {
+            if dateStr == todayKey {
+                list.append(todayStats)
+            } else if let data = defaults.data(forKey: "\(statsKey)_\(dateStr)"),
+                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
+                list.append(loaded)
+            } else if let data = defaults.data(forKey: "Iris_daily_stats_\(dateStr)"),
+                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
+                list.append(loaded)
+            }
+        }
+        if !list.contains(where: { $0.dateString == todayKey }) {
+            list.append(todayStats)
+        }
+        return list.sorted { $0.dateString < $1.dateString }
+    }
+
+    public func overallReport() -> OverallStatsReport {
+        let statsList = allRecordedStats()
+        var totalWorkTime: TimeInterval = 0
+        var totalCompleted = 0
+        var totalSnoozed = 0
+        var totalSkipped = 0
+        var totalAdvance = 0
+        var totalWellness = 0
+        var scores: [Int] = []
+        var complianceRatios: [Double] = []
+        var wellnessRatios: [Double] = []
+
+        for st in statsList {
+            totalWorkTime += st.workTimeSeconds
+            totalCompleted += st.breaksCompleted
+            totalSnoozed += st.breaksSnoozed
+            totalSkipped += st.breaksSkipped
+            totalAdvance += st.advanceSkips
+            totalWellness += st.wellnessCompleted
+
+            if st.hasEnoughScreenTime {
+                scores.append(st.eyeScore)
+                complianceRatios.append(st.breakComplianceRatio)
+                wellnessRatios.append(st.wellnessRatio)
+            }
+        }
+
+        if scores.isEmpty {
+            if todayStats.hasEnoughScreenTime {
+                scores.append(todayStats.eyeScore)
+                complianceRatios.append(todayStats.breakComplianceRatio)
+                wellnessRatios.append(todayStats.wellnessRatio)
+            } else {
+                scores.append(100)
+                complianceRatios.append(1.0)
+                wellnessRatios.append(0.0)
+            }
+        }
+
+        let avgScore = Int(Double(scores.reduce(0, +)) / Double(scores.count))
+        let avgCompliance = complianceRatios.reduce(0.0, +) / Double(complianceRatios.count)
+        let avgWellness = wellnessRatios.reduce(0.0, +) / Double(wellnessRatios.count)
+
+        let overallIndex: ScreenScoreIndex
+        if avgScore >= 90 { overallIndex = .optimal }
+        else if avgScore >= 75 { overallIndex = .balanced }
+        else if avgScore >= 60 { overallIndex = .moderate }
+        else { overallIndex = .fatigued }
+
+        let activeDays = statsList.filter { $0.workTimeSeconds > 0 || $0.totalBreaksScheduled > 0 }.count
+
+        return OverallStatsReport(
+            totalDaysTracked: max(1, activeDays),
+            totalScreenTimeSeconds: totalWorkTime,
+            totalBreaksCompleted: totalCompleted,
+            totalBreaksSnoozed: totalSnoozed,
+            totalBreaksSkipped: totalSkipped,
+            totalAdvanceSkips: totalAdvance,
+            totalWellnessCompleted: totalWellness,
+            overallScore: avgScore,
+            overallIndexLevel: overallIndex,
+            breakComplianceRatio: avgCompliance,
+            wellnessRatio: avgWellness
+        )
+    }
+
+    public func monthlyReport(for date: Date = Date()) -> MonthStatsReport {
+        let calendar = Calendar.current
+        let year = calendar.component(.year, from: date)
+        let month = calendar.component(.month, from: date)
+
+        let monthFormatter = DateFormatter()
+        monthFormatter.dateFormat = "LLLL yyyy"
+        let monthTitle = monthFormatter.string(from: date)
+
+        let range = calendar.range(of: .day, in: .month, for: date) ?? 1..<31
+        let daysInMonth = range.count
+
+        let prefix = String(format: "%04d-%02d", year, month)
+
+        var monthStats: [DailyStats] = []
+        var totalWorkTime: TimeInterval = 0
+        var totalCompleted = 0
+        var totalSnoozed = 0
+        var totalSkipped = 0
+        var totalAdvance = 0
+        var totalWellness = 0
+        var scores: [Int] = []
+        var complianceRatios: [Double] = []
+        var wellnessRatios: [Double] = []
+
+        for day in 1...daysInMonth {
+            let dayKey = String(format: "%04d-%02d-%02d", year, month, day)
+            let dayStat: DailyStats
+            if dayKey == todayStats.dateString {
+                dayStat = todayStats
+            } else if let data = defaults.data(forKey: "\(statsKey)_\(dayKey)"),
+                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
+                dayStat = loaded
+            } else if let data = defaults.data(forKey: "Iris_daily_stats_\(dayKey)"),
+                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
+                dayStat = loaded
+            } else {
+                dayStat = DailyStats(dateString: dayKey)
+            }
+            monthStats.append(dayStat)
+
+            if dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0 {
+                totalWorkTime += dayStat.workTimeSeconds
+                totalCompleted += dayStat.breaksCompleted
+                totalSnoozed += dayStat.breaksSnoozed
+                totalSkipped += dayStat.breaksSkipped
+                totalAdvance += dayStat.advanceSkips
+                totalWellness += dayStat.wellnessCompleted
+
+                if dayStat.hasEnoughScreenTime {
+                    scores.append(dayStat.eyeScore)
+                    complianceRatios.append(dayStat.breakComplianceRatio)
+                    wellnessRatios.append(dayStat.wellnessRatio)
+                }
+            }
+        }
+
+        let activeDays = monthStats.filter { $0.workTimeSeconds > 0 || $0.totalBreaksScheduled > 0 }.count
+
+        let avgScore: Int
+        let avgCompliance: Double
+        let avgWellness: Double
+
+        if !scores.isEmpty {
+            avgScore = Int(Double(scores.reduce(0, +)) / Double(scores.count))
+            avgCompliance = complianceRatios.reduce(0.0, +) / Double(complianceRatios.count)
+            avgWellness = wellnessRatios.reduce(0.0, +) / Double(wellnessRatios.count)
+        } else if todayStats.dateString.hasPrefix(prefix) && todayStats.hasEnoughScreenTime {
+            avgScore = todayStats.eyeScore
+            avgCompliance = todayStats.breakComplianceRatio
+            avgWellness = todayStats.wellnessRatio
+        } else {
+            avgScore = 100
+            avgCompliance = 1.0
+            avgWellness = 0.0
+        }
+
+        let overallIndex: ScreenScoreIndex
+        if avgScore >= 90 { overallIndex = .optimal }
+        else if avgScore >= 75 { overallIndex = .balanced }
+        else if avgScore >= 60 { overallIndex = .moderate }
+        else { overallIndex = .fatigued }
+
+        return MonthStatsReport(
+            year: year,
+            month: month,
+            monthTitle: monthTitle,
+            totalScreenTimeSeconds: totalWorkTime,
+            totalBreaksCompleted: totalCompleted,
+            totalBreaksSnoozed: totalSnoozed,
+            totalBreaksSkipped: totalSkipped,
+            totalAdvanceSkips: totalAdvance,
+            totalWellnessCompleted: totalWellness,
+            activeDaysCount: activeDays,
+            daysInMonth: daysInMonth,
+            dailyStats: monthStats,
+            averageEyeScore: avgScore,
+            overallIndexLevel: overallIndex,
+            averageBreakComplianceRatio: avgCompliance,
+            averageWellnessRatio: avgWellness
+        )
+    }
+
+    public func availableMonths() -> [Date] {
+        var monthsSet = Set<String>()
+        let currentMonthKey = String(Self.todayKey().prefix(7)) // YYYY-MM
+        monthsSet.insert(currentMonthKey)
+
+        for d in recordedDates {
+            if d.count >= 7 {
+                monthsSet.insert(String(d.prefix(7)))
+            }
+        }
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM"
+        return monthsSet.compactMap { formatter.date(from: $0) }.sorted(by: >)
+    }
+
+    public func seedSampleMonthDataForTesting() {
+        let calendar = Calendar.current
+        let now = Date()
+        let year = calendar.component(.year, from: now)
+        let month = calendar.component(.month, from: now)
+        let dayToday = calendar.component(.day, from: now)
+
+        for day in 1..<dayToday {
+            let dayKey = String(format: "%04d-%02d-%02d", year, month, day)
+            var st = DailyStats(dateString: dayKey)
+            let isWeekend = (day % 7 == 0 || day % 7 == 6)
+            if isWeekend {
+                st.workTimeSeconds = Double((day * 37) % 3600 + 1800)
+                st.breaksCompleted = 2
+                st.breaksSnoozed = 0
+                st.wellnessCompleted = 3
+            } else {
+                st.workTimeSeconds = Double(18000 + ((day * 713) % 10800))
+                st.breaksCompleted = 12 + ((day * 3) % 8)
+                st.breaksSnoozed = (day % 3)
+                st.breaksSkipped = (day % 4 == 0 ? 1 : 0)
+                st.advanceSkips = (day % 5 == 0 ? 1 : 0)
+                st.wellnessCompleted = 4 + (day % 5)
+            }
+            if let data = try? JSONEncoder().encode(st) {
+                defaults.set(data, forKey: "\(statsKey)_\(dayKey)")
+            }
+            if !recordedDates.contains(dayKey) {
+                recordedDates.append(dayKey)
+            }
+        }
+        recordedDates.sort(by: >)
+        defaults.set(recordedDates, forKey: allDatesKey)
+        objectWillChange.send()
     }
 
     public func resetStatsForTesting() {

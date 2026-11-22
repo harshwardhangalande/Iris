@@ -96,6 +96,7 @@ public final class MenuBarManager: NSObject {
         if let tab = tab {
             PopoverViewModel.shared.selectedTab = tab
         }
+        PopoverViewModel.shared.selectedDateOffset = 0
         guard let button = statusItem.button else { return }
         statusPanel?.show(relativeTo: button)
     }
@@ -241,6 +242,7 @@ final class MenuBarStatusPanel: NSPanel {
         self.makeKey()
 
         // Opens directly in place and slightly expands from top menu bar anchor with spring physics
+        viewModel.selectedDateOffset = 0
         viewModel.triggerOpenAnimation()
 
         startMonitoring(for: button)

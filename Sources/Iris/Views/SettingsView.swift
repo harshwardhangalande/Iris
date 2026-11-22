@@ -39,10 +39,20 @@ public enum SettingsSidebarSection: String, CaseIterable, Identifiable {
     }
 }
 
+public enum StatsSubTab: String, CaseIterable, Identifiable {
+    case today = "Today"
+    case overall = "Overall Score"
+    case monthly = "Month's Report"
+
+    public var id: String { rawValue }
+}
+
 final class SettingsViewModel: ObservableObject {
     public static let shared = SettingsViewModel()
 
     @Published var selectedSection: SettingsSidebarSection = .screenBreaks
+    @Published var selectedStatsSubTab: StatsSubTab = .today
+    @Published var selectedReportMonthDate: Date = Date()
     @Published var isAddingPlannedBreak: Bool = false
     @Published var newPlannedBreakName: String = "Gym"
     @Published var newPlannedBreakTime: String = "11:15"
@@ -1227,224 +1237,668 @@ public struct SettingsView: View {
     private var statsDetail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Statistics & Eye Health")
-                    .font(.title3.bold())
-
-                settingsCard(title: "Today's Eye Health Score") {
-                    HStack(spacing: 24) {
-                        ZStack {
-                            // Ring 1 Background (Outer: Screen Score)
-                            Circle()
-                                .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
-                                .frame(width: 86, height: 86)
-
-                            // Ring 1 Trim (Violet: Screen Score)
-                            Circle()
-                                .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.eyeScore) / 100.0 : 0.0)
-                                .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                                .frame(width: 86, height: 86)
-                                .rotationEffect(.degrees(-90))
-
-                            // Ring 2 Background (Middle: Break Compliance)
-                            Circle()
-                                .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
-                                .frame(width: 68, height: 68)
-
-                            // Ring 2 Trim (Amber: Break Compliance)
-                            Circle()
-                                .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.breakComplianceRatio) : 0.0)
-                                .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                                .frame(width: 68, height: 68)
-                                .rotationEffect(.degrees(-90))
-
-                            // Ring 3 Background (Inner: Wellness Habits)
-                            Circle()
-                                .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
-                                .frame(width: 52, height: 52)
-
-                            // Ring 3 Trim (Teal: Wellness Habits)
-                            Circle()
-                                .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.wellnessRatio) : 0.0)
-                                .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                                .frame(width: 52, height: 52)
-                                .rotationEffect(.degrees(-90))
-
-                            if stats.todayStats.hasEnoughScreenTime {
-                                Text("\(stats.todayStats.eyeScore)%")
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                            } else {
-                                Text("--")
-                                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
-                                Image(systemName: stats.todayStats.indexLevel.iconName)
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundColor(stats.todayStats.indexLevel.accentColor)
-
-                                Text(stats.todayStats.indexLevel.title)
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                                    .foregroundColor(stats.todayStats.indexLevel.accentColor)
-                            }
-
-                            Text(stats.todayStats.indexLevel.description)
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
-                                .lineSpacing(2)
-
-                            if !stats.todayStats.hasEnoughScreenTime {
-                                Text("Requires 15m screen time or 1 break to benchmark.")
-                                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                                    .foregroundColor(.orange)
-                                    .padding(.top, 2)
-                            }
-                        }
-                    }
-                }
-
-                settingsCard(title: "Score Calculation & Penalty Rules") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Screen Score starts with a 100-point daily benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen time. Recovery bonuses reward consistency and wellness.")
-                            .font(.system(size: 12))
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Statistics & Eye Health")
+                            .font(.title3.bold())
+                        Text("Screen health metrics, compliance benchmarks, and historical performance.")
+                            .font(.system(size: 11.5))
                             .foregroundColor(.secondary)
-                            .lineSpacing(2)
+                    }
 
-                        Divider().padding(.vertical, 2)
+                    Spacer()
 
-                        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
-                            GridRow {
-                                Text("Break Prompt Skip").font(.system(size: 12, weight: .medium))
-                                Text("-5 pts per skip").font(.system(size: 12)).foregroundColor(.orange)
-                                Text("Skipping when the break screen is active").font(.system(size: 11)).foregroundColor(.secondary)
-                            }
-                            GridRow {
-                                Text("Advance Skip").font(.system(size: 12, weight: .medium))
-                                Text("-4 pts per skip").font(.system(size: 12)).foregroundColor(.orange)
-                                Text("Skipping upcoming break before it starts").font(.system(size: 11)).foregroundColor(.secondary)
-                            }
-                            GridRow {
-                                Text("Repeated Snooze").font(.system(size: 12, weight: .medium))
-                                Text("-2 pts per snooze").font(.system(size: 12)).foregroundColor(.orange)
-                                Text("First daily snooze is free; subsequent snoozes penalized").font(.system(size: 11)).foregroundColor(.secondary)
-                            }
-                            GridRow {
-                                Text("Continuous Screen Strain").font(.system(size: 12, weight: .medium))
-                                Text("-2 pts per 15 min").font(.system(size: 12)).foregroundColor(.orange)
-                                Text("Working continuously past 45m without resting").font(.system(size: 11)).foregroundColor(.secondary)
-                            }
-                            GridRow {
-                                Text("Break Completed").font(.system(size: 12, weight: .medium))
-                                Text("+3 pts bonus").font(.system(size: 12)).foregroundColor(.teal)
-                                Text("Successfully completing scheduled short or long break").font(.system(size: 11)).foregroundColor(.secondary)
-                            }
-                            GridRow {
-                                Text("Wellness Habit").font(.system(size: 12, weight: .medium))
-                                Text("+1 pt bonus").font(.system(size: 12)).foregroundColor(.teal)
-                                Text("Completing water, posture, or blink reminders").font(.system(size: 11)).foregroundColor(.secondary)
-                            }
-                        }
-
-                        Divider().padding(.vertical, 2)
-
-                        HStack(spacing: 16) {
-                            HStack(spacing: 4) {
-                                Circle().fill(Color(red: 0.10, green: 0.85, blue: 0.80)).frame(width: 6, height: 6)
-                                Text("Optimal: 90–100%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
-                            }
-                            HStack(spacing: 4) {
-                                Circle().fill(Color(red: 0.30, green: 0.70, blue: 0.98)).frame(width: 6, height: 6)
-                                Text("Balanced: 75–89%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
-                            }
-                            HStack(spacing: 4) {
-                                Circle().fill(Color(red: 0.98, green: 0.72, blue: 0.20)).frame(width: 6, height: 6)
-                                Text("Moderate: 60–74%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
-                            }
-                            HStack(spacing: 4) {
-                                Circle().fill(Color(red: 0.98, green: 0.35, blue: 0.35)).frame(width: 6, height: 6)
-                                Text("High Strain: 0–59%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
-                            }
+                    Picker("", selection: $vm.selectedStatsSubTab) {
+                        ForEach(StatsSubTab.allCases) { tab in
+                            Text(tab.rawValue).tag(tab)
                         }
                     }
+                    .pickerStyle(.segmented)
+                    .frame(width: 320)
                 }
 
-                settingsCard(title: "Today's Activity & Penalty Ledger") {
-                    Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
-                        GridRow {
-                            Text("Total Screen Time:").foregroundColor(.secondary)
-                            Text(stats.todayStats.formattedWorkTime).bold()
-                            Text("Continuous: \(Int(stats.todayStats.continuousWorkSeconds / 60))m (Max: \(Int(stats.todayStats.longestContinuousWorkSeconds / 60))m)").font(.system(size: 11)).foregroundColor(.secondary)
-                        }
-                        GridRow {
-                            Text("Breaks Completed:").foregroundColor(.secondary)
-                            Text("\(stats.todayStats.breaksCompleted)").bold()
-                            Text("+\(stats.todayStats.breaksCompleted * 3) pts recovery bonus").font(.system(size: 11)).foregroundColor(.teal)
-                        }
-                        GridRow {
-                            Text("Breaks Snoozed:").foregroundColor(.secondary)
-                            Text("\(stats.todayStats.breaksSnoozed)").bold()
-                            Text(stats.todayStats.breaksSnoozed > 1 ? "-\(max(0, stats.todayStats.breaksSnoozed - 1) * 2) pts (1 free)" : "0 pts (within 1 free snooze)").font(.system(size: 11)).foregroundColor(stats.todayStats.breaksSnoozed > 1 ? .orange : .secondary)
-                        }
-                        GridRow {
-                            Text("Advance Skips:").foregroundColor(.secondary)
-                            Text("\(stats.todayStats.advanceSkips)").bold()
-                            Text(stats.todayStats.advanceSkips > 0 ? "-\(stats.todayStats.advanceSkips * 4) pts (-4 pts each)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.advanceSkips > 0 ? .orange : .secondary)
-                        }
-                        GridRow {
-                            Text("Prompt Skips:").foregroundColor(.secondary)
-                            Text("\(stats.todayStats.breaksSkipped)").bold()
-                            Text(stats.todayStats.breaksSkipped > 0 ? "-\(stats.todayStats.breaksSkipped * 5) pts (-5 pts each)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.breaksSkipped > 0 ? .orange : .secondary)
-                        }
-                        GridRow {
-                            Text("Strain Overtime Intervals:").foregroundColor(.secondary)
-                            Text("\(stats.todayStats.overtimeIntervalsCount)").bold()
-                            Text(stats.todayStats.overtimeIntervalsCount > 0 ? "-\(stats.todayStats.overtimeIntervalsCount * 2) pts (-2 pts per 15m)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.overtimeIntervalsCount > 0 ? .orange : .secondary)
-                        }
-                        GridRow {
-                            Text("Wellness Micro-habits:").foregroundColor(.secondary)
-                            Text("\(stats.todayStats.wellnessCompleted)").bold()
-                            Text("+\(stats.todayStats.wellnessCompleted) pts (+1 pt each)").font(.system(size: 11)).foregroundColor(.teal)
-                        }
-                    }
-
-                    Divider().padding(.vertical, 4)
-
-                    HStack {
-                        Text("Net Eye Health Score:")
-                            .font(.system(size: 13, weight: .bold))
-                        Spacer()
-                        Text("\(stats.todayStats.eyeScore)% (\(stats.todayStats.indexLevel.title))")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .foregroundColor(stats.todayStats.indexLevel.accentColor)
-                    }
-                }
-
-                settingsCard(title: "Testing & Diagnostics") {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Reset Today's Stats")
-                                .font(.system(size: 13, weight: .medium))
-                            Text("Clears all break history and resets benchmark for testing.")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button(action: {
-                            stats.resetStatsForTesting()
-                        }) {
-                            Text("Reset Stats")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.red)
-                        }
-                    }
+                switch vm.selectedStatsSubTab {
+                case .today:
+                    todayStatsSection
+                case .overall:
+                    overallStatsSection
+                case .monthly:
+                    monthlyStatsSection
                 }
             }
             .padding(24)
         }
+    }
+
+    // MARK: - Today Stats Sub-Section
+    private var todayStatsSection: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            settingsCard(title: "Today's Eye Health Score") {
+                HStack(spacing: 24) {
+                    ZStack {
+                        // Ring 1 Background (Outer: Screen Score)
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
+                            .frame(width: 86, height: 86)
+
+                        // Ring 1 Trim (Violet: Screen Score)
+                        Circle()
+                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.eyeScore) / 100.0 : 0.0)
+                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                            .frame(width: 86, height: 86)
+                            .rotationEffect(.degrees(-90))
+
+                        // Ring 2 Background (Middle: Break Compliance)
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
+                            .frame(width: 68, height: 68)
+
+                        // Ring 2 Trim (Amber: Break Compliance)
+                        Circle()
+                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.breakComplianceRatio) : 0.0)
+                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                            .frame(width: 68, height: 68)
+                            .rotationEffect(.degrees(-90))
+
+                        // Ring 3 Background (Inner: Wellness Habits)
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
+                            .frame(width: 52, height: 52)
+
+                        // Ring 3 Trim (Teal: Wellness Habits)
+                        Circle()
+                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.wellnessRatio) : 0.0)
+                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                            .frame(width: 52, height: 52)
+                            .rotationEffect(.degrees(-90))
+
+                        if stats.todayStats.hasEnoughScreenTime {
+                            Text("\(stats.todayStats.eyeScore)%")
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                        } else {
+                            Text("--")
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: stats.todayStats.indexLevel.iconName)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(stats.todayStats.indexLevel.accentColor)
+
+                            Text(stats.todayStats.indexLevel.title)
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                        }
+
+                        Text(stats.todayStats.indexLevel.description)
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(2)
+
+                        if !stats.todayStats.hasEnoughScreenTime {
+                            Text("Requires 15m screen time or 1 break to benchmark.")
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundColor(.orange)
+                                .padding(.top, 2)
+                        }
+                    }
+                }
+            }
+
+            settingsCard(title: "Today's Activity & Penalty Ledger") {
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                    GridRow {
+                        Text("Total Screen Time:").foregroundColor(.secondary)
+                        Text(stats.todayStats.formattedWorkTime).bold()
+                        Text("Continuous: \(Int(stats.todayStats.continuousWorkSeconds / 60))m (Max: \(Int(stats.todayStats.longestContinuousWorkSeconds / 60))m)").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Breaks Completed:").foregroundColor(.secondary)
+                        Text("\(stats.todayStats.breaksCompleted)").bold()
+                        Text("+\(stats.todayStats.breaksCompleted * 3) pts recovery bonus").font(.system(size: 11)).foregroundColor(.teal)
+                    }
+                    GridRow {
+                        Text("Breaks Snoozed:").foregroundColor(.secondary)
+                        Text("\(stats.todayStats.breaksSnoozed)").bold()
+                        Text(stats.todayStats.breaksSnoozed > 1 ? "-\(max(0, stats.todayStats.breaksSnoozed - 1) * 2) pts (1 free)" : "0 pts (within 1 free snooze)").font(.system(size: 11)).foregroundColor(stats.todayStats.breaksSnoozed > 1 ? .orange : .secondary)
+                    }
+                    GridRow {
+                        Text("Advance Skips:").foregroundColor(.secondary)
+                        Text("\(stats.todayStats.advanceSkips)").bold()
+                        Text(stats.todayStats.advanceSkips > 0 ? "-\(stats.todayStats.advanceSkips * 4) pts (-4 pts each)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.advanceSkips > 0 ? .orange : .secondary)
+                    }
+                    GridRow {
+                        Text("Prompt Skips:").foregroundColor(.secondary)
+                        Text("\(stats.todayStats.breaksSkipped)").bold()
+                        Text(stats.todayStats.breaksSkipped > 0 ? "-\(stats.todayStats.breaksSkipped * 5) pts (-5 pts each)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.breaksSkipped > 0 ? .orange : .secondary)
+                    }
+                    GridRow {
+                        Text("Strain Overtime Intervals:").foregroundColor(.secondary)
+                        Text("\(stats.todayStats.overtimeIntervalsCount)").bold()
+                        Text(stats.todayStats.overtimeIntervalsCount > 0 ? "-\(stats.todayStats.overtimeIntervalsCount * 2) pts (-2 pts per 15m)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.overtimeIntervalsCount > 0 ? .orange : .secondary)
+                    }
+                    GridRow {
+                        Text("Wellness Micro-habits:").foregroundColor(.secondary)
+                        Text("\(stats.todayStats.wellnessCompleted)").bold()
+                        Text("+\(stats.todayStats.wellnessCompleted) pts (+1 pt each)").font(.system(size: 11)).foregroundColor(.teal)
+                    }
+                }
+
+                Divider().padding(.vertical, 4)
+
+                HStack {
+                    Text("Net Eye Health Score:")
+                        .font(.system(size: 13, weight: .bold))
+                    Spacer()
+                    Text("\(stats.todayStats.eyeScore)% (\(stats.todayStats.indexLevel.title))")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                }
+            }
+
+            scoreCalculationRulesCard
+
+            settingsCard(title: "Testing & Diagnostics") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reset Today's Stats")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("Clears all break history and resets benchmark for testing.")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        stats.resetStatsForTesting()
+                    }) {
+                        Text("Reset Stats")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.red)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Overall Stats Sub-Section
+    private var overallStatsSection: some View {
+        let report = stats.overallReport()
+
+        return VStack(alignment: .leading, spacing: 20) {
+            settingsCard(title: "Overall Eye Health Score") {
+                HStack(spacing: 24) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
+                            .frame(width: 86, height: 86)
+
+                        Circle()
+                            .trim(from: 0, to: CGFloat(report.overallScore) / 100.0)
+                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                            .frame(width: 86, height: 86)
+                            .rotationEffect(.degrees(-90))
+
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
+                            .frame(width: 68, height: 68)
+
+                        Circle()
+                            .trim(from: 0, to: CGFloat(report.breakComplianceRatio))
+                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                            .frame(width: 68, height: 68)
+                            .rotationEffect(.degrees(-90))
+
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
+                            .frame(width: 52, height: 52)
+
+                        Circle()
+                            .trim(from: 0, to: CGFloat(report.wellnessRatio))
+                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                            .frame(width: 52, height: 52)
+                            .rotationEffect(.degrees(-90))
+
+                        Text("\(report.overallScore)%")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: report.overallIndexLevel.iconName)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(report.overallIndexLevel.accentColor)
+
+                            Text(report.overallIndexLevel.title)
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundColor(report.overallIndexLevel.accentColor)
+                        }
+
+                        Text("Your cumulative screen health score across all \(report.totalDaysTracked) tracked day\(report.totalDaysTracked == 1 ? "" : "s").")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(2)
+
+                        HStack(spacing: 12) {
+                            Label("\(Int((report.breakComplianceRatio * 100).rounded()))% Compliance", systemImage: "checkmark.circle.fill")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.teal)
+                            Label("\(report.totalBreaksCompleted) Breaks Completed", systemImage: "cup.and.saucer.fill")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.top, 2)
+                    }
+                }
+            }
+
+            settingsCard(title: "All-Time Health & Activity Summary") {
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                    GridRow {
+                        Text("Total Days Tracked:").foregroundColor(.secondary)
+                        Text("\(report.totalDaysTracked) days").bold()
+                        Text("Active screen time monitoring history").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Cumulative Screen Time:").foregroundColor(.secondary)
+                        Text(report.formattedTotalWorkTime).bold()
+                        Text("Daily Avg: \(report.averageDailyScreenTime)").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("All-Time Breaks Completed:").foregroundColor(.secondary)
+                        Text("\(report.totalBreaksCompleted)").bold()
+                        Text("+\(report.totalBreaksCompleted * 3) pts total recovery bonus").font(.system(size: 11)).foregroundColor(.teal)
+                    }
+                    GridRow {
+                        Text("All-Time Breaks Snoozed:").foregroundColor(.secondary)
+                        Text("\(report.totalBreaksSnoozed)").bold()
+                        Text("\(report.totalBreaksSnoozed) total snooze delays").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("All-Time Skips (Prompt + Advance):").foregroundColor(.secondary)
+                        Text("\(report.totalBreaksSkipped + report.totalAdvanceSkips)").bold()
+                        Text("\(report.totalBreaksSkipped) prompt skips, \(report.totalAdvanceSkips) advance skips").font(.system(size: 11)).foregroundColor(report.totalBreaksSkipped + report.totalAdvanceSkips > 0 ? .orange : .secondary)
+                    }
+                    GridRow {
+                        Text("All-Time Wellness Micro-habits:").foregroundColor(.secondary)
+                        Text("\(report.totalWellnessCompleted)").bold()
+                        Text("+\(report.totalWellnessCompleted) pts micro-habit wellness credits").font(.system(size: 11)).foregroundColor(.teal)
+                    }
+                }
+
+                Divider().padding(.vertical, 4)
+
+                HStack {
+                    Text("Overall Net Health Score:")
+                        .font(.system(size: 13, weight: .bold))
+                    Spacer()
+                    Text("\(report.overallScore)% (\(report.overallIndexLevel.title))")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundColor(report.overallIndexLevel.accentColor)
+                }
+            }
+
+            scoreCalculationRulesCard
+        }
+    }
+
+    // MARK: - Monthly Stats Sub-Section
+    private var monthlyStatsSection: some View {
+        let report = stats.monthlyReport(for: vm.selectedReportMonthDate)
+
+        return VStack(alignment: .leading, spacing: 20) {
+            // Month Selector Header Card
+            settingsCard(title: "Month Selection & Overview") {
+                HStack(spacing: 12) {
+                    Button(action: {
+                        if let prevMonth = Calendar.current.date(byAdding: .month, value: -1, to: vm.selectedReportMonthDate) {
+                            vm.selectedReportMonthDate = prevMonth
+                        }
+                    }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    .buttonStyle(.plain)
+
+                    Menu {
+                        ForEach(stats.availableMonths(), id: \.self) { monthDate in
+                            Button(action: {
+                                vm.selectedReportMonthDate = monthDate
+                            }) {
+                                Text(formatMonthTitle(monthDate))
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(report.monthTitle)
+                                .font(.system(size: 14, weight: .bold))
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+
+                    Button(action: {
+                        if let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: vm.selectedReportMonthDate) {
+                            vm.selectedReportMonthDate = nextMonth
+                        }
+                    }) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer()
+
+                    Button("This Month") {
+                        vm.selectedReportMonthDate = Date()
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .buttonStyle(.link)
+                }
+            }
+
+            // Monthly Highlights Card
+            settingsCard(title: "\(report.monthTitle) Performance") {
+                HStack(spacing: 24) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
+                            .frame(width: 86, height: 86)
+
+                        Circle()
+                            .trim(from: 0, to: CGFloat(report.averageEyeScore) / 100.0)
+                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                            .frame(width: 86, height: 86)
+                            .rotationEffect(.degrees(-90))
+
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
+                            .frame(width: 68, height: 68)
+
+                        Circle()
+                            .trim(from: 0, to: CGFloat(report.averageBreakComplianceRatio))
+                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                            .frame(width: 68, height: 68)
+                            .rotationEffect(.degrees(-90))
+
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
+                            .frame(width: 52, height: 52)
+
+                        Circle()
+                            .trim(from: 0, to: CGFloat(report.averageWellnessRatio))
+                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                            .frame(width: 52, height: 52)
+                            .rotationEffect(.degrees(-90))
+
+                        Text("\(report.averageEyeScore)%")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: report.overallIndexLevel.iconName)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(report.overallIndexLevel.accentColor)
+
+                            Text(report.overallIndexLevel.title)
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundColor(report.overallIndexLevel.accentColor)
+                        }
+
+                        Text("Monthly report for \(report.monthTitle). Tracked across \(report.activeDaysCount) active day\(report.activeDaysCount == 1 ? "" : "s") out of \(report.daysInMonth) days.")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(2)
+
+                        HStack(spacing: 12) {
+                            Label("\(report.formattedTotalWorkTime) Total Screen Time", systemImage: "clock.fill")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.secondary)
+                            Label("\(report.totalBreaksCompleted) Breaks Taken", systemImage: "cup.and.saucer.fill")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.teal)
+                        }
+                    }
+                }
+            }
+
+            // Calendar Day-by-Day Activity Grid Card
+            settingsCard(title: "Daily Breakdown for \(report.monthTitle)") {
+                monthlyCalendarGridView(report: report)
+            }
+
+            // Monthly Activity & Penalty Ledger Card
+            settingsCard(title: "Monthly Totals & Compliance Ledger") {
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                    GridRow {
+                        Text("Total Monthly Screen Time:").foregroundColor(.secondary)
+                        Text(report.formattedTotalWorkTime).bold()
+                        Text("Avg: \(report.formattedAvgDailyWorkTime)").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Total Breaks Completed:").foregroundColor(.secondary)
+                        Text("\(report.totalBreaksCompleted)").bold()
+                        Text("+\(report.totalBreaksCompleted * 3) pts recovery credits").font(.system(size: 11)).foregroundColor(.teal)
+                    }
+                    GridRow {
+                        Text("Total Breaks Snoozed:").foregroundColor(.secondary)
+                        Text("\(report.totalBreaksSnoozed)").bold()
+                        Text("\(report.totalBreaksSnoozed) total snooze delays").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Total Skips (Prompt + Advance):").foregroundColor(.secondary)
+                        Text("\(report.totalBreaksSkipped + report.totalAdvanceSkips)").bold()
+                        Text("\(report.totalBreaksSkipped) prompt skips, \(report.totalAdvanceSkips) advance skips").font(.system(size: 11)).foregroundColor(report.totalBreaksSkipped + report.totalAdvanceSkips > 0 ? .orange : .secondary)
+                    }
+                    GridRow {
+                        Text("Total Wellness Micro-habits:").foregroundColor(.secondary)
+                        Text("\(report.totalWellnessCompleted)").bold()
+                        Text("+\(report.totalWellnessCompleted) pts micro-habit wellness credits").font(.system(size: 11)).foregroundColor(.teal)
+                    }
+                    GridRow {
+                        Text("Average Break Compliance:").foregroundColor(.secondary)
+                        Text("\(Int((report.averageBreakComplianceRatio * 100).rounded()))%").bold()
+                        Text("\(report.activeDaysCount) of \(report.daysInMonth) days active").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                }
+
+                Divider().padding(.vertical, 4)
+
+                HStack {
+                    Text("Monthly Average Screen Score:")
+                        .font(.system(size: 13, weight: .bold))
+                    Spacer()
+                    Text("\(report.averageEyeScore)% (\(report.overallIndexLevel.title))")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundColor(report.overallIndexLevel.accentColor)
+                }
+            }
+
+            // Diagnostics Card with "Generate Sample Month Data"
+            settingsCard(title: "Monthly Testing & Diagnostics") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Generate Sample Month History")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("Populates past days in the month with realistic sample break history for reporting.")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        stats.seedSampleMonthDataForTesting()
+                    }) {
+                        Text("Generate Sample Data")
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Monthly Calendar Grid View
+    private func monthlyCalendarGridView(report: MonthStatsReport) -> some View {
+        let calendar = Calendar.current
+        var comps = DateComponents()
+        comps.year = report.year
+        comps.month = report.month
+        comps.day = 1
+        let firstDate = calendar.date(from: comps) ?? Date()
+        let firstWeekday = calendar.component(.weekday, from: firstDate) // 1 = Sunday, 7 = Saturday
+        let leadingSpaces = max(0, firstWeekday - 1)
+
+        let weekdaySymbols = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+        let todayComps = calendar.dateComponents([.year, .month, .day], from: Date())
+
+        return VStack(spacing: 8) {
+            // Weekday Header Row
+            HStack {
+                ForEach(weekdaySymbols, id: \.self) { sym in
+                    Text(sym)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.bottom, 2)
+
+            LazyVGrid(columns: columns, spacing: 6) {
+                // Empty leading cells before the 1st of the month
+                ForEach(0..<leadingSpaces, id: \.self) { _ in
+                    Color.clear
+                        .frame(height: 44)
+                }
+
+                // Days 1 through daysInMonth
+                ForEach(1...report.daysInMonth, id: \.self) { day in
+                    let isToday = (todayComps.year == report.year && todayComps.month == report.month && todayComps.day == day)
+                    let dayStat: DailyStats = (day - 1 < report.dailyStats.count) ? report.dailyStats[day - 1] : DailyStats(dateString: String(format: "%04d-%02d-%02d", report.year, report.month, day))
+                    let isActive = (dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0)
+
+                    VStack(spacing: 2) {
+                        Text("\(day)")
+                            .font(.system(size: 11, weight: isToday ? .bold : (isActive ? .semibold : .regular)))
+                            .foregroundColor(isToday ? .accentColor : (isActive ? .primary : .secondary.opacity(0.55)))
+
+                        if isActive && dayStat.hasEnoughScreenTime {
+                            Text("\(dayStat.eyeScore)%")
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .foregroundColor(dayStat.indexLevel.accentColor)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(
+                                    Capsule()
+                                        .fill(dayStat.indexLevel.accentColor.opacity(0.18))
+                                )
+                        } else if isActive {
+                            Text("\(dayStat.breaksCompleted) brk")
+                                .font(.system(size: 8.5, weight: .medium, design: .rounded))
+                                .foregroundColor(.secondary)
+                        } else {
+                            Circle()
+                                .fill(Color.secondary.opacity(0.15))
+                                .frame(width: 4, height: 4)
+                                .padding(.top, 2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.secondary.opacity(isActive ? 0.08 : 0.03))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(isToday ? Color.accentColor.opacity(0.8) : Color.clear, lineWidth: 1.2)
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: - Reusable Score Calculation Rules Card
+    private var scoreCalculationRulesCard: some View {
+        settingsCard(title: "Score Calculation & Penalty Rules") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Screen Score starts with a 100-point benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen strain. Recovery bonuses reward discipline and micro-habits.")
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
+                    .lineSpacing(2)
+
+                Divider().padding(.vertical, 2)
+
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                    GridRow {
+                        Text("Break Prompt Skip").font(.system(size: 12, weight: .medium))
+                        Text("-5 pts per skip").font(.system(size: 12)).foregroundColor(.orange)
+                        Text("Skipping when the break screen is active").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Advance Skip").font(.system(size: 12, weight: .medium))
+                        Text("-4 pts per skip").font(.system(size: 12)).foregroundColor(.orange)
+                        Text("Skipping upcoming break before it starts").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Repeated Snooze").font(.system(size: 12, weight: .medium))
+                        Text("-2 pts per snooze").font(.system(size: 12)).foregroundColor(.orange)
+                        Text("First daily snooze is free; subsequent snoozes penalized").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Continuous Screen Strain").font(.system(size: 12, weight: .medium))
+                        Text("-2 pts per 15 min").font(.system(size: 12)).foregroundColor(.orange)
+                        Text("Working continuously past 45m without resting").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Break Completed").font(.system(size: 12, weight: .medium))
+                        Text("+3 pts bonus").font(.system(size: 12)).foregroundColor(.teal)
+                        Text("Successfully completing scheduled short or long break").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                    GridRow {
+                        Text("Wellness Habit").font(.system(size: 12, weight: .medium))
+                        Text("+1 pt bonus").font(.system(size: 12)).foregroundColor(.teal)
+                        Text("Completing water, posture, or blink reminders").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                }
+
+                Divider().padding(.vertical, 2)
+
+                HStack(spacing: 16) {
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(red: 0.10, green: 0.85, blue: 0.80)).frame(width: 6, height: 6)
+                        Text("Optimal: 90–100%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    }
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(red: 0.30, green: 0.70, blue: 0.98)).frame(width: 6, height: 6)
+                        Text("Balanced: 75–89%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    }
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(red: 0.98, green: 0.72, blue: 0.20)).frame(width: 6, height: 6)
+                        Text("Moderate: 60–74%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    }
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(red: 0.98, green: 0.35, blue: 0.35)).frame(width: 6, height: 6)
+                        Text("High Strain: 0–59%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func formatMonthTitle(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "LLLL yyyy"
+        return formatter.string(from: date)
     }
 
     // MARK: - 8. General Detail

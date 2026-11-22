@@ -17,6 +17,8 @@ public final class PopoverViewModel: ObservableObject {
             return "Today's Screen Score"
         } else if offset == -1 {
             return "Yesterday's Screen Score"
+        } else if offset == 1 {
+            return "Tomorrow's Screen Score"
         } else {
             let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
             let formatter = DateFormatter()
@@ -243,14 +245,31 @@ public struct MenuBarPopoverView: View {
         HStack {
             // Left icon (Calendar shown when on Stats tab, matches Screenshot 2)
             if vm.selectedTab == "Stats" {
-                Button(action: {
-                    vm.selectedDateOffset = 0
-                }) {
+                Menu {
+                    Button(action: { vm.selectedDateOffset = 1 }) {
+                        HStack {
+                            Text("Tomorrow")
+                            if vm.selectedDateOffset == 1 { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button(action: { vm.selectedDateOffset = 0 }) {
+                        HStack {
+                            Text("Today")
+                            if vm.selectedDateOffset == 0 { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button(action: { vm.selectedDateOffset = -1 }) {
+                        HStack {
+                            Text("Yesterday")
+                            if vm.selectedDateOffset == -1 { Image(systemName: "checkmark") }
+                        }
+                    }
+                } label: {
                     Image(systemName: "calendar")
                         .font(.system(size: 13, weight: .regular))
                         .foregroundColor(iconTint)
                 }
-                .buttonStyle(.plain)
+                .menuStyle(.borderlessButton)
                 .frame(width: 28, alignment: .leading)
             } else {
                 Spacer()
@@ -457,32 +476,64 @@ public struct MenuBarPopoverView: View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
 
         return VStack(spacing: 7) {
-            // Date Switcher: < Today's Screen Score > (Matches Iris Image 2)
+            // Date Switcher: < Today's Screen Score > (Allows changing to yesterday and tomorrow)
             HStack(spacing: 6) {
                 Button(action: {
                     vm.selectedDateOffset -= 1
                 }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(secondaryText.opacity(0.6))
+                        .foregroundColor(secondaryText.opacity(0.8))
                 }
                 .buttonStyle(.plain)
 
-                Text(vm.dateTitle(for: vm.selectedDateOffset))
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundColor(primaryText.opacity(0.9))
+                Menu {
+                    Button(action: { vm.selectedDateOffset = 1 }) {
+                        HStack {
+                            Text("Tomorrow's Score")
+                            if vm.selectedDateOffset == 1 { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button(action: { vm.selectedDateOffset = 0 }) {
+                        HStack {
+                            Text("Today's Score")
+                            if vm.selectedDateOffset == 0 { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button(action: { vm.selectedDateOffset = -1 }) {
+                        HStack {
+                            Text("Yesterday's Score")
+                            if vm.selectedDateOffset == -1 { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Divider()
+                    Button("2 Days Ago") { vm.selectedDateOffset = -2 }
+                    Button("3 Days Ago") { vm.selectedDateOffset = -3 }
+                    Button("1 Week Ago") { vm.selectedDateOffset = -7 }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(vm.dateTitle(for: vm.selectedDateOffset))
+                            .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                            .foregroundColor(primaryText.opacity(0.9))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 7))
+                            .foregroundColor(secondaryText.opacity(0.5))
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
 
                 Button(action: {
-                    if vm.selectedDateOffset < 0 {
+                    if vm.selectedDateOffset < 1 {
                         vm.selectedDateOffset += 1
                     }
                 }) {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(vm.selectedDateOffset < 0 ? secondaryText.opacity(0.6) : Color.clear)
+                        .foregroundColor(vm.selectedDateOffset < 1 ? secondaryText.opacity(0.8) : secondaryText.opacity(0.25))
                 }
                 .buttonStyle(.plain)
-                .disabled(vm.selectedDateOffset >= 0)
+                .disabled(vm.selectedDateOffset >= 1)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
@@ -583,7 +634,7 @@ public struct MenuBarPopoverView: View {
             // Speech Bubble Notch Pill / Health Index Badge
             if !currentDisplayStats.hasEnoughScreenTime {
                 HStack(spacing: 5) {
-                    Text("Not enough screen time to calculate the score")
+                    Text(vm.selectedDateOffset > 0 ? "Tomorrow's score will start as breaks are tracked" : (vm.selectedDateOffset < 0 ? "No screen time recorded for this day" : "Not enough screen time to calculate the score"))
                         .font(.system(size: 11.5, weight: .regular, design: .rounded))
                         .foregroundColor(Color.white.opacity(0.55))
                 }
@@ -638,7 +689,7 @@ public struct MenuBarPopoverView: View {
             }
             .buttonStyle(.plain)
 
-            if !timerManager.isWorkModeActive {
+            if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
                 // Today's stats are frozen card (Iris Image 2 style)
                 VStack(spacing: 6) {
                     Image(systemName: "snowflake")
