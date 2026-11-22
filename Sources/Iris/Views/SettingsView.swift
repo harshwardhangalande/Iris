@@ -300,11 +300,20 @@ public struct SettingsView: View {
                                     .foregroundColor(.white)
                             }
 
-                            Text("Customize break screen")
-                                .font(.system(size: 13))
-                                .foregroundColor(.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Customize break screen")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.primary)
+                                Text("Background style, textures & ambient visuals")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
 
                             Spacer()
+
+                            Text(settings.breakStyle == "splitScreen" ? "Split screen (\(settings.screenTexture.capitalized))" : "Liquid Glass (\(settings.ambientVisual.capitalized))")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
 
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
@@ -569,11 +578,16 @@ public struct SettingsView: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                Text("Customize Break Screen")
-                    .font(.title3.bold())
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Customize Break Screen")
+                        .font(.title3.bold())
+                    Text("Choose the background style, tactile textures, and ambient effects for your 20-minute Look Away breaks.")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
 
                 // Appearance & Break Style
-                settingsCard(title: "Appearance") {
+                settingsCard(title: "Background Style") {
                     HStack {
                         Text("Break style")
                             .font(.system(size: 13))
@@ -584,6 +598,20 @@ public struct SettingsView: View {
                         }
                         .labelsHidden()
                         .frame(width: 190)
+                    }
+                }
+
+                // Ambient Visual Theme (when Apple Liquid Glass is selected)
+                if settings.breakStyle == "liquidGlass" {
+                    settingsCard(title: "Ambient Background") {
+                        Picker("Theme", selection: $settings.ambientVisual) {
+                            Text("Liquid Glass").tag("liquid-glass")
+                            Text("Aurora").tag("aurora")
+                            Text("Waves").tag("waves")
+                            Text("Fireflies").tag("fireflies")
+                            Text("Minimal").tag("minimal")
+                        }
+                        .pickerStyle(.segmented)
                     }
                 }
 
