@@ -174,25 +174,25 @@ public struct MenuBarPopoverView: View {
     public var body: some View {
         ZStack {
             // 1. Native Apple Liquid Glass Material (provides living vibrancy, color saturation, and refraction as on other native UI)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.regularMaterial)
+            VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.78)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
             // 2. Liquid glass adaptive solidness tint (adds body and contrast without flattening the glass)
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isDark ? Color.black.opacity(0.18) : Color.white.opacity(0.08))
+                .fill(isDark ? Color.black.opacity(0.12) : Color.white.opacity(0.08))
 
             // 3. Subtle specular top edge glare
             VStack {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(isDark ? 0.18 : 0.30),
+                        Color.white.opacity(isDark ? 0.16 : 0.28),
                         Color.white.opacity(0.02),
                         Color.clear
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: 34)
+                .frame(height: 32)
                 Spacer()
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -202,10 +202,10 @@ public struct MenuBarPopoverView: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(isDark ? 0.30 : 0.45),
-                            Color.white.opacity(isDark ? 0.10 : 0.18),
-                            Color.white.opacity(isDark ? 0.05 : 0.10),
-                            Color.white.opacity(isDark ? 0.18 : 0.28)
+                            Color.white.opacity(isDark ? 0.28 : 0.42),
+                            Color.white.opacity(isDark ? 0.08 : 0.16),
+                            Color.white.opacity(isDark ? 0.04 : 0.08),
+                            Color.white.opacity(isDark ? 0.16 : 0.26)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -213,13 +213,13 @@ public struct MenuBarPopoverView: View {
                     lineWidth: 1
                 )
 
-            // 6. Card Content
+            // 5. Card Content
             VStack(spacing: 0) {
                 // Top Navigation Bar
                 topBar
                     .padding(.horizontal, 18)
-                    .padding(.top, 14)
-                    .padding(.bottom, 8)
+                    .padding(.top, 12)
+                    .padding(.bottom, 6)
 
                 // Tab Content (Seamless liquid glass, no divider line, matching Iris Image 2)
                 Group {
@@ -229,10 +229,10 @@ public struct MenuBarPopoverView: View {
                         statsTabView
                     }
                 }
-                .frame(width: 340, height: 350)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(width: 340, height: 410)
+        .frame(width: 384, height: 285)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .scaleEffect(vm.appearanceScale, anchor: .top)
         .opacity(vm.appearanceOpacity)
@@ -316,7 +316,7 @@ public struct MenuBarPopoverView: View {
 
     // MARK: - Now Tab (Screenshot 1)
     private var nowTabView: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 14) {
             Spacer()
 
             if !timerManager.isWorkModeActive {
@@ -456,7 +456,7 @@ public struct MenuBarPopoverView: View {
     private var normalStatsView: some View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
 
-        return VStack(spacing: 12) {
+        return VStack(spacing: 7) {
             // Date Switcher: < Today's Screen Score > (Matches Iris Image 2)
             HStack(spacing: 6) {
                 Button(action: {
@@ -485,7 +485,7 @@ public struct MenuBarPopoverView: View {
                 .disabled(vm.selectedDateOffset >= 0)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 5)
+            .padding(.vertical, 4)
             .background(
                 Capsule()
                     .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
@@ -494,7 +494,7 @@ public struct MenuBarPopoverView: View {
                 Capsule()
                     .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
             )
-            .padding(.top, 4)
+            .padding(.top, 2)
 
             // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes (Increased, matches Iris Image 2)
             ZStack(alignment: .bottom) {
@@ -578,7 +578,7 @@ public struct MenuBarPopoverView: View {
                 }
             }
             .frame(width: 140, height: 72)
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
 
             // Speech Bubble Notch Pill / Health Index Badge
             if !currentDisplayStats.hasEnoughScreenTime {
@@ -588,7 +588,7 @@ public struct MenuBarPopoverView: View {
                         .foregroundColor(Color.white.opacity(0.55))
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 7)
+                .padding(.vertical, 5)
                 .background(
                     SpeechBubbleNotchShape()
                         .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
@@ -613,7 +613,7 @@ public struct MenuBarPopoverView: View {
                         .foregroundColor(primaryText)
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 5)
+                .padding(.vertical, 4)
                 .background(
                     Capsule().fill(currentDisplayStats.indexLevel.accentColor.opacity(0.14))
                 )
@@ -637,25 +637,24 @@ public struct MenuBarPopoverView: View {
                 .foregroundColor(Color.white.opacity(0.40))
             }
             .buttonStyle(.plain)
-            .padding(.top, 1)
 
             if !timerManager.isWorkModeActive {
                 // Today's stats are frozen card (Iris Image 2 style)
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     Image(systemName: "snowflake")
-                        .font(.system(size: 24, weight: .light))
+                        .font(.system(size: 22, weight: .light))
                         .foregroundColor(Color.white.opacity(0.85))
-                        .padding(.top, 8)
+                        .padding(.top, 4)
 
                     Text("Today's stats are frozen")
-                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundColor(.white)
 
                     Text("Iris is currently stopped, so no activity is being\ntracked. Start Iris to resume recording.")
-                        .font(.system(size: 11.5, weight: .regular, design: .rounded))
+                        .font(.system(size: 11, weight: .regular, design: .rounded))
                         .foregroundColor(Color.white.opacity(0.60))
                         .multilineTextAlignment(.center)
-                        .lineSpacing(2.5)
+                        .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 22)
 
@@ -664,10 +663,10 @@ public struct MenuBarPopoverView: View {
                         vm.selectedTab = "Now"
                     }) {
                         Text("Start Iris")
-                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundColor(.white)
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 6.5)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 6)
                             .background(
                                 Capsule()
                                     .fill(Color.white.opacity(0.20))
@@ -679,11 +678,11 @@ public struct MenuBarPopoverView: View {
                     }
                     .buttonStyle(.plain)
                     .satisfyingPopOnHover()
-                    .padding(.top, 4)
+                    .padding(.top, 2)
                 }
             } else {
                 // Active Stats Display: 4-Column Activity Grid with real points
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     statColumn(label: "Taken", value: "\(currentDisplayStats.breaksCompleted)", subtext: "+3 pts")
                     statColumn(label: "Snoozed", value: "\(currentDisplayStats.breaksSnoozed)", subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts")
                     statColumn(
@@ -693,12 +692,11 @@ public struct MenuBarPopoverView: View {
                     )
                     statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "")
                 }
-                .padding(.top, 8)
+                .padding(.top, 4)
             }
-
-            Spacer()
         }
         .padding(.horizontal, 16)
+        .padding(.bottom, 12)
     }
 
     private func statColumn(label: String, value: String, subtext: String) -> some View {
@@ -715,7 +713,7 @@ public struct MenuBarPopoverView: View {
                     .foregroundColor(subtext.starts(with: "+") ? Color.teal : (subtext.starts(with: "-") ? Color.orange : mutedText.opacity(0.6)))
             }
         }
-        .frame(minWidth: 54)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Screen Score Explainer Card
