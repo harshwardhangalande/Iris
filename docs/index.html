@@ -19,14 +19,14 @@
   <meta property="og:url" content="https://harshwardhangalande.github.io/Iris/">
   <meta property="og:title" content="Iris - Native macOS Eye Care & 20-20-20 Break Reminder">
   <meta property="og:description" content="Prevent digital eye strain on Mac with native 20-20-20 breaks, liquid glass menu bar UI, meeting detection, and Force Touch trackpad haptics. Free and open source.">
-  <meta property="og:image" content="https://raw.githubusercontent.com/harshwardhangalande/Iris/main/docs/screenshots/popover_stats.png">
+  <meta property="og:image" content="https://raw.githubusercontent.com/harshwardhangalande/Iris/main/docs/screenshots/mockup_popover.jpg">
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image">
   <meta property="twitter:url" content="https://harshwardhangalande.github.io/Iris/">
   <meta property="twitter:title" content="Iris - Native macOS Eye Care & 20-20-20 Break Reminder">
   <meta property="twitter:description" content="Prevent digital eye strain on Mac with native 20-20-20 breaks, liquid glass menu bar UI, and Force Touch trackpad haptics.">
-  <meta property="twitter:image" content="https://raw.githubusercontent.com/harshwardhangalande/Iris/main/docs/screenshots/popover_stats.png">
+  <meta property="twitter:image" content="https://raw.githubusercontent.com/harshwardhangalande/Iris/main/docs/screenshots/mockup_popover.jpg">
 
   <!-- Schema.org JSON-LD Structured Data for Google -->
   <script type="application/ld+json">
@@ -55,17 +55,16 @@
   <style>
     :root {
       --bg: #090a0f;
-      --card-bg: rgba(255, 255, 255, 0.04);
+      --card-bg: rgba(22, 24, 30, 0.85);
       --card-border: rgba(255, 255, 255, 0.08);
       --text: #f5f5f7;
-      --text-muted: #86868b;
+      --text-muted: #8e8e93;
       --accent: #2997ff;
-      --accent-hover: #0077ed;
-      --teal: #30d158;
       --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Icons", "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
       background-color: var(--bg);
       color: var(--text);
@@ -76,88 +75,430 @@
     }
 
     .container {
-      max-width: 1080px;
+      max-width: 1140px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Header & Hero */
-    header {
-      padding: 60px 0 40px;
-      text-align: center;
-      position: relative;
-    }
-    .badge {
-      display: inline-block;
-      padding: 6px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      background: rgba(41, 151, 255, 0.12);
-      color: var(--accent);
-      border: 1px solid rgba(41, 151, 255, 0.3);
-      border-radius: 999px;
-      margin-bottom: 20px;
-    }
-    h1 {
-      font-size: 52px;
-      font-weight: 700;
-      letter-spacing: -1.5px;
-      line-height: 1.1;
-      margin-bottom: 16px;
-      color: #ffffff;
-    }
-    .subtitle {
-      font-size: 20px;
-      color: var(--text-muted);
-      max-width: 640px;
-      margin: 0 auto 36px;
-    }
-
-    .cta-group {
+    /* ==========================================================================
+       1. Top Fixed Navigation Bar (animate-ui style)
+       ========================================================================== */
+    .site-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 64px;
+      z-index: 100;
+      background: rgba(9, 10, 15, 0.8);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
-      justify-content: center;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
+      align-items: center;
     }
-    .btn {
+    .nav-container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-brand {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 14px 26px;
-      border-radius: 12px;
-      font-size: 15px;
-      font-weight: 600;
+      gap: 10px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .nav-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      display: block;
+    }
+    .nav-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.4px;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .nav-link {
+      color: #8e8e93;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+    .nav-link:hover {
+      color: #ffffff;
+    }
+    .nav-github-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
       text-decoration: none;
       transition: all 0.2s ease;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      box-shadow: 0 4px 24px rgba(41, 151, 255, 0.35);
+    .nav-github-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
     }
-    .btn-primary:hover {
-      background: var(--accent-hover);
-      transform: translateY(-1px);
-    }
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--card-border);
-    }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.14);
-    }
-    .meta-note {
-      font-size: 13px;
-      color: var(--text-muted);
+    .nav-star-pill {
+      color: #ff9f0a;
+      font-size: 12px;
+      margin-left: 2px;
     }
 
-    /* Screenshots Showcase (Pinterest Masonry) */
+    /* ==========================================================================
+       2. Fullscreen Intro Splash (Moves to Top Left)
+       ========================================================================== */
+    .intro-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      background: transparent;
+    }
+    .intro-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      opacity: 0;
+      transform: scale(1.6);
+      filter: blur(12px);
+      will-change: transform, opacity, filter;
+    }
+    .intro-brand .intro-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+      display: block;
+    }
+    .intro-brand .intro-title {
+      font-size: 44px;
+      font-weight: 700;
+      letter-spacing: -1.2px;
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       3. Main Hero Viewport (Exact animate-ui Format, 100vh Full Screen)
+       ========================================================================== */
+    .hero-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 90px 24px 40px;
+      position: relative;
+      box-sizing: border-box;
+    }
+    .hero-inner {
+      max-width: 880px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Segmented pill selector [  macOS Native | 100% Open Source ] */
+    .hero-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      margin-bottom: 24px;
+      font-size: 12.5px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .pill-active {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .pill-inactive {
+      padding: 4px 10px;
+      color: #8e8e93;
+    }
+
+    /* Headline & Subtitle */
+    .hero-title {
+      font-size: 54px;
+      font-weight: 700;
+      letter-spacing: -1.6px;
+      line-height: 1.14;
+      margin-bottom: 18px;
+      color: #ffffff;
+    }
+    .hero-title-accent {
+      background: linear-gradient(180deg, #ffffff 40%, #a1a1a6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-subtitle {
+      font-size: 18.5px;
+      color: #8e8e93;
+      max-width: 660px;
+      line-height: 1.55;
+      margin: 0 auto 28px;
+      font-weight: 400;
+    }
+
+    /* Install Tabs (npm, pnpm, yarn, bun -> brew, dmg, zip, source) */
+    .install-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: #8e8e93;
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tab-btn:hover {
+      color: #ffffff;
+    }
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* CLI Terminal Command Box */
+    .cli-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(18, 20, 27, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 11px 18px;
+      margin-bottom: 28px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 13.5px;
+      max-width: 90vw;
+    }
+    .cli-box code {
+      color: #79c0ff;
+      user-select: all;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cli-prompt {
+      color: #8b949e;
+      font-weight: 600;
+    }
+    .cli-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f0f6fc;
+      padding: 6px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-left: 6px;
+    }
+    .cli-copy-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Action Buttons (Get Started & Browse Primitives) */
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+    .btn-pill-white {
+      background: #ffffff;
+      color: #000000;
+      border-radius: 999px;
+      font-weight: 600;
+      padding: 13px 26px;
+      font-size: 14.5px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 24px rgba(255, 255, 255, 0.22);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-pill-white:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 32px rgba(255, 255, 255, 0.35);
+    }
+    .btn-pill-dark {
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      font-weight: 500;
+      padding: 13px 26px;
+      font-size: 14.5px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .btn-pill-dark:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.22);
+      transform: translateY(-2px);
+    }
+
+    /* Technology Row (Base UI, Radix UI, React Aria -> macOS platforms) */
+    .hero-tech-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      flex-wrap: wrap;
+      color: #71717a;
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+    .hero-tech-row span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Bouncing Scroll Indicator */
+    .scroll-hint {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #71717a;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      animation: bounceHint 2s infinite ease-in-out;
+      cursor: pointer;
+      transition: color 0.2s ease;
+    }
+    .scroll-hint:hover {
+      color: #ffffff;
+    }
+    @keyframes bounceHint {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, 8px); }
+    }
+
+    /* ==========================================================================
+       4. Blur Reveal Primitives & Transitions
+       ========================================================================== */
+    .blur-word {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(16px);
+      filter: blur(8px);
+      color: inherit;
+      -webkit-text-fill-color: currentColor;
+      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .blur-word.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+
+    .hero-fade-item {
+      opacity: 0;
+      transform: translateY(16px);
+      filter: blur(8px);
+      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .hero-fade-item.is-revealed {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+
+    .reveal-blur {
+      opacity: 0;
+      transform: translateY(28px);
+      filter: blur(8px);
+      transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                  filter 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .reveal-blur.is-revealed {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+
+    /* ==========================================================================
+       5. Showcase Cards (Pushed Below Main Viewport Window)
+       ========================================================================== */
     .showcase {
-      margin: 60px 0 100px;
+      padding: 60px 0 100px;
       width: 100%;
     }
     .showcase-masonry {
@@ -170,8 +511,8 @@
     .card {
       break-inside: avoid;
       margin-bottom: 28px;
-      background: rgba(22, 24, 30, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
       border-radius: 20px;
       overflow: hidden;
       backdrop-filter: blur(20px);
@@ -205,26 +546,6 @@
     }
     .card:hover .card-image-wrap img {
       transform: scale(1.04);
-    }
-    .card-pin-badge {
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      z-index: 2;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.2px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(15, 17, 23, 0.75);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #f5f5f7;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     }
     .card-pin-action {
       position: absolute;
@@ -292,7 +613,9 @@
       color: #a1a1a6;
     }
 
-    /* Features Grid */
+    /* ==========================================================================
+       6. Features Section & FAQ
+       ========================================================================== */
     .features {
       padding: 60px 0;
     }
@@ -301,11 +624,13 @@
       font-weight: 700;
       text-align: center;
       margin-bottom: 12px;
+      color: #ffffff;
     }
     .section-subtitle {
       text-align: center;
       color: var(--text-muted);
       margin-bottom: 48px;
+      font-size: 16px;
     }
     .feature-grid {
       display: grid;
@@ -347,29 +672,27 @@
     .feature-item h3 {
       font-size: 17px;
       margin-bottom: 8px;
+      color: #fff;
     }
     .feature-item p {
       font-size: 14px;
       color: var(--text-muted);
-      line-height: 1.6;
+      line-height: 1.5;
     }
 
-    /* FAQ */
     .faq {
       padding: 60px 0 100px;
     }
     .faq-list {
-      max-width: 800px;
+      max-width: 760px;
       margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
     }
     .faq-item {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
+      padding: 24px;
       border-radius: 14px;
-      padding: 20px 24px;
+      margin-bottom: 16px;
     }
     .faq-item h4 {
       font-size: 16px;
@@ -379,10 +702,9 @@
     .faq-item p {
       font-size: 14px;
       color: var(--text-muted);
-      line-height: 1.6;
+      line-height: 1.5;
     }
 
-    /* Footer */
     footer {
       border-top: 1px solid var(--card-border);
       padding: 40px 0;
@@ -391,177 +713,150 @@
       font-size: 13px;
     }
     footer a {
-      color: var(--accent);
+      color: var(--text);
       text-decoration: none;
     }
-
-    /* Motion / Animate UI Blur Reveal Primitives */
-    .blur-word {
-      display: inline-block;
-      opacity: 0;
-      transform: translateY(16px);
-      filter: blur(8px);
-      color: inherit;
-      -webkit-text-fill-color: currentColor;
-      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: opacity, transform, filter;
-    }
-    .blur-word.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-      filter: blur(0px);
-    }
-
-    /* Homebrew Terminal Command Box */
-    .homebrew-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      background: rgba(18, 20, 27, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 10px 18px;
-      margin: 16px auto 20px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-      font-size: 13.5px;
-    }
-    .homebrew-box code {
-      color: #79c0ff;
-      user-select: all;
-    }
-    .homebrew-box .prompt {
-      color: #8b949e;
-      font-weight: 600;
-    }
-    .homebrew-copy-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #f0f6fc;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      cursor: pointer;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-weight: 500;
-      transition: all 0.2s ease;
-      margin-left: 8px;
-    }
-    .homebrew-copy-btn:hover {
-      background: rgba(255, 255, 255, 0.16);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    .reveal-blur {
-      opacity: 0;
-      transform: translateY(24px);
-      filter: blur(8px);
-      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: opacity, transform, filter;
-    }
-    .reveal-blur.is-revealed {
-      opacity: 1;
-      transform: translateY(0);
-      filter: blur(0px);
-    }
-
-    .hero-icon {
-      opacity: 0;
-      transform: translateY(16px) scale(0.95);
-      filter: blur(8px) drop-shadow(0 14px 28px rgba(0,0,0,0.55));
-      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: opacity, transform, filter;
-    }
-    .hero-icon.is-revealed {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0px) drop-shadow(0 14px 28px rgba(0,0,0,0.55));
-    }
-
-    .hero-badge, .hero-cta-btn, .hero-meta-note {
-      opacity: 0;
-      transform: translateY(14px);
-      filter: blur(6px);
-      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                  filter 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: opacity, transform, filter;
-    }
-    .hero-badge.is-revealed, .hero-cta-btn.is-revealed, .hero-meta-note.is-revealed {
-      opacity: 1;
-      transform: translateY(0);
-      filter: blur(0px);
+    footer a:hover {
+      text-decoration: underline;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .blur-word, .reveal-blur, .hero-icon, .hero-badge, .hero-cta-btn, .hero-meta-note {
-        opacity: 1 !important;
-        transform: none !important;
-        filter: none !important;
+      *, *::before, *::after {
+        animation: none !important;
         transition: none !important;
+        opacity: 1 !important;
+        filter: none !important;
+        transform: none !important;
       }
+      .intro-splash { display: none !important; }
+      .nav-brand, .nav-right { opacity: 1 !important; filter: none !important; transform: none !important; }
     }
 
     @media (max-width: 768px) {
-      h1 { font-size: 38px; }
+      .hero-title { font-size: 36px; }
       .showcase-masonry { column-count: 1; }
+      .nav-right .nav-link { display: none; }
+      .hero-screen { padding: 90px 16px 40px; }
     }
   </style>
 </head>
 <body>
 
-  <div class="container">
-    <header>
-      <img src="app_icon.png" width="96" height="96" alt="Iris macOS App Icon" class="hero-icon" style="display: block; margin: 0 auto 24px; border-radius: 22px;">
-      <div class="badge hero-badge">100% Free & Open Source • macOS Ventura, Sonoma, Sequoia</div>
-      <h1 class="hero-title" data-blur-text>Iris for macOS</h1>
-      <p class="subtitle hero-subtitle" data-blur-text>A native, lightweight eye-care companion and break reminder engineered around the scientifically proven 20-20-20 rule.</p>
-      
-      <div class="cta-group">
-        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" class="btn btn-primary hero-cta-btn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink: 0;"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
-          Download for Mac (.dmg)
-        </a>
-        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip" class="btn btn-secondary hero-cta-btn">
-          Download .zip Archive
-        </a>
-        <a href="https://github.com/harshwardhangalande/Iris" class="btn btn-secondary hero-cta-btn">
-          View on GitHub
+  <!-- Fullscreen Intro Splash Logo (Moves to Top Left) -->
+  <div id="intro-splash" class="intro-splash">
+    <div class="intro-brand" id="intro-brand">
+      <img src="app_icon.png" width="60" height="60" alt="Iris macOS App Icon" class="intro-icon">
+      <span class="intro-title">Iris</span>
+    </div>
+  </div>
+
+  <!-- 1. Top Fixed Navigation Bar (animate-ui style) -->
+  <nav class="site-nav">
+    <div class="nav-container">
+      <a href="#" class="nav-brand" id="nav-brand" style="opacity: 0;">
+        <img src="app_icon.png" width="32" height="32" alt="Iris macOS App Icon" class="nav-icon">
+        <span class="nav-title">Iris</span>
+      </a>
+      <div class="nav-right" id="nav-right" style="opacity: 0; transform: translateX(18px); filter: blur(6px);">
+        <a href="#showcase" class="nav-link">Showcase</a>
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#faq" class="nav-link">FAQ</a>
+        <a href="https://github.com/harshwardhangalande/Iris" target="_blank" rel="noopener" class="nav-github-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+          <span>GitHub</span>
+          <span class="nav-star-pill">★ 1.2k</span>
         </a>
       </div>
+    </div>
+  </nav>
 
-      <div class="homebrew-box hero-cta-btn">
-        <span class="prompt">$</span>
-        <code>brew install --cask harshwardhangalande/iris/iris</code>
-        <button class="homebrew-copy-btn" onclick="navigator.clipboard.writeText('brew install --cask harshwardhangalande/iris/iris'); this.innerHTML='<svg width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\'><polyline points=\'20 6 9 17 4 12\'/></svg> Copied!'; setTimeout(()=>{this.innerHTML='<svg width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\'><rect x=\'9\' y=\'9\' width=\'13\' height=\'13\' rx=\'2\' ry=\'2\'/><path d=\'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1\'/></svg> Copy'}, 2000)">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          Copy
+  <!-- 2. Fullscreen Hero Section (100vh Main Visible Window) -->
+  <header class="hero-screen">
+    <div class="hero-inner">
+      
+      <!-- Top Pill Selector [  macOS Native | 100% Free & Open Source ] -->
+      <div class="hero-pill-badge hero-fade-item">
+        <span class="pill-active">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.76 1.04-1.82.93-2.88-.9.04-1.99.6-2.63 1.36-.57.66-.99 1.73-.86 2.76.99.08 2.01-.54 2.56-1.24z"/></svg>
+          macOS Native
+        </span>
+        <span class="pill-inactive">
+          100% Free &amp; Open Source
+        </span>
+      </div>
+
+      <!-- Main Headline (Exact animate-ui Format) -->
+      <h1 class="hero-title" data-blur-text>Protect your eyes on <span class="hero-title-accent">macOS</span> in one native companion</h1>
+
+      <!-- Subtitle -->
+      <p class="subtitle hero-subtitle" data-blur-text>Drop-in eye-care companion engineered around the 20-20-20 rule. Rest reminders, Force Touch trackpad haptics, smart meeting auto-pause, and zero background bloat.</p>
+
+      <!-- Package Manager Installation Tabs -->
+      <div class="install-tabs hero-fade-item">
+        <button class="tab-btn active" data-pm="brew">brew</button>
+        <button class="tab-btn" data-pm="dmg">.dmg</button>
+        <button class="tab-btn" data-pm="zip">.zip</button>
+        <button class="tab-btn" data-pm="source">source</button>
+      </div>
+
+      <!-- Terminal Command Box -->
+      <div class="cli-box hero-fade-item">
+        <span class="cli-prompt">$</span>
+        <code id="cli-text">brew install --cask harshwardhangalande/iris/iris</code>
+        <button class="cli-copy-btn" id="cli-copy-btn" onclick="copyCliCommand()" title="Copy command">
+          <svg id="copy-icon-idle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <svg id="copy-icon-success" style="display:none;" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30d158" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
         </button>
       </div>
 
-      <p class="meta-note hero-meta-note">Version 1.0.0 • Universal arm64 & x86_64 • Zero telemetry</p>
-    </header>
+      <!-- Action Buttons -->
+      <div class="hero-actions hero-fade-item">
+        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" class="btn btn-pill-white">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.76 1.04-1.82.93-2.88-.9.04-1.99.6-2.63 1.36-.57.66-.99 1.73-.86 2.76.99.08 2.01-.54 2.56-1.24z"/></svg>
+          Download for Mac (.dmg)
+        </a>
+        <a href="#showcase" class="btn btn-pill-dark">
+          Browse Features
+        </a>
+      </div>
 
-    <!-- Showcase Section (Pinterest Masonry Layout - One Big, One Small) -->
-    <section class="showcase">
+      <!-- Technology Ecosystem Row -->
+      <div class="hero-tech-row hero-fade-item">
+        <span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 12h10M12 7v10"/></svg>
+          macOS Ventura, Sonoma, Sequoia
+        </span>
+        <span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Apple Silicon &amp; Intel
+        </span>
+        <span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          100% Offline &amp; Private
+        </span>
+      </div>
+
+      <!-- Bouncing Scroll Down Hint -->
+      <a href="#showcase" class="scroll-hint hero-fade-item" aria-label="Scroll to showcase">
+        <span>Scroll to Explore</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </a>
+
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- ==========================================================================
+         3. Showcase Section (Pushed Below First Fold Window)
+         Clean Card Images - Top Left Badges Removed
+         ========================================================================== -->
+    <section class="showcase" id="showcase">
       <div class="showcase-masonry" data-stagger-group>
         
         <!-- ==================== COLUMN 1 (LEFT) ==================== -->
         <!-- Card 1 (BIG): Menu Bar Popover -->
         <div class="card reveal-blur">
           <div class="card-image-wrap">
-            <span class="card-pin-badge">⚡️ Live Menu Bar</span>
             <span class="card-pin-action">Preview</span>
             <img src="screenshots/mockup_popover.jpg" alt="Iris Menu Bar Liquid Glass Popover with Rainbow Screen Score">
           </div>
@@ -581,7 +876,6 @@
         <!-- Card 2 (SMALL): Floating Micro-Wellness HUD -->
         <div class="card reveal-blur">
           <div class="card-image-wrap">
-            <span class="card-pin-badge">💧 Micro-HUD</span>
             <span class="card-pin-action">Wellness</span>
             <img src="screenshots/mockup_wellness.jpg" alt="Iris Floating Micro Wellness Reminders for Water, Blink, and Posture">
           </div>
@@ -600,7 +894,6 @@
         <!-- Card 3 (BIG): Fullscreen Rest Overlay -->
         <div class="card reveal-blur">
           <div class="card-image-wrap">
-            <span class="card-pin-badge">🖥 4K Multi-Monitor</span>
             <span class="card-pin-action">Fullscreen</span>
             <img src="screenshots/mockup_break.jpg" alt="Iris Cinematic Multi-Display 20-20-20 Rest Overlay">
           </div>
@@ -611,7 +904,7 @@
             <div class="card-pills">
               <span class="pill">Multi-Monitor Sync</span>
               <span class="pill">Guided Breathing</span>
-              <span class="pill">Gentle & Strict Modes</span>
+              <span class="pill">Gentle &amp; Strict Modes</span>
             </div>
           </div>
         </div>
@@ -620,18 +913,17 @@
         <!-- Card 4 (SMALL): Force Touch Trackpad Haptics -->
         <div class="card reveal-blur">
           <div class="card-image-wrap">
-            <span class="card-pin-badge">📳 Force Touch</span>
             <span class="card-pin-action">Haptics</span>
             <img src="screenshots/mockup_haptics.jpg" alt="Iris Force Touch Trackpad Haptic Feedback and Chimes">
           </div>
           <div class="card-content">
             <span class="card-tag tag-coral">Tactile Sensory Feedback</span>
-            <h3>Trackpad Haptics & Chimes</h3>
+            <h3>Trackpad Haptics &amp; Chimes</h3>
             <p>Physical sensations delivered directly to your MacBook Force Touch trackpad. Feel break start snaps, a gentle heartbeat pulse upon rest completion, and stepping notch countdown ticks.</p>
             <div class="card-pills">
               <span class="pill">Force Touch Heartbeat</span>
               <span class="pill">3-2-1 Countdown Ticks</span>
-              <span class="pill">Gentle Bell & Modern Iris</span>
+              <span class="pill">Gentle Bell &amp; Modern Iris</span>
             </div>
           </div>
         </div>
@@ -639,7 +931,6 @@
         <!-- Card 5 (BIG): Scheduled Planned Breaks -->
         <div class="card reveal-blur">
           <div class="card-image-wrap">
-            <span class="card-pin-badge">⏰ 24h Rhythm</span>
             <span class="card-pin-action">Schedule</span>
             <img src="screenshots/mockup_settings.jpg" alt="Iris Planned Breaks Custom Schedule Editor">
           </div>
@@ -650,7 +941,7 @@
             <div class="card-pills">
               <span class="pill">24h Schedule</span>
               <span class="pill">Custom SF Symbols</span>
-              <span class="pill">Weekdays & Weekends</span>
+              <span class="pill">Weekdays &amp; Weekends</span>
             </div>
           </div>
         </div>
@@ -658,13 +949,12 @@
         <!-- Card 6 (SMALL): Smart Pause & Zero Telemetry -->
         <div class="card reveal-blur">
           <div class="card-image-wrap">
-            <span class="card-pin-badge">🛡 100% Offline</span>
             <span class="card-pin-action">Privacy</span>
             <img src="screenshots/mockup_smart_pause.jpg" alt="Iris Smart Pause Meeting Detection and Offline Security">
           </div>
           <div class="card-content">
             <span class="card-tag tag-indigo">System Intelligence</span>
-            <h3>Smart Pause & 100% Offline</h3>
+            <h3>Smart Pause &amp; 100% Offline</h3>
             <p>Intelligently pauses breaks during Zoom, Google Meet, Teams, or FaceTime calls and screen sharing. Fully private with zero network tracking or external telemetry.</p>
             <div class="card-pills">
               <span class="pill">Meeting Auto-Pause</span>
@@ -678,7 +968,7 @@
     </section>
 
     <!-- Features Section -->
-    <section class="features">
+    <section class="features" id="features">
       <h2 class="section-title" data-blur-text>Why Iris is Different</h2>
       <p class="section-subtitle" data-blur-text>Crafted natively for macOS without Electron or background bloat.</p>
 
@@ -751,14 +1041,14 @@
               <path d="m9 12 2 2 4-4"/>
             </svg>
           </div>
-          <h3>100% Private & Offline</h3>
+          <h3>100% Private &amp; Offline</h3>
           <p>Zero telemetry, zero external network calls, zero accounts. All settings and scores stay strictly on your Mac.</p>
         </div>
       </div>
     </section>
 
     <!-- FAQ Section -->
-    <section class="faq">
+    <section class="faq" id="faq">
       <h2 class="section-title" data-blur-text>Frequently Asked Questions</h2>
       <p class="section-subtitle" data-blur-text>Common questions about Iris and eye strain prevention.</p>
 
@@ -780,7 +1070,7 @@
 
         <div class="faq-item reveal-blur">
           <h4>How do I install Iris?</h4>
-          <p>Download the .dmg installer from the top of this page, open the disk image, and drag Iris into your Applications folder.</p>
+          <p>Download the .dmg installer from the top of this page, open the disk image, and drag Iris into your Applications folder, or install via Homebrew with <code>brew install --cask harshwardhangalande/iris/iris</code>.</p>
         </div>
       </div>
     </section>
@@ -791,11 +1081,10 @@
     </footer>
   </div>
 
-  <!-- Motion Library (animate-ui.com engine) -->
-  <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js"></script>
+  <!-- Interactive JavaScript Engine -->
   <script>
     (function() {
-      // Split text into word spans for blur-reveal
+      // 1. Text splitter for word-by-word blur-in reveal
       function splitTextIntoWords(element) {
         if (!element || element.dataset.splitDone) return;
         element.dataset.splitDone = "true";
@@ -813,10 +1102,9 @@
         });
       }
 
-      // Animate word spans with staggered blur-to-focus transition
       function animateWords(container, startDelay, staggerMs) {
         startDelay = startDelay || 0;
-        staggerMs = staggerMs || 45;
+        staggerMs = staggerMs || 35;
         var words = container.querySelectorAll(".blur-word");
         words.forEach(function(word, idx) {
           var delay = startDelay + idx * staggerMs;
@@ -833,50 +1121,132 @@
         splitTextIntoWords(el);
       });
 
-      // 1. Initial Page Load Animations (Hero Section)
-      function initHeroAnimations() {
-        var heroIcon = document.querySelector(".hero-icon");
-        if (heroIcon) setTimeout(function() { heroIcon.classList.add("is-revealed"); }, 40);
+      // 2. Package Manager tab switching
+      var commands = {
+        brew: "brew install --cask harshwardhangalande/iris/iris",
+        dmg: "curl -LO https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg",
+        zip: "curl -LO https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip",
+        source: "git clone https://github.com/harshwardhangalande/Iris.git"
+      };
 
-        var heroBadge = document.querySelector(".hero-badge");
-        if (heroBadge) setTimeout(function() { heroBadge.classList.add("is-revealed"); }, 100);
+      document.querySelectorAll(".tab-btn").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+          document.querySelectorAll(".tab-btn").forEach(function(b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          var pm = btn.getAttribute("data-pm");
+          var cmd = commands[pm] || commands.brew;
+          var cliText = document.getElementById("cli-text");
+          if (cliText) cliText.textContent = cmd;
+        });
+      });
 
+      window.copyCliCommand = function() {
+        var cliText = document.getElementById("cli-text");
+        if (!cliText) return;
+        navigator.clipboard.writeText(cliText.textContent.trim());
+        var idleIcon = document.getElementById("copy-icon-idle");
+        var succIcon = document.getElementById("copy-icon-success");
+        if (idleIcon && succIcon) {
+          idleIcon.style.display = "none";
+          succIcon.style.display = "inline";
+          setTimeout(function() {
+            idleIcon.style.display = "inline";
+            succIcon.style.display = "none";
+          }, 2000);
+        }
+      };
+
+      // 3. Fullscreen Intro Logo -> Glides to Top Left Navbar -> Reveals Hero
+      function runIntroAnimation() {
+        var introSplash = document.getElementById("intro-splash");
+        var introBrand = document.getElementById("intro-brand");
+        var navBrand = document.getElementById("nav-brand");
+        var navRight = document.getElementById("nav-right");
         var heroTitle = document.querySelector(".hero-title");
-        if (heroTitle) animateWords(heroTitle, 80, 50);
-
         var heroSubtitle = document.querySelector(".hero-subtitle");
-        if (heroSubtitle) animateWords(heroSubtitle, 240, 25);
+        var heroItems = document.querySelectorAll(".hero-fade-item");
 
-        setTimeout(function() {
-          document.querySelectorAll(".hero-cta-btn").forEach(function(btn, i) {
-            setTimeout(function() { btn.classList.add("is-revealed"); }, i * 70);
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (introSplash) introSplash.style.display = "none";
+          if (navBrand) navBrand.style.opacity = "1";
+          if (navRight) { navRight.style.opacity = "1"; navRight.style.transform = "none"; navRight.style.filter = "none"; }
+          document.querySelectorAll(".blur-word, .hero-fade-item").forEach(function(el) {
+            el.classList.add("is-visible", "is-revealed");
           });
-          var metaNote = document.querySelector(".hero-meta-note");
-          if (metaNote) setTimeout(function() { metaNote.classList.add("is-revealed"); }, 200);
-        }, 500);
+          return;
+        }
 
-        // Fail-safe guarantee: ensure all hero elements and words are fully revealed after 800ms
+        // Phase 1: Reveal in center of screen
+        requestAnimationFrame(function() {
+          introBrand.style.transition = "opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), filter 0.5s cubic-bezier(0.16, 1, 0.3, 1)";
+          introBrand.style.opacity = "1";
+          introBrand.style.transform = "scale(1.6)";
+          introBrand.style.filter = "blur(0px)";
+
+          // Phase 2: After user sees Iris in center, glide into the top-left corner
+          setTimeout(function() {
+            var destRect = navBrand.getBoundingClientRect();
+            var currRect = introBrand.getBoundingClientRect();
+
+            var currCenterX = currRect.left + currRect.width / 2;
+            var currCenterY = currRect.top + currRect.height / 2;
+            var destCenterX = destRect.left + destRect.width / 2;
+            var destCenterY = destRect.top + destRect.height / 2;
+
+            var dx = destCenterX - currCenterX;
+            var dy = destCenterY - currCenterY;
+            var scaleRatio = destRect.height / (currRect.height / 1.6);
+
+            introBrand.style.transition = "transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1)";
+            introBrand.style.transform = "translate(" + dx + "px, " + dy + "px) scale(" + scaleRatio + ")";
+
+            // Phase 3: Land in top-left, reveal navbar items & hero elements
+            setTimeout(function() {
+              if (navBrand) navBrand.style.opacity = "1";
+              if (introSplash) introSplash.style.display = "none";
+
+              if (navRight) {
+                navRight.style.transition = "opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), filter 0.45s cubic-bezier(0.16, 1, 0.3, 1)";
+                navRight.style.opacity = "1";
+                navRight.style.transform = "translateX(0px)";
+                navRight.style.filter = "blur(0px)";
+              }
+
+              // Animate hero headline and subtitle
+              if (heroTitle) animateWords(heroTitle, 40, 45);
+              if (heroSubtitle) animateWords(heroSubtitle, 200, 20);
+
+              // Reveal hero interactive items
+              heroItems.forEach(function(item, idx) {
+                setTimeout(function() {
+                  item.classList.add("is-revealed");
+                }, 380 + idx * 75);
+              });
+            }, 800);
+          }, 800);
+        });
+
+        // Fail-safe timeout: ensure full visibility after 2.4s regardless of delays
         setTimeout(function() {
+          if (introSplash) introSplash.style.display = "none";
+          if (navBrand) navBrand.style.opacity = "1";
+          if (navRight) { navRight.style.opacity = "1"; navRight.style.transform = "none"; navRight.style.filter = "none"; }
           document.querySelectorAll(".hero-title .blur-word, .hero-subtitle .blur-word").forEach(function(w) {
             w.classList.add("is-visible");
           });
-          var icon = document.querySelector(".hero-icon");
-          if (icon) icon.classList.add("is-revealed");
-          var badge = document.querySelector(".hero-badge");
-          if (badge) badge.classList.add("is-revealed");
-          document.querySelectorAll(".hero-cta-btn, .hero-meta-note").forEach(function(el) {
+          document.querySelectorAll(".hero-fade-item").forEach(function(el) {
             el.classList.add("is-revealed");
           });
-        }, 800);
+        }, 2400);
       }
 
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initHeroAnimations);
+        document.addEventListener("DOMContentLoaded", runIntroAnimation);
       } else {
-        initHeroAnimations();
+        runIntroAnimation();
       }
 
-      // 2. Scroll-Triggered Pull-Up & Blur Reveal (First time in viewport)
+      // 4. Scroll-Triggered Pull-Up & Blur Reveal for Cards, Features & FAQ
       if ("IntersectionObserver" in window) {
         var scrollObserver = new IntersectionObserver(function(entries, observer) {
           entries.forEach(function(entry) {
@@ -884,40 +1254,36 @@
               var target = entry.target;
 
               if (target.hasAttribute("data-blur-text")) {
-                animateWords(target, 40, 40);
+                animateWords(target, 40, 35);
               } else if (target.hasAttribute("data-stagger-group")) {
                 var children = target.querySelectorAll(".reveal-blur");
                 children.forEach(function(child, i) {
                   setTimeout(function() {
                     child.classList.add("is-revealed");
-                  }, i * 90);
+                  }, i * 85);
                 });
               } else {
                 target.classList.add("is-revealed");
               }
 
-              // Disconnect element so animation triggers strictly once
               observer.unobserve(target);
             }
           });
         }, {
-          threshold: 0.12,
+          threshold: 0.1,
           rootMargin: "0px 0px -40px 0px"
         });
 
-        // Observe section headers, groups, and cards
         document.querySelectorAll("[data-blur-text]:not(.hero-title):not(.hero-subtitle), [data-stagger-group], footer.reveal-blur").forEach(function(el) {
           scrollObserver.observe(el);
         });
       } else {
-        // Fallback for older browsers
         document.querySelectorAll(".reveal-blur, .blur-word").forEach(function(el) {
           el.classList.add("is-revealed", "is-visible");
         });
       }
     })();
   </script>
-  </div>
 
 </body>
 </html>
