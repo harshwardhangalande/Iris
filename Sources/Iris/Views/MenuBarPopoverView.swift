@@ -600,6 +600,11 @@ public struct MenuBarPopoverView: View {
         quitItem.target = MenuBarManager.shared
         menu.addItem(quitItem)
 
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        if let window = NSApp.keyWindow, let contentView = window.contentView {
+            let locationInWindow = window.mouseLocationOutsideOfEventStream
+            menu.popUp(positioning: nil, at: locationInWindow, in: contentView)
+        } else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
     }
 }

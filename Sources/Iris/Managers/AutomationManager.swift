@@ -1,9 +1,6 @@
 import Foundation
 import AppKit
 
-import Foundation
-import AppKit
-
 public final class AutomationManager {
     public static let shared = AutomationManager()
 

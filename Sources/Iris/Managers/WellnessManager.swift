@@ -134,15 +134,15 @@ public final class WellnessManager: ObservableObject {
         activeMicroNotification = nil
         dismissTimer?.invalidate()
 
-        if let win = reminderWindow {
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = 0.3
-                win.animator().alphaValue = 0.0
-            }, completionHandler: { [weak self] in
-                self?.reminderWindow?.orderOut(nil)
-                self?.reminderWindow = nil
-            })
-        }
+        guard let win = reminderWindow else { return }
+        self.reminderWindow = nil // Clear property immediately so new windows are not affected
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.3
+            win.animator().alphaValue = 0.0
+        }, completionHandler: {
+            win.orderOut(nil)
+        })
     }
 
     private func showFloatingWindow() {

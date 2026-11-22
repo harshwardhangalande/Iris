@@ -143,8 +143,7 @@ final class BreakOverlayWindow: NSWindow {
                     return
                 } else {
                     Self.lastEscapeTime = now
-                    TimerManager.shared.skipBreak()
-                    BreakOverlayController.shared.dismissOverlay()
+                    // Require a second Escape press within 0.8s to skip/snooze
                     return
                 }
 

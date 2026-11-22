@@ -34,12 +34,17 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var exitScale: CGFloat = 1.0
     @Published var exitOpacity: Double = 1.0
     @Published var isDismissing: Bool = false
-    private var autoDismissWorkItem: DispatchWorkItem?
+    var autoDismissWorkItem: DispatchWorkItem?
     var holdTimer: Timer?
 
     deinit {
         holdTimer?.invalidate()
         autoDismissWorkItem?.cancel()
+    }
+
+    func cancelAutoDismiss() {
+        autoDismissWorkItem?.cancel()
+        autoDismissWorkItem = nil
     }
 
     func triggerCompletionBurst() {
@@ -206,6 +211,7 @@ public struct WellnessReminderFloatingView: View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
 
         return Button(action: {
+            vm.autoDismissWorkItem?.cancel()
             AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
             withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                 vm.orbScale = 0.0
@@ -282,7 +288,9 @@ public struct WellnessReminderFloatingView: View {
         .buttonStyle(.plain)
         .scaleEffect(vm.orbScale)
         .opacity(vm.orbOpacity)
-        .onAppear {
+        .onAppear { [weak vm] in
+            guard let vm = vm else { return }
+            vm.autoDismissWorkItem?.cancel()
             // Expand from center with liquid glass spring
             vm.orbScale = 0.0
             vm.orbOpacity = 0.0
@@ -291,19 +299,19 @@ public struct WellnessReminderFloatingView: View {
                 vm.orbOpacity = 1.0
             }
 
-            // Blinking eyes animation sequence
+            // Blinking eyes animation sequence with safe weak references
             if item.kind == "blink" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    vm.isBlinking = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak vm] in
+                    vm?.isBlinking = true
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                    vm.isBlinking = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak vm] in
+                    vm?.isBlinking = false
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                    vm.isBlinking = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak vm] in
+                    vm?.isBlinking = true
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) {
-                    vm.isBlinking = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) { [weak vm] in
+                    vm?.isBlinking = false
                 }
             } else if item.kind == "posture" {
                 withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
@@ -311,8 +319,9 @@ public struct WellnessReminderFloatingView: View {
                 }
             }
 
-            // Auto-collapse and dismiss after 2.9 seconds
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.9) {
+            // Auto-collapse and dismiss after 2.9 seconds via cancellable work item
+            let workItem = DispatchWorkItem { [weak vm] in
+                guard let vm = vm else { return }
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                     vm.orbScale = 0.0
                     vm.orbOpacity = 0.0
@@ -321,6 +330,11 @@ public struct WellnessReminderFloatingView: View {
                     onComplete(item)
                 }
             }
+            vm.autoDismissWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.9, execute: workItem)
+        }
+        .onDisappear {
+            vm.autoDismissWorkItem?.cancel()
         }
     }
 
