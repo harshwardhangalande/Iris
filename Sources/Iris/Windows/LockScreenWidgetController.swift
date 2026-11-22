@@ -2,20 +2,19 @@ import AppKit
 import SwiftUI
 import Combine
 
-import AppKit
-import SwiftUI
-import Combine
-
 /// A non-activating, non-key status panel that never steals focus or intercepts input
 final class NonInteractiveStatusPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
-public final class LockScreenWidgetController {
+public final class LockScreenWidgetController: ObservableObject {
     public static let shared = LockScreenWidgetController()
 
+    @Published public private(set) var isPreviewActive: Bool = false
+
     private var widgetWindows: [NSWindow] = []
+    private var previewAutoDismissWorkItem: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
 
     private init() {
@@ -77,7 +76,7 @@ public final class LockScreenWidgetController {
     @objc private func handleScreenLocked() {
         guard AppSettings.shared.lockScreenWidgetEnabled else { return }
         if case .inBreak = TimerManager.shared.state {
-            presentWidget()
+            presentWidget(isPreview: false)
         }
     }
 
@@ -85,13 +84,35 @@ public final class LockScreenWidgetController {
         dismissWidget()
     }
 
-    public func presentWidget() {
-        dismissWidget()
+    public func togglePreview() {
+        if isPreviewActive {
+            dismissWidget()
+        } else {
+            presentPreview()
+        }
+    }
+
+    public func presentPreview(duration: TimeInterval = 6.0) {
+        isPreviewActive = true
+        presentWidget(isPreview: true)
+
+        previewAutoDismissWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.dismissWidget()
+        }
+        previewAutoDismissWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: workItem)
+    }
+
+    public func presentWidget(isPreview: Bool = false) {
+        dismissWidget(keepPreviewState: isPreview)
 
         let settings = AppSettings.shared
         guard let screen = NSScreen.main else { return }
 
-        let contentView = LockScreenPillView()
+        let contentView = LockScreenPillView(isPreview: isPreview) { [weak self] in
+            self?.dismissWidget()
+        }
         let hostingView = NSHostingView(rootView: contentView)
         let size = hostingView.fittingSize
         let width: CGFloat = max(size.width + 30, 240)
@@ -111,12 +132,13 @@ public final class LockScreenWidgetController {
         )
 
         // Safe level that doesn't obscure system alerts or steal focus
-        window.level = settings.lockScreenOverScreenSaver ? .screenSaver : .floating
+        window.level = (settings.lockScreenOverScreenSaver && !isPreview) ? .screenSaver : .floating
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.backgroundColor = .clear
         window.isOpaque = false
         window.hasShadow = true
-        window.ignoresMouseEvents = true // Security fix: pass all keystrokes and clicks through to macOS lock UI
+        // In preview mode, allow clicking the pill to close it; in real lock mode, pass clicks to lock screen
+        window.ignoresMouseEvents = !isPreview
         window.contentView = hostingView
         window.alphaValue = 0.0
 
@@ -125,16 +147,27 @@ public final class LockScreenWidgetController {
         widgetWindows.append(window)
 
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.4
+            context.duration = 0.35
             window.animator().alphaValue = 1.0
         }
     }
 
-    public func dismissWidget() {
+    public func dismissWidget(keepPreviewState: Bool = false) {
+        previewAutoDismissWorkItem?.cancel()
+        previewAutoDismissWorkItem = nil
+        if !keepPreviewState {
+            isPreviewActive = false
+        }
+
         let windows = widgetWindows
         widgetWindows.removeAll()
         for w in windows {
-            w.orderOut(nil)
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.25
+                w.animator().alphaValue = 0.0
+            }, completionHandler: {
+                w.orderOut(nil)
+            })
         }
     }
 }
@@ -142,6 +175,8 @@ public final class LockScreenWidgetController {
 public struct LockScreenPillView: View {
     @ObservedObject var timer = TimerManager.shared
     @ObservedObject var settings = AppSettings.shared
+    var isPreview: Bool = false
+    var onDismiss: (() -> Void)? = nil
 
     private var formattedTime: String {
         let seconds = Int(timer.timeRemaining)
@@ -151,25 +186,55 @@ public struct LockScreenPillView: View {
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: timer.nextBreakType == .shortBreak ? "eye.fill" : "cup.and.saucer.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white)
+        Button(action: {
+            if isPreview {
+                onDismiss?()
+            }
+        }) {
+            HStack(spacing: 8) {
+                Image(systemName: timer.nextBreakType == .shortBreak ? "eye.fill" : "cup.and.saucer.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.white)
 
-            Text("\(timer.nextBreakType.title) • \(formattedTime)")
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundColor(.white)
+                Text("\(timer.nextBreakType.title) • \(formattedTime)")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+
+                if isPreview {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.white.opacity(0.65))
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 9)
+            .background(
+                ZStack {
+                    if settings.lockScreenLiquidGlass {
+                        VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, alpha: 0.95)
+                            .clipShape(Capsule())
+                        Capsule()
+                            .fill(Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.42))
+                        Capsule()
+                            .fill(LinearGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    } else {
+                        Capsule().fill(Color.black.opacity(0.85))
+                    }
+                }
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.48), Color.white.opacity(0.15), Color.white.opacity(0.26)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.35), radius: 14, y: 6)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 9)
-        .background(
-            Capsule()
-                .fill(settings.lockScreenLiquidGlass ? Color.white.opacity(0.18) : Color.black.opacity(0.75))
-        )
-        .overlay(
-            Capsule()
-                .stroke(Color.white.opacity(0.25), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.3), radius: 10, y: 4)
+        .buttonStyle(.plain)
     }
 }

@@ -23,7 +23,9 @@ final class IPCReceiver: NSObject {
             ("com.iris.startWork", #selector(handleStartWork)),
             ("com.iris.pauseMedia", #selector(handlePauseMedia)),
             ("com.iris.resumeMedia", #selector(handleResumeMedia)),
-            ("com.iris.checkMedia", #selector(handleCheckMedia))
+            ("com.iris.checkMedia", #selector(handleCheckMedia)),
+            ("com.iris.testLockScreen", #selector(handleTestLockScreen)),
+            ("com.iris.dismissLockScreen", #selector(handleDismissLockScreen))
         ]
 
         for (name, selector) in actions {
@@ -84,6 +86,12 @@ final class IPCReceiver: NSObject {
             print("IPC checkMedia isPlaying: \(isPlaying)")
             fflush(stdout)
         }
+    }
+    @objc private func handleTestLockScreen() {
+        LockScreenWidgetController.shared.togglePreview()
+    }
+    @objc private func handleDismissLockScreen() {
+        LockScreenWidgetController.shared.dismissWidget()
     }
 }
 

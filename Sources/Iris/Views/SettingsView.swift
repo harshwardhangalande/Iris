@@ -58,6 +58,7 @@ public struct SettingsView: View {
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @ObservedObject var wellness = WellnessManager.shared
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
+    @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
     @ObservedObject var vm: SettingsViewModel
 
     public init() {
@@ -1073,8 +1074,34 @@ public struct SettingsView: View {
                             .frame(width: 140)
                     }
 
-                    Button("▶ Test Lock Screen Pill Now") {
-                        LockScreenWidgetController.shared.presentWidget()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button(action: {
+                            LockScreenWidgetController.shared.togglePreview()
+                        }) {
+                            HStack(spacing: 7) {
+                                Image(systemName: lockScreenWidget.isPreviewActive ? "stop.fill" : "play.fill")
+                                Text(lockScreenWidget.isPreviewActive ? "Hide Lock Screen Pill Preview" : "Test Lock Screen Pill Now")
+                            }
+                            .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                            .foregroundColor(lockScreenWidget.isPreviewActive ? .red : .primary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(lockScreenWidget.isPreviewActive ? Color.red.opacity(0.12) : Color.white.opacity(0.08))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(lockScreenWidget.isPreviewActive ? Color.red.opacity(0.3) : Color.white.opacity(0.15), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        if lockScreenWidget.isPreviewActive {
+                            Text("Preview is active on screen. Click the pill or the button above to hide (auto-closes in 6s).")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
                     }
                     .padding(.top, 4)
                 }
