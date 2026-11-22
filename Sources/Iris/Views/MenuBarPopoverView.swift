@@ -55,6 +55,23 @@ public struct VisualEffectBlur: NSViewRepresentable {
     }
 }
 
+// Mathematically bounded semicircle arc shape that never overflows its bounding frame
+struct RainbowArc: Shape {
+    var radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.addArc(
+            center: CGPoint(x: rect.midX, y: rect.maxY),
+            radius: radius,
+            startAngle: .degrees(180),
+            endAngle: .degrees(0),
+            clockwise: false
+        )
+        return p
+    }
+}
+
 public struct MenuBarPopoverView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var stats = StatsManager.shared
@@ -339,7 +356,14 @@ public struct MenuBarPopoverView: View {
                             .foregroundColor(primaryText)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
-                            .liquidGlassCapsule()
+                            .background(
+                                Capsule()
+                                    .fill(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
@@ -362,8 +386,8 @@ public struct MenuBarPopoverView: View {
 
     // MARK: - Stats Tab (Screenshots 2 & 4)
     private var statsTabView: some View {
-        VStack(spacing: 14) {
-            // Date Switcher: < Today's Screen Score > (Screenshot 4) with Liquid Glass
+        VStack(spacing: 12) {
+            // Date Switcher: < Today's Screen Score > (Screenshot 4)
             HStack(spacing: 8) {
                 Button(action: { vm.selectedDateOffset -= 1 }) {
                     Image(systemName: "chevron.left")
@@ -386,56 +410,55 @@ public struct MenuBarPopoverView: View {
                 .buttonStyle(.plain)
                 .disabled(vm.selectedDateOffset >= 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .liquidGlassCapsule()
-            .padding(.top, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+            .background(
+                Capsule()
+                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+            )
+            .padding(.top, 10)
 
-            // Iris Rainbow Gauge with Relaxed Eyes (Screenshots 2 & 4)
-            ZStack {
+            // Iris Rainbow Gauge with Relaxed Eyes (Screenshots 2 & 4) - Mathematically bounded, never overlaps
+            ZStack(alignment: .bottom) {
                 // Outer Violet Arc
-                Circle()
-                    .trim(from: 0.5, to: 1.0)
+                RainbowArc(radius: 40)
                     .stroke(
-                        Color(red: 0.6, green: 0.35, blue: 0.9),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                        Color(red: 0.60, green: 0.35, blue: 0.90),
+                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
                     )
-                    .frame(width: 90, height: 90)
-                    .rotationEffect(.degrees(0))
 
                 // Middle Amber Arc
-                Circle()
-                    .trim(from: 0.5, to: 1.0)
+                RainbowArc(radius: 32)
                     .stroke(
-                        Color(red: 0.98, green: 0.72, blue: 0.2),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                        Color(red: 0.98, green: 0.72, blue: 0.20),
+                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
                     )
-                    .frame(width: 78, height: 78)
-                    .rotationEffect(.degrees(0))
 
                 // Inner Teal Arc
-                Circle()
-                    .trim(from: 0.5, to: 1.0)
+                RainbowArc(radius: 24)
                     .stroke(
-                        Color(red: 0.1, green: 0.85, blue: 0.8),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                        Color(red: 0.10, green: 0.85, blue: 0.80),
+                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
                     )
-                    .frame(width: 66, height: 66)
-                    .rotationEffect(.degrees(0))
 
                 // Relaxed Eyes in center "--  --"
                 HStack(spacing: 8) {
                     Capsule()
                         .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                        .frame(width: 10, height: 3)
+                        .frame(width: 9, height: 3)
 
                     Capsule()
                         .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                        .frame(width: 10, height: 3)
+                        .frame(width: 9, height: 3)
                 }
-                .offset(y: -4)
+                .padding(.bottom, 6)
             }
-            .frame(height: 50)
+            .frame(width: 90, height: 44)
+            .padding(.vertical, 2)
 
             if !timerManager.isWorkModeActive {
                 // Today's stats are frozen card (Screenshot 2)
