@@ -256,6 +256,7 @@ final class MenuBarStatusPanel: NSPanel {
         self.alphaValue = 1.0
         self.orderFrontRegardless()
         self.makeKey()
+        self.invalidateShadow()
 
         // Opens directly in place and slightly expands from top menu bar anchor with spring physics
         viewModel.selectedDateOffset = 0

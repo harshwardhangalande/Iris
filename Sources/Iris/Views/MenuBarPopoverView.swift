@@ -37,22 +37,25 @@ public final class PopoverViewModel: ObservableObject {
     }
 }
 
-// Native macOS Hardware Visual Effect Blur
+// Native macOS Hardware Visual Effect Blur matching NSMenu / Macs Fan Control
 public struct VisualEffectBlur: NSViewRepresentable {
-    public var material: NSVisualEffectView.Material = .popover
+    public var material: NSVisualEffectView.Material = .menu
     public var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
     public var state: NSVisualEffectView.State = .active
+    public var cornerRadius: CGFloat = 14
     public var alpha: CGFloat = 1.0
 
     public init(
-        material: NSVisualEffectView.Material = .popover,
+        material: NSVisualEffectView.Material = .menu,
         blendingMode: NSVisualEffectView.BlendingMode = .behindWindow,
         state: NSVisualEffectView.State = .active,
+        cornerRadius: CGFloat = 14,
         alpha: CGFloat = 1.0
     ) {
         self.material = material
         self.blendingMode = blendingMode
         self.state = state
+        self.cornerRadius = cornerRadius
         self.alpha = alpha
     }
 
@@ -62,6 +65,8 @@ public struct VisualEffectBlur: NSViewRepresentable {
         view.blendingMode = blendingMode
         view.state = state
         view.wantsLayer = true
+        view.layer?.cornerRadius = cornerRadius
+        view.layer?.masksToBounds = true
         view.alphaValue = alpha
         return view
     }
@@ -70,6 +75,8 @@ public struct VisualEffectBlur: NSViewRepresentable {
         nsView.material = material
         nsView.blendingMode = blendingMode
         nsView.state = state
+        nsView.layer?.cornerRadius = cornerRadius
+        nsView.layer?.masksToBounds = true
         nsView.alphaValue = alpha
     }
 }
@@ -173,55 +180,25 @@ public struct MenuBarPopoverView: View {
 
     public var body: some View {
         ZStack {
-            // 1. Native Apple Liquid Glass Material (provides living vibrancy, color saturation, and refraction as on other native UI)
-            VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.78)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            // 1. Native macOS Menu Glass Material (copied exactly from the sub-dialog / NSMenu / Macs Fan Control)
+            VisualEffectBlur(material: .menu, blendingMode: .behindWindow, state: .active, cornerRadius: 14, alpha: 1.0)
 
-            // 2. Liquid glass adaptive solidness tint (adds body and contrast without flattening the glass)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isDark ? Color.black.opacity(0.12) : Color.white.opacity(0.08))
-
-            // 3. Subtle specular top edge glare
-            VStack {
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(isDark ? 0.16 : 0.28),
-                        Color.white.opacity(0.02),
-                        Color.clear
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 32)
-                Spacer()
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-            // 4. Specular Liquid Glass Border (delicate refractive rim)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            // 2. Exact native macOS hairline border (matches the sub dialog's crisp rim)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(isDark ? 0.28 : 0.42),
-                            Color.white.opacity(isDark ? 0.08 : 0.16),
-                            Color.white.opacity(isDark ? 0.04 : 0.08),
-                            Color.white.opacity(isDark ? 0.16 : 0.26)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
+                    isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10),
+                    lineWidth: 0.5
                 )
 
-            // 5. Card Content
+            // 3. Card Content
             VStack(spacing: 0) {
                 // Top Navigation Bar
                 topBar
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 16)
                     .padding(.top, 12)
                     .padding(.bottom, 6)
 
-                // Tab Content (Seamless liquid glass, no divider line, matching Iris Image 2)
+                // Tab Content
                 Group {
                     if vm.selectedTab == "Now" {
                         nowTabView
@@ -233,7 +210,7 @@ public struct MenuBarPopoverView: View {
             }
         }
         .frame(width: 384, height: 285)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .scaleEffect(vm.appearanceScale, anchor: .top)
         .opacity(vm.appearanceOpacity)
     }
