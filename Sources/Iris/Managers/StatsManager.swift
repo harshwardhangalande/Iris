@@ -80,9 +80,9 @@ public struct DailyStats: Codable, Equatable {
         breaksCompleted + breaksSnoozed + breaksSkipped + advanceSkips
     }
 
-    /// True if user has accumulated at least 15 minutes of work time OR at least 1 break was scheduled
+    /// True if user has accumulated at least 15 minutes (900s) of screen work time
     public var hasEnoughScreenTime: Bool {
-        workTimeSeconds >= 900 || totalBreaksScheduled > 0
+        workTimeSeconds >= 900
     }
 
     /// Itemized penalty points:

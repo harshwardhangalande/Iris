@@ -86,6 +86,36 @@ struct RainbowArc: Shape {
     }
 }
 
+// Sleek capsule shape with top speech-bubble notch pointing to rainbow arc (Iris style)
+struct SpeechBubbleNotchShape: Shape {
+    var cornerRadius: CGFloat = 13
+    var notchWidth: CGFloat = 14
+    var notchHeight: CGFloat = 5
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let r = cornerRadius
+        let nw = notchWidth
+        let nh = notchHeight
+
+        p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.midX - nw / 2, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.minY - nh))
+        p.addLine(to: CGPoint(x: rect.midX + nw / 2, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+
+        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+}
+
 public struct MenuBarPopoverView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var stats = StatsManager.shared
@@ -197,14 +227,11 @@ public struct MenuBarPopoverView: View {
             VStack(spacing: 0) {
                 // Top Navigation Bar
                 topBar
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 18)
                     .padding(.top, 14)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 8)
 
-                Divider()
-                    .background(dividerColor)
-
-                // Tab Content
+                // Tab Content (Seamless liquid glass, no divider line, matching Iris Image 2)
                 Group {
                     if vm.selectedTab == "Now" {
                         nowTabView
@@ -212,10 +239,10 @@ public struct MenuBarPopoverView: View {
                         statsTabView
                     }
                 }
-                .frame(width: 330, height: 260)
+                .frame(width: 340, height: 350)
             }
         }
-        .frame(width: 330, height: 320)
+        .frame(width: 340, height: 410)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .scaleEffect(vm.appearanceScale, anchor: .top)
         .opacity(vm.appearanceOpacity)
@@ -439,20 +466,20 @@ public struct MenuBarPopoverView: View {
     private var normalStatsView: some View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
 
-        return VStack(spacing: 10) {
-            // Date Switcher: < Today's Screen Score > (Screenshot 4)
-            HStack(spacing: 8) {
+        return VStack(spacing: 12) {
+            // Date Switcher: < Today's Screen Score > (Matches Iris Image 2)
+            HStack(spacing: 6) {
                 Button(action: {
                     vm.selectedDateOffset -= 1
                 }) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(secondaryText)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(secondaryText.opacity(0.6))
                 }
                 .buttonStyle(.plain)
 
                 Text(vm.dateTitle(for: vm.selectedDateOffset))
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
                     .foregroundColor(primaryText.opacity(0.9))
 
                 Button(action: {
@@ -461,204 +488,222 @@ public struct MenuBarPopoverView: View {
                     }
                 }) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(vm.selectedDateOffset < 0 ? secondaryText : mutedText.opacity(0.4))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(vm.selectedDateOffset < 0 ? secondaryText.opacity(0.6) : Color.clear)
                 }
                 .buttonStyle(.plain)
                 .disabled(vm.selectedDateOffset >= 0)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 4.5)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 5)
             .background(
                 Capsule()
-                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                    .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
             )
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
             )
-            .padding(.top, 6)
+            .padding(.top, 4)
 
-            // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes
+            // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes (Increased, matches Iris Image 2)
             ZStack(alignment: .bottom) {
                 // Background tracks (faint translucent tracks showing complete semicircle)
+                RainbowArc(radius: 64)
+                    .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
+                RainbowArc(radius: 52)
+                    .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
                 RainbowArc(radius: 40)
-                    .stroke(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                RainbowArc(radius: 32)
-                    .stroke(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                RainbowArc(radius: 24)
-                    .stroke(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
 
                 // Outer Violet Arc (Screen Score trim)
-                RainbowArc(radius: 40)
-                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.eyeScore) / 100.0 : 0.0)
+                RainbowArc(radius: 64)
+                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.eyeScore) / 100.0 : (timerManager.isWorkModeActive ? 0.0 : 1.0))
                     .stroke(
-                        Color(red: 0.60, green: 0.35, blue: 0.90),
-                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        LinearGradient(
+                            colors: [Color(red: 0.65, green: 0.35, blue: 0.95), Color(red: 0.50, green: 0.25, blue: 0.85)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
                     )
+                    .opacity(!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0)
 
                 // Middle Amber Arc (Break compliance trim)
-                RainbowArc(radius: 32)
-                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.breakComplianceRatio) : 0.0)
+                RainbowArc(radius: 52)
+                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.breakComplianceRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0))
                     .stroke(
-                        Color(red: 0.98, green: 0.72, blue: 0.20),
-                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        LinearGradient(
+                            colors: [Color(red: 0.98, green: 0.72, blue: 0.20), Color(red: 0.95, green: 0.55, blue: 0.15)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
                     )
+                    .opacity(!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0)
 
                 // Inner Teal Arc (Wellness micro-habits trim)
-                RainbowArc(radius: 24)
-                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.wellnessRatio) : 0.0)
+                RainbowArc(radius: 40)
+                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.wellnessRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0))
                     .stroke(
-                        Color(red: 0.10, green: 0.85, blue: 0.80),
-                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        LinearGradient(
+                            colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.65)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
                     )
+                    .opacity(!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0)
 
                 // Center Display
                 if currentDisplayStats.hasEnoughScreenTime {
-                    VStack(spacing: 1) {
+                    VStack(spacing: 2) {
                         Text("\(currentDisplayStats.eyeScore)%")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
                             .foregroundColor(primaryText)
 
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             Capsule()
                                 .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                                .frame(width: 7, height: 2.5)
+                                .frame(width: 10, height: 3)
 
                             Capsule()
                                 .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                                .frame(width: 7, height: 2.5)
+                                .frame(width: 10, height: 3)
                         }
                     }
-                    .padding(.bottom, 2)
+                    .padding(.bottom, 6)
                 } else {
-                    // Relaxed Eyes in center "--  --"
-                    HStack(spacing: 8) {
+                    // Relaxed Eyes in center "--  --" (Iris Image 2 style)
+                    HStack(spacing: 10) {
                         Capsule()
                             .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 9, height: 3)
+                            .frame(width: 12, height: 3.5)
 
                         Capsule()
                             .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 9, height: 3)
+                            .frame(width: 12, height: 3.5)
                     }
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 12)
                 }
             }
-            .frame(width: 90, height: 44)
-            .padding(.vertical, 2)
+            .frame(width: 140, height: 72)
+            .padding(.vertical, 4)
 
-            if !timerManager.isWorkModeActive && currentDisplayStats.workTimeSeconds == 0 && currentDisplayStats.totalBreaksScheduled == 0 {
-                // Today's stats are frozen card (Screenshot 2)
-                VStack(spacing: 4) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "snowflake")
-                            .font(.system(size: 13))
-                            .foregroundColor(iconTint)
-
-                        Text("Today's stats are frozen")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(primaryText)
-                    }
-
-                    Text("Iris is currently stopped, so no activity is being tracked. Start Iris to resume recording.")
-                        .font(.system(size: 11, weight: .regular, design: .rounded))
+            // Speech Bubble Notch Pill / Health Index Badge
+            if !currentDisplayStats.hasEnoughScreenTime {
+                HStack(spacing: 5) {
+                    Text("Not enough screen time to calculate the score")
+                        .font(.system(size: 11.5, weight: .regular, design: .rounded))
+                        .foregroundColor(Color.white.opacity(0.55))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+                .background(
+                    SpeechBubbleNotchShape()
+                        .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
+                )
+                .overlay(
+                    SpeechBubbleNotchShape()
+                        .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+                )
+            } else {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(currentDisplayStats.indexLevel.accentColor)
+                        .frame(width: 7, height: 7)
+                    Text(currentDisplayStats.indexLevel.title)
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundColor(currentDisplayStats.indexLevel.accentColor)
+                    Text("•")
+                        .font(.system(size: 10))
                         .foregroundColor(secondaryText)
+                    Text("\(currentDisplayStats.eyeScore)%")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule().fill(currentDisplayStats.indexLevel.accentColor.opacity(0.14))
+                )
+                .overlay(
+                    Capsule().strokeBorder(currentDisplayStats.indexLevel.accentColor.opacity(0.35), lineWidth: 0.8)
+                )
+            }
+
+            // What is screen score button
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    vm.showScreenScoreExplainer = true
+                }
+            }) {
+                HStack(spacing: 4) {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 10))
+                    Text("What is screen score?")
+                        .font(.system(size: 11, weight: .regular, design: .rounded))
+                }
+                .foregroundColor(Color.white.opacity(0.40))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 1)
+
+            if !timerManager.isWorkModeActive {
+                // Today's stats are frozen card (Iris Image 2 style)
+                VStack(spacing: 8) {
+                    Image(systemName: "snowflake")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundColor(Color.white.opacity(0.85))
+                        .padding(.top, 8)
+
+                    Text("Today's stats are frozen")
+                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white)
+
+                    Text("Iris is currently stopped, so no activity is being\ntracked. Start Iris to resume recording.")
+                        .font(.system(size: 11.5, weight: .regular, design: .rounded))
+                        .foregroundColor(Color.white.opacity(0.60))
                         .multilineTextAlignment(.center)
-                        .lineSpacing(2)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 4)
+                        .lineSpacing(2.5)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 22)
 
                     Button(action: {
                         timerManager.startWorkMode()
                         vm.selectedTab = "Now"
                     }) {
                         Text("Start Iris")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(primaryButtonFg)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(primaryButtonBg))
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 6.5)
+                            .background(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.20))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5)
+                            )
                     }
                     .buttonStyle(.plain)
                     .satisfyingPopOnHover()
+                    .padding(.top, 4)
                 }
-                .padding(.vertical, 6)
             } else {
-                // Active Stats Display
-                VStack(spacing: 8) {
-                    // Health Index badge or Not Enough Data badge
-                    if !currentDisplayStats.hasEnoughScreenTime {
-                        HStack(spacing: 5) {
-                            Image(systemName: "hourglass")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text("Not enough screen time to calculate the score")
-                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                        }
-                        .foregroundColor(secondaryText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3.5)
-                        .background(
-                            Capsule().fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                        )
-                        .overlay(
-                            Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                        )
-                    } else {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(currentDisplayStats.indexLevel.accentColor)
-                                .frame(width: 7, height: 7)
-                            Text(currentDisplayStats.indexLevel.title)
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                .foregroundColor(currentDisplayStats.indexLevel.accentColor)
-                            Text("•")
-                                .font(.system(size: 10))
-                                .foregroundColor(secondaryText)
-                            Text("\(currentDisplayStats.eyeScore)%")
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                .foregroundColor(primaryText)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 3.5)
-                        .background(
-                            Capsule().fill(currentDisplayStats.indexLevel.accentColor.opacity(0.14))
-                        )
-                        .overlay(
-                            Capsule().strokeBorder(currentDisplayStats.indexLevel.accentColor.opacity(0.35), lineWidth: 0.8)
-                        )
-                    }
-
-                    // 4-Column Activity Grid with real points
-                    HStack(spacing: 12) {
-                        statColumn(label: "Taken", value: "\(currentDisplayStats.breaksCompleted)", subtext: "+3 pts")
-                        statColumn(label: "Snoozed", value: "\(currentDisplayStats.breaksSnoozed)", subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts")
-                        statColumn(
-                            label: "Skipped",
-                            value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
-                            subtext: currentDisplayStats.advanceSkips > 0 ? "-4 pts" : "-5 pts"
-                        )
-                        statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "")
-                    }
-                    .padding(.top, 2)
-
-                    // What is screen score button
-                    Button(action: {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            vm.showScreenScoreExplainer = true
-                        }
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "questionmark.circle")
-                                .font(.system(size: 10))
-                            Text("What is screen score?")
-                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                        }
-                        .foregroundColor(secondaryText)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 2)
+                // Active Stats Display: 4-Column Activity Grid with real points
+                HStack(spacing: 12) {
+                    statColumn(label: "Taken", value: "\(currentDisplayStats.breaksCompleted)", subtext: "+3 pts")
+                    statColumn(label: "Snoozed", value: "\(currentDisplayStats.breaksSnoozed)", subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts")
+                    statColumn(
+                        label: "Skipped",
+                        value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
+                        subtext: currentDisplayStats.advanceSkips > 0 ? "-4 pts" : "-5 pts"
+                    )
+                    statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "")
                 }
+                .padding(.top, 8)
             }
 
             Spacer()

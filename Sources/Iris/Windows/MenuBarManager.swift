@@ -183,7 +183,7 @@ final class MenuBarStatusPanel: NSPanel {
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 330, height: 320),
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 410),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -225,8 +225,8 @@ final class MenuBarStatusPanel: NSPanel {
         let buttonFrame = buttonWindow.convertToScreen(button.bounds)
         guard let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
 
-        let panelWidth: CGFloat = 330
-        let panelHeight: CGFloat = 320
+        let panelWidth: CGFloat = 340
+        let panelHeight: CGFloat = 410
 
         var x = buttonFrame.midX - (panelWidth / 2)
         x = max(screen.visibleFrame.minX + 8, min(x, screen.visibleFrame.maxX - panelWidth - 8))
