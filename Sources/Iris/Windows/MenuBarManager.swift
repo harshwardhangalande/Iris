@@ -110,6 +110,10 @@ public final class MenuBarManager: NSObject {
         TimerManager.shared.toggleWorkMode()
     }
 
+    @objc public func toggleStartAtLogin() {
+        LaunchAtLoginManager.shared.toggle()
+    }
+
     @objc public func openRoadmap() {
         if let url = URL(string: "https://Iris.app/roadmap") {
             NSWorkspace.shared.open(url)

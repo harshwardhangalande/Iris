@@ -51,6 +51,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             lastIPCActionTime = now
             MenuBarManager.shared.openSettingsTab(section: .stats)
         }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.openGeneral"), object: nil, queue: .main) { _ in
+            let now = Date()
+            guard now.timeIntervalSince(lastIPCActionTime) >= minimumIPCInterval else { return }
+            lastIPCActionTime = now
+            MenuBarManager.shared.openSettingsTab(section: .general)
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.toggleLaunchAtLogin"), object: nil, queue: .main) { _ in
+            LaunchAtLoginManager.shared.toggle()
+        }
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.showPopover"), object: nil, queue: .main) { _ in
             MenuBarManager.shared.showPopover()
         }

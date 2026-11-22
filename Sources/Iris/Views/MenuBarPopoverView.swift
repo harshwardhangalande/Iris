@@ -796,6 +796,12 @@ public struct MenuBarPopoverView: View {
         toggleItem.target = MenuBarManager.shared
         menu.addItem(toggleItem)
 
+        // Start at Login toggle item
+        let startAtLoginItem = NSMenuItem(title: "Start at Login", action: #selector(MenuBarManager.shared.toggleStartAtLogin), keyEquivalent: "")
+        startAtLoginItem.state = LaunchAtLoginManager.shared.isEnabled ? .on : .off
+        startAtLoginItem.target = MenuBarManager.shared
+        menu.addItem(startAtLoginItem)
+
         menu.addItem(NSMenuItem.separator())
 
         // 2. Links

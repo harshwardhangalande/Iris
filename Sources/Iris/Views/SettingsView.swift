@@ -57,6 +57,7 @@ public struct SettingsView: View {
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @ObservedObject var wellness = WellnessManager.shared
+    @ObservedObject var launchManager = LaunchAtLoginManager.shared
     @ObservedObject var vm: SettingsViewModel
 
     public init() {
@@ -1357,6 +1358,36 @@ public struct SettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text("General Settings")
                     .font(.title3.bold())
+
+                settingsCard(title: "Startup & System") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Toggle(isOn: Binding(
+                            get: { launchManager.isEnabled },
+                            set: { launchManager.setStartAtLogin($0) }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Start Iris at login")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Automatically launch Iris when you log in to your Mac")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+
+                        if !launchManager.statusMessage.isEmpty {
+                            HStack(spacing: 5) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.teal)
+                                Text(launchManager.statusMessage)
+                                    .font(.system(size: 11, design: .rounded))
+                                    .foregroundColor(.secondary)
+                            }
+                            .padding(.top, 2)
+                        }
+                    }
+                }
 
                 settingsCard(title: "Discipline Mode") {
                     Picker("", selection: $settings.discipline) {
