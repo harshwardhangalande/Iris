@@ -46,6 +46,7 @@ public final class AppSettings: ObservableObject {
         static let doubleEscapeAction = "iris_doubleEscapeAction"
         static let endBreakEarlyIfNearlyDone = "iris_endBreakEarlyIfNearlyDone"
         static let lockMacOnBreakStart = "iris_lockMacOnBreakStart"
+        static let autoStartOnLaunch = "iris_autoStartOnLaunch"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -193,6 +194,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(lockMacOnBreakStart, forKey: Keys.lockMacOnBreakStart) }
     }
 
+    @Published public var autoStartOnLaunch: Bool {
+        didSet { defaults.set(autoStartOnLaunch, forKey: Keys.autoStartOnLaunch) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -242,6 +247,7 @@ public final class AppSettings: ObservableObject {
         self.doubleEscapeAction = d.string(forKey: Keys.doubleEscapeAction) ?? "snooze5m"
         self.endBreakEarlyIfNearlyDone = d.object(forKey: Keys.endBreakEarlyIfNearlyDone) != nil ? d.bool(forKey: Keys.endBreakEarlyIfNearlyDone) : true
         self.lockMacOnBreakStart = d.object(forKey: Keys.lockMacOnBreakStart) != nil ? d.bool(forKey: Keys.lockMacOnBreakStart) : false
+        self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

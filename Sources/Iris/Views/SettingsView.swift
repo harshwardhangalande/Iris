@@ -1386,6 +1386,17 @@ public struct SettingsView: View {
                             }
                             .padding(.top, 2)
                         }
+
+                        Toggle(isOn: $settings.autoStartOnLaunch) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Automatically start counter on launch")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Immediately begin 20-minute countdown to next Look Away break")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
                     }
                 }
 

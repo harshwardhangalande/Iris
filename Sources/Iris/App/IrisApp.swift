@@ -23,6 +23,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = ScreenEdgeGlowController.shared
         _ = LockScreenWidgetController.shared
 
+        // Automatically start counter when app starts at login or on launch (default 20 min Iris interval)
+        if AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled {
+            TimerManager.shared.startWorkMode()
+            print("Iris started automatically: 20-minute countdown active towards next Look Away break.")
+        }
+
         // Distributed Notifications for CLI / Automated Testing with Rate-Limiting Protection
         var lastIPCActionTime = Date.distantPast
         let minimumIPCInterval: TimeInterval = 1.0
