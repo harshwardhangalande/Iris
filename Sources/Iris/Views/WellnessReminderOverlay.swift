@@ -60,12 +60,15 @@ final class WellnessReminderViewModel: ObservableObject {
         autoDismissWorkItem?.cancel()
 
         // 1. First bouncy circle appears with spring physics & overshoot
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.54)) {
-            entranceScale = 1.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+            guard let self = self, !self.isDismissing else { return }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.54)) {
+                self.entranceScale = 1.0
+            }
         }
 
-        // 2. Then expands smoothly into pill shape
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) { [weak self] in
+        // 2. Then expands smoothly into pill shape strictly from center outward to left and right
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) { [weak self] in
             guard let self = self, !self.isDismissing else { return }
             withAnimation(.spring(response: 0.46, dampingFraction: 0.68)) {
                 self.morphProgress = 1.0
@@ -96,7 +99,7 @@ final class WellnessReminderViewModel: ObservableObject {
         isDismissing = true
         autoDismissWorkItem?.cancel()
 
-        // Contracts horizontally back to circle
+        // Contracts horizontally back to circle at exact center
         withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
             contentOpacity = 0.0
             checkmarkScale = 0.0
@@ -104,13 +107,13 @@ final class WellnessReminderViewModel: ObservableObject {
         }
 
         // Circle vanishes with elastic pop out
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
             guard let self = self else { return }
-            withAnimation(.spring(response: 0.26, dampingFraction: 0.64)) {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.64)) {
                 self.exitScale = 0.0
                 self.exitOpacity = 0.0
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
                 completion()
             }
         }
@@ -183,7 +186,7 @@ public struct WellnessReminderFloatingView: View {
     }
 
     public var body: some View {
-        Group {
+        ZStack {
             switch settings.reminderAnimation {
             case "orb":
                 centerExpandingOrbStyle
@@ -195,6 +198,7 @@ public struct WellnessReminderFloatingView: View {
                 liquidGlassPillStyle
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     // MARK: - 1. Center Expanding Liquid Glass Orb (Matches Videos 1 & 2)
@@ -320,29 +324,45 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - 1. Liquid Glass Pill (Physics Morph: Bouncy Circle -> Expands to Pill -> Disappears)
+    // MARK: - 1. Liquid Glass Pill (Physics Morph: Bouncy Circle -> Expands Symmetrically to Pill -> Disappears)
     private var liquidGlassPillStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
         let circleSize: CGFloat = 52
-        let targetPillWidth = max(220, min(310, CGFloat(item.title.count) * 8.2 + 88))
+        let titleLength = CGFloat(item.title.count)
+        let targetPillWidth = max(240, min(330, titleLength * 8.0 + 96))
         let currentPillWidth = circleSize + (targetPillWidth - circleSize) * vm.morphProgress
 
-        return HStack(spacing: 12) {
-            // Main Morphing Capsule
-            ZStack(alignment: .leading) {
+        // Mathematically anchored offsets:
+        // At morphProgress = 0: icon is at 0 (exact center of 52x52 circle)
+        // At morphProgress = 1: icon glides smoothly towards the left dome (-targetPillWidth/2 + 28)
+        let targetIconOffset = -targetPillWidth / 2 + 28
+        let currentIconOffset = targetIconOffset * vm.morphProgress
+
+        // Trailing checkmark offset:
+        let targetCheckmarkOffset = targetPillWidth / 2 - 28
+        let currentCheckmarkOffset = targetCheckmarkOffset * vm.morphProgress
+
+        return Button(action: {
+            vm.triggerCompletionBurst()
+            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            vm.triggerPhysicsDismissal {
+                onComplete(item)
+            }
+        }) {
+            ZStack {
                 // Background Liquid Glass Capsule
                 Capsule()
                     .fill(.ultraThinMaterial)
                     .overlay(
                         Capsule()
-                            .fill(Color.black.opacity(0.55))
+                            .fill(Color.black.opacity(0.60))
                     )
                     .overlay(
                         // Subtle chromatic rainbow reflection at bottom curve
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color.clear, Color.clear, Color.cyan.opacity(0.16), Color.purple.opacity(0.12)],
+                                    colors: [Color.clear, Color.clear, Color.cyan.opacity(0.18), Color.purple.opacity(0.14)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
@@ -352,7 +372,12 @@ public struct WellnessReminderFloatingView: View {
                         Capsule()
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.55), Color.white.opacity(0.15), Color.cyan.opacity(0.35), Color.white.opacity(0.25)],
+                                    colors: [
+                                        Color.white.opacity(0.60),
+                                        Color.white.opacity(0.18),
+                                        Color.cyan.opacity(0.35),
+                                        Color.white.opacity(0.28)
+                                    ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 ),
@@ -360,83 +385,65 @@ public struct WellnessReminderFloatingView: View {
                             )
                     )
 
-                // Capsule Contents
-                HStack(spacing: 10) {
-                    // Left / Centered Icon: Perfectly centered when circle, aligned left when pill
-                    ZStack {
-                        if item.kind == "water" {
-                            LottieView(name: "water", speed: 1.0)
-                                .frame(width: 26, height: 26)
-                        } else if item.kind == "blink" {
-                            LottieView(name: "blink", speed: 1.2)
-                                .frame(width: 26, height: 26)
-                        } else if item.kind == "posture" {
-                            LottieView(name: "posture", speed: 1.0)
-                                .frame(width: 26, height: 26)
-                        } else {
-                            Image(systemName: item.icon)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-                    }
-                    .frame(width: circleSize, height: circleSize)
-
-                    // Title Text: reveals smoothly as capsule expands
-                    if vm.morphProgress > 0.05 {
-                        Text(item.title)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                // 1. Icon: centered when circle (offset=0), glides left as pill widens
+                ZStack {
+                    if item.kind == "water" {
+                        LottieView(name: "water", speed: 1.0)
+                            .frame(width: 28, height: 28)
+                    } else if item.kind == "blink" {
+                        LottieView(name: "blink", speed: 1.2)
+                            .frame(width: 28, height: 28)
+                    } else if item.kind == "posture" {
+                        LottieView(name: "posture", speed: 1.0)
+                            .frame(width: 28, height: 28)
+                    } else {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 18, weight: .semibold))
                             .foregroundColor(.white)
-                            .lineLimit(1)
-                            .opacity(vm.contentOpacity)
-                            .offset(x: (1.0 - vm.contentOpacity) * -10)
-                            .padding(.trailing, 16)
                     }
+                }
+                .frame(width: 36, height: 36)
+                .offset(x: currentIconOffset)
+
+                // 2. Title Text: centered, smoothly reveals as capsule widens
+                if vm.morphProgress > 0.08 {
+                    Text(item.title)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .opacity(vm.contentOpacity)
+                        .offset(x: (1.0 - vm.contentOpacity) * -8)
+                        .padding(.leading, 46)
+                        .padding(.trailing, 46)
+                }
+
+                // 3. Trailing Checkmark Circle: appears on right edge
+                if vm.morphProgress > 0.15 {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.15))
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.white.opacity(0.9))
+                    }
+                    .frame(width: 24, height: 24)
+                    .offset(x: currentCheckmarkOffset)
+                    .scaleEffect(vm.checkmarkScale)
+                    .opacity(vm.contentOpacity)
                 }
             }
             .frame(width: currentPillWidth, height: circleSize)
             .clipShape(Capsule())
-
-            // Circular Checkmark Button with spring pop-in & Pow Burst
-            if vm.checkmarkScale > 0.01 {
-                Button(action: {
-                    vm.triggerCompletionBurst()
-                    AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                    vm.triggerPhysicsDismissal {
-                        onComplete(item)
-                    }
-                }) {
-                    ZStack {
-                        Circle()
-                            .fill(.ultraThinMaterial)
-                        Circle()
-                            .fill(Color.black.opacity(0.55))
-                        Circle()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.55), Color.white.opacity(0.15), Color.white.opacity(0.25)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1.2
-                            )
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(.white)
-                    }
-                    .frame(width: circleSize, height: circleSize)
-                    .withPowBurst(isTriggered: vm.isCompletedTriggered)
-                    .withPowRipple(isTriggered: vm.isCompletedTriggered)
-                    .satisfyingPopOnHover()
-                }
-                .buttonStyle(.plain)
-                .scaleEffect(vm.checkmarkScale)
-            }
+            .withPowBurst(isTriggered: vm.isCompletedTriggered)
+            .withPowRipple(isTriggered: vm.isCompletedTriggered)
+            .satisfyingPopOnHover()
         }
+        .buttonStyle(.plain)
         .scaleEffect(vm.entranceScale * vm.exitScale, anchor: .center)
         .opacity(vm.exitOpacity)
         .shadow(color: Color.black.opacity(0.35), radius: 20, x: 0, y: 10)
         .onAppear {
-            let autoDismiss: TimeInterval? = (item.kind == "blink" || item.kind == "posture") ? 4.2 : 12.0
+            let autoDismiss: TimeInterval? = (item.kind == "blink" || item.kind == "posture") ? 4.5 : 10.0
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
                 onComplete(item)
             }

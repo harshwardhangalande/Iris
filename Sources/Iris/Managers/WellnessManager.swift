@@ -187,14 +187,9 @@ public final class WellnessManager: ObservableObject {
         window.isOpaque = false
         window.hasShadow = false
         window.contentView = hostingView
-        window.alphaValue = 0.0
+        window.alphaValue = 1.0
 
         self.reminderWindow = window
         window.orderFrontRegardless()
-
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.35
-            window.animator().alphaValue = 1.0
-        }
     }
 }

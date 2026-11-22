@@ -23,6 +23,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = ScreenEdgeGlowController.shared
         _ = LockScreenWidgetController.shared
 
+        // Distributed Notifications for CLI / Automated Testing
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerWater"), object: nil, queue: .main) { _ in
+            WellnessManager.shared.triggerWaterReminder()
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.triggerPosture"), object: nil, queue: .main) { _ in
+            WellnessManager.shared.triggerPostureReminder()
+        }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.iris.openSettings"), object: nil, queue: .main) { _ in
+            MenuBarManager.shared.openSettings()
+        }
+
         print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }
 
