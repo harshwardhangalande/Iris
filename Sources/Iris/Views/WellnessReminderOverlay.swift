@@ -20,6 +20,8 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var orbWobble: CGFloat = 0.0
     @Published var orbScale: CGFloat = 0.0
     @Published var orbOpacity: Double = 0.0
+    @Published var pillScale: CGFloat = 0.0
+    @Published var pillOpacity: Double = 0.0
     @Published var isBlinking: Bool = false
     @Published var postureOffset: CGFloat = 0.0
     var holdTimer: Timer?
@@ -227,41 +229,94 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - 1. Liquid Glass Pill (Screenshot 1 & Video 2)
+    // MARK: - 1. Liquid Glass Pill (Center-Expanding Spring Animation)
     private var liquidGlassPillStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
 
         return HStack(spacing: 12) {
-            // Main Text Capsule
-            HStack(spacing: 10) {
+            // Main Text Capsule with Apple Liquid Glass
+            HStack(spacing: 12) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.white)
 
                 Text(item.title)
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundColor(.white)
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 12)
-            .liquidGlassCapsule()
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
+            .background(
+                ZStack {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                    Capsule()
+                        .fill(Color.black.opacity(0.55))
+                    // Subtle chromatic rainbow reflection at bottom edge
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.clear, Color.clear, Color.cyan.opacity(0.15), Color.purple.opacity(0.12)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.50), Color.white.opacity(0.15), Color.cyan.opacity(0.35), Color.white.opacity(0.25)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1.2
+                        )
+                }
+            )
 
-            // Circular Checkmark Button
+            // Circular Checkmark Button with matching Liquid Glass
             Button(action: {
                 AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                onComplete(item)
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
+                    vm.pillScale = 0.0
+                    vm.pillOpacity = 0.0
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                    onComplete(item)
+                }
             }) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 42, height: 42)
-                    .background(Circle().fill(Color.white.opacity(0.12)))
-                    .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
-                    .clipShape(Circle())
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                    Circle()
+                        .fill(Color.black.opacity(0.55))
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.50), Color.white.opacity(0.15), Color.white.opacity(0.25)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1.2
+                        )
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                }
+                .frame(width: 48, height: 48)
             }
             .buttonStyle(.plain)
         }
-        .shadow(color: Color.black.opacity(0.25), radius: 16, x: 0, y: 8)
+        .shadow(color: Color.black.opacity(0.35), radius: 20, x: 0, y: 10)
+        .scaleEffect(vm.pillScale, anchor: .center)
+        .opacity(vm.pillOpacity)
+        .onAppear {
+            vm.pillScale = 0.0
+            vm.pillOpacity = 0.0
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
+                vm.pillScale = 1.0
+                vm.pillOpacity = 1.0
+            }
+        }
     }
 
     // MARK: - 2. Glowing Glass Orb (Video 4 Iris GlassOrb)

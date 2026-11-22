@@ -161,13 +161,11 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let fittingSize = hostingView.fittingSize
         let isOrb = AppSettings.shared.reminderAnimation == "orb" || activeReminders.contains(where: { $0.kind == "blink" || $0.kind == "posture" })
-        let windowWidth: CGFloat = isOrb ? 240 : max(fittingSize.width + 40, 320)
-        let windowHeight: CGFloat = isOrb ? 200 : max(fittingSize.height + 30, 80)
+        let windowWidth: CGFloat = isOrb ? 240 : max(fittingSize.width + 60, 360)
+        let windowHeight: CGFloat = isOrb ? 200 : max(fittingSize.height + 40, 100)
 
         let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
-        let y = isOrb
-            ? screen.frame.origin.y + (screen.frame.height - windowHeight) / 2 // Dead center of screen (Matches Iris video)
-            : screen.frame.origin.y + (screen.frame.height - windowHeight - 120) // Top floating pill
+        let y = screen.frame.origin.y + (screen.frame.height - windowHeight) / 2 // Centered on screen, expands from center
 
         if let win = reminderWindow {
             win.contentView = hostingView
