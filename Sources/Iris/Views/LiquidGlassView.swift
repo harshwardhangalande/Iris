@@ -102,7 +102,7 @@ public struct LiquidGlassCard<Content: View, S: Shape>: View {
 
             content
                 .background(shape.fill(baseSolidness))
-                .glassEffect(.regular.interactive().tint(glassTint), in: shape)
+                .glassEffect(.regular.tint(glassTint), in: shape)
                 .overlay(
                     shape.stroke(
                         isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),

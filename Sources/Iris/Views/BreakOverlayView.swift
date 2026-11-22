@@ -4,6 +4,8 @@ final class BreakOverlayViewModel: ObservableObject {
     @Published var guidanceMessage: String = ""
     @Published var splitOffset: CGFloat = 0.0
     @Published var pauseRemaining: Int = 3
+    @Published var isSnoozeHovered: Bool = false
+    @Published var isSkipHovered: Bool = false
     private var pauseTimer: Timer?
 
     deinit {
@@ -220,10 +222,16 @@ public struct BreakOverlayView: View {
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .liquidGlassCapsule()
+                    .background(pillBackground(isHovered: vm.isSnoozeHovered))
+                    .overlay(pillBorder(isHovered: vm.isSnoozeHovered))
+                    .shadow(color: Color.black.opacity(vm.isSnoozeHovered ? 0.35 : 0.22), radius: vm.isSnoozeHovered ? 12 : 8, y: 4)
+                    .scaleEffect(vm.isSnoozeHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSnoozeHovered)
                 }
                 .buttonStyle(.plain)
-                .satisfyingPopOnHover()
+                .onHover { hovering in
+                    vm.isSnoozeHovered = hovering
+                }
             }
 
             // Skip Button based on Discipline
@@ -242,10 +250,16 @@ public struct BreakOverlayView: View {
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .liquidGlassCapsule()
+                    .background(pillBackground(isHovered: vm.isSkipHovered))
+                    .overlay(pillBorder(isHovered: vm.isSkipHovered))
+                    .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
+                    .scaleEffect(vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
                 }
                 .buttonStyle(.plain)
-                .satisfyingPopOnHover()
+                .onHover { hovering in
+                    vm.isSkipHovered = hovering
+                }
 
             case .firm:
                 Button(action: {
@@ -265,10 +279,16 @@ public struct BreakOverlayView: View {
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .liquidGlassCapsule()
+                    .background(pillBackground(isHovered: vm.isSkipHovered))
+                    .overlay(pillBorder(isHovered: vm.isSkipHovered))
+                    .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
+                    .scaleEffect(vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
                 }
                 .buttonStyle(.plain)
-                .satisfyingPopOnHover()
+                .onHover { hovering in
+                    vm.isSkipHovered = hovering
+                }
 
             case .strict:
                 Button(action: {
@@ -284,11 +304,44 @@ public struct BreakOverlayView: View {
                     .foregroundColor(.white.opacity(0.5))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .liquidGlassCapsule()
+                    .background(pillBackground(isHovered: vm.isSkipHovered))
+                    .overlay(pillBorder(isHovered: vm.isSkipHovered))
+                    .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
+                    .scaleEffect(vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
                 }
                 .buttonStyle(.plain)
-                .satisfyingPopOnHover()
+                .onHover { hovering in
+                    vm.isSkipHovered = hovering
+                }
             }
         }
+    }
+
+    private func pillBackground(isHovered: Bool) -> some View {
+        ZStack {
+            VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, alpha: 0.95)
+                .clipShape(Capsule())
+            Capsule()
+                .fill(Color(red: 0.13, green: 0.13, blue: 0.15).opacity(isHovered ? 0.52 : 0.40))
+            Capsule()
+                .fill(Color.white.opacity(isHovered ? 0.14 : 0.04))
+        }
+    }
+
+    private func pillBorder(isHovered: Bool) -> some View {
+        Capsule()
+            .strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(isHovered ? 0.65 : 0.35),
+                        Color.white.opacity(0.12),
+                        Color.white.opacity(isHovered ? 0.35 : 0.20)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 1.0
+            )
     }
 }
