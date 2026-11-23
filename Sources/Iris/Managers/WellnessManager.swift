@@ -167,8 +167,8 @@ public final class WellnessManager: ObservableObject {
         let windowHeight: CGFloat = isOrb ? 220 : 120
 
         let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
-        // Positioned vertically at 12.5% from top of screen
-        let topOffsetRatio: CGFloat = 0.125
+        // Positioned vertically at 6.25% from top of screen (halved from former 12.5% default)
+        let topOffsetRatio: CGFloat = 0.0625
         let y = screen.frame.origin.y + (screen.frame.height * (1.0 - topOffsetRatio)) - (windowHeight / 2)
 
         if let win = reminderWindow {
