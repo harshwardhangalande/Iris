@@ -278,6 +278,13 @@ public final class TimerManager: ObservableObject {
             StatsManager.shared.recordBreakSnoozed()
         }
 
+        let wasInBreak: Bool
+        if case .inBreak = state {
+            wasInBreak = true
+        } else {
+            wasInBreak = false
+        }
+
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSnoozed, object: self)
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
@@ -285,7 +292,18 @@ public final class TimerManager: ObservableObject {
 
         isWorkModeActive = true
         state = .working
-        timeRemaining = seconds
+
+        if wasInBreak {
+            // When snoozing from a break overlay, add 5m to the initial break interval (e.g. 20m initial + 5m = 25m)
+            timeRemaining = nextBreakInterval() + seconds
+        } else {
+            // When snoozing during active work, add +5m to current remaining time (e.g. 20m initial + 5m = 25m)
+            if timeRemaining > 0 {
+                timeRemaining += seconds
+            } else {
+                timeRemaining = nextBreakInterval() + seconds
+            }
+        }
 
         ticker?.cancel()
         ticker = Timer.publish(every: 1.0, on: .main, in: .common)

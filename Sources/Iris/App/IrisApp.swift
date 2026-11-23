@@ -25,6 +25,7 @@ final class IPCReceiver: NSObject {
             ("com.iris.openStatsMonthly", #selector(handleOpenStatsMonthly)),
             ("com.iris.seedSampleStats", #selector(handleSeedSampleStats)),
             ("com.iris.advanceSkip", #selector(handleAdvanceSkip)),
+            ("com.iris.snoozeBreak", #selector(handleSnoozeBreak)),
             ("com.iris.triggerBreak", #selector(handleTriggerBreak)),
             ("com.iris.dismissBreak", #selector(handleDismissBreak)),
             ("com.iris.startWork", #selector(handleStartWork)),
@@ -118,6 +119,11 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleAdvanceSkip() {
         TimerManager.shared.advanceSkipUpcomingBreak()
+    }
+    @objc private func handleSnoozeBreak() {
+        DispatchQueue.main.async {
+            TimerManager.shared.snoozeBreak(seconds: 300)
+        }
     }
     @objc private func handleTriggerBreak() {
         TimerManager.shared.triggerBreak(type: .shortBreak)
