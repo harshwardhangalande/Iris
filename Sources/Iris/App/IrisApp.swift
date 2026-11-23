@@ -37,7 +37,9 @@ final class IPCReceiver: NSObject {
             ("com.iris.resetAllStats", #selector(handleResetAllStats)),
             ("com.iris.testHapticTap", #selector(handleTestHapticTap)),
             ("com.iris.testHapticPulse", #selector(handleTestHapticPulse)),
-            ("com.iris.testHapticTick", #selector(handleTestHapticTick))
+            ("com.iris.testHapticTick", #selector(handleTestHapticTick)),
+            ("com.iris.previewGlow", #selector(handlePreviewGlow)),
+            ("com.iris.cancelGlow", #selector(handleCancelGlow))
         ]
 
         for (name, selector) in actions {
@@ -55,24 +57,36 @@ final class IPCReceiver: NSObject {
         WellnessManager.shared.triggerPostureReminder()
     }
     @objc private func handleOpenSettings() {
-        MenuBarManager.shared.openSettings()
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettings()
+        }
     }
     @objc private func handleOpenStats() {
-        MenuBarManager.shared.openSettingsTab(section: .stats)
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .stats)
+        }
     }
     @objc private func handleOpenGeneral() {
-        MenuBarManager.shared.openSettingsTab(section: .general)
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .general)
+        }
     }
     @objc private func handleOpenSounds() {
-        MenuBarManager.shared.openSettingsTab(section: .sounds)
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .sounds)
+        }
     }
     @objc private func handleOpenPlannedBreaks() {
-        MenuBarManager.shared.openSettingsTab(section: .plannedBreaks)
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .plannedBreaks)
+        }
     }
     @objc private func handleEditFirstPlannedBreak() {
-        MenuBarManager.shared.openSettingsTab(section: .plannedBreaks)
-        if let first = AppSettings.shared.plannedBreaks.first {
-            SettingsViewModel.shared.startEditing(plannedBreak: first)
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .plannedBreaks)
+            if let first = AppSettings.shared.plannedBreaks.first {
+                SettingsViewModel.shared.startEditing(plannedBreak: first)
+            }
         }
     }
     @objc private func handleToggleLaunchAtLogin() {
@@ -146,6 +160,16 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleTestHapticTick() {
         HapticFeedbackService.shared.countdownTick()
+    }
+    @objc private func handlePreviewGlow() {
+        DispatchQueue.main.async {
+            ScreenEdgeGlowController.shared.previewGlow(duration: 4.0)
+        }
+    }
+    @objc private func handleCancelGlow() {
+        DispatchQueue.main.async {
+            ScreenEdgeGlowController.shared.cancelPreview()
+        }
     }
 }
 

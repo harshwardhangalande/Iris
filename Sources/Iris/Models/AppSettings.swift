@@ -51,6 +51,8 @@ public final class AppSettings: ObservableObject {
         static let autoStartOnLaunch = "iris_autoStartOnLaunch"
         static let pauseMediaOnBreak = "iris_pauseMediaOnBreak"
         static let trackpadHapticsEnabled = "iris_trackpadHapticsEnabled"
+        static let screenEdgeGlowEnabled = "iris_screenEdgeGlowEnabled"
+        static let screenEdgeGlowLeadTime = "iris_screenEdgeGlowLeadTime"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -218,6 +220,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(trackpadHapticsEnabled, forKey: Keys.trackpadHapticsEnabled) }
     }
 
+    @Published public var screenEdgeGlowEnabled: Bool {
+        didSet { defaults.set(screenEdgeGlowEnabled, forKey: Keys.screenEdgeGlowEnabled) }
+    }
+
+    @Published public var screenEdgeGlowLeadTime: Int {
+        didSet { defaults.set(screenEdgeGlowLeadTime, forKey: Keys.screenEdgeGlowLeadTime) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -272,6 +282,8 @@ public final class AppSettings: ObservableObject {
         self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
         self.pauseMediaOnBreak = d.object(forKey: Keys.pauseMediaOnBreak) != nil ? d.bool(forKey: Keys.pauseMediaOnBreak) : true
         self.trackpadHapticsEnabled = d.object(forKey: Keys.trackpadHapticsEnabled) != nil ? d.bool(forKey: Keys.trackpadHapticsEnabled) : true
+        self.screenEdgeGlowEnabled = d.object(forKey: Keys.screenEdgeGlowEnabled) != nil ? d.bool(forKey: Keys.screenEdgeGlowEnabled) : true
+        self.screenEdgeGlowLeadTime = d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? max(5, d.integer(forKey: Keys.screenEdgeGlowLeadTime)) : 30
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

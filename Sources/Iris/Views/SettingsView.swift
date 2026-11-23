@@ -131,6 +131,7 @@ public struct SettingsView: View {
     @ObservedObject var wellness = WellnessManager.shared
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
+    @ObservedObject var glowController = ScreenEdgeGlowController.shared
     @ObservedObject var vm: SettingsViewModel
 
     public init() {
@@ -145,7 +146,7 @@ public struct SettingsView: View {
             detailContent
                 .frame(minWidth: 460, minHeight: 480)
         }
-        .frame(width: 760, height: 560)
+        .frame(width: 760, height: 650)
     }
 
     // MARK: - Sidebar
@@ -482,6 +483,106 @@ public struct SettingsView: View {
                     }
                 }
 
+                // Screen Edge Glow Warning Section
+                settingsCard(title: "Screen Edge Glow Warning") {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color.teal)
+                                .frame(width: 22, height: 22)
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Screen edge glow warning")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text("Pulse an ambient cyan glow around the display edges before a break begins")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Toggle("", isOn: $settings.screenEdgeGlowEnabled)
+                            .toggleStyle(.checkbox)
+                            .labelsHidden()
+                            .allowsHitTesting(false)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        settings.screenEdgeGlowEnabled.toggle()
+                    }
+
+                    if settings.screenEdgeGlowEnabled {
+                        Divider().padding(.vertical, 2)
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Warning lead time")
+                                    .font(.system(size: 13))
+                                Text("Start border glow ahead of each scheduled break")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            Picker("", selection: $settings.screenEdgeGlowLeadTime) {
+                                Text("5 seconds before").tag(5)
+                                Text("10 seconds before").tag(10)
+                                Text("15 seconds before").tag(15)
+                                Text("20 seconds before").tag(20)
+                                Text("30 seconds before (Default)").tag(30)
+                                Text("45 seconds before").tag(45)
+                                Text("1 minute before").tag(60)
+                                Text("90 seconds before").tag(90)
+                                Text("2 minutes before").tag(120)
+                            }
+                            .labelsHidden()
+                            .frame(width: 195)
+                        }
+
+                        Divider().padding(.vertical, 2)
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Preview border glow")
+                                    .font(.system(size: 13))
+                                Text("Test how the ambient edge glow appears on your display")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            Button(action: {
+                                if glowController.isPreviewing {
+                                    glowController.cancelPreview()
+                                } else {
+                                    glowController.previewGlow(duration: 4.0)
+                                }
+                            }) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: glowController.isPreviewing ? "stop.fill" : "play.fill")
+                                    Text(glowController.isPreviewing ? "Hide Preview" : "Preview Glow")
+                                }
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                .foregroundColor(glowController.isPreviewing ? .red : .teal)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(glowController.isPreviewing ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
                 // Break Enforcement Section (Screenshot 2: Casual, Balanced, Hardcore)
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Break enforcement")
@@ -737,6 +838,106 @@ public struct SettingsView: View {
                                 colorDot(name: "purple", color: Color(red: 0.28, green: 0.18, blue: 0.35))
                             }
                             .padding(.top, 4)
+                        }
+                    }
+                }
+
+                // Screen Edge Glow Warning
+                settingsCard(title: "Screen Edge Glow Warning") {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color.teal)
+                                .frame(width: 22, height: 22)
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Screen edge glow warning")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text("Pulse an ambient cyan glow around the display edges before a break begins")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Toggle("", isOn: $settings.screenEdgeGlowEnabled)
+                            .toggleStyle(.checkbox)
+                            .labelsHidden()
+                            .allowsHitTesting(false)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        settings.screenEdgeGlowEnabled.toggle()
+                    }
+
+                    if settings.screenEdgeGlowEnabled {
+                        Divider().padding(.vertical, 2)
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Warning lead time")
+                                    .font(.system(size: 13))
+                                Text("Start border glow ahead of each scheduled break")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            Picker("", selection: $settings.screenEdgeGlowLeadTime) {
+                                Text("5 seconds before").tag(5)
+                                Text("10 seconds before").tag(10)
+                                Text("15 seconds before").tag(15)
+                                Text("20 seconds before").tag(20)
+                                Text("30 seconds before (Default)").tag(30)
+                                Text("45 seconds before").tag(45)
+                                Text("1 minute before").tag(60)
+                                Text("90 seconds before").tag(90)
+                                Text("2 minutes before").tag(120)
+                            }
+                            .labelsHidden()
+                            .frame(width: 195)
+                        }
+
+                        Divider().padding(.vertical, 2)
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Preview border glow")
+                                    .font(.system(size: 13))
+                                Text("Test how the ambient edge glow appears on your display")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            Button(action: {
+                                if glowController.isPreviewing {
+                                    glowController.cancelPreview()
+                                } else {
+                                    glowController.previewGlow(duration: 4.0)
+                                }
+                            }) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: glowController.isPreviewing ? "stop.fill" : "play.fill")
+                                    Text(glowController.isPreviewing ? "Hide Preview" : "Preview Glow")
+                                }
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                .foregroundColor(glowController.isPreviewing ? .red : .teal)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(glowController.isPreviewing ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
+                                )
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }

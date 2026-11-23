@@ -7,21 +7,33 @@ final class NonInteractiveGlowPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-public final class ScreenEdgeGlowController {
+public final class ScreenEdgeGlowController: ObservableObject {
     public static let shared = ScreenEdgeGlowController()
 
     private var glowWindows: [NSWindow] = []
-    private var isGlowVisible: Bool = false
+    @Published public private(set) var isGlowVisible: Bool = false
+    @Published public private(set) var isPreviewing: Bool = false
+    private var previewTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
 
     private init() {
-        // Observe timer remaining time to trigger glow 30s before break
+        // Observe timer remaining time to trigger glow lead time before break
         TimerManager.shared.$timeRemaining
             .receive(on: RunLoop.main)
             .sink { [weak self] remaining in
                 guard let self = self else { return }
+                guard !self.isPreviewing else { return }
+
+                guard AppSettings.shared.screenEdgeGlowEnabled else {
+                    if self.isGlowVisible {
+                        self.hideGlow()
+                    }
+                    return
+                }
+
                 let state = TimerManager.shared.state
-                if case .working = state, remaining <= 30 && remaining > 0 {
+                let leadTime = Double(AppSettings.shared.screenEdgeGlowLeadTime)
+                if case .working = state, remaining <= leadTime && remaining > 0 {
                     if !self.isGlowVisible {
                         self.showGlow()
                     }
@@ -36,11 +48,70 @@ public final class ScreenEdgeGlowController {
         TimerManager.shared.$state
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
+                guard let self = self else { return }
+                guard !self.isPreviewing else { return }
                 if case .inBreak = state {
-                    self?.hideGlow()
+                    self.hideGlow()
                 }
             }
             .store(in: &cancellables)
+
+        AppSettings.shared.$screenEdgeGlowEnabled
+            .receive(on: RunLoop.main)
+            .sink { [weak self] enabled in
+                guard let self = self else { return }
+                guard !self.isPreviewing else { return }
+                if !enabled && self.isGlowVisible {
+                    self.hideGlow()
+                }
+            }
+            .store(in: &cancellables)
+
+        AppSettings.shared.$screenEdgeGlowLeadTime
+            .receive(on: RunLoop.main)
+            .sink { [weak self] newLeadTime in
+                guard let self = self else { return }
+                guard !self.isPreviewing else { return }
+                guard AppSettings.shared.screenEdgeGlowEnabled else { return }
+                let state = TimerManager.shared.state
+                let remaining = TimerManager.shared.timeRemaining
+                if case .working = state {
+                    if remaining <= Double(newLeadTime) && remaining > 0 {
+                        if !self.isGlowVisible {
+                            self.showGlow()
+                        }
+                    } else {
+                        if self.isGlowVisible {
+                            self.hideGlow()
+                        }
+                    }
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    public func previewGlow(duration: TimeInterval = 4.0) {
+        previewTimer?.invalidate()
+        isPreviewing = true
+        showGlow()
+        previewTimer = Timer.scheduledTimer(withTimeInterval: duration, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.cancelPreview()
+        }
+    }
+
+    public func cancelPreview() {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        isPreviewing = false
+
+        let state = TimerManager.shared.state
+        let remaining = TimerManager.shared.timeRemaining
+        let leadTime = Double(AppSettings.shared.screenEdgeGlowLeadTime)
+        let enabled = AppSettings.shared.screenEdgeGlowEnabled
+        if !(enabled && state == .working && remaining <= leadTime && remaining > 0) {
+            hideGlow()
+        }
     }
 
     public func showGlow() {
