@@ -132,6 +132,7 @@ public struct SettingsView: View {
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
     @ObservedObject var glowController = ScreenEdgeGlowController.shared
+    @ObservedObject var videoDetector = VideoPlaybackDetector.shared
     @ObservedObject var vm: SettingsViewModel
 
     public init() {
@@ -480,6 +481,40 @@ public struct SettingsView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         settings.pauseMediaOnBreak.toggle()
+                    }
+
+                    Divider().padding(.vertical, 2)
+
+                    // Auto-mute sound when video is playing
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
+                                .frame(width: 22, height: 22)
+                            Image(systemName: "speaker.slash.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Auto-mute sound when video is playing")
+                                .font(.system(size: 13))
+                                .foregroundColor(.primary)
+                            Text("Silences break chimes and reminder audio while watching movies or video streams")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
+                        Spacer()
+
+                        Toggle("", isOn: $settings.autoMuteSoundWhenVideoPlaying)
+                            .toggleStyle(.checkbox)
+                            .labelsHidden()
+                            .allowsHitTesting(false)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        settings.autoMuteSoundWhenVideoPlaying.toggle()
                     }
                 }
 
@@ -1659,6 +1694,20 @@ public struct SettingsView: View {
                     Text("Automatically pauses YouTube, video streams, and audio playback when a 20s Look Away break starts, and resumes playback when the break ends.")
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
+
+                    Divider()
+
+                    Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
+                    Text("Automatically silences Iris's alert chimes, tick sounds, and reminders whenever a movie or video is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+
+                    Divider()
+
+                    Toggle("Auto-mute video audio during breaks", isOn: $settings.autoMuteAudioOnBreak)
+                    Text("Silences audio output during 20s breaks when video or media is playing on screen, and restores volume when done.")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
                 }
             }
             .padding(24)
@@ -1676,6 +1725,25 @@ public struct SettingsView: View {
                     Toggle("Enable Sound Chimes", isOn: $settings.soundEnabled)
 
                     if settings.soundEnabled {
+                        Divider()
+
+                        Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
+                        Text("Silences Iris's break chimes, tick sounds, and reminders whenever video or media is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+
+                        if videoDetector.isVideoPlaying {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(Color.teal)
+                                    .frame(width: 7, height: 7)
+                                Text("Video playing on screen (\(videoDetector.activeVideoAppName ?? "Active")) — sound auto-muted")
+                                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                                    .foregroundColor(.teal)
+                            }
+                            .padding(.top, 2)
+                        }
+
                         Divider()
 
                         Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)

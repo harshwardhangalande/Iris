@@ -53,6 +53,8 @@ public final class AppSettings: ObservableObject {
         static let trackpadHapticsEnabled = "iris_trackpadHapticsEnabled"
         static let screenEdgeGlowEnabled = "iris_screenEdgeGlowEnabled"
         static let screenEdgeGlowLeadTime = "iris_screenEdgeGlowLeadTime"
+        static let autoMuteSoundWhenVideoPlaying = "iris_autoMuteSoundWhenVideoPlaying"
+        static let autoMuteAudioOnBreak = "iris_autoMuteAudioOnBreak"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -228,6 +230,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(screenEdgeGlowLeadTime, forKey: Keys.screenEdgeGlowLeadTime) }
     }
 
+    @Published public var autoMuteSoundWhenVideoPlaying: Bool {
+        didSet { defaults.set(autoMuteSoundWhenVideoPlaying, forKey: Keys.autoMuteSoundWhenVideoPlaying) }
+    }
+
+    @Published public var autoMuteAudioOnBreak: Bool {
+        didSet { defaults.set(autoMuteAudioOnBreak, forKey: Keys.autoMuteAudioOnBreak) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -284,6 +294,8 @@ public final class AppSettings: ObservableObject {
         self.trackpadHapticsEnabled = d.object(forKey: Keys.trackpadHapticsEnabled) != nil ? d.bool(forKey: Keys.trackpadHapticsEnabled) : true
         self.screenEdgeGlowEnabled = d.object(forKey: Keys.screenEdgeGlowEnabled) != nil ? d.bool(forKey: Keys.screenEdgeGlowEnabled) : true
         self.screenEdgeGlowLeadTime = d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? max(5, d.integer(forKey: Keys.screenEdgeGlowLeadTime)) : 30
+        self.autoMuteSoundWhenVideoPlaying = d.object(forKey: Keys.autoMuteSoundWhenVideoPlaying) != nil ? d.bool(forKey: Keys.autoMuteSoundWhenVideoPlaying) : true
+        self.autoMuteAudioOnBreak = d.object(forKey: Keys.autoMuteAudioOnBreak) != nil ? d.bool(forKey: Keys.autoMuteAudioOnBreak) : true
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

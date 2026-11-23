@@ -1,10 +1,12 @@
 import Foundation
 import AppKit
+import CoreAudio
 
 public final class MediaPlaybackManager: ObservableObject {
     public static let shared = MediaPlaybackManager()
 
     @Published public private(set) var wasMediaPausedByBreak: Bool = false
+    @Published public private(set) var wasSystemMutedByIris: Bool = false
     @Published public private(set) var isMediaPlaying: Bool = false
     @Published public private(set) var lastKnownPlayingTitle: String = ""
 
@@ -95,16 +97,58 @@ public final class MediaPlaybackManager: ObservableObject {
             self?.resumeMediaOnBreakEnd()
         }
 
-        // Clean-up on app quit: restore user's media if Iris paused it
+        // Clean-up on app quit: restore user's media and sound if Iris altered them
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            if self?.wasSystemMutedByIris == true {
+                Self.setSystemMute(false)
+            }
             if self?.wasMediaPausedByBreak == true {
                 self?.resumeMediaOnBreakEnd()
             }
         }
+    }
+
+    // MARK: - CoreAudio System Mute Helpers
+
+    public static func getSystemMute() -> Bool {
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var dev: AudioDeviceID = 0
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let err = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev)
+        guard err == noErr, dev != kAudioDeviceUnknown else { return false }
+
+        addr.mSelector = kAudioDevicePropertyMute
+        addr.mScope = kAudioDevicePropertyScopeOutput
+        var muted: UInt32 = 0
+        size = UInt32(MemoryLayout<UInt32>.size)
+        AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &muted)
+        return muted != 0
+    }
+
+    public static func setSystemMute(_ muted: Bool) {
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var dev: AudioDeviceID = 0
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let err = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev)
+        guard err == noErr, dev != kAudioDeviceUnknown else { return }
+
+        addr.mSelector = kAudioDevicePropertyMute
+        addr.mScope = kAudioDevicePropertyScopeOutput
+        var val: UInt32 = muted ? 1 : 0
+        size = UInt32(MemoryLayout<UInt32>.size)
+        AudioObjectSetPropertyData(dev, &addr, 0, nil, size, &val)
     }
 
     // MARK: - Query Playback Status
@@ -180,6 +224,18 @@ public final class MediaPlaybackManager: ObservableObject {
     // MARK: - Break Lifecycle Media Control
 
     public func pauseMediaOnBreakStart() {
+        // Auto-mute audio if enabled and video/media is playing
+        if AppSettings.shared.autoMuteAudioOnBreak {
+            if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() || isMediaPlaying {
+                let alreadyMuted = Self.getSystemMute()
+                if !alreadyMuted {
+                    wasSystemMutedByIris = true
+                    Self.setSystemMute(true)
+                    print("MediaPlaybackManager: System sound auto-muted for break because video/media is playing.")
+                }
+            }
+        }
+
         guard AppSettings.shared.pauseMediaOnBreak else {
             print("MediaPlaybackManager: Pause media on break is disabled in settings.")
             return
@@ -218,6 +274,13 @@ public final class MediaPlaybackManager: ObservableObject {
     }
 
     public func resumeMediaOnBreakEnd() {
+        // Restore system mute if it was muted by Iris for the break
+        if wasSystemMutedByIris {
+            Self.setSystemMute(false)
+            wasSystemMutedByIris = false
+            print("MediaPlaybackManager: Restored system sound output.")
+        }
+
         guard isBreakActive else { return }
         isBreakActive = false
 

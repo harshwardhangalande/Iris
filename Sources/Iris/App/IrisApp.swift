@@ -195,6 +195,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = ScreenEdgeGlowController.shared
         _ = LockScreenWidgetController.shared
         _ = MediaPlaybackManager.shared
+        _ = VideoPlaybackDetector.shared
 
         // Automatically start counter when app starts at login or on launch (default 20 min break interval)
         if AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled {

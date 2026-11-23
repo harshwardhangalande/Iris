@@ -83,8 +83,14 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         return nil
     }
 
-    public func playSound(named name: String, volume: Double = 0.8) {
-        guard AppSettings.shared.soundEnabled else { return }
+    public func playSound(named name: String, volume: Double = 0.8, force: Bool = false) {
+        guard force || AppSettings.shared.soundEnabled else { return }
+
+        // Auto-mute sound if video is playing on screen
+        if !force && AppSettings.shared.autoMuteSoundWhenVideoPlaying && VideoPlaybackDetector.shared.isVideoPlayingOnScreen() {
+            print("AudioPlayerService: Auto-muted sound '\(name)' because video is actively playing on screen (\(VideoPlaybackDetector.shared.activeVideoAppName ?? "Video")).")
+            return
+        }
 
         guard let url = findSoundURL(named: name) else {
             print("AudioPlayerService: sound not found for '\(name)', playing system beep.")
@@ -125,7 +131,7 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         } else {
             soundName = "\(validTheme)-start"
         }
-        playSound(named: soundName, volume: AppSettings.shared.soundVolume)
+        playSound(named: soundName, volume: AppSettings.shared.soundVolume, force: force)
     }
 
     public func playBreakEnd(theme: String, force: Bool = false) {
@@ -139,7 +145,7 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         } else {
             soundName = "\(validTheme)-end"
         }
-        playSound(named: soundName, volume: AppSettings.shared.soundVolume)
+        playSound(named: soundName, volume: AppSettings.shared.soundVolume, force: force)
     }
 
     public func playBlinkReminder() {
