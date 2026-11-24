@@ -212,11 +212,8 @@ public final class WellnessManager: ObservableObject {
         let windowWidth: CGFloat = isOrb ? 240 : 420
         let windowHeight: CGFloat = isOrb ? 220 : 120
 
-        let x = screen.frame.origin.x + (screen.frame.width * CGFloat(settings.wellnessHorizontalPosition)) - (windowWidth / 2)
-        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
-        let y = screen.frame.origin.y + (screen.frame.height * (1.0 - topOffsetRatio)) - (windowHeight / 2)
-
-        win.setFrame(NSRect(x: x, y: y, width: windowWidth, height: windowHeight), display: true, animate: animated)
+        let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
+        win.setFrame(targetFrame, display: true, animate: animated)
 
         if isPreviewActive {
             dismissTimer?.invalidate()
@@ -224,6 +221,18 @@ public final class WellnessManager: ObservableObject {
                 self?.dismissAll()
             }
         }
+    }
+
+    private func computeWindowFrame(screen: NSScreen, windowWidth: CGFloat, height windowHeight: CGFloat) -> NSRect {
+        let settings = AppSettings.shared
+        let availableWidth = max(0, screen.frame.width - windowWidth)
+        let availableHeight = max(0, screen.frame.height - windowHeight)
+
+        let x = screen.frame.origin.x + (availableWidth * CGFloat(settings.wellnessHorizontalPosition))
+        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
+        let y = screen.frame.origin.y + (availableHeight * (1.0 - topOffsetRatio))
+
+        return NSRect(x: x, y: y, width: windowWidth, height: windowHeight)
     }
 
     private func showFloatingWindow() {
@@ -246,20 +255,18 @@ public final class WellnessManager: ObservableObject {
         let windowWidth: CGFloat = isOrb ? 240 : 420
         let windowHeight: CGFloat = isOrb ? 220 : 120
 
-        let x = screen.frame.origin.x + (screen.frame.width * CGFloat(settings.wellnessHorizontalPosition)) - (windowWidth / 2)
-        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
-        let y = screen.frame.origin.y + (screen.frame.height * (1.0 - topOffsetRatio)) - (windowHeight / 2)
+        let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
 
         if let win = reminderWindow {
             win.contentView = hostingView
-            win.setFrame(NSRect(x: x, y: y, width: windowWidth, height: windowHeight), display: true, animate: true)
+            win.setFrame(targetFrame, display: true, animate: true)
             win.orderFrontRegardless()
             win.alphaValue = 1.0
             return
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: x, y: y, width: windowWidth, height: windowHeight),
+            contentRect: targetFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
