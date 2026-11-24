@@ -1608,7 +1608,7 @@ public struct SettingsView: View {
 
                         Slider(
                             value: $settings.wellnessVerticalPosition,
-                            in: 0.02...0.95,
+                            in: 0.02...0.90,
                             step: 0.0025
                         )
 
