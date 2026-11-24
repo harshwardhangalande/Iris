@@ -317,7 +317,7 @@ public struct WellnessReminderFloatingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .id(items.first?.id ?? UUID())
+        .id(items.map { $0.id.uuidString }.joined())
     }
 
     // MARK: - 1. Center Expanding Liquid Glass Orb (Matches Videos 1 & 2)
@@ -578,8 +578,206 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - Playful Mascot Bounce Style (Tactile 3D Pill)
+    // MARK: - Playful Mascot Bounce Style (Tactile 3D Pill & Unified Multi-Stack)
+    @ViewBuilder
     private var playfulMascotBounceStyle: some View {
+        if items.count > 1 {
+            playfulMascotStackView
+        } else {
+            singlePlayfulMascotPill
+        }
+    }
+
+    private var playfulMascotStackView: some View {
+        let effectiveCharacter = items.first?.character ?? settings.activeMascot
+
+        return VStack(spacing: 8) {
+            // Header: Mascot Avatar + Title + Dismiss Button
+            HStack(spacing: 8) {
+                IrisMascotView(
+                    size: 26,
+                    mood: .encouraging,
+                    character: effectiveCharacter
+                )
+                .frame(width: 30, height: 30)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 5) {
+                        Text(effectiveCharacter.title)
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundColor(isDark ? .white : PlayfulColor.slateBase)
+
+                        Text("ALL 5 POPUPS")
+                            .font(.system(size: 9, weight: .black, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundColor(PlayfulColor.mintGreen)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
+                    }
+
+                    Text("Posture, Water, Blink, Stretch, and Breath")
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary)
+                }
+
+                Spacer()
+
+                Button(action: {
+                    HapticFeedbackService.shared.buttonTap()
+                    onDismissAll()
+                }) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                        Text("Dismiss")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule().fill(isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.06))
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 2)
+
+            // Stack of all 5 Popups
+            VStack(spacing: 6) {
+                ForEach(items) { item in
+                    playfulMascotStackRow(item: item, character: item.character ?? effectiveCharacter)
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 440)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(
+                    isDark
+                        ? Color(red: 0.14, green: 0.15, blue: 0.19).opacity(0.96)
+                        : Color.white.opacity(0.96)
+                )
+                .shadow(color: Color.black.opacity(0.35), radius: 24, x: 0, y: 10)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(isDark ? 0.25 : 0.6),
+                            Color.white.opacity(isDark ? 0.08 : 0.2)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.5
+                )
+        )
+        .offset(y: vm.isPlayfulHovered ? -2 : 0)
+        .scaleEffect(reduceMotion ? 1.0 : vm.playfulScale, anchor: .center)
+        .opacity(vm.exitOpacity)
+        .onAppear {
+            let autoDismiss: TimeInterval = isPreview ? 60.0 : 18.0
+            vm.startPlayfulAnimationSequence(autoDismissDelay: autoDismiss, reduceMotion: reduceMotion) {
+                onDismissAll()
+            }
+        }
+        .onDisappear {
+            vm.cancelAutoDismiss()
+        }
+    }
+
+    private func playfulMascotStackRow(item: WellnessReminderItem, character: MascotCharacter) -> some View {
+        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: character)
+
+        return Button(action: {
+            AudioPlayerService.shared.playPlayfulCelebration()
+            HapticFeedbackService.shared.buttonTap()
+            onComplete(item)
+        }) {
+            HStack(spacing: 10) {
+                // Action Emoji Badge with 3D tactile bevel
+                ZStack {
+                    Circle()
+                        .fill(accessory.accentBevel)
+                        .frame(width: 28, height: 28)
+                        .offset(y: 1.2)
+                    Circle()
+                        .fill(accessory.accentFill)
+                        .frame(width: 28, height: 28)
+                        .overlay(
+                            Circle().strokeBorder(Color.white.opacity(0.8), lineWidth: 1.2)
+                        )
+                    Text(accessory.emoji)
+                        .font(.system(size: 14))
+                }
+
+                // Text Content
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(accessory.badgeTitle)
+                            .font(.system(size: 9.5, weight: .black, design: .rounded))
+                            .tracking(1.0)
+                            .foregroundColor(accessory.accentFill)
+                    }
+
+                    Text(item.title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundColor(isDark ? .white : PlayfulColor.slateBase)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                // 3D Tactile Checkmark Button
+                ZStack {
+                    Circle()
+                        .fill(accessory.accentBevel)
+                        .frame(width: 26, height: 26)
+                        .offset(y: 1.2)
+                    Circle()
+                        .fill(accessory.accentFill)
+                        .frame(width: 26, height: 26)
+                        .overlay(
+                            Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.0)
+                        )
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundColor(.white)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                isDark ? Color(red: 0.18, green: 0.19, blue: 0.24) : Color.white,
+                                isDark ? Color(red: 0.13, green: 0.14, blue: 0.18) : Color(red: 0.95, green: 0.96, blue: 0.98)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(
+                        accessory.accentFill.opacity(0.4),
+                        lineWidth: 1.2
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var singlePlayfulMascotPill: some View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
         let effectiveCharacter = item.character ?? settings.activeMascot
         let accessory = MascotActionAccessory.forAction(kind: item.kind, character: effectiveCharacter)

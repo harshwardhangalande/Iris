@@ -106,6 +106,38 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
+    public func triggerAllRemindersPreview(character: MascotCharacter? = nil) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.triggerAllRemindersPreview(character: character)
+            }
+            return
+        }
+        let targetChar = character ?? AppSettings.shared.activeMascot
+        isPreviewActive = true
+        activeReminders.removeAll()
+
+        let allItems: [WellnessReminderItem] = [
+            WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture", character: targetChar),
+            WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: targetChar),
+            WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink", character: targetChar),
+            WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch", character: targetChar),
+            WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath", character: targetChar)
+        ]
+
+        AudioPlayerService.shared.playPlayfulCelebration()
+        HapticFeedbackService.shared.wellnessAlert()
+        activeReminders = allItems
+        activeMicroNotification = "All \(targetChar.name) popups"
+
+        showFloatingWindow()
+
+        dismissTimer?.invalidate()
+        dismissTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: false) { [weak self] _ in
+            self?.dismissAll()
+        }
+    }
+
     public func triggerBlinkReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBlinkReminder()
@@ -234,8 +266,9 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 440
-        let windowHeight: CGFloat = isOrb ? 240 : 190
+        let isMulti = activeReminders.count > 1
+        let windowWidth: CGFloat = isOrb && !isMulti ? 260 : 450
+        let windowHeight: CGFloat = isMulti ? CGFloat(min(5, activeReminders.count) * 64 + 80) : (isOrb ? 240 : 190)
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         win.setFrame(targetFrame, display: true, animate: animated)
@@ -277,8 +310,9 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 440
-        let windowHeight: CGFloat = isOrb ? 240 : 190
+        let isMulti = activeReminders.count > 1
+        let windowWidth: CGFloat = isOrb && !isMulti ? 260 : 450
+        let windowHeight: CGFloat = isMulti ? CGFloat(min(5, activeReminders.count) * 64 + 80) : (isOrb ? 240 : 190)
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
 

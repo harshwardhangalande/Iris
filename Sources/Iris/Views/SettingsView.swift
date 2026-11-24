@@ -1397,6 +1397,9 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
 
                         HStack(spacing: 8) {
+                            Button("✨ All 5 Popups") {
+                                wellness.triggerAllRemindersPreview()
+                            }
                             Button("💧 Water") {
                                 wellness.triggerWaterReminder(isPreview: true)
                             }
@@ -2963,95 +2966,87 @@ public struct SettingsView: View {
 
                                 Divider().opacity(0.35)
 
-                                // Live Popup Previews for Active Mascot (All 5 Wellness Types + Break Prompt)
+                                // Unified All 5 Popups Showcase for Active Mascot
                                 let waterAcc = MascotActionAccessory.forAction(kind: "water", character: settings.activeMascot)
                                 let postureAcc = MascotActionAccessory.forAction(kind: "posture", character: settings.activeMascot)
                                 let blinkAcc = MascotActionAccessory.forAction(kind: "blink", character: settings.activeMascot)
                                 let stretchAcc = MascotActionAccessory.forAction(kind: "stretch", character: settings.activeMascot)
                                 let breathAcc = MascotActionAccessory.forAction(kind: "breath", character: settings.activeMascot)
 
-                                VStack(alignment: .leading, spacing: 7) {
-                                    HStack(spacing: 6) {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack(alignment: .center, spacing: 8) {
                                         Image(systemName: "bell.badge.fill")
-                                            .font(.system(size: 11))
+                                            .font(.system(size: 12))
                                             .foregroundColor(PlayfulColor.sunflower)
-                                        Text("Preview Popups for \(settings.activeMascot.name):")
-                                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                                            .foregroundColor(.primary)
+
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text("All 5 Popups for \(settings.activeMascot.name)")
+                                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                                .foregroundColor(.primary)
+
+                                            Text("Selecting any mascot displays posture, water, blink, stretch, and breath together.")
+                                                .font(.system(size: 10.5))
+                                                .foregroundColor(.secondary)
+                                        }
 
                                         Spacer()
 
-                                        Text("Click to trigger floating notification")
-                                            .font(.system(size: 10.5, design: .rounded))
-                                            .foregroundColor(.secondary.opacity(0.7))
+                                        Button(action: {
+                                            wellness.triggerAllRemindersPreview(character: settings.activeMascot)
+                                        }) {
+                                            HStack(spacing: 5) {
+                                                Image(systemName: "play.fill")
+                                                    .font(.system(size: 9))
+                                                Text("Preview All on Screen")
+                                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                            }
+                                        }
+                                        .pressable3D(variant: .primary, cornerRadius: 10, depth: 2)
                                     }
 
+                                    // Unified 5-Popup Gallery Row
                                     HStack(spacing: 6) {
-                                        mascotPopupPreviewPill(
-                                            emoji: waterAcc.emoji,
-                                            title: "Water",
-                                            subtitle: waterAcc.badgeTitle,
-                                            color: PlayfulColor.skyBlue,
-                                            action: {
-                                                vm.testMascotMood = waterAcc.mascotMood
-                                                wellness.triggerWaterReminder(isPreview: true, character: settings.activeMascot)
-                                            }
-                                        )
+                                        let items: [(kind: String, title: String, acc: MascotActionAccessory)] = [
+                                            ("posture", "Posture", postureAcc),
+                                            ("water", "Water", waterAcc),
+                                            ("blink", "Blink", blinkAcc),
+                                            ("stretch", "Stretch", stretchAcc),
+                                            ("breath", "Breath", breathAcc)
+                                        ]
 
-                                        mascotPopupPreviewPill(
-                                            emoji: postureAcc.emoji,
-                                            title: "Posture",
-                                            subtitle: postureAcc.badgeTitle,
-                                            color: PlayfulColor.sunflower,
-                                            action: {
-                                                vm.testMascotMood = postureAcc.mascotMood
-                                                wellness.triggerPostureReminder(isPreview: true, character: settings.activeMascot)
-                                            }
-                                        )
+                                        ForEach(items, id: \.kind) { item in
+                                            VStack(spacing: 4) {
+                                                ZStack {
+                                                    Circle()
+                                                        .fill(item.acc.accentFill.opacity(0.18))
+                                                        .frame(width: 30, height: 30)
+                                                    Text(item.acc.emoji)
+                                                        .font(.system(size: 15))
+                                                }
 
-                                        mascotPopupPreviewPill(
-                                            emoji: blinkAcc.emoji,
-                                            title: "Blink",
-                                            subtitle: blinkAcc.badgeTitle,
-                                            color: PlayfulColor.mintGreen,
-                                            action: {
-                                                vm.testMascotMood = blinkAcc.mascotMood
-                                                wellness.triggerBlinkReminder(isPreview: true, character: settings.activeMascot)
-                                            }
-                                        )
+                                                Text(item.title)
+                                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                    .foregroundColor(.primary)
 
-                                        mascotPopupPreviewPill(
-                                            emoji: stretchAcc.emoji,
-                                            title: "Stretch",
-                                            subtitle: stretchAcc.badgeTitle,
-                                            color: PlayfulColor.coral,
-                                            action: {
-                                                vm.testMascotMood = stretchAcc.mascotMood
-                                                wellness.triggerStretchReminder(isPreview: true, character: settings.activeMascot)
+                                                Text(item.acc.badgeTitle)
+                                                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                                                    .tracking(0.3)
+                                                    .foregroundColor(item.acc.accentFill)
+                                                    .lineLimit(1)
+                                                    .minimumScaleFactor(0.7)
                                             }
-                                        )
-
-                                        mascotPopupPreviewPill(
-                                            emoji: breathAcc.emoji,
-                                            title: "Breath",
-                                            subtitle: breathAcc.badgeTitle,
-                                            color: PlayfulColor.grape,
-                                            action: {
-                                                vm.testMascotMood = breathAcc.mascotMood
-                                                wellness.triggerDeepBreathReminder(isPreview: true, character: settings.activeMascot)
-                                            }
-                                        )
-
-                                        mascotPopupPreviewPill(
-                                            emoji: "☕️",
-                                            title: "Break",
-                                            subtitle: "REST EYES",
-                                            color: Color(red: 0.95, green: 0.35, blue: 0.65),
-                                            action: {
-                                                vm.testMascotMood = .encouraging
-                                                TimerManager.shared.triggerBreak(type: .shortBreak)
-                                            }
-                                        )
+                                            .padding(.horizontal, 4)
+                                            .padding(.vertical, 8)
+                                            .frame(maxWidth: .infinity)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.6))
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .stroke(item.acc.accentFill.opacity(0.35), lineWidth: 1)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -3187,18 +3182,15 @@ public struct SettingsView: View {
 
     private func mascotChoiceCard(character: MascotCharacter) -> some View {
         let isSelected = settings.activeMascot == character
-        let waterAcc = MascotActionAccessory.forAction(kind: "water", character: character)
-        let postureAcc = MascotActionAccessory.forAction(kind: "posture", character: character)
-        let blinkAcc = MascotActionAccessory.forAction(kind: "blink", character: character)
-        let stretchAcc = MascotActionAccessory.forAction(kind: "stretch", character: character)
-        let breathAcc = MascotActionAccessory.forAction(kind: "breath", character: character)
 
         return Button(action: {
             HapticFeedbackService.shared.buttonTap()
             settings.activeMascot = character
+            // Selecting any mascot character automatically presents all 5 popups together on screen
+            wellness.triggerAllRemindersPreview(character: character)
         }) {
-            VStack(spacing: 4) {
-                IrisMascotView(size: 36, mood: .encouraging, character: character)
+            VStack(spacing: 5) {
+                IrisMascotView(size: 38, mood: .encouraging, character: character)
                     .frame(width: 44, height: 44)
 
                 Text(character.name)
@@ -3216,52 +3208,9 @@ public struct SettingsView: View {
                         .font(.system(size: 9, weight: .medium, design: .rounded))
                         .foregroundColor(.secondary.opacity(0.6))
                 }
-
-                // Quick popup preview launcher on the card
-                Menu {
-                    Button("\(waterAcc.emoji) Water: \(waterAcc.badgeTitle)") {
-                        settings.activeMascot = character
-                        wellness.triggerWaterReminder(isPreview: true, character: character)
-                    }
-                    Button("\(postureAcc.emoji) Posture: \(postureAcc.badgeTitle)") {
-                        settings.activeMascot = character
-                        wellness.triggerPostureReminder(isPreview: true, character: character)
-                    }
-                    Button("\(blinkAcc.emoji) Blink: \(blinkAcc.badgeTitle)") {
-                        settings.activeMascot = character
-                        wellness.triggerBlinkReminder(isPreview: true, character: character)
-                    }
-                    Button("\(stretchAcc.emoji) Stretch: \(stretchAcc.badgeTitle)") {
-                        settings.activeMascot = character
-                        wellness.triggerStretchReminder(isPreview: true, character: character)
-                    }
-                    Button("\(breathAcc.emoji) Breath: \(breathAcc.badgeTitle)") {
-                        settings.activeMascot = character
-                        wellness.triggerDeepBreathReminder(isPreview: true, character: character)
-                    }
-                    Button("☕️ Rest Eyes Break") {
-                        settings.activeMascot = character
-                        TimerManager.shared.triggerBreak(type: .shortBreak)
-                    }
-                } label: {
-                    HStack(spacing: 2) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 6))
-                        Text("Popups")
-                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                    }
-                    .foregroundColor(isSelected ? PlayfulColor.mintGreen : .secondary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule()
-                            .fill(isSelected ? PlayfulColor.mintGreen.opacity(0.16) : Color.white.opacity(0.06))
-                    )
-                }
-                .menuStyle(.borderlessButton)
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 4)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -3273,76 +3222,6 @@ public struct SettingsView: View {
             )
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            Button("\(waterAcc.emoji) Preview Water: \(waterAcc.badgeTitle)") {
-                settings.activeMascot = character
-                wellness.triggerWaterReminder(isPreview: true, character: character)
-            }
-            Button("\(postureAcc.emoji) Preview Posture: \(postureAcc.badgeTitle)") {
-                settings.activeMascot = character
-                wellness.triggerPostureReminder(isPreview: true, character: character)
-            }
-            Button("\(blinkAcc.emoji) Preview Blink: \(blinkAcc.badgeTitle)") {
-                settings.activeMascot = character
-                wellness.triggerBlinkReminder(isPreview: true, character: character)
-            }
-            Button("\(stretchAcc.emoji) Preview Stretch: \(stretchAcc.badgeTitle)") {
-                settings.activeMascot = character
-                wellness.triggerStretchReminder(isPreview: true, character: character)
-            }
-            Button("\(breathAcc.emoji) Preview Breath: \(breathAcc.badgeTitle)") {
-                settings.activeMascot = character
-                wellness.triggerDeepBreathReminder(isPreview: true, character: character)
-            }
-            Button("☕️ Preview Rest Eyes Break") {
-                settings.activeMascot = character
-                TimerManager.shared.triggerBreak(type: .shortBreak)
-            }
-        }
-    }
-
-    private func mascotPopupPreviewPill(
-        emoji: String,
-        title: String,
-        subtitle: String,
-        color: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: {
-            HapticFeedbackService.shared.buttonTap()
-            action()
-        }) {
-            VStack(spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(emoji)
-                        .font(.system(size: 11))
-                    Text(title)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
-                }
-
-                Text(subtitle)
-                    .font(.system(size: 8, weight: .heavy, design: .rounded))
-                    .tracking(0.3)
-                    .foregroundColor(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(color.opacity(0.12))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(color.opacity(0.35), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .satisfyingPopOnHover()
-        .help("Preview \(title) popup (\(subtitle)) for \(settings.activeMascot.name)")
     }
 
     private func moodFilterPill(title: String, mood: MascotMood) -> some View {

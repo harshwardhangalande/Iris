@@ -49,7 +49,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.testHapticTick", #selector(handleTestHapticTick)),
             ("com.iris.previewGlow", #selector(handlePreviewGlow)),
             ("com.iris.cancelGlow", #selector(handleCancelGlow)),
-            ("com.iris.triggerCelebration", #selector(handleTriggerCelebration))
+            ("com.iris.triggerCelebration", #selector(handleTriggerCelebration)),
+            ("com.iris.triggerAllPopups", #selector(handleTriggerAllPopups))
         ]
 
         for (name, selector) in actions {
@@ -82,11 +83,17 @@ final class IPCReceiver: NSObject {
             WellnessManager.shared.triggerDeepBreathReminder(isPreview: true)
         }
     }
+    @objc private func handleTriggerAllPopups() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerAllRemindersPreview()
+        }
+    }
     @objc private func handleSetMascot(_ notification: Notification) {
         DispatchQueue.main.async {
             if let characterStr = notification.object as? String,
                let character = MascotCharacter(rawValue: characterStr) {
                 AppSettings.shared.activeMascot = character
+                WellnessManager.shared.triggerAllRemindersPreview(character: character)
             }
         }
     }
