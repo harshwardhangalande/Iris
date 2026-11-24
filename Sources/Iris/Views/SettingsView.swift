@@ -69,6 +69,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
     @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
     @Published var testMascotMood: MascotMood = .encouraging
+    @Published var columnVisibility: NavigationSplitViewVisibility = .all
 
     func startEditing(plannedBreak: PlannedBreak) {
         editingPlannedBreakId = plannedBreak.id
@@ -141,13 +142,14 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $vm.columnVisibility) {
             sidebarView
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 250)
         } detail: {
             detailContent
-                .frame(minWidth: 460, minHeight: 480)
+                .frame(minWidth: 460, maxWidth: .infinity, minHeight: 480, maxHeight: .infinity)
         }
+        .navigationSplitViewStyle(.balanced)
         .frame(width: 760, height: 650)
     }
 
@@ -978,6 +980,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
     }
@@ -1548,6 +1551,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
         .onChange(of: settings.waterReminderEnabled) { _ in wellness.restartTimers() }
@@ -1926,6 +1930,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
     }
@@ -2676,7 +2681,7 @@ public struct SettingsView: View {
 
     // MARK: - 8. General Detail
     private var generalDetail: some View {
-        ScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("General Settings")
                     .font(.title3.bold())
@@ -2725,16 +2730,13 @@ public struct SettingsView: View {
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
 
-                            // 5 Interactive Character Preview Cards
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(MascotCharacter.allCases) { character in
-                                        mascotChoiceCard(character: character)
-                                    }
+                            // 5 Interactive Character Preview Cards - Fitted side-by-side without overflow
+                            HStack(spacing: 8) {
+                                ForEach(MascotCharacter.allCases) { character in
+                                    mascotChoiceCard(character: character)
                                 }
-                                .padding(.vertical, 4)
-                                .padding(.horizontal, 2)
                             }
+                            .padding(.vertical, 4)
 
                             // Selected Character Live Testing Bench
                             HStack(alignment: .center, spacing: 16) {
@@ -2860,6 +2862,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
     }
@@ -2907,13 +2910,15 @@ public struct SettingsView: View {
             HapticFeedbackService.shared.buttonTap()
             settings.activeMascot = character
         }) {
-            VStack(spacing: 6) {
-                IrisMascotView(size: 46, mood: .encouraging, character: character)
-                    .frame(width: 54, height: 54)
+            VStack(spacing: 5) {
+                IrisMascotView(size: 36, mood: .encouraging, character: character)
+                    .frame(width: 44, height: 44)
 
                 Text(character.name)
-                    .font(.system(size: 12, weight: isSelected ? .heavy : .semibold, design: .rounded))
+                    .font(.system(size: 11, weight: isSelected ? .heavy : .semibold, design: .rounded))
                     .foregroundColor(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 if isSelected {
                     Text("Active")
@@ -2926,14 +2931,14 @@ public struct SettingsView: View {
                 }
             }
             .padding(.vertical, 8)
-            .padding(.horizontal, 10)
-            .frame(width: 96)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? PlayfulColor.mintGreen.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.4))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(isSelected ? PlayfulColor.mintGreen : Color.white.opacity(0.12), lineWidth: isSelected ? 2.0 : 1.0)
             )
         }

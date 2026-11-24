@@ -10,7 +10,6 @@ public enum MascotMood: Equatable {
 
 public final class MascotViewModel: ObservableObject {
     @Published public var isBlinking: Bool = false
-    @Published public var breathScale: CGFloat = 1.0
     @Published public var bounceOffset: CGFloat = 0.0
     @Published public var pupilOffset: CGSize = .zero
     @Published public var wingAngle: Double = 0.0
@@ -26,10 +25,6 @@ public final class MascotViewModel: ObservableObject {
 
     public func startAnimations(size: CGFloat, getMood: @escaping () -> MascotMood, reduceMotion: Bool) {
         guard !reduceMotion else { return }
-
-        withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-            breathScale = 1.025
-        }
 
         stopAnimations()
         scheduleNextBlink(getMood: getMood)
@@ -159,7 +154,6 @@ public struct IrisMascotView: View {
                     pixelCharacterBody
                 }
             }
-            .scaleEffect(reduceMotion ? 1.0 : vm.breathScale)
             .offset(y: reduceMotion ? 0.0 : vm.bounceOffset)
 
             // State Overlays (Stars / Zzz)
