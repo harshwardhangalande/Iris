@@ -225,11 +225,11 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
-        guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main else { return }
+        guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 240 : 420
-        let windowHeight: CGFloat = isOrb ? 220 : 120
+        let windowWidth: CGFloat = isOrb ? 260 : 440
+        let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         win.setFrame(targetFrame, display: true, animate: animated)
@@ -255,7 +255,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     private func showFloatingWindow() {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
         let contentView = WellnessReminderFloatingView(
             items: activeReminders,
@@ -271,8 +271,8 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 240 : 420
-        let windowHeight: CGFloat = isOrb ? 220 : 120
+        let windowWidth: CGFloat = isOrb ? 260 : 440
+        let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
 

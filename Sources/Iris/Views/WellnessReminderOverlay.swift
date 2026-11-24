@@ -668,10 +668,16 @@ public struct WellnessReminderFloatingView: View {
         .scaleEffect(reduceMotion ? 1.0 : (vm.playfulScale * (vm.isPlayfulHovered ? 1.03 : 1.0)), anchor: .center)
         .opacity(vm.exitOpacity)
         .shadow(
-            color: accent.fill.opacity(vm.isPlayfulHovered ? 0.45 : 0.22),
-            radius: vm.isPlayfulHovered ? 18 : 10,
+            color: accent.fill.opacity(vm.isPlayfulHovered ? 0.32 : 0.16),
+            radius: vm.isPlayfulHovered ? 22 : 14,
             x: 0,
-            y: vm.isPlayfulHovered ? 8 : 4
+            y: vm.isPlayfulHovered ? 6 : 3
+        )
+        .shadow(
+            color: accent.fill.opacity(vm.isPlayfulHovered ? 0.22 : 0.10),
+            radius: vm.isPlayfulHovered ? 8 : 4,
+            x: 0,
+            y: vm.isPlayfulHovered ? 3 : 1
         )
         .onHover { hovering in
             withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
