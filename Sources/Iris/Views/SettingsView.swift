@@ -68,6 +68,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var editPlannedBreakDuration: Int = 30
     @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
     @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
+    @Published var testMascotMood: MascotMood = .encouraging
 
     func startEditing(plannedBreak: PlannedBreak) {
         editingPlannedBreakId = plannedBreak.id
@@ -2699,17 +2700,87 @@ public struct SettingsView: View {
                             HStack(spacing: 12) {
                                 Button("Press Me! (3D Tap)") {
                                     // Live interactive haptic test
+                                    HapticFeedbackService.shared.buttonTap()
                                 }
                                 .pressable3D(variant: .primary, cornerRadius: 12, depth: 3)
 
                                 Button("Secondary Bevel") {
                                     // Live interactive haptic test
+                                    HapticFeedbackService.shared.buttonTap()
                                 }
                                 .pressable3D(variant: .secondary, cornerRadius: 12, depth: 3)
 
                                 Spacer()
                             }
                             .padding(.top, 4)
+                        }
+                    }
+                }
+
+                if settings.isPlayful {
+                    // Mascot Character Showcase Card
+                    settingsCard(title: "Mascot Character Showcase (5 Unique Characters)") {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("Choose your everyday eye-care companion. Try all 5 and switch between them at any time:")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+
+                            // 5 Interactive Character Preview Cards
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(MascotCharacter.allCases) { character in
+                                        mascotChoiceCard(character: character)
+                                    }
+                                }
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 2)
+                            }
+
+                            // Selected Character Live Testing Bench
+                            HStack(alignment: .center, spacing: 16) {
+                                IrisMascotView(size: 64, mood: vm.testMascotMood, character: settings.activeMascot)
+                                    .frame(width: 80, height: 80)
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 8) {
+                                        Text(settings.activeMascot.title)
+                                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                                        Text("ACTIVE")
+                                            .font(.system(size: 9, weight: .black, design: .rounded))
+                                            .foregroundColor(PlayfulColor.mintGreen)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
+                                    }
+
+                                    Text(settings.activeMascot.description)
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+
+                                    // Interactive Expression Tester
+                                    HStack(spacing: 8) {
+                                        Text("Test mood:")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundColor(.secondary)
+
+                                        moodFilterPill(title: "Idle", mood: .idle)
+                                        moodFilterPill(title: "Break", mood: .encouraging)
+                                        moodFilterPill(title: "Celebrate", mood: .celebrating)
+                                        moodFilterPill(title: "Sleepy", mood: .sleepy)
+                                    }
+                                    .padding(.top, 4)
+                                }
+                            }
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.7))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                            )
                         }
                     }
                 }
@@ -2828,5 +2899,63 @@ public struct SettingsView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(24)
+    }
+
+    private func mascotChoiceCard(character: MascotCharacter) -> some View {
+        let isSelected = settings.activeMascot == character
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            settings.activeMascot = character
+        }) {
+            VStack(spacing: 6) {
+                IrisMascotView(size: 46, mood: .encouraging, character: character)
+                    .frame(width: 54, height: 54)
+
+                Text(character.name)
+                    .font(.system(size: 12, weight: isSelected ? .heavy : .semibold, design: .rounded))
+                    .foregroundColor(isSelected ? .primary : .secondary)
+
+                if isSelected {
+                    Text("Active")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .foregroundColor(PlayfulColor.mintGreen)
+                } else {
+                    Text("Select")
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary.opacity(0.6))
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .frame(width: 96)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? PlayfulColor.mintGreen.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.4))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(isSelected ? PlayfulColor.mintGreen : Color.white.opacity(0.12), lineWidth: isSelected ? 2.0 : 1.0)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func moodFilterPill(title: String, mood: MascotMood) -> some View {
+        let isSelected = vm.testMascotMood == mood
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            vm.testMascotMood = mood
+        }) {
+            Text(title)
+                .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
+                .foregroundColor(isSelected ? .white : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? PlayfulColor.mintGreen : Color(nsColor: .controlBackgroundColor).opacity(0.6))
+                )
+        }
+        .buttonStyle(.plain)
     }
 }

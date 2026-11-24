@@ -25,6 +25,51 @@ public enum IrisUIStyle: String, CaseIterable, Identifiable {
     }
 }
 
+public enum MascotCharacter: String, CaseIterable, Identifiable {
+    case iris = "iris"
+    case blinky = "blinky"
+    case ollie = "ollie"
+    case mochi = "mochi"
+    case pixel = "pixel"
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .iris: return "Iris"
+        case .blinky: return "Blinky"
+        case .ollie: return "Ollie"
+        case .mochi: return "Mochi"
+        case .pixel: return "Pixel"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .iris: return "Iris (Cosmic Eye)"
+        case .blinky: return "Blinky (Tear Drop)"
+        case .ollie: return "Ollie (20/20 Owl)"
+        case .mochi: return "Mochi (Zen Pebble)"
+        case .pixel: return "Pixel (Retro CRT)"
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .iris:
+            return "Curious cosmic eye with responsive pupil, expressive catchlights, and rainbow reflection."
+        case .blinky:
+            return "Cheerful hydrating water droplet with cucumber slices during breaks and splash celebration."
+        case .ollie:
+            return "Fluffy nocturnal owl with big warm lenses, feather tufts, and flapping wing celebrations."
+        case .mochi:
+            return "Serene rounded river stone with a blooming four-leaf head sprout and calming breathing."
+        case .pixel:
+            return "Vintage mini-CRT monitor with springy cat-ear antennas and animated 8-bit digital expressions."
+        }
+    }
+}
+
 public final class AppSettings: ObservableObject {
     public static let shared = AppSettings()
 
@@ -81,6 +126,7 @@ public final class AppSettings: ObservableObject {
         static let wellnessVerticalPosition = "iris_wellnessVerticalPosition"
         static let wellnessHorizontalPosition = "iris_wellnessHorizontalPosition"
         static let uiStyle = "iris_uiStyle"
+        static let activeMascot = "iris_activeMascot"
         static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
         static let dailyBreakGoal = "iris_dailyBreakGoal"
     }
@@ -278,6 +324,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(uiStyle.rawValue, forKey: Keys.uiStyle) }
     }
 
+    @Published public var activeMascot: MascotCharacter {
+        didSet { defaults.set(activeMascot.rawValue, forKey: Keys.activeMascot) }
+    }
+
     @Published public var playfulSoundsEnabled: Bool {
         didSet { defaults.set(playfulSoundsEnabled, forKey: Keys.playfulSoundsEnabled) }
     }
@@ -357,6 +407,12 @@ public final class AppSettings: ObservableObject {
             self.uiStyle = style
         } else {
             self.uiStyle = .playful
+        }
+
+        if let rawMascot = d.string(forKey: Keys.activeMascot), let mascot = MascotCharacter(rawValue: rawMascot) {
+            self.activeMascot = mascot
+        } else {
+            self.activeMascot = .iris
         }
         self.playfulSoundsEnabled = d.object(forKey: Keys.playfulSoundsEnabled) != nil ? d.bool(forKey: Keys.playfulSoundsEnabled) : true
         self.dailyBreakGoal = d.object(forKey: Keys.dailyBreakGoal) != nil ? max(1, d.integer(forKey: Keys.dailyBreakGoal)) : 8
