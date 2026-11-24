@@ -2997,7 +2997,7 @@ public struct SettingsView: View {
             Text("Iris")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
 
-            Text("Version 1.0.0 (macOS Liquid Glass Edition)")
+            Text("Version 2.0.0 (Playful & Companion Edition)")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
 

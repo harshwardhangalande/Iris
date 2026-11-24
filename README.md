@@ -133,16 +133,16 @@ brew install --cask harshwardhangalande/iris/iris
 
 ### Option 2: DMG Installer
 Download the latest disk image from the [Releases Page](https://github.com/harshwardhangalande/Iris/releases/latest):
-* ⬇️ **[Download Iris-v1.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg)**
+* ⬇️ **[Download Iris-v2.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg)**
 * Open the DMG and drag **Iris** to your **Applications** folder.
 
 ### Option 3: Direct Zip
-* ⬇️ **[Download Iris-v1.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip)**
+* ⬇️ **[Download Iris-v2.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.zip)**
 * Extract and move `Iris.app` into `/Applications`.
 
 ### Option 4: Terminal One-Liner
 ```bash
-curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" -o "/tmp/Iris.dmg" && \
+curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg" -o "/tmp/Iris.dmg" && \
 hdiutil attach "/tmp/Iris.dmg" -nobrowse -mountpoint "/Volumes/Iris" && \
 cp -R "/Volumes/Iris/Iris.app" "/Applications/" && \
 hdiutil detach "/Volumes/Iris" && rm "/tmp/Iris.dmg"

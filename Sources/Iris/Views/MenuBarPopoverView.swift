@@ -1463,7 +1463,7 @@ public struct MenuBarPopoverView: View {
         menu.addItem(NSMenuItem.separator())
 
         // 4. Version info
-        let versionItem = NSMenuItem(title: "Version 1.0.0", action: nil, keyEquivalent: "")
+        let versionItem = NSMenuItem(title: "Version 2.0.0", action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
         menu.addItem(versionItem)
 
