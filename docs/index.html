@@ -64,7 +64,16 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { 
+      scroll-behavior: smooth; 
+      scroll-padding-top: 64px;
+    }
+    #hero {
+      scroll-margin-top: 0px;
+    }
+    #showcase, #features, #faq {
+      scroll-margin-top: 64px;
+    }
     body {
       background-color: var(--bg);
       color: var(--text);
@@ -773,7 +782,7 @@
   </nav>
 
   <!-- 2. Fullscreen Hero Section (100vh Main Visible Window) -->
-  <header class="hero-screen">
+  <header class="hero-screen" id="hero">
     <div class="hero-inner">
       
       <!-- Top Pill Selector [  macOS Native | 100% Free & Open Source ] -->
@@ -1323,6 +1332,148 @@
           el.classList.add("is-revealed", "is-visible");
         });
       }
+
+      // 5. Section-by-Section Direct Snap Controller
+      (function initSectionSnapping() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          return;
+        }
+
+        var hero = document.getElementById("hero") || document.querySelector(".hero-screen");
+        var showcase = document.getElementById("showcase");
+        var features = document.getElementById("features");
+        var faq = document.getElementById("faq");
+
+        if (!showcase || !features || !faq) return;
+
+        var isSnapping = false;
+        var scrollTimeout = null;
+        var navHeight = 64;
+
+        function getSectionTops() {
+          return {
+            hero: 0,
+            showcase: Math.max(0, showcase.offsetTop - navHeight),
+            features: Math.max(0, features.offsetTop - navHeight),
+            faq: Math.max(0, faq.offsetTop - navHeight)
+          };
+        }
+
+        function smoothScrollTo(targetY) {
+          if (isSnapping) return;
+          isSnapping = true;
+          window.scrollTo({
+            top: targetY,
+            behavior: "smooth"
+          });
+          setTimeout(function() {
+            isSnapping = false;
+          }, 650);
+        }
+
+        // Wheel event interceptor for instant "little scroll" section transitions
+        window.addEventListener("wheel", function(e) {
+          if (isSnapping) {
+            e.preventDefault();
+            return;
+          }
+
+          var currentY = window.scrollY;
+          var tops = getSectionTops();
+          var delta = e.deltaY;
+
+          // 1. From Hero -> down to Showcase on ANY little downward scroll
+          if (currentY < tops.showcase * 0.45 && delta > 5) {
+            e.preventDefault();
+            smoothScrollTo(tops.showcase);
+            return;
+          }
+
+          // 2. From Showcase top -> up to Hero on little upward scroll
+          if (currentY <= tops.showcase + 30 && currentY >= tops.showcase - 40 && delta < -5) {
+            e.preventDefault();
+            smoothScrollTo(0);
+            return;
+          }
+
+          // 3. Near bottom of Showcase -> down to Features
+          var showcaseBottom = tops.showcase + showcase.offsetHeight;
+          if (currentY + window.innerHeight >= showcaseBottom - 50 && delta > 10) {
+            e.preventDefault();
+            smoothScrollTo(tops.features);
+            return;
+          }
+
+          // 4. Near top of Features -> up to Showcase
+          if (currentY <= tops.features + 30 && currentY >= tops.features - 40 && delta < -10) {
+            e.preventDefault();
+            smoothScrollTo(tops.showcase);
+            return;
+          }
+
+          // 5. Near bottom of Features -> down to FAQ
+          var featuresBottom = tops.features + features.offsetHeight;
+          if (currentY + window.innerHeight >= featuresBottom - 50 && delta > 10) {
+            e.preventDefault();
+            smoothScrollTo(tops.faq);
+            return;
+          }
+
+          // 6. Near top of FAQ -> up to Features
+          if (currentY <= tops.faq + 30 && currentY >= tops.faq - 40 && delta < -10) {
+            e.preventDefault();
+            smoothScrollTo(tops.features);
+            return;
+          }
+        }, { passive: false });
+
+        // Touch swipe support for trackpads and mobile
+        var touchStartY = 0;
+        window.addEventListener("touchstart", function(e) {
+          if (e.touches.length > 0) touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener("touchend", function(e) {
+          if (isSnapping || e.changedTouches.length === 0) return;
+          var touchEndY = e.changedTouches[0].clientY;
+          var deltaY = touchStartY - touchEndY;
+          var currentY = window.scrollY;
+          var tops = getSectionTops();
+
+          if (Math.abs(deltaY) < 25) return;
+
+          if (currentY < tops.showcase * 0.45 && deltaY > 25) {
+            smoothScrollTo(tops.showcase);
+          } else if (currentY <= tops.showcase + 40 && deltaY < -25) {
+            smoothScrollTo(0);
+          }
+        }, { passive: true });
+
+        // Settle handler: prevents stopping "in between while scrolling"
+        function handleScrollSettle() {
+          if (isSnapping) return;
+          var currentY = window.scrollY;
+          var tops = getSectionTops();
+
+          // Between Hero and Showcase
+          if (currentY > 40 && currentY < tops.showcase - 40) {
+            if (currentY < tops.showcase * 0.45) {
+              smoothScrollTo(0);
+            } else {
+              smoothScrollTo(tops.showcase);
+            }
+          }
+        }
+
+        if ("onscrollend" in window) {
+          window.addEventListener("scrollend", handleScrollSettle);
+        } else {
+          window.addEventListener("scroll", function() {
+            clearTimeout(scrollTimeout);
+            scrollTimeout = setTimeout(handleScrollSettle, 140);
+          }, { passive: true });
+        }
+      })();
     })();
   </script>
 
