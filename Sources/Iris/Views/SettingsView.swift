@@ -1389,6 +1389,9 @@ public struct SettingsView: View {
                     .padding(.top, 6)
                 }
 
+                // Popup Screen Position (Vertical & Horizontal Sliders)
+                popupPositionCard
+
                 // Lottie, Rive & Pow Satisfying Animation Studio
                 settingsCard(title: "Satisfying Animation Engine (Lottie, Rive & Pow)") {
                     VStack(alignment: .leading, spacing: 12) {
@@ -1580,6 +1583,118 @@ public struct SettingsView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: - Popup Position Card & Helpers
+    @ViewBuilder
+    private var popupPositionCard: some View {
+        settingsCard(title: "Popup Screen Position") {
+            VStack(alignment: .leading, spacing: 14) {
+                // Vertical Position Slider
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Vertical position")
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Text(String(format: "%.1f%% from top", settings.wellnessVerticalPosition * 100))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundColor(.teal)
+                    }
+
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.up.to.line")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+
+                        Slider(
+                            value: $settings.wellnessVerticalPosition,
+                            in: 0.02...0.60,
+                            step: 0.0025
+                        )
+
+                        Image(systemName: "arrow.down.to.line")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                Divider().padding(.vertical, 2)
+
+                // Horizontal Position Slider
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Horizontal position")
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Text(horizontalPositionDescription(pos: settings.wellnessHorizontalPosition))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundColor(.teal)
+                    }
+
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.left.to.line")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+
+                        Slider(
+                            value: $settings.wellnessHorizontalPosition,
+                            in: 0.10...0.90,
+                            step: 0.01
+                        )
+
+                        Image(systemName: "arrow.right.to.line")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                Divider().padding(.vertical, 2)
+
+                // Quick Actions: Preview Live and Reset to Default
+                HStack(spacing: 12) {
+                    Button(action: {
+                        wellness.togglePreview()
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: wellness.isPreviewActive ? "stop.fill" : "play.fill")
+                            Text(wellness.isPreviewActive ? "Hide Popup Preview" : "Preview Popup Position")
+                        }
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundColor(wellness.isPreviewActive ? .red : .teal)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(wellness.isPreviewActive ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer()
+
+                    Button("Reset to Default (6.25% Top, Center)") {
+                        settings.wellnessVerticalPosition = 0.0625
+                        settings.wellnessHorizontalPosition = 0.50
+                    }
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundColor(.secondary)
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func horizontalPositionDescription(pos: Double) -> String {
+        let pct = Int(round(pos * 100))
+        if pct == 50 {
+            return "Center (50%)"
+        } else if pct < 50 {
+            let leftPct = Int(round((0.50 - pos) * 200))
+            return "\(leftPct)% Left (\(pct)%)"
+        } else {
+            let rightPct = Int(round((pos - 0.50) * 200))
+            return "\(rightPct)% Right (\(pct)%)"
+        }
     }
 
     // MARK: - 4. Lock Screen Detail (Screenshots 6 & 7)

@@ -8,12 +8,14 @@ public final class WellnessManager: ObservableObject {
 
     @Published public var activeMicroNotification: String?
     @Published public var activeReminders: [WellnessReminderItem] = []
+    @Published public private(set) var isPreviewActive: Bool = false
 
     private var cancellables = Set<AnyCancellable>()
     private var reminderWindow: NSWindow?
     private var dismissTimer: Timer?
 
     private var settingsCancellable: AnyCancellable?
+    private var positionCancellables = Set<AnyCancellable>()
 
     private init() {
         restartTimers()
@@ -24,6 +26,21 @@ public final class WellnessManager: ObservableObject {
             .sink { [weak self] _ in
                 self?.restartTimers()
             }
+
+        // Real-time window repositioning when position sliders change
+        AppSettings.shared.$wellnessVerticalPosition
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateWindowPosition(animated: false)
+            }
+            .store(in: &positionCancellables)
+
+        AppSettings.shared.$wellnessHorizontalPosition
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateWindowPosition(animated: false)
+            }
+            .store(in: &positionCancellables)
     }
 
     public func restartTimers() {
@@ -103,6 +120,12 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func presentReminder(item: WellnessReminderItem) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.presentReminder(item: item)
+            }
+            return
+        }
         HapticFeedbackService.shared.wellnessAlert()
         if !activeReminders.contains(where: { $0.kind == item.kind }) {
             activeReminders.append(item)
@@ -113,7 +136,7 @@ public final class WellnessManager: ObservableObject {
 
         // Auto-dismiss safety timer (SwiftUI handles graceful physics animation at 4.2s / 12s)
         let isOrb = AppSettings.shared.reminderAnimation == "orb"
-        let dismissDuration: TimeInterval = isOrb ? 5.0 : 16.0
+        let dismissDuration: TimeInterval = isPreviewActive ? 60.0 : (isOrb ? 5.0 : 16.0)
 
         dismissTimer?.invalidate()
         dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
@@ -122,6 +145,12 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func completeReminder(_ item: WellnessReminderItem) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.completeReminder(item)
+            }
+            return
+        }
         HapticFeedbackService.shared.buttonTap()
         StatsManager.shared.recordWellnessCompleted()
         activeReminders.removeAll { $0.id == item.id }
@@ -133,8 +162,15 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func dismissAll() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.dismissAll()
+            }
+            return
+        }
         activeReminders.removeAll()
         activeMicroNotification = nil
+        isPreviewActive = false
         dismissTimer?.invalidate()
 
         guard let win = reminderWindow else { return }
@@ -148,11 +184,54 @@ public final class WellnessManager: ObservableObject {
         })
     }
 
+    public func togglePreview() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.togglePreview()
+            }
+            return
+        }
+        if isPreviewActive && reminderWindow != nil {
+            dismissAll()
+        } else {
+            isPreviewActive = true
+            presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
+        }
+    }
+
+    public func updateWindowPosition(animated: Bool = false) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.updateWindowPosition(animated: animated)
+            }
+            return
+        }
+        guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main else { return }
+        let settings = AppSettings.shared
+        let isOrb = settings.reminderAnimation == "orb"
+        let windowWidth: CGFloat = isOrb ? 240 : 420
+        let windowHeight: CGFloat = isOrb ? 220 : 120
+
+        let x = screen.frame.origin.x + (screen.frame.width * CGFloat(settings.wellnessHorizontalPosition)) - (windowWidth / 2)
+        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
+        let y = screen.frame.origin.y + (screen.frame.height * (1.0 - topOffsetRatio)) - (windowHeight / 2)
+
+        win.setFrame(NSRect(x: x, y: y, width: windowWidth, height: windowHeight), display: true, animate: animated)
+
+        if isPreviewActive {
+            dismissTimer?.invalidate()
+            dismissTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: false) { [weak self] _ in
+                self?.dismissAll()
+            }
+        }
+    }
+
     private func showFloatingWindow() {
         guard let screen = NSScreen.main else { return }
 
         let contentView = WellnessReminderFloatingView(
             items: activeReminders,
+            isPreview: isPreviewActive,
             onComplete: { [weak self] item in
                 self?.completeReminder(item)
             },
@@ -162,13 +241,13 @@ public final class WellnessManager: ObservableObject {
         )
 
         let hostingView = NSHostingView(rootView: contentView)
-        let isOrb = AppSettings.shared.reminderAnimation == "orb"
+        let settings = AppSettings.shared
+        let isOrb = settings.reminderAnimation == "orb"
         let windowWidth: CGFloat = isOrb ? 240 : 420
         let windowHeight: CGFloat = isOrb ? 220 : 120
 
-        let x = screen.frame.origin.x + (screen.frame.width - windowWidth) / 2
-        // Positioned vertically at 6.25% from top of screen (halved from former 12.5% default)
-        let topOffsetRatio: CGFloat = 0.0625
+        let x = screen.frame.origin.x + (screen.frame.width * CGFloat(settings.wellnessHorizontalPosition)) - (windowWidth / 2)
+        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
         let y = screen.frame.origin.y + (screen.frame.height * (1.0 - topOffsetRatio)) - (windowHeight / 2)
 
         if let win = reminderWindow {

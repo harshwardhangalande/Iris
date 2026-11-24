@@ -177,15 +177,18 @@ public struct WellnessReminderFloatingView: View {
     @StateObject private var vm = WellnessReminderViewModel()
 
     let items: [WellnessReminderItem]
+    let isPreview: Bool
     let onComplete: (WellnessReminderItem) -> Void
     let onDismissAll: () -> Void
 
     public init(
         items: [WellnessReminderItem],
+        isPreview: Bool = false,
         onComplete: @escaping (WellnessReminderItem) -> Void,
         onDismissAll: @escaping () -> Void
     ) {
         self.items = items
+        self.isPreview = isPreview
         self.onComplete = onComplete
         self.onDismissAll = onDismissAll
     }
@@ -440,7 +443,7 @@ public struct WellnessReminderFloatingView: View {
         .opacity(vm.exitOpacity)
         .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 7)
         .onAppear {
-            let autoDismiss: TimeInterval? = (item.kind == "blink" || item.kind == "posture") ? 4.5 : 10.0
+            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 4.5 : 10.0)
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
                 onComplete(item)
             }

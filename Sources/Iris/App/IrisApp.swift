@@ -10,7 +10,11 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerWater", #selector(handleTriggerWater)),
             ("com.iris.triggerBlink", #selector(handleTriggerBlink)),
             ("com.iris.triggerPosture", #selector(handleTriggerPosture)),
+            ("com.iris.togglePreview", #selector(handleTogglePreview)),
+            ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
+            ("com.iris.setWellnessPosition", #selector(handleSetWellnessPosition)),
             ("com.iris.openSettings", #selector(handleOpenSettings)),
+            ("com.iris.openWellness", #selector(handleOpenWellness)),
             ("com.iris.openStats", #selector(handleOpenStats)),
             ("com.iris.openGeneral", #selector(handleOpenGeneral)),
             ("com.iris.openSounds", #selector(handleOpenSounds)),
@@ -49,17 +53,56 @@ final class IPCReceiver: NSObject {
     }
 
     @objc private func handleTriggerWater() {
-        WellnessManager.shared.triggerWaterReminder()
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerWaterReminder()
+        }
     }
     @objc private func handleTriggerBlink() {
-        WellnessManager.shared.triggerBlinkReminder()
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerBlinkReminder()
+        }
     }
     @objc private func handleTriggerPosture() {
-        WellnessManager.shared.triggerPostureReminder()
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerPostureReminder()
+        }
+    }
+    @objc private func handleTogglePreview() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.togglePreview()
+        }
+    }
+    @objc private func handleResetWellnessPosition() {
+        DispatchQueue.main.async {
+            AppSettings.shared.wellnessVerticalPosition = 0.0625
+            AppSettings.shared.wellnessHorizontalPosition = 0.50
+        }
+    }
+    @objc private func handleSetWellnessPosition(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let obj = notification.object as? String {
+                let parts = obj.split(separator: ":")
+                if parts.count == 2, let h = Double(parts[0]), let v = Double(parts[1]) {
+                    AppSettings.shared.wellnessHorizontalPosition = h
+                    AppSettings.shared.wellnessVerticalPosition = v
+                }
+            }
+            if let str = notification.userInfo?["vertical"] as? String, let v = Double(str) {
+                AppSettings.shared.wellnessVerticalPosition = v
+            }
+            if let str = notification.userInfo?["horizontal"] as? String, let h = Double(str) {
+                AppSettings.shared.wellnessHorizontalPosition = h
+            }
+        }
     }
     @objc private func handleOpenSettings() {
         DispatchQueue.main.async {
             MenuBarManager.shared.openSettings()
+        }
+    }
+    @objc private func handleOpenWellness() {
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .wellness)
         }
     }
     @objc private func handleOpenStats() {

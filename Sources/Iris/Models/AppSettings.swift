@@ -55,6 +55,8 @@ public final class AppSettings: ObservableObject {
         static let screenEdgeGlowLeadTime = "iris_screenEdgeGlowLeadTime"
         static let autoMuteSoundWhenVideoPlaying = "iris_autoMuteSoundWhenVideoPlaying"
         static let autoMuteAudioOnBreak = "iris_autoMuteAudioOnBreak"
+        static let wellnessVerticalPosition = "iris_wellnessVerticalPosition"
+        static let wellnessHorizontalPosition = "iris_wellnessHorizontalPosition"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -238,6 +240,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(autoMuteAudioOnBreak, forKey: Keys.autoMuteAudioOnBreak) }
     }
 
+    @Published public var wellnessVerticalPosition: Double {
+        didSet { defaults.set(wellnessVerticalPosition, forKey: Keys.wellnessVerticalPosition) }
+    }
+
+    @Published public var wellnessHorizontalPosition: Double {
+        didSet { defaults.set(wellnessHorizontalPosition, forKey: Keys.wellnessHorizontalPosition) }
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -296,6 +306,8 @@ public final class AppSettings: ObservableObject {
         self.screenEdgeGlowLeadTime = d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? max(5, d.integer(forKey: Keys.screenEdgeGlowLeadTime)) : 30
         self.autoMuteSoundWhenVideoPlaying = d.object(forKey: Keys.autoMuteSoundWhenVideoPlaying) != nil ? d.bool(forKey: Keys.autoMuteSoundWhenVideoPlaying) : true
         self.autoMuteAudioOnBreak = d.object(forKey: Keys.autoMuteAudioOnBreak) != nil ? d.bool(forKey: Keys.autoMuteAudioOnBreak) : true
+        self.wellnessVerticalPosition = d.object(forKey: Keys.wellnessVerticalPosition) != nil ? d.double(forKey: Keys.wellnessVerticalPosition) : 0.0625
+        self.wellnessHorizontalPosition = d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : 0.50
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {
