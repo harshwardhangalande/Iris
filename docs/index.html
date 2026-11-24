@@ -1454,33 +1454,35 @@
             return;
           }
 
-          // 3. Near bottom of Showcase -> down to Features
+          // 3. At bottom of Showcase -> down to Features
           var showcaseBottom = tops.showcase + showcase.offsetHeight;
-          if (currentY + window.innerHeight >= showcaseBottom - 50 && delta > 10) {
+          var maxScrollShowcase = Math.max(tops.showcase, showcaseBottom - window.innerHeight);
+          if (currentY >= maxScrollShowcase - 25 && currentY < tops.features - 30 && delta > 10) {
             e.preventDefault();
             smoothScrollTo(tops.features);
             return;
           }
 
-          // 4. Near top of Features -> up to Showcase
-          if (currentY <= tops.features + 30 && currentY >= tops.features - 40 && delta < -10) {
+          // 4. Near top of Features -> up to Showcase (bottom of showcase)
+          if (currentY <= tops.features + 25 && currentY >= tops.features - 40 && delta < -10) {
             e.preventDefault();
-            smoothScrollTo(tops.showcase);
+            smoothScrollTo(maxScrollShowcase);
             return;
           }
 
-          // 5. Near bottom of Features -> down to FAQ
+          // 5. At bottom of Features -> down to FAQ
           var featuresBottom = tops.features + features.offsetHeight;
-          if (currentY + window.innerHeight >= featuresBottom - 50 && delta > 10) {
+          var maxScrollFeatures = Math.max(tops.features, featuresBottom - window.innerHeight);
+          if (currentY >= maxScrollFeatures - 25 && currentY < tops.faq - 30 && delta > 10) {
             e.preventDefault();
             smoothScrollTo(tops.faq);
             return;
           }
 
-          // 6. Near top of FAQ -> up to Features
-          if (currentY <= tops.faq + 30 && currentY >= tops.faq - 40 && delta < -10) {
+          // 6. Near top of FAQ -> up to Features (bottom of features)
+          if (currentY <= tops.faq + 25 && currentY >= tops.faq - 40 && delta < -10) {
             e.preventDefault();
-            smoothScrollTo(tops.features);
+            smoothScrollTo(maxScrollFeatures);
             return;
           }
         }, { passive: false });
