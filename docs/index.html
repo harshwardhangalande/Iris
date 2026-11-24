@@ -669,6 +669,8 @@
     .icon-meeting { color: #ff453a; background: rgba(255, 69, 58, 0.1); border: 1px solid rgba(255, 69, 58, 0.22); }
     .icon-idle { color: #30d158; background: rgba(48, 209, 88, 0.1); border: 1px solid rgba(48, 209, 88, 0.22); }
     .icon-privacy { color: #5e5ce6; background: rgba(94, 92, 230, 0.1); border: 1px solid rgba(94, 92, 230, 0.22); }
+    .icon-mascot { color: #ff375f; background: rgba(255, 55, 95, 0.1); border: 1px solid rgba(255, 55, 95, 0.22); }
+    .icon-video { color: #64d2ff; background: rgba(100, 210, 255, 0.1); border: 1px solid rgba(100, 210, 255, 0.22); }
     .feature-item h3 {
       font-size: 17px;
       margin-bottom: 8px;
@@ -863,12 +865,12 @@
           <div class="card-content">
             <span class="card-tag tag-blue">Menu Bar Companion</span>
             <h3>Liquid Glass Popover</h3>
-            <p>Live resident countdown in your macOS menu bar, dynamic daily Screen Score rainbow gauge, and real-time compliance metrics with zero window overlap.</p>
+            <p>Live resident countdown in your macOS menu bar, animated Screen Score rainbow arc gauge with real-time percentage count-up, daily streak flame, and compliance metrics with zero window overlap.</p>
             <div class="card-pills">
               <span class="pill">20-20-20 Countdown</span>
-              <span class="pill">Rainbow Screen Score</span>
+              <span class="pill">Animated Rainbow Gauge</span>
+              <span class="pill">Daily Streaks</span>
               <span class="pill">Live Chimes</span>
-              <span class="pill">Itemized Compliance</span>
             </div>
           </div>
         </div>
@@ -882,11 +884,12 @@
           <div class="card-content">
             <span class="card-tag tag-green">Habit Formation</span>
             <h3>Floating Wellness Reminders</h3>
-            <p>Unobtrusive liquid glass HUD micro-prompts for eye blinking, mindful hydration, and ergonomic posture correction with subtle animated completions.</p>
+            <p>Unobtrusive HUD micro-prompts for eye blinking, mindful hydration, and posture alignment. Choose from 5 animated nature mascots (Ollie, Pip, Koa, Barnaby, Finley) with customizable screen positioning (2%–90%).</p>
             <div class="card-pills">
+              <span class="pill">5 Nature Mascots</span>
               <span class="pill">Blink Refresh</span>
-              <span class="pill">Water Hydration</span>
-              <span class="pill">Posture Alignment</span>
+              <span class="pill">Custom Sliders</span>
+              <span class="pill">Unclipped Bloom</span>
             </div>
           </div>
         </div>
@@ -1044,6 +1047,33 @@
           <h3>100% Private &amp; Offline</h3>
           <p>Zero telemetry, zero external network calls, zero accounts. All settings and scores stay strictly on your Mac.</p>
         </div>
+
+        <div class="feature-item reveal-blur">
+          <div class="feature-icon icon-mascot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a5 5 0 0 0-5 5v3a5 5 0 0 0 10 0V7a5 5 0 0 0-5-5Z"/>
+              <path d="M7 10v1a5 5 0 0 0 10 0v-1"/>
+              <circle cx="9" cy="8" r="1"/>
+              <circle cx="15" cy="8" r="1"/>
+              <path d="M9 18a3 3 0 0 0 6 0"/>
+            </svg>
+          </div>
+          <h3>5 Nature Mascots &amp; Streaks</h3>
+          <p>Choose between Ollie Owl, Pip Frog, Koa Koala, Barnaby Bunny, and Finley Otter with daily streaks, 3D tactile buttons, and confetti celebrations.</p>
+        </div>
+
+        <div class="feature-item reveal-blur">
+          <div class="feature-icon icon-video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="15" rx="2.5"/>
+              <polygon points="10 9 15 11.5 10 14"/>
+              <path d="m18 19 2 2"/>
+              <path d="m6 19-2 2"/>
+            </svg>
+          </div>
+          <h3>Video Auto-Mute &amp; Edge Glow</h3>
+          <p>Automatically mutes chimes when video is playing full-screen, and provides smooth ambient edge glow warnings before breaks.</p>
+        </div>
       </div>
     </section>
 
@@ -1071,6 +1101,16 @@
         <div class="faq-item reveal-blur">
           <h4>How do I install Iris?</h4>
           <p>Download the .dmg installer from the top of this page, open the disk image, and drag Iris into your Applications folder, or install via Homebrew with <code>brew install --cask harshwardhangalande/iris/iris</code>.</p>
+        </div>
+
+        <div class="faq-item reveal-blur">
+          <h4>Can I switch between the minimal classic style and the playful mode?</h4>
+          <p>Yes. Iris includes a one-click style toggle in Settings. You can choose the clean, subtle Apple Liquid Glass aesthetic or enjoy the playful mode with 3D tactile buttons, daily streaks, confetti celebrations, and nature mascots.</p>
+        </div>
+
+        <div class="faq-item reveal-blur">
+          <h4>Who are the 5 nature companions?</h4>
+          <p>Iris includes Ollie the Owl, Pip the Tree Frog, Koa the Zen Koala, Barnaby the Bunny, and Finley the Sea Otter. Each companion features animated breathing, blinks, and encouraging poses that celebrate your healthy habits without guilt or punishment.</p>
         </div>
       </div>
     </section>
