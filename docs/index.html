@@ -42,8 +42,8 @@
       "price": "0.00",
       "priceCurrency": "USD"
     },
-    "downloadUrl": "https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg",
-    "softwareVersion": "1.0.0",
+    "downloadUrl": "https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg",
+    "softwareVersion": "2.0.0",
     "aggregateRating": {
       "@type": "AggregateRating",
       "ratingValue": "5.0",
@@ -64,7 +64,16 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { 
+      scroll-behavior: smooth; 
+      scroll-padding-top: 64px;
+    }
+    #hero {
+      scroll-margin-top: 0px;
+    }
+    #showcase, #features, #faq {
+      scroll-margin-top: 64px;
+    }
     body {
       background-color: var(--bg);
       color: var(--text);
@@ -669,6 +678,8 @@
     .icon-meeting { color: #ff453a; background: rgba(255, 69, 58, 0.1); border: 1px solid rgba(255, 69, 58, 0.22); }
     .icon-idle { color: #30d158; background: rgba(48, 209, 88, 0.1); border: 1px solid rgba(48, 209, 88, 0.22); }
     .icon-privacy { color: #5e5ce6; background: rgba(94, 92, 230, 0.1); border: 1px solid rgba(94, 92, 230, 0.22); }
+    .icon-mascot { color: #ff375f; background: rgba(255, 55, 95, 0.1); border: 1px solid rgba(255, 55, 95, 0.22); }
+    .icon-video { color: #64d2ff; background: rgba(100, 210, 255, 0.1); border: 1px solid rgba(100, 210, 255, 0.22); }
     .feature-item h3 {
       font-size: 17px;
       margin-bottom: 8px;
@@ -771,7 +782,7 @@
   </nav>
 
   <!-- 2. Fullscreen Hero Section (100vh Main Visible Window) -->
-  <header class="hero-screen">
+  <header class="hero-screen" id="hero">
     <div class="hero-inner">
       
       <!-- Top Pill Selector [  macOS Native | 100% Free & Open Source ] -->
@@ -811,7 +822,7 @@
 
       <!-- Action Buttons -->
       <div class="hero-actions hero-fade-item">
-        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" class="btn btn-pill-white">
+        <a href="https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg" class="btn btn-pill-white">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.76 1.04-1.82.93-2.88-.9.04-1.99.6-2.63 1.36-.57.66-.99 1.73-.86 2.76.99.08 2.01-.54 2.56-1.24z"/></svg>
           Download for Mac (.dmg)
         </a>
@@ -863,12 +874,13 @@
           <div class="card-content">
             <span class="card-tag tag-blue">Menu Bar Companion</span>
             <h3>Liquid Glass Popover</h3>
-            <p>Live resident countdown in your macOS menu bar, dynamic daily Screen Score rainbow gauge, and real-time compliance metrics with zero window overlap.</p>
+            <p>Live resident countdown in your macOS menu bar, fluid sliding carousel between Now and Stats tabs, animated Screen Score rainbow arc gauge with real-time percentage count-up, daily streak flame, and compliance metrics with zero window overlap.</p>
             <div class="card-pills">
               <span class="pill">20-20-20 Countdown</span>
-              <span class="pill">Rainbow Screen Score</span>
+              <span class="pill">Sliding Tab Carousel</span>
+              <span class="pill">Animated Rainbow Gauge</span>
+              <span class="pill">Daily Streaks</span>
               <span class="pill">Live Chimes</span>
-              <span class="pill">Itemized Compliance</span>
             </div>
           </div>
         </div>
@@ -882,11 +894,12 @@
           <div class="card-content">
             <span class="card-tag tag-green">Habit Formation</span>
             <h3>Floating Wellness Reminders</h3>
-            <p>Unobtrusive liquid glass HUD micro-prompts for eye blinking, mindful hydration, and ergonomic posture correction with subtle animated completions.</p>
+            <p>Unobtrusive HUD micro-prompts for eye blinking, mindful hydration, and posture alignment. Choose from 5 animated nature mascots (Ollie, Pip, Koa, Barnaby, Finley) with customizable screen positioning (2%–90%).</p>
             <div class="card-pills">
+              <span class="pill">5 Nature Mascots</span>
               <span class="pill">Blink Refresh</span>
-              <span class="pill">Water Hydration</span>
-              <span class="pill">Posture Alignment</span>
+              <span class="pill">Custom Sliders</span>
+              <span class="pill">Unclipped Bloom</span>
             </div>
           </div>
         </div>
@@ -1044,6 +1057,33 @@
           <h3>100% Private &amp; Offline</h3>
           <p>Zero telemetry, zero external network calls, zero accounts. All settings and scores stay strictly on your Mac.</p>
         </div>
+
+        <div class="feature-item reveal-blur">
+          <div class="feature-icon icon-mascot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a5 5 0 0 0-5 5v3a5 5 0 0 0 10 0V7a5 5 0 0 0-5-5Z"/>
+              <path d="M7 10v1a5 5 0 0 0 10 0v-1"/>
+              <circle cx="9" cy="8" r="1"/>
+              <circle cx="15" cy="8" r="1"/>
+              <path d="M9 18a3 3 0 0 0 6 0"/>
+            </svg>
+          </div>
+          <h3>5 Nature Mascots &amp; Streaks</h3>
+          <p>Choose between Ollie Owl, Pip Frog, Koa Koala, Barnaby Bunny, and Finley Otter with daily streaks, 3D tactile buttons, and confetti celebrations.</p>
+        </div>
+
+        <div class="feature-item reveal-blur">
+          <div class="feature-icon icon-video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="15" rx="2.5"/>
+              <polygon points="10 9 15 11.5 10 14"/>
+              <path d="m18 19 2 2"/>
+              <path d="m6 19-2 2"/>
+            </svg>
+          </div>
+          <h3>Video Auto-Mute &amp; Edge Glow</h3>
+          <p>Automatically mutes chimes when video is playing full-screen, and provides smooth ambient edge glow warnings before breaks.</p>
+        </div>
       </div>
     </section>
 
@@ -1071,6 +1111,16 @@
         <div class="faq-item reveal-blur">
           <h4>How do I install Iris?</h4>
           <p>Download the .dmg installer from the top of this page, open the disk image, and drag Iris into your Applications folder, or install via Homebrew with <code>brew install --cask harshwardhangalande/iris/iris</code>.</p>
+        </div>
+
+        <div class="faq-item reveal-blur">
+          <h4>Can I switch between the minimal classic style and the playful mode?</h4>
+          <p>Yes. Iris includes a one-click style toggle in Settings. You can choose the clean, subtle Apple Liquid Glass aesthetic or enjoy the playful mode with 3D tactile buttons, daily streaks, confetti celebrations, and nature mascots.</p>
+        </div>
+
+        <div class="faq-item reveal-blur">
+          <h4>Who are the 5 nature companions?</h4>
+          <p>Iris includes Ollie the Owl, Pip the Tree Frog, Koa the Zen Koala, Barnaby the Bunny, and Finley the Sea Otter. Each companion features animated breathing, blinks, and encouraging poses that celebrate your healthy habits without guilt or punishment.</p>
         </div>
       </div>
     </section>
@@ -1124,8 +1174,8 @@
       // 2. Package Manager tab switching
       var commands = {
         brew: "brew install --cask harshwardhangalande/iris/iris",
-        dmg: "curl -LO https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg",
-        zip: "curl -LO https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip",
+        dmg: "curl -LO https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg",
+        zip: "curl -LO https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.zip",
         source: "git clone https://github.com/harshwardhangalande/Iris.git"
       };
 
@@ -1282,6 +1332,148 @@
           el.classList.add("is-revealed", "is-visible");
         });
       }
+
+      // 5. Section-by-Section Direct Snap Controller
+      (function initSectionSnapping() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          return;
+        }
+
+        var hero = document.getElementById("hero") || document.querySelector(".hero-screen");
+        var showcase = document.getElementById("showcase");
+        var features = document.getElementById("features");
+        var faq = document.getElementById("faq");
+
+        if (!showcase || !features || !faq) return;
+
+        var isSnapping = false;
+        var scrollTimeout = null;
+        var navHeight = 64;
+
+        function getSectionTops() {
+          return {
+            hero: 0,
+            showcase: Math.max(0, showcase.offsetTop - navHeight),
+            features: Math.max(0, features.offsetTop - navHeight),
+            faq: Math.max(0, faq.offsetTop - navHeight)
+          };
+        }
+
+        function smoothScrollTo(targetY) {
+          if (isSnapping) return;
+          isSnapping = true;
+          window.scrollTo({
+            top: targetY,
+            behavior: "smooth"
+          });
+          setTimeout(function() {
+            isSnapping = false;
+          }, 650);
+        }
+
+        // Wheel event interceptor for instant "little scroll" section transitions
+        window.addEventListener("wheel", function(e) {
+          if (isSnapping) {
+            e.preventDefault();
+            return;
+          }
+
+          var currentY = window.scrollY;
+          var tops = getSectionTops();
+          var delta = e.deltaY;
+
+          // 1. From Hero -> down to Showcase on ANY little downward scroll
+          if (currentY < tops.showcase * 0.45 && delta > 5) {
+            e.preventDefault();
+            smoothScrollTo(tops.showcase);
+            return;
+          }
+
+          // 2. From Showcase top -> up to Hero on little upward scroll
+          if (currentY <= tops.showcase + 30 && currentY >= tops.showcase - 40 && delta < -5) {
+            e.preventDefault();
+            smoothScrollTo(0);
+            return;
+          }
+
+          // 3. Near bottom of Showcase -> down to Features
+          var showcaseBottom = tops.showcase + showcase.offsetHeight;
+          if (currentY + window.innerHeight >= showcaseBottom - 50 && delta > 10) {
+            e.preventDefault();
+            smoothScrollTo(tops.features);
+            return;
+          }
+
+          // 4. Near top of Features -> up to Showcase
+          if (currentY <= tops.features + 30 && currentY >= tops.features - 40 && delta < -10) {
+            e.preventDefault();
+            smoothScrollTo(tops.showcase);
+            return;
+          }
+
+          // 5. Near bottom of Features -> down to FAQ
+          var featuresBottom = tops.features + features.offsetHeight;
+          if (currentY + window.innerHeight >= featuresBottom - 50 && delta > 10) {
+            e.preventDefault();
+            smoothScrollTo(tops.faq);
+            return;
+          }
+
+          // 6. Near top of FAQ -> up to Features
+          if (currentY <= tops.faq + 30 && currentY >= tops.faq - 40 && delta < -10) {
+            e.preventDefault();
+            smoothScrollTo(tops.features);
+            return;
+          }
+        }, { passive: false });
+
+        // Touch swipe support for trackpads and mobile
+        var touchStartY = 0;
+        window.addEventListener("touchstart", function(e) {
+          if (e.touches.length > 0) touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener("touchend", function(e) {
+          if (isSnapping || e.changedTouches.length === 0) return;
+          var touchEndY = e.changedTouches[0].clientY;
+          var deltaY = touchStartY - touchEndY;
+          var currentY = window.scrollY;
+          var tops = getSectionTops();
+
+          if (Math.abs(deltaY) < 25) return;
+
+          if (currentY < tops.showcase * 0.45 && deltaY > 25) {
+            smoothScrollTo(tops.showcase);
+          } else if (currentY <= tops.showcase + 40 && deltaY < -25) {
+            smoothScrollTo(0);
+          }
+        }, { passive: true });
+
+        // Settle handler: prevents stopping "in between while scrolling"
+        function handleScrollSettle() {
+          if (isSnapping) return;
+          var currentY = window.scrollY;
+          var tops = getSectionTops();
+
+          // Between Hero and Showcase
+          if (currentY > 40 && currentY < tops.showcase - 40) {
+            if (currentY < tops.showcase * 0.45) {
+              smoothScrollTo(0);
+            } else {
+              smoothScrollTo(tops.showcase);
+            }
+          }
+        }
+
+        if ("onscrollend" in window) {
+          window.addEventListener("scrollend", handleScrollSettle);
+        } else {
+          window.addEventListener("scroll", function() {
+            clearTimeout(scrollTimeout);
+            scrollTimeout = setTimeout(handleScrollSettle, 140);
+          }, { passive: true });
+        }
+      })();
     })();
   </script>
 

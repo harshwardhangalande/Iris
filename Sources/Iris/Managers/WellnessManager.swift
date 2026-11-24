@@ -14,18 +14,30 @@ public final class WellnessManager: ObservableObject {
     private var reminderWindow: NSWindow?
     private var dismissTimer: Timer?
 
-    private var settingsCancellable: AnyCancellable?
     private var positionCancellables = Set<AnyCancellable>()
 
     private init() {
         restartTimers()
 
-        // Automatically reload timers when AppSettings are updated
-        settingsCancellable = AppSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.restartTimers()
-            }
+        // Automatically reload timers ONLY when actual wellness intervals or toggles change
+        Publishers.MergeMany([
+            AppSettings.shared.$blinkReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$blinkReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$postureReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$postureReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$waterReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$waterReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$stretchReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$stretchReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$deepBreathReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$deepBreathReminderInterval.map { _ in () }.eraseToAnyPublisher()
+        ])
+        .dropFirst(10) // Drop initial emissions from the 10 merged publishers
+        .debounce(for: .milliseconds(400), scheduler: RunLoop.main)
+        .sink { [weak self] _ in
+            self?.restartTimers()
+        }
+        .store(in: &positionCancellables)
 
         // Real-time window repositioning when position sliders change
         AppSettings.shared.$wellnessVerticalPosition
@@ -94,27 +106,32 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    public func triggerBlinkReminder() {
+    public func triggerBlinkReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBlinkReminder()
         presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
     }
 
-    public func triggerPostureReminder() {
+    public func triggerPostureReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playPostureReminder()
         presentReminder(item: WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture"))
     }
 
-    public func triggerWaterReminder() {
+    public func triggerWaterReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBreakStart(theme: "bell")
         presentReminder(item: WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water"))
     }
 
-    public func triggerStretchReminder() {
+    public func triggerStretchReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playPostureReminder()
         presentReminder(item: WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch"))
     }
 
-    public func triggerDeepBreathReminder() {
+    public func triggerDeepBreathReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playTick()
         presentReminder(item: WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath"))
     }
@@ -126,17 +143,23 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
-        HapticFeedbackService.shared.wellnessAlert()
-        if !activeReminders.contains(where: { $0.kind == item.kind }) {
-            activeReminders.append(item)
+
+        // Suppress automatic wellness reminders during meetings or active full-screen breaks
+        if !isPreviewActive {
+            if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+            if case .inBreak = TimerManager.shared.state { return }
         }
+
+        HapticFeedbackService.shared.wellnessAlert()
+        activeReminders.removeAll { $0.kind == item.kind }
+        activeReminders.insert(item, at: 0)
         activeMicroNotification = item.title
 
         showFloatingWindow()
 
-        // Auto-dismiss safety timer (SwiftUI handles graceful physics animation at 4.2s / 12s)
+        // Auto-dismiss safety timer (SwiftUI handles graceful physics animation at 10s-14s)
         let isOrb = AppSettings.shared.reminderAnimation == "orb"
-        let dismissDuration: TimeInterval = isPreviewActive ? 60.0 : (isOrb ? 5.0 : 16.0)
+        let dismissDuration: TimeInterval = isPreviewActive ? 60.0 : (isOrb ? 8.0 : 18.0)
 
         dismissTimer?.invalidate()
         dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
@@ -206,11 +229,11 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
-        guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main else { return }
+        guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 240 : 420
-        let windowHeight: CGFloat = isOrb ? 220 : 120
+        let windowWidth: CGFloat = isOrb ? 260 : 440
+        let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         win.setFrame(targetFrame, display: true, animate: animated)
@@ -236,7 +259,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     private func showFloatingWindow() {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
         let contentView = WellnessReminderFloatingView(
             items: activeReminders,
@@ -252,8 +275,8 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 240 : 420
-        let windowHeight: CGFloat = isOrb ? 220 : 120
+        let windowWidth: CGFloat = isOrb ? 260 : 440
+        let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
 
@@ -272,7 +295,8 @@ public final class WellnessManager: ObservableObject {
             defer: false
         )
 
-        window.level = .floating
+        // Position overlay at high shield-level to ensure 100% uninterrupted visibility over all apps
+        window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.backgroundColor = .clear
         window.isOpaque = false

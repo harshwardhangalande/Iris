@@ -53,23 +53,35 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 
 ## ✨ Core Features
 
-### 1. Liquid Glass Menu Bar Popover
+### 1. Liquid Glass Menu Bar Popover & Animated Screen Score
 * **Live Resident Countdown**: Displays remaining work time (`18m`) or break duration (`20s`) directly in the macOS menu bar.
-* **Rainbow Screen Score Gauge**: Visual health indicator tracking your daily eye care compliance with a multi-arc rainbow meter.
-* **Now & Stats Views**: Review completed breaks, snooze counts, skip penalties, and daily focus time.
+* **Fluid Sliding Tab Carousel**: Seamless spring glide between the resident **Now** countdown and detailed **Stats** dashboard, with a locked segmented control indicator and synchronized direction-aware sliding content.
+* **Animated Rainbow Screen Score Gauge**: Sweeps in with a cascading spring curve on opening, featuring live real-time score count-up (`0%` → `100%`), multi-arc health breakdown (Screen Score, Break Compliance, Wellness Habits), and ambient neon glow.
+* **Now & Stats Views**: Review completed breaks, cumulative snoozes, skip penalties, and daily focus time with day-by-day swipe navigation.
 * **Zero-Overlap Native Glass**: Built with macOS `NSVisualEffectView` behind-window blending for blur and depth matching macOS Sonoma & Sequoia.
 
-### 2. 20-20-20 Rest & Long Breaks
+### 2. Nature Mascots & Playful Mode (Duolingo-Style)
+* **5 Unique Nature Companions**: Choose your favorite desk buddy in Settings:
+  * 🦉 **Ollie the Owl**: Wise, observant guide with expressive animated blinks and encouraging glances.
+  * 🐸 **Pip the Tree Frog**: Cheerful, vibrant companion with leafy accents and gentle bouncing idle poses.
+  * 🐨 **Koa the Zen Koala**: Calm eucalyptus lover reminding you to breathe, relax your jaw, and un-clench.
+  * 🐰 **Barnaby the Bunny**: Curious and energetic friend celebrating every micro-habit completion.
+  * 🦦 **Finley the Sea Otter**: Playful swimmer with aquatic micro-expressions cheering you through work sprints.
+* **Pressable 3D Tactile Buttons**: Chunky, rounded buttons with physical spring depth and haptic depress on click.
+* **Daily Streaks & Milestone Celebrations**: Flame counter tracking consecutive days of eye care discipline, daily break goals, and full-screen confetti bursts upon break completion.
+* **Playful / Classic Switcher**: One-click style toggle in Settings to switch between playful Duolingo-style visuals and sleek Apple Liquid Glass minimalism.
+
+### 3. 20-20-20 Rest & Long Breaks
 * **Short Breaks (20-20-20 Rule)**: Automatically triggers every 20 minutes for 20 seconds with breathing and distance relaxation prompts.
 * **Long Rest Cycles**: Configurable longer breaks (e.g. 5 minutes every hour) to stretch, hydrate, and move.
 * **Multi-Display Coverage**: Covers all connected external monitors and laptops simultaneously at `.screenSaver` window level.
 * **Visual Themes**: Choose between ambient fluid animations (*Aurora Glow*, *Flowing Waves*, *Floating Fireflies*, *Frosted Glass*) or tactile screen-split textures (*Leather*, *Linen*, *Cutting Mat*, *Brushed Metal*).
 
-### 3. Scheduled Planned Breaks
+### 4. Scheduled Planned Breaks
 * **Fixed Daily Routines**: Schedule recurring breaks for Gym, Lunch, Dinner, Walks, or Evening Wind Down.
 * **Rich Inline Editor**: Customize start times (24h format), durations (5m to 2h), custom SF Symbols, and day-of-week repeat rules (Every Day, Weekdays, Weekends).
 
-### 4. Apple Force Touch Trackpad Haptics
+### 5. Apple Force Touch Trackpad Haptics
 * **Physical Tactile Feedback**: Uses macOS `NSHapticFeedbackManager` to deliver subtle physical sensations directly to your MacBook Force Touch trackpad.
 * **Sensory Highlights**:
   * *Break Completion Heartbeat*: Physical latch click (`.alignment`) followed by a gentle secondary echo pulse.
@@ -77,20 +89,23 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
   * *Final 3-Second Ticks*: Stepping notch clicks (`.levelChange`) on 3, 2, 1 countdown.
   * *Control Taps*: Crisp feedback for buttons, toggles, and date navigation.
 
-### 5. Smart Pause & System Intelligence
+### 6. Smart Pause & System Intelligence
 * **Meeting & Call Detection**: Automatically pauses break reminders during Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, and Slack calls.
 * **Screen Sharing & Recording**: Suppresses prompts when sharing screens via OBS, QuickTime, or conferencing tools.
+* **Automatic Video Playback Muting**: Detects active full-screen video playback (YouTube, Netflix, QuickTime, VLC, etc.) and automatically mutes reminder audio to prevent interruptions.
+* **Screen Edge Warning Glow**: Displays a gentle ambient edge glow 5s–60s prior to break start with smooth multi-stop gradient falloff.
 * **System Idle Detection**: Uses `IOHIDSystem` (`HIDIdleTime`) to detect when you walk away from your desk, automatically pausing and resetting counters upon your return.
 * **Automatic Media Pause**: Integrates with macOS MediaRemote to pause music or video on break start, and seamlessly resume when the break finishes.
 
-### 6. Discipline Modes
+### 7. Discipline Modes
 * **Gentle**: Skip breaks with a single tap or the `Esc` key.
 * **Firm**: Requires holding the skip button for 3 seconds to prevent accidental or impulsive skips.
 * **Strict**: Unskippable break screen ensuring full eye relaxation.
 
-### 7. Floating Wellness HUD Reminders
-* Micro-reminders for **Blinking**, **Drinking Water**, and **Posture Correction**.
-* Four physical animation styles: *Liquid Glass Pill*, *Glowing Glass Orb*, *Hold-to-Complete*, and *Combined Stack*.
+### 8. Floating Wellness HUD Reminders
+* Micro-reminders for **Blinking**, **Drinking Water**, **Deep Breathing**, and **Posture Correction**.
+* Five physical animation styles: *Playful Mascot Bounce*, *Liquid Glass Pill*, *Glowing Glass Orb*, *Hold-to-Complete*, and *Combined Stack*.
+* **Custom Screen Positioning**: In-app vertical (2% to 90%) and horizontal position sliders with smooth, unclipped ambient bloom.
 
 ---
 
@@ -118,16 +133,16 @@ brew install --cask harshwardhangalande/iris/iris
 
 ### Option 2: DMG Installer
 Download the latest disk image from the [Releases Page](https://github.com/harshwardhangalande/Iris/releases/latest):
-* ⬇️ **[Download Iris-v1.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg)**
+* ⬇️ **[Download Iris-v2.0.0.dmg](https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg)**
 * Open the DMG and drag **Iris** to your **Applications** folder.
 
 ### Option 3: Direct Zip
-* ⬇️ **[Download Iris-v1.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.zip)**
+* ⬇️ **[Download Iris-v2.0.0.zip](https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.zip)**
 * Extract and move `Iris.app` into `/Applications`.
 
 ### Option 4: Terminal One-Liner
 ```bash
-curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v1.0.0/Iris-v1.0.0.dmg" -o "/tmp/Iris.dmg" && \
+curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v2.0.0/Iris-v2.0.0.dmg" -o "/tmp/Iris.dmg" && \
 hdiutil attach "/tmp/Iris.dmg" -nobrowse -mountpoint "/Volumes/Iris" && \
 cp -R "/Volumes/Iris/Iris.app" "/Applications/" && \
 hdiutil detach "/Volumes/Iris" && rm "/tmp/Iris.dmg"

@@ -7,6 +7,7 @@ public extension Notification.Name {
     static let irisBreakEnded = Notification.Name("irisBreakEnded")
     static let irisBreakSkipped = Notification.Name("irisBreakSkipped")
     static let irisBreakSnoozed = Notification.Name("irisBreakSnoozed")
+    static let irisBreakCompleted = Notification.Name("irisBreakCompleted")
 }
 
 public enum AppState: Equatable {
@@ -244,6 +245,7 @@ public final class TimerManager: ObservableObject {
         }
 
         onBreakEnded?()
+        NotificationCenter.default.post(name: .irisBreakCompleted, object: self)
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
         BreakOverlayController.shared.dismissOverlay()
         startWorkTimer()

@@ -68,6 +68,8 @@ final class SettingsViewModel: ObservableObject {
     @Published var editPlannedBreakDuration: Int = 30
     @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
     @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
+    @Published var testMascotMood: MascotMood = .encouraging
+    @Published var columnVisibility: NavigationSplitViewVisibility = .all
 
     func startEditing(plannedBreak: PlannedBreak) {
         editingPlannedBreakId = plannedBreak.id
@@ -140,13 +142,14 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $vm.columnVisibility) {
             sidebarView
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 250)
         } detail: {
             detailContent
-                .frame(minWidth: 460, minHeight: 480)
+                .frame(minWidth: 460, maxWidth: .infinity, minHeight: 480, maxHeight: .infinity)
         }
+        .navigationSplitViewStyle(.balanced)
         .frame(width: 760, height: 650)
     }
 
@@ -977,6 +980,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
     }
@@ -1368,10 +1372,11 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
 
-                // Animation Style Selector (Pill, Glass Orb, Hold-to-Complete, Combined Stack)
+                // Animation Style Selector (Pill, Glass Orb, Hold-to-Complete, Combined Stack, Playful Bounce)
                 settingsCard(title: "Reminder Animation Style") {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         animationStyleCard(id: "pill", title: "Liquid Glass Pill", icon: "capsule.fill")
+                        animationStyleCard(id: "playful", title: "Playful Bounce", icon: "face.smiling.fill")
                         animationStyleCard(id: "orb", title: "Glowing Glass Orb", icon: "circle.circle.fill")
                         animationStyleCard(id: "held", title: "Hold to Complete", icon: "hand.tap.fill")
                         animationStyleCard(id: "combined", title: "Combined Stack", icon: "square.stack.3d.up.fill")
@@ -1382,11 +1387,34 @@ public struct SettingsView: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.teal)
                         Spacer()
-                        Button("▶ Preview Selected Animation") {
-                            wellness.triggerWaterReminder()
+                    }
+                    .padding(.top, 4)
+
+                    // Quick Test Strip for All 5 Actions
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Preview popup in this animation style:")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+
+                        HStack(spacing: 8) {
+                            Button("💧 Water") {
+                                wellness.triggerWaterReminder(isPreview: true)
+                            }
+                            Button("🧘 Posture") {
+                                wellness.triggerPostureReminder(isPreview: true)
+                            }
+                            Button("👁️ Blink") {
+                                wellness.triggerBlinkReminder(isPreview: true)
+                            }
+                            Button("🤸 Stretch") {
+                                wellness.triggerStretchReminder(isPreview: true)
+                            }
+                            Button("🌬️ Breath") {
+                                wellness.triggerDeepBreathReminder(isPreview: true)
+                            }
                         }
                     }
-                    .padding(.top, 6)
+                    .padding(.top, 4)
                 }
 
                 // Popup Screen Position (Vertical & Horizontal Sliders)
@@ -1403,7 +1431,7 @@ public struct SettingsView: View {
                             // Lottie Blink Preview
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerBlinkReminder()
+                                    wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
                                     LottieView(name: "blink", speed: 1.2)
                                         .frame(width: 54, height: 54)
@@ -1422,7 +1450,7 @@ public struct SettingsView: View {
                             // Lottie Water Ripple
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerWaterReminder()
+                                    wellness.triggerWaterReminder(isPreview: true)
                                 }) {
                                     LottieView(name: "water", speed: 1.0)
                                         .frame(width: 54, height: 54)
@@ -1441,7 +1469,7 @@ public struct SettingsView: View {
                             // Pow Burst Interactive Button
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerWaterReminder()
+                                    wellness.triggerDeepBreathReminder(isPreview: true)
                                 }) {
                                     Image(systemName: "sparkles")
                                         .font(.system(size: 20, weight: .bold))
@@ -1461,7 +1489,7 @@ public struct SettingsView: View {
                             // Rive Squash & Stretch Button
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerStretchReminder()
+                                    wellness.triggerStretchReminder(isPreview: true)
                                 }) {
                                     Image(systemName: "figure.stand")
                                         .font(.system(size: 20, weight: .bold))
@@ -1501,6 +1529,14 @@ public struct SettingsView: View {
                             Text("\(Int(ceil(settings.waterReminderInterval / 60))) min")
                                 .frame(width: 50, alignment: .trailing)
                         }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Hydration Popup") {
+                                wellness.triggerWaterReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
                     }
                 }
 
@@ -1521,6 +1557,14 @@ public struct SettingsView: View {
                             .frame(width: 140)
                             Text("\(Int(ceil(settings.postureReminderInterval / 60))) min")
                                 .frame(width: 50, alignment: .trailing)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Posture Popup") {
+                                wellness.triggerPostureReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
                         }
                     }
                 }
@@ -1543,9 +1587,76 @@ public struct SettingsView: View {
                             Text("\(Int(ceil(settings.blinkReminderInterval / 60))) min")
                                 .frame(width: 50, alignment: .trailing)
                         }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Blink Popup") {
+                                wellness.triggerBlinkReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
+                    }
+                }
+
+                settingsCard(title: "Stand & Move: Full Body Stretch") {
+                    Toggle("Remind me to stand and stretch", isOn: $settings.stretchReminderEnabled)
+                    if settings.stretchReminderEnabled {
+                        HStack {
+                            Text("Remind every")
+                            Spacer()
+                            Slider(
+                                value: Binding(
+                                    get: { max(1, settings.stretchReminderInterval / 60.0) },
+                                    set: { settings.stretchReminderInterval = max(1, $0) * 60.0 }
+                                ),
+                                in: 15...120,
+                                step: 5
+                            )
+                            .frame(width: 140)
+                            Text("\(Int(ceil(settings.stretchReminderInterval / 60))) min")
+                                .frame(width: 50, alignment: .trailing)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Stretch Popup") {
+                                wellness.triggerStretchReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
+                    }
+                }
+
+                settingsCard(title: "Breath & Mind: Deep Breathing") {
+                    Toggle("Remind me to take deep breaths", isOn: $settings.deepBreathReminderEnabled)
+                    if settings.deepBreathReminderEnabled {
+                        HStack {
+                            Text("Remind every")
+                            Spacer()
+                            Slider(
+                                value: Binding(
+                                    get: { max(1, settings.deepBreathReminderInterval / 60.0) },
+                                    set: { settings.deepBreathReminderInterval = max(1, $0) * 60.0 }
+                                ),
+                                in: 5...60,
+                                step: 5
+                            )
+                            .frame(width: 140)
+                            Text("\(Int(ceil(settings.deepBreathReminderInterval / 60))) min")
+                                .frame(width: 50, alignment: .trailing)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Deep Breath Popup") {
+                                wellness.triggerDeepBreathReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
         .onChange(of: settings.waterReminderEnabled) { _ in wellness.restartTimers() }
@@ -1554,6 +1665,10 @@ public struct SettingsView: View {
         .onChange(of: settings.postureReminderInterval) { _ in wellness.restartTimers() }
         .onChange(of: settings.blinkReminderEnabled) { _ in wellness.restartTimers() }
         .onChange(of: settings.blinkReminderInterval) { _ in wellness.restartTimers() }
+        .onChange(of: settings.stretchReminderEnabled) { _ in wellness.restartTimers() }
+        .onChange(of: settings.stretchReminderInterval) { _ in wellness.restartTimers() }
+        .onChange(of: settings.deepBreathReminderEnabled) { _ in wellness.restartTimers() }
+        .onChange(of: settings.deepBreathReminderInterval) { _ in wellness.restartTimers() }
     }
 
     private func animationStyleCard(id: String, title: String, icon: String) -> some View {
@@ -1863,6 +1978,7 @@ public struct SettingsView: View {
 
                         Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
                         Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
+                        Toggle("Playful celebration & milestone chimes", isOn: $settings.playfulSoundsEnabled)
 
                         Divider()
 
@@ -1923,6 +2039,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
     }
@@ -2673,10 +2790,111 @@ public struct SettingsView: View {
 
     // MARK: - 8. General Detail
     private var generalDetail: some View {
-        ScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("General Settings")
                     .font(.title3.bold())
+
+                settingsCard(title: "Iris Experience & Visual Style") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Picker("", selection: $settings.uiStyle) {
+                            ForEach(IrisUIStyle.allCases) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+
+                        Text(settings.uiStyle.description)
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(2)
+
+                        if settings.isPlayful {
+                            HStack(spacing: 12) {
+                                Button("Press Me! (3D Tap)") {
+                                    // Live interactive haptic test
+                                    HapticFeedbackService.shared.buttonTap()
+                                }
+                                .pressable3D(variant: .primary, cornerRadius: 12, depth: 3)
+
+                                Button("Secondary Bevel") {
+                                    // Live interactive haptic test
+                                    HapticFeedbackService.shared.buttonTap()
+                                }
+                                .pressable3D(variant: .secondary, cornerRadius: 12, depth: 3)
+
+                                Spacer()
+                            }
+                            .padding(.top, 4)
+                        }
+                    }
+                }
+
+                if settings.isPlayful {
+                    // Mascot Character Showcase Card
+                    settingsCard(title: "Mascot Character Showcase (5 Nature & Animal Companions)") {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("Choose your everyday eye-care companion from nature. Try all 5 and switch between them at any time:")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+
+                            // 5 Interactive Character Preview Cards - Fitted side-by-side without overflow
+                            HStack(spacing: 8) {
+                                ForEach(MascotCharacter.allCases) { character in
+                                    mascotChoiceCard(character: character)
+                                }
+                            }
+                            .padding(.vertical, 4)
+
+                            // Selected Character Live Testing Bench
+                            HStack(alignment: .center, spacing: 16) {
+                                IrisMascotView(size: 64, mood: vm.testMascotMood, character: settings.activeMascot)
+                                    .frame(width: 80, height: 80)
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 8) {
+                                        Text(settings.activeMascot.title)
+                                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                                        Text("ACTIVE")
+                                            .font(.system(size: 9, weight: .black, design: .rounded))
+                                            .foregroundColor(PlayfulColor.mintGreen)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
+                                    }
+
+                                    Text(settings.activeMascot.description)
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+
+                                    // Interactive Expression Tester
+                                    HStack(spacing: 8) {
+                                        Text("Test mood:")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundColor(.secondary)
+
+                                        moodFilterPill(title: "Idle", mood: .idle)
+                                        moodFilterPill(title: "Break", mood: .encouraging)
+                                        moodFilterPill(title: "Celebrate", mood: .celebrating)
+                                        moodFilterPill(title: "Sleepy", mood: .sleepy)
+                                    }
+                                    .padding(.top, 4)
+                                }
+                            }
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.7))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                            )
+                        }
+                    }
+                }
 
                 settingsCard(title: "Startup & System") {
                     VStack(alignment: .leading, spacing: 10) {
@@ -2753,6 +2971,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
     }
@@ -2778,7 +2997,7 @@ public struct SettingsView: View {
             Text("Iris")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
 
-            Text("Version 1.0.0 (macOS Liquid Glass Edition)")
+            Text("Version 2.0.0 (Playful & Companion Edition)")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
 
@@ -2792,5 +3011,65 @@ public struct SettingsView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(24)
+    }
+
+    private func mascotChoiceCard(character: MascotCharacter) -> some View {
+        let isSelected = settings.activeMascot == character
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            settings.activeMascot = character
+        }) {
+            VStack(spacing: 5) {
+                IrisMascotView(size: 36, mood: .encouraging, character: character)
+                    .frame(width: 44, height: 44)
+
+                Text(character.name)
+                    .font(.system(size: 11, weight: isSelected ? .heavy : .semibold, design: .rounded))
+                    .foregroundColor(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+
+                if isSelected {
+                    Text("Active")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .foregroundColor(PlayfulColor.mintGreen)
+                } else {
+                    Text("Select")
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary.opacity(0.6))
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isSelected ? PlayfulColor.mintGreen.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.4))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(isSelected ? PlayfulColor.mintGreen : Color.white.opacity(0.12), lineWidth: isSelected ? 2.0 : 1.0)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func moodFilterPill(title: String, mood: MascotMood) -> some View {
+        let isSelected = vm.testMascotMood == mood
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            vm.testMascotMood = mood
+        }) {
+            Text(title)
+                .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
+                .foregroundColor(isSelected ? .white : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? PlayfulColor.mintGreen : Color(nsColor: .controlBackgroundColor).opacity(0.6))
+                )
+        }
+        .buttonStyle(.plain)
     }
 }

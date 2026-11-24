@@ -159,4 +159,18 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
     public func playTick() {
         playSound(named: "reminder-ticked", volume: AppSettings.shared.soundVolume * 0.4)
     }
+
+    public func playPlayfulCelebration() {
+        guard AppSettings.shared.playfulSoundsEnabled else { return }
+        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
+        playSound(named: "coin-suffix", volume: AppSettings.shared.soundVolume, force: true)
+    }
+
+    public func playPlayfulMilestone() {
+        guard AppSettings.shared.playfulSoundsEnabled else { return }
+        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
+        playSound(named: "twinkle-end", volume: AppSettings.shared.soundVolume, force: true)
+    }
 }

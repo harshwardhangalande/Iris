@@ -178,39 +178,59 @@ public struct ScreenEdgeGlowView: View {
             ZStack {
                 // Top Edge Glow
                 LinearGradient(
-                    colors: [Color.teal.opacity(vm.glowOpacity), Color.clear],
+                    stops: [
+                        .init(color: Color.teal.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: 28)
-                .position(x: geo.size.width / 2, y: 14)
+                .frame(height: 56)
+                .position(x: geo.size.width / 2, y: 28)
 
                 // Bottom Edge Glow
                 LinearGradient(
-                    colors: [Color.teal.opacity(vm.glowOpacity), Color.clear],
+                    stops: [
+                        .init(color: Color.teal.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
                     startPoint: .bottom,
                     endPoint: .top
                 )
-                .frame(height: 28)
-                .position(x: geo.size.width / 2, y: geo.size.height - 14)
+                .frame(height: 56)
+                .position(x: geo.size.width / 2, y: geo.size.height - 28)
 
                 // Left Edge Glow
                 LinearGradient(
-                    colors: [Color.cyan.opacity(vm.glowOpacity), Color.clear],
+                    stops: [
+                        .init(color: Color.cyan.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                .frame(width: 28)
-                .position(x: 14, y: geo.size.height / 2)
+                .frame(width: 56)
+                .position(x: 28, y: geo.size.height / 2)
 
                 // Right Edge Glow
                 LinearGradient(
-                    colors: [Color.cyan.opacity(vm.glowOpacity), Color.clear],
+                    stops: [
+                        .init(color: Color.cyan.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
                     startPoint: .trailing,
                     endPoint: .leading
                 )
-                .frame(width: 28)
-                .position(x: geo.size.width - 14, y: geo.size.height / 2)
+                .frame(width: 56)
+                .position(x: geo.size.width - 28, y: geo.size.height / 2)
             }
         }
         .ignoresSafeArea()

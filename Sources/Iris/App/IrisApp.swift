@@ -10,6 +10,10 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerWater", #selector(handleTriggerWater)),
             ("com.iris.triggerBlink", #selector(handleTriggerBlink)),
             ("com.iris.triggerPosture", #selector(handleTriggerPosture)),
+            ("com.iris.triggerStretch", #selector(handleTriggerStretch)),
+            ("com.iris.triggerBreath", #selector(handleTriggerBreath)),
+            ("com.iris.setMascot", #selector(handleSetMascot)),
+            ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
             ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
             ("com.iris.setWellnessPosition", #selector(handleSetWellnessPosition)),
@@ -44,7 +48,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.testHapticPulse", #selector(handleTestHapticPulse)),
             ("com.iris.testHapticTick", #selector(handleTestHapticTick)),
             ("com.iris.previewGlow", #selector(handlePreviewGlow)),
-            ("com.iris.cancelGlow", #selector(handleCancelGlow))
+            ("com.iris.cancelGlow", #selector(handleCancelGlow)),
+            ("com.iris.triggerCelebration", #selector(handleTriggerCelebration))
         ]
 
         for (name, selector) in actions {
@@ -54,17 +59,42 @@ final class IPCReceiver: NSObject {
 
     @objc private func handleTriggerWater() {
         DispatchQueue.main.async {
-            WellnessManager.shared.triggerWaterReminder()
+            WellnessManager.shared.triggerWaterReminder(isPreview: true)
         }
     }
     @objc private func handleTriggerBlink() {
         DispatchQueue.main.async {
-            WellnessManager.shared.triggerBlinkReminder()
+            WellnessManager.shared.triggerBlinkReminder(isPreview: true)
         }
     }
     @objc private func handleTriggerPosture() {
         DispatchQueue.main.async {
-            WellnessManager.shared.triggerPostureReminder()
+            WellnessManager.shared.triggerPostureReminder(isPreview: true)
+        }
+    }
+    @objc private func handleTriggerStretch() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerStretchReminder(isPreview: true)
+        }
+    }
+    @objc private func handleTriggerBreath() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerDeepBreathReminder(isPreview: true)
+        }
+    }
+    @objc private func handleSetMascot(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let characterStr = notification.object as? String,
+               let character = MascotCharacter(rawValue: characterStr) {
+                AppSettings.shared.activeMascot = character
+            }
+        }
+    }
+    @objc private func handleSetReminderAnimation(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let anim = notification.object as? String {
+                AppSettings.shared.reminderAnimation = anim
+            }
         }
     }
     @objc private func handleTogglePreview() {
@@ -220,6 +250,11 @@ final class IPCReceiver: NSObject {
             ScreenEdgeGlowController.shared.cancelPreview()
         }
     }
+    @objc private func handleTriggerCelebration() {
+        DispatchQueue.main.async {
+            CelebrationOverlayController.shared.presentCelebration()
+        }
+    }
 }
 
 @main
@@ -238,6 +273,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Initialize core services
         _ = MenuBarManager.shared
         _ = BreakOverlayController.shared
+        _ = CelebrationOverlayController.shared
         _ = WellnessManager.shared
         _ = MeetingDetector.shared
         _ = AutomationManager.shared

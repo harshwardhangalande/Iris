@@ -34,6 +34,15 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var exitScale: CGFloat = 1.0
     @Published var exitOpacity: Double = 1.0
     @Published var isDismissing: Bool = false
+
+    // Playful Animation Properties
+    @Published var playfulYOffset: CGFloat = -24.0
+    @Published var playfulScale: CGFloat = 0.5
+    @Published var playfulRotation: Double = -5.0
+    @Published var playfulBobOffset: CGFloat = 0.0
+    @Published var isPlayfulHovered: Bool = false
+    @Published var isPlayfulPressed: Bool = false
+    @Published var playfulMascotMood: MascotMood = .encouraging
     var autoDismissWorkItem: DispatchWorkItem?
     var holdTimer: Timer?
 
@@ -123,6 +132,91 @@ final class WellnessReminderViewModel: ObservableObject {
             }
         }
     }
+
+    // MARK: - Playful Mascot Bounce Animation Sequences
+    func startPlayfulAnimationSequence(autoDismissDelay: TimeInterval? = nil, reduceMotion: Bool, onAutoDismiss: (() -> Void)? = nil) {
+        autoDismissWorkItem?.cancel()
+        isDismissing = false
+        isPlayfulPressed = false
+        playfulMascotMood = .encouraging
+
+        if reduceMotion {
+            playfulYOffset = 0
+            playfulScale = 1.0
+            playfulRotation = 0
+            exitOpacity = 1.0
+        } else {
+            playfulYOffset = -22
+            playfulScale = 0.65
+            playfulRotation = -4.5
+            exitOpacity = 1.0
+
+            // 1. Playful drop down with spring overshoot & bounce
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.54)) {
+                self.playfulYOffset = 0
+                self.playfulScale = 1.0
+                self.playfulRotation = 1.5
+            }
+
+            // 2. Settle angle to 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) { [weak self] in
+                guard let self = self, !self.isDismissing else { return }
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.72)) {
+                    self.playfulRotation = 0.0
+                }
+            }
+
+            // 3. Alive breathing bobbing loop
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { [weak self] in
+                guard let self = self, !self.isDismissing else { return }
+                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                    self.playfulBobOffset = -3.0
+                }
+            }
+        }
+
+        if let delay = autoDismissDelay {
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self = self, !self.isDismissing else { return }
+                self.triggerPlayfulDismissal(reduceMotion: reduceMotion) {
+                    onAutoDismiss?()
+                }
+            }
+            self.autoDismissWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+        }
+    }
+
+    func triggerPlayfulClick(reduceMotion: Bool, completion: @escaping () -> Void) {
+        guard !isDismissing else { return }
+        isPlayfulPressed = true
+        playfulMascotMood = .celebrating
+        triggerCompletionBurst()
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+            self?.triggerPlayfulDismissal(reduceMotion: reduceMotion, completion: completion)
+        }
+    }
+
+    func triggerPlayfulDismissal(reduceMotion: Bool, completion: @escaping () -> Void) {
+        guard !isDismissing else { return }
+        isDismissing = true
+        autoDismissWorkItem?.cancel()
+
+        if reduceMotion {
+            withAnimation(.easeOut(duration: 0.2)) {
+                self.exitOpacity = 0.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { completion() }
+        } else {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
+                self.playfulScale = 0.0
+                self.playfulYOffset = -12
+                self.exitOpacity = 0.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { completion() }
+        }
+    }
 }
 
 // MARK: - Animated Blinking Eyelashes Vector View (Matches Video 1)
@@ -173,6 +267,8 @@ struct BlinkingEyeView: View {
 }
 
 public struct WellnessReminderFloatingView: View {
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.colorScheme) var colorScheme
     @ObservedObject var settings = AppSettings.shared
     @StateObject private var vm = WellnessReminderViewModel()
 
@@ -193,6 +289,10 @@ public struct WellnessReminderFloatingView: View {
         self.onDismissAll = onDismissAll
     }
 
+    private var isDark: Bool {
+        colorScheme == .dark
+    }
+
     public var body: some View {
         ZStack {
             switch settings.reminderAnimation {
@@ -202,8 +302,16 @@ public struct WellnessReminderFloatingView: View {
                 heldButtonStyle
             case "combined":
                 combinedStackStyle
-            default: // "pill"
+            case "playful":
+                playfulMascotBounceStyle
+            case "pill":
                 liquidGlassPillStyle
+            default:
+                if settings.uiStyle == .playful {
+                    playfulMascotBounceStyle
+                } else {
+                    liquidGlassPillStyle
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -216,7 +324,12 @@ public struct WellnessReminderFloatingView: View {
 
         return Button(action: {
             vm.autoDismissWorkItem?.cancel()
-            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            if settings.uiStyle == .playful {
+                AudioPlayerService.shared.playPlayfulCelebration()
+                HapticFeedbackService.shared.buttonTap()
+            } else {
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            }
             withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                 vm.orbScale = 0.0
                 vm.orbOpacity = 0.0
@@ -358,7 +471,12 @@ public struct WellnessReminderFloatingView: View {
 
         return Button(action: {
             vm.triggerCompletionBurst()
-            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            if settings.uiStyle == .playful {
+                AudioPlayerService.shared.playPlayfulCelebration()
+                HapticFeedbackService.shared.buttonTap()
+            } else {
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            }
             vm.triggerPhysicsDismissal {
                 onComplete(item)
             }
@@ -411,6 +529,14 @@ public struct WellnessReminderFloatingView: View {
                     } else if item.kind == "posture" {
                         LottieView(name: "posture", speed: 1.0)
                             .frame(width: 28, height: 28)
+                    } else if item.kind == "stretch" {
+                        Image(systemName: "figure.stand")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(PlayfulColor.coral)
+                    } else if item.kind == "breath" {
+                        Image(systemName: "wind")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(PlayfulColor.grape)
                     } else {
                         Image(systemName: item.icon)
                             .font(.system(size: 18, weight: .semibold))
@@ -443,10 +569,173 @@ public struct WellnessReminderFloatingView: View {
         .opacity(vm.exitOpacity)
         .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 7)
         .onAppear {
-            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 4.5 : 10.0)
+            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
                 onComplete(item)
             }
+        }
+    }
+
+    // MARK: - Playful Mascot Bounce Style (Duolingo Tactile Pill)
+    private var playfulMascotBounceStyle: some View {
+        let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
+        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: settings.activeMascot)
+
+        let depth: CGFloat = vm.isPlayfulPressed ? 1.0 : 4.0
+        let currentY = (vm.isPlayfulPressed ? 3.0 : (vm.isPlayfulHovered ? -2.0 : 0.0)) + (reduceMotion ? 0 : vm.playfulBobOffset)
+
+        return Button(action: {
+            AudioPlayerService.shared.playPlayfulCelebration()
+            HapticFeedbackService.shared.buttonTap()
+            vm.triggerPlayfulClick(reduceMotion: reduceMotion) {
+                onComplete(item)
+            }
+        }) {
+            ZStack {
+                // 1. Bottom 3D Bevel Extrusion
+                Capsule()
+                    .fill(accessory.accentBevel)
+                    .offset(y: depth)
+
+                // 2. Main Pill Face with Adaptive Background & Saturated Rim
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                isDark ? Color(red: 0.16, green: 0.17, blue: 0.22) : Color.white,
+                                isDark ? Color(red: 0.11, green: 0.12, blue: 0.15) : Color(red: 0.94, green: 0.96, blue: 0.98)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [
+                                        accessory.accentFill.opacity(0.95),
+                                        accessory.accentFill.opacity(0.35)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 2.0
+                            )
+                    )
+
+                // 3. Content: Mascot with Action Accessory Badge + Themed Action Header + 3D Checkmark Action
+                HStack(spacing: 12) {
+                    // Mascot with Custom Action Emoji Accessory Badge
+                    ZStack(alignment: .bottomTrailing) {
+                        IrisMascotView(
+                            size: 36,
+                            mood: vm.isPlayfulPressed ? .celebrating : accessory.mascotMood,
+                            character: settings.activeMascot
+                        )
+                        .frame(width: 44, height: 44)
+
+                        // Action Emoji Badge with 3D tactile bevel
+                        ZStack {
+                            Circle()
+                                .fill(accessory.accentBevel)
+                                .frame(width: 20, height: 20)
+                                .offset(y: 1.0)
+
+                            Circle()
+                                .fill(accessory.accentFill)
+                                .frame(width: 20, height: 20)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(Color.white.opacity(0.85), lineWidth: 1.2)
+                                )
+
+                            Text(accessory.emoji)
+                                .font(.system(size: 11))
+                        }
+                        .offset(x: 3, y: 3)
+                    }
+                    .padding(.leading, 6)
+
+                    // Text Content: Custom Emoji + Badge Title + Reminder Action Title
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Text(accessory.emoji)
+                                .font(.system(size: 11))
+
+                            Text(accessory.badgeTitle)
+                                .font(.system(size: 9.5, weight: .black, design: .rounded))
+                                .tracking(1.2)
+                                .foregroundColor(accessory.accentFill)
+                        }
+
+                        Text(item.title)
+                            .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                            .foregroundColor(isDark ? .white : PlayfulColor.slateBase)
+                            .lineLimit(1)
+                    }
+
+                    // 3D Tactile Checkmark Button
+                    ZStack {
+                        Circle()
+                            .fill(accessory.accentBevel)
+                            .frame(width: 28, height: 28)
+                            .offset(y: 1.5)
+
+                        Circle()
+                            .fill(accessory.accentFill)
+                            .frame(width: 28, height: 28)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1.2)
+                            )
+
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .black))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.trailing, 10)
+                }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 6)
+            }
+            .fixedSize()
+            .withPowBurst(isTriggered: vm.isCompletedTriggered)
+            .withPowRipple(isTriggered: vm.isCompletedTriggered)
+        }
+        .buttonStyle(.plain)
+        .offset(y: currentY)
+        .rotationEffect(.degrees(reduceMotion ? 0 : vm.playfulRotation + (vm.isPlayfulHovered ? -1.5 : 0)))
+        .scaleEffect(reduceMotion ? 1.0 : (vm.playfulScale * (vm.isPlayfulHovered ? 1.03 : 1.0)), anchor: .center)
+        .opacity(vm.exitOpacity)
+        .shadow(
+            color: accessory.accentFill.opacity(vm.isPlayfulHovered ? 0.32 : 0.16),
+            radius: vm.isPlayfulHovered ? 22 : 14,
+            x: 0,
+            y: vm.isPlayfulHovered ? 6 : 3
+        )
+        .shadow(
+            color: accessory.accentFill.opacity(vm.isPlayfulHovered ? 0.22 : 0.10),
+            radius: vm.isPlayfulHovered ? 8 : 4,
+            x: 0,
+            y: vm.isPlayfulHovered ? 3 : 1
+        )
+        .onHover { hovering in
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
+                vm.isPlayfulHovered = hovering
+            }
+            if hovering {
+                HapticFeedbackService.shared.buttonTap()
+            }
+        }
+        .onAppear {
+            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
+            vm.startPlayfulAnimationSequence(autoDismissDelay: autoDismiss, reduceMotion: reduceMotion) {
+                onComplete(item)
+            }
+        }
+        .onDisappear {
+            vm.cancelAutoDismiss()
         }
     }
 
