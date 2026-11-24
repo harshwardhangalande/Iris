@@ -41,9 +41,13 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 
 ## 📸 Screenshots
 
-| Menu Bar Screen Score & Stats | Full-Screen 20-20-20 Rest Overlay |
+| Menu Bar Screen Score & Stats | Menu Bar Resident Now Countdown |
 | :---: | :---: |
-| <img src="docs/screenshots/popover_stats.png" width="440" alt="Iris Menu Bar Popover with Rainbow Screen Score and Stats" /> | <img src="docs/screenshots/break_overlay.jpg" width="440" alt="Iris Full-Screen 20-20-20 Break Overlay on macOS" /> |
+| <img src="docs/screenshots/popover_stats.png" width="440" alt="Iris Menu Bar Popover with Rainbow Screen Score and Stats" /> | <img src="docs/screenshots/popover_now.png" width="440" alt="Iris Menu Bar Popover Active Work Countdown and Nature Companion" /> |
+
+| Unified 5-in-1 Mascot Popups | Full-Screen 20-20-20 Rest Overlay |
+| :---: | :---: |
+| <img src="docs/screenshots/mascot_showcase.png" width="440" alt="Iris Nature Mascot Companions with Unified 5-in-1 Wellness Popups" /> | <img src="docs/screenshots/break_overlay.jpg" width="440" alt="Iris Full-Screen 20-20-20 Break Overlay on macOS" /> |
 
 | Scheduled Planned Breaks Editor | Force Touch Trackpad Haptics & Sounds |
 | :---: | :---: |
@@ -56,8 +60,15 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 ### 1. Liquid Glass Menu Bar Popover & Animated Screen Score
 * **Live Resident Countdown**: Displays remaining work time (`18m`) or break duration (`20s`) directly in the macOS menu bar.
 * **Fluid Sliding Tab Carousel**: Seamless spring glide between the resident **Now** countdown and detailed **Stats** dashboard, with a locked segmented control indicator and synchronized direction-aware sliding content.
-* **Animated Rainbow Screen Score Gauge**: Sweeps in with a cascading spring curve on opening, featuring live real-time score count-up (`0%` → `100%`), multi-arc health breakdown (Screen Score, Break Compliance, Wellness Habits), and ambient neon glow.
-* **Now & Stats Views**: Review completed breaks, cumulative snoozes, skip penalties, and daily focus time with day-by-day swipe navigation.
+* **Animated Rainbow Screen Score Gauge**: Sweeps in with a cascading circular semicircle on opening, featuring live real-time score count-up, multi-arc health breakdown, and ambient neon glow.
+* **4 Interchangeable Flanking Layouts**: Personalize your Stats tab in Settings with:
+  * 📊 **7-Day Sparkline**: Daily volume trend bars with rolling 7-day average and personal best.
+  * 🐨 **Companion Buddy**: Active mascot character avatar with daily motivational wellness wisdom.
+  * 🌈 **Arc Breakdown**: Dual concentric gauge arcs displaying Break Compliance and Daily Wellness ratio.
+  * 🏷️ **Legend Grid**: Color-coded score category index (Optimal, Good, Moderate, High Strain).
+  * 🎯 **Minimal**: Pure focus on the central circular rainbow gauge.
+* **Accurate Ocular Health Calculation**: Penalties are deducted strictly for skipped breaks with recovery credits awarded for completed wellness micro-habits—eliminating misleading 100% scores.
+* **Symmetrical 16pt Card Border Padding**: Balanced, uniform padding across both Now and Stats tabs for a clean, native macOS look.
 * **Zero-Overlap Native Glass**: Built with macOS `NSVisualEffectView` behind-window blending for blur and depth matching macOS Sonoma & Sequoia.
 
 ### 2. Nature Mascots & Playful Mode
@@ -67,6 +78,8 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
   * 🐨 **Koa the Zen Koala**: Calm eucalyptus lover reminding you to breathe, relax your jaw, and un-clench.
   * 🐰 **Barnaby the Bunny**: Curious and energetic friend celebrating every micro-habit completion.
   * 🦦 **Finley the Sea Otter**: Playful swimmer with aquatic micro-expressions cheering you through work sprints.
+* **Unified 5-in-1 Mascot Popups**: Selecting any character immediately presents all 5 wellness reminders together (Posture, Water, Blink, Stretch, and Breath) in a tactile 3D card stack tailored to that character with custom emoji badges and accessory titles (`SPINE ALIGN`, `OWL HYDRATE`, `LILYPAD POISE`, `ZEN TEA`, `PERK EARS`, `SEA SPLASH`).
+* **In-Settings Character Showcase**: Interactive character switcher cards with real-time mood expression tester (*Idle*, *Break*, *Celebrate*, *Sleepy*) and a unified 5-card popup preview gallery.
 * **Pressable 3D Tactile Buttons**: Chunky, rounded buttons with physical spring depth and haptic depress on click.
 * **Daily Streaks & Milestone Celebrations**: Flame counter tracking consecutive days of eye care discipline, daily break goals, and full-screen confetti bursts upon break completion.
 * **Playful / Classic Switcher**: One-click style toggle in Settings to switch between tactile Playful visuals and sleek Apple Liquid Glass minimalism.
