@@ -6,11 +6,13 @@ public struct WellnessReminderItem: Identifiable, Equatable {
     public let title: String
     public let icon: String
     public let kind: String
+    public let character: MascotCharacter?
 
-    public init(title: String, icon: String, kind: String) {
+    public init(title: String, icon: String, kind: String, character: MascotCharacter? = nil) {
         self.title = title
         self.icon = icon
         self.kind = kind
+        self.character = character
     }
 }
 
@@ -579,7 +581,8 @@ public struct WellnessReminderFloatingView: View {
     // MARK: - Playful Mascot Bounce Style (Duolingo Tactile Pill)
     private var playfulMascotBounceStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
-        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: settings.activeMascot)
+        let effectiveCharacter = item.character ?? settings.activeMascot
+        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: effectiveCharacter)
 
         let depth: CGFloat = vm.isPlayfulPressed ? 1.0 : 4.0
         let currentY = (vm.isPlayfulPressed ? 3.0 : (vm.isPlayfulHovered ? -2.0 : 0.0)) + (reduceMotion ? 0 : vm.playfulBobOffset)
@@ -631,7 +634,7 @@ public struct WellnessReminderFloatingView: View {
                         IrisMascotView(
                             size: 36,
                             mood: vm.isPlayfulPressed ? .celebrating : accessory.mascotMood,
-                            character: settings.activeMascot
+                            character: effectiveCharacter
                         )
                         .frame(width: 44, height: 44)
 

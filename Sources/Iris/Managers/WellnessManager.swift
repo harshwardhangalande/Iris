@@ -106,34 +106,34 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    public func triggerBlinkReminder(isPreview: Bool = false) {
+    public func triggerBlinkReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBlinkReminder()
-        presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
+        presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink", character: character))
     }
 
-    public func triggerPostureReminder(isPreview: Bool = false) {
+    public func triggerPostureReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playPostureReminder()
-        presentReminder(item: WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture"))
+        presentReminder(item: WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture", character: character))
     }
 
-    public func triggerWaterReminder(isPreview: Bool = false) {
+    public func triggerWaterReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBreakStart(theme: "bell")
-        presentReminder(item: WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water"))
+        presentReminder(item: WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: character))
     }
 
-    public func triggerStretchReminder(isPreview: Bool = false) {
+    public func triggerStretchReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playPostureReminder()
-        presentReminder(item: WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch"))
+        presentReminder(item: WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch", character: character))
     }
 
-    public func triggerDeepBreathReminder(isPreview: Bool = false) {
+    public func triggerDeepBreathReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playTick()
-        presentReminder(item: WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath"))
+        presentReminder(item: WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath", character: character))
     }
 
     public func presentReminder(item: WellnessReminderItem) {
