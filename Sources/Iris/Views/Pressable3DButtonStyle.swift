@@ -66,32 +66,31 @@ public struct Pressable3DButtonStyle: ButtonStyle {
             }
         }
 
-        return ZStack {
-            // 1. Bottom 3D Bevel Slab (Static foundation)
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(colors.bevel)
-                .offset(y: depth)
-
-            // 2. Front Top Face (Depresses on click)
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(colors.fill)
-                .overlay(
+        return configuration.label
+            .font(.system(size: 14, weight: .bold, design: .rounded))
+            .foregroundColor(colors.text)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .offset(y: (isPressed && !reduceMotion) ? depth : 0)
+            .background(
+                ZStack {
+                    // 1. Bottom 3D Bevel Slab (Static foundation)
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1.0)
-                )
-                .offset(y: (isPressed && !reduceMotion) ? depth : 0)
+                        .fill(colors.bevel)
+                        .offset(y: depth)
 
-            // 3. Foreground Content (Labels, Icons)
-            configuration.label
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundColor(colors.text)
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .offset(y: (isPressed && !reduceMotion) ? depth : 0)
-        }
-        .frame(minHeight: 38)
-        .opacity(isPressed && reduceMotion ? 0.75 : 1.0)
-        .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.62), value: isPressed)
+                    // 2. Front Top Face (Depresses on click)
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(colors.fill)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1.0)
+                        )
+                        .offset(y: (isPressed && !reduceMotion) ? depth : 0)
+                }
+            )
+            .opacity(isPressed && reduceMotion ? 0.75 : 1.0)
+            .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.62), value: isPressed)
     }
 }
 

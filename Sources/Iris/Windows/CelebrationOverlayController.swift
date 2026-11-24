@@ -8,7 +8,7 @@ public final class CelebrationOverlayController {
 
     private init() {
         NotificationCenter.default.addObserver(
-            forName: .irisBreakEnded,
+            forName: .irisBreakCompleted,
             object: nil,
             queue: .main
         ) { [weak self] _ in

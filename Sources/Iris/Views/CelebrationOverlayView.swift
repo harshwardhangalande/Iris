@@ -143,12 +143,12 @@ public struct CelebrationOverlayView: View {
                     Text("KEEP GOING")
                         .font(.system(size: 13, weight: .black, design: .rounded))
                         .tracking(1.0)
-                        .padding(.horizontal, 24)
                 }
-                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 24, verticalPadding: 10)
+                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 28, verticalPadding: 10)
                 .padding(.top, 4)
             }
-            .padding(.horizontal, 36)
+            .frame(width: 320)
+            .padding(.horizontal, 24)
             .padding(.vertical, 28)
             .playfulCard(cornerRadius: 32, bevelDepth: 6)
             .shadow(color: Color.black.opacity(0.4), radius: 32, y: 16)
