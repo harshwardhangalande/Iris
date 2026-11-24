@@ -123,6 +123,7 @@ public struct BreakOverlayView: View {
             vm.guidanceMessage = breakType.randomGuidanceMessage()
             vm.startPauseCountdown()
         }
+        .preferredColorScheme(.dark)
     }
 
     // MARK: - Central Break Card

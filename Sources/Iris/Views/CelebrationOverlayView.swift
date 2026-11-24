@@ -160,6 +160,7 @@ public struct CelebrationOverlayView: View {
         .onAppear {
             vm.startPresentation(reduceMotion: reduceMotion, onDismiss: onDismiss)
         }
+        .preferredColorScheme(.dark)
     }
 
     // MARK: - Lightweight Native Particle Burst (Zero CPU after completion)

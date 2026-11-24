@@ -36,7 +36,7 @@ public enum PlayfulColor {
 
     public static func cardBorder(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark
-            ? Color.white.opacity(0.14)
+            ? Color.white.opacity(0.16)
             : Color.black.opacity(0.08)
     }
 
@@ -77,20 +77,11 @@ public struct PlayfulCardModifier: ViewModifier {
                     .fill(PlayfulColor.cardBackground(for: colorScheme))
             )
             .overlay(
-                // Chunky 3D Bottom Bevel Layer
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(PlayfulColor.cardBottomBevel(for: colorScheme), lineWidth: bevelDepth)
-                    .offset(y: bevelDepth / 2)
-                    .mask(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    )
-            )
-            .overlay(
-                // Surrounding Crispy Border
+                // Surrounding Crispy Border - Completely uniform on all 4 sides
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(PlayfulColor.cardBorder(for: colorScheme), lineWidth: 1.5)
             )
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 16, x: 0, y: 8)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 20, x: 0, y: 10)
     }
 }
 
