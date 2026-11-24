@@ -216,7 +216,12 @@ public struct WellnessReminderFloatingView: View {
 
         return Button(action: {
             vm.autoDismissWorkItem?.cancel()
-            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            if settings.uiStyle == .playful {
+                AudioPlayerService.shared.playPlayfulCelebration()
+                HapticFeedbackService.shared.buttonTap()
+            } else {
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            }
             withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                 vm.orbScale = 0.0
                 vm.orbOpacity = 0.0
@@ -358,7 +363,12 @@ public struct WellnessReminderFloatingView: View {
 
         return Button(action: {
             vm.triggerCompletionBurst()
-            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            if settings.uiStyle == .playful {
+                AudioPlayerService.shared.playPlayfulCelebration()
+                HapticFeedbackService.shared.buttonTap()
+            } else {
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            }
             vm.triggerPhysicsDismissal {
                 onComplete(item)
             }

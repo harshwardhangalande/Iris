@@ -2,6 +2,29 @@ import Foundation
 import SwiftUI
 import Combine
 
+public enum IrisUIStyle: String, CaseIterable, Identifiable {
+    case playful = "playful"
+    case classic = "classic"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .playful: return "Playful (Duolingo Style)"
+        case .classic: return "Classic (Liquid Glass)"
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .playful:
+            return "Chunky 3D buttons, energetic springs, animated Iris mascot, celebrations, and daily streaks."
+        case .classic:
+            return "Original Iris v1.0.0 aesthetic with refined Liquid Glass materials, subtle glows, and minimalist controls."
+        }
+    }
+}
+
 public final class AppSettings: ObservableObject {
     public static let shared = AppSettings()
 
@@ -57,6 +80,9 @@ public final class AppSettings: ObservableObject {
         static let autoMuteAudioOnBreak = "iris_autoMuteAudioOnBreak"
         static let wellnessVerticalPosition = "iris_wellnessVerticalPosition"
         static let wellnessHorizontalPosition = "iris_wellnessHorizontalPosition"
+        static let uiStyle = "iris_uiStyle"
+        static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
+        static let dailyBreakGoal = "iris_dailyBreakGoal"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -248,6 +274,22 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(wellnessHorizontalPosition, forKey: Keys.wellnessHorizontalPosition) }
     }
 
+    @Published public var uiStyle: IrisUIStyle {
+        didSet { defaults.set(uiStyle.rawValue, forKey: Keys.uiStyle) }
+    }
+
+    @Published public var playfulSoundsEnabled: Bool {
+        didSet { defaults.set(playfulSoundsEnabled, forKey: Keys.playfulSoundsEnabled) }
+    }
+
+    @Published public var dailyBreakGoal: Int {
+        didSet { defaults.set(dailyBreakGoal, forKey: Keys.dailyBreakGoal) }
+    }
+
+    public var isPlayful: Bool {
+        uiStyle == .playful
+    }
+
     private init() {
         let d = UserDefaults.standard
         
@@ -310,6 +352,14 @@ public final class AppSettings: ObservableObject {
         self.wellnessVerticalPosition = min(max(rawVertical, 0.02), 0.90)
         let rawHorizontal = d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : 0.50
         self.wellnessHorizontalPosition = min(max(rawHorizontal, 0.05), 0.95)
+
+        if let rawStyle = d.string(forKey: Keys.uiStyle), let style = IrisUIStyle(rawValue: rawStyle) {
+            self.uiStyle = style
+        } else {
+            self.uiStyle = .playful
+        }
+        self.playfulSoundsEnabled = d.object(forKey: Keys.playfulSoundsEnabled) != nil ? d.bool(forKey: Keys.playfulSoundsEnabled) : true
+        self.dailyBreakGoal = d.object(forKey: Keys.dailyBreakGoal) != nil ? max(1, d.integer(forKey: Keys.dailyBreakGoal)) : 8
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

@@ -1863,6 +1863,7 @@ public struct SettingsView: View {
 
                         Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
                         Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
+                        Toggle("Playful celebration & milestone chimes", isOn: $settings.playfulSoundsEnabled)
 
                         Divider()
 
@@ -2677,6 +2678,40 @@ public struct SettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text("General Settings")
                     .font(.title3.bold())
+
+                settingsCard(title: "Iris Experience & Visual Style") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Picker("", selection: $settings.uiStyle) {
+                            ForEach(IrisUIStyle.allCases) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+
+                        Text(settings.uiStyle.description)
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(2)
+
+                        if settings.isPlayful {
+                            HStack(spacing: 12) {
+                                Button("Press Me! (3D Tap)") {
+                                    // Live interactive haptic test
+                                }
+                                .pressable3D(variant: .primary, cornerRadius: 12, depth: 3)
+
+                                Button("Secondary Bevel") {
+                                    // Live interactive haptic test
+                                }
+                                .pressable3D(variant: .secondary, cornerRadius: 12, depth: 3)
+
+                                Spacer()
+                            }
+                            .padding(.top, 4)
+                        }
+                    }
+                }
 
                 settingsCard(title: "Startup & System") {
                     VStack(alignment: .leading, spacing: 10) {

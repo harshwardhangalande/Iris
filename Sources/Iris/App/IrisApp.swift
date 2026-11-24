@@ -44,7 +44,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.testHapticPulse", #selector(handleTestHapticPulse)),
             ("com.iris.testHapticTick", #selector(handleTestHapticTick)),
             ("com.iris.previewGlow", #selector(handlePreviewGlow)),
-            ("com.iris.cancelGlow", #selector(handleCancelGlow))
+            ("com.iris.cancelGlow", #selector(handleCancelGlow)),
+            ("com.iris.triggerCelebration", #selector(handleTriggerCelebration))
         ]
 
         for (name, selector) in actions {
@@ -220,6 +221,11 @@ final class IPCReceiver: NSObject {
             ScreenEdgeGlowController.shared.cancelPreview()
         }
     }
+    @objc private func handleTriggerCelebration() {
+        DispatchQueue.main.async {
+            CelebrationOverlayController.shared.presentCelebration()
+        }
+    }
 }
 
 @main
@@ -238,6 +244,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Initialize core services
         _ = MenuBarManager.shared
         _ = BreakOverlayController.shared
+        _ = CelebrationOverlayController.shared
         _ = WellnessManager.shared
         _ = MeetingDetector.shared
         _ = AutomationManager.shared

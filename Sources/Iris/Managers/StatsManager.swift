@@ -369,6 +369,45 @@ public final class StatsManager: ObservableObject {
         max(0, AppSettings.shared.dailySnoozeLimit - snoozesUsedToday)
     }
 
+    // MARK: - Playful Gamification: Streaks & Daily Break Goals
+    public var currentStreakDays: Int {
+        let today = stats(for: 0)
+        let yesterday = stats(for: -1)
+
+        var streak = 0
+        var startOffset = 0
+
+        if today.breaksCompleted > 0 {
+            streak = 1
+            startOffset = -1
+        } else if yesterday.breaksCompleted > 0 {
+            // Streak is preserved from yesterday until end of today
+            streak = 1
+            startOffset = -2
+        } else {
+            return 0
+        }
+
+        for offset in stride(from: startOffset, through: -365, by: -1) {
+            let dayStats = stats(for: offset)
+            if dayStats.breaksCompleted > 0 {
+                streak += 1
+            } else {
+                break
+            }
+        }
+        return streak
+    }
+
+    public var dailyBreakGoalProgress: Double {
+        let goal = max(1, AppSettings.shared.dailyBreakGoal)
+        return min(1.0, Double(todayStats.breaksCompleted) / Double(goal))
+    }
+
+    public var isDailyGoalAchieved: Bool {
+        todayStats.breaksCompleted >= AppSettings.shared.dailyBreakGoal
+    }
+
     private func verifyDate() {
         let key = Self.todayKey()
         if todayStats.dateString != key {

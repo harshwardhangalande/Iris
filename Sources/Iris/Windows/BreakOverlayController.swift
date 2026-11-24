@@ -44,7 +44,9 @@ public final class BreakOverlayController {
     public func presentOverlay(for breakType: BreakType) {
         dismissOverlay(animated: false)
 
+        let primaryScreen = NSScreen.screens.first
         for screen in NSScreen.screens {
+            let isPrimary = (screen == primaryScreen)
             let window = BreakOverlayWindow(
                 contentRect: screen.frame,
                 styleMask: [.borderless],
@@ -61,7 +63,7 @@ public final class BreakOverlayController {
             window.hasShadow = false
             window.alphaValue = 0.0
 
-            let contentView = BreakOverlayView(breakType: breakType)
+            let contentView = BreakOverlayView(breakType: breakType, isPrimaryScreen: isPrimary)
             window.contentView = NSHostingView(rootView: contentView)
 
             window.makeKeyAndOrderFront(nil)

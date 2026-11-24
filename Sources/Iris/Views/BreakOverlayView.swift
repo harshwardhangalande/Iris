@@ -6,6 +6,8 @@ final class BreakOverlayViewModel: ObservableObject {
     @Published var pauseRemaining: Int = 3
     @Published var isSnoozeHovered: Bool = false
     @Published var isSkipHovered: Bool = false
+    @Published var punchScale: CGFloat = 1.0
+    @Published var lastNotchSecond: Int = -1
     private var pauseTimer: Timer?
 
     deinit {
@@ -38,9 +40,11 @@ public struct BreakOverlayView: View {
     @StateObject private var vm = BreakOverlayViewModel()
 
     let breakType: BreakType
+    let isPrimaryScreen: Bool
 
-    public init(breakType: BreakType) {
+    public init(breakType: BreakType, isPrimaryScreen: Bool = true) {
         self.breakType = breakType
+        self.isPrimaryScreen = isPrimaryScreen
     }
 
     private var progress: Double {
@@ -105,35 +109,13 @@ public struct BreakOverlayView: View {
                         .ignoresSafeArea()
                 }
 
-                // 2. Liquid Glass Interactive Foreground
-                LiquidGlassContainerView {
-                    ZStack {
-                        // LAYER A: Centered Main Break Card (Locked at Exact Geometric Center)
-                        centralCardView
-
-                        // LAYER B: Top Micro Notification Pill (Symmetrically anchored to top)
-                        if let microText = wellness.activeMicroNotification {
-                            VStack {
-                                Text(microText)
-                                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 18)
-                                    .padding(.vertical, 8)
-                                    .liquidGlassCapsule()
-                                    .padding(.top, 36)
-                                    .transition(.move(edge: .top).combined(with: .opacity))
-                                Spacer()
-                            }
-                        }
-
-                        // LAYER C: Bottom Action Controls (Symmetrically anchored to bottom)
-                        VStack {
-                            Spacer()
-                            actionControlsView
-                                .padding(.bottom, 36)
-                        }
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height)
+                // 2. Foreground Content Layer
+                if !isPrimaryScreen {
+                    secondaryDisplayView
+                } else if settings.isPlayful {
+                    playfulForegroundView(geo: geo)
+                } else {
+                    classicForegroundView(geo: geo)
                 }
             }
         }
@@ -343,5 +325,258 @@ public struct BreakOverlayView: View {
                 ),
                 lineWidth: 1.0
             )
+    }
+
+    // MARK: - Foreground Switchers
+    private func classicForegroundView(geo: GeometryProxy) -> some View {
+        LiquidGlassContainerView {
+            ZStack {
+                centralCardView
+
+                if let microText = wellness.activeMicroNotification {
+                    VStack {
+                        Text(microText)
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 8)
+                            .liquidGlassCapsule()
+                            .padding(.top, 36)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                        Spacer()
+                    }
+                }
+
+                VStack {
+                    Spacer()
+                    actionControlsView
+                        .padding(.bottom, 36)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+
+    private func playfulForegroundView(geo: GeometryProxy) -> some View {
+        ZStack {
+            playfulCentralCardView
+
+            if let microText = wellness.activeMicroNotification {
+                VStack {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .foregroundColor(PlayfulColor.sunflower)
+                        Text(microText)
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(
+                        Capsule()
+                            .fill(PlayfulColor.slateBase.opacity(0.92))
+                            .overlay(Capsule().stroke(PlayfulColor.mintGreen.opacity(0.4), lineWidth: 1.5))
+                    )
+                    .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
+                    .padding(.top, 36)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    Spacer()
+                }
+            }
+
+            VStack {
+                Spacer()
+                playfulActionControlsView
+                    .padding(.bottom, 36)
+            }
+        }
+        .frame(width: geo.size.width, height: geo.size.height)
+    }
+
+    private var secondaryDisplayView: some View {
+        VStack(spacing: 16) {
+            Text(breakType == .shortBreak ? "20-20-20 RULE" : breakType.subtitle.uppercased())
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .tracking(3.0)
+                .foregroundColor(.white.opacity(0.65))
+
+            Text(formattedTime)
+                .font(.system(size: 64, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+
+            Text("Look 20 feet away into the distance")
+                .font(.system(size: 16, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.85))
+        }
+        .padding(32)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color.black.opacity(0.40))
+        )
+    }
+
+    // MARK: - Playful Central Card & Spring Ring
+    private var playfulCentralCardView: some View {
+        VStack(spacing: 20) {
+            if isPrimaryScreen {
+                IrisMascotView(size: 76, mood: .encouraging)
+                    .offset(y: 4)
+            }
+
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "eye.fill")
+                        .font(.system(size: 11))
+                        .foregroundColor(PlayfulColor.mintGreen)
+                    Text(breakType == .shortBreak ? "20-20-20 RULE" : breakType.subtitle.uppercased())
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .tracking(2.5)
+                        .foregroundColor(PlayfulColor.mintGreen)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule()
+                        .fill(PlayfulColor.mintGreen.opacity(0.15))
+                )
+
+                Text(breakType == .shortBreak ? "Rest Your Eyes" : breakType.title)
+                    .font(.system(size: 38, weight: .heavy, design: .rounded))
+                    .foregroundColor(.white)
+            }
+
+            playfulCountdownRing
+
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 12))
+                    .foregroundColor(PlayfulColor.sunflower)
+                Text(vm.guidanceMessage)
+                    .font(.system(size: 14.5, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.92))
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: 440)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .padding(.vertical, 32)
+        .padding(.horizontal, 48)
+        .playfulCard(cornerRadius: 32, bevelDepth: 5)
+        .shadow(color: .black.opacity(0.45), radius: 36, y: 18)
+    }
+
+    private var playfulCountdownRing: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.white.opacity(0.12), lineWidth: 10)
+                .frame(width: 160, height: 160)
+
+            Circle()
+                .trim(from: 0.0, to: CGFloat(progress))
+                .stroke(
+                    LinearGradient(
+                        colors: [PlayfulColor.mintGreen, PlayfulColor.skyBlue],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                )
+                .frame(width: 160, height: 160)
+                .rotationEffect(.degrees(-90))
+                .animation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+
+            VStack(spacing: 2) {
+                Text(formattedTime)
+                    .font(.system(size: 42, weight: .black, design: .rounded))
+                    .foregroundColor(.white)
+                    .scaleEffect(vm.punchScale)
+
+                Text("REMAINING")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(2.0)
+                    .foregroundColor(.white.opacity(0.55))
+            }
+        }
+        .onChange(of: timerManager.timeRemaining) { newRemaining in
+            let sec = Int(newRemaining)
+            if sec <= 3 && sec >= 1 && sec != vm.lastNotchSecond {
+                vm.lastNotchSecond = sec
+                withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) {
+                    vm.punchScale = 1.25
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.70)) {
+                        vm.punchScale = 1.0
+                    }
+                }
+            }
+        }
+    }
+
+    private var playfulActionControlsView: some View {
+        HStack(spacing: 16) {
+            if stats.remainingSnoozesToday > 0 && settings.discipline != .strict {
+                Button(action: {
+                    timerManager.snoozeBreak(seconds: 300)
+                    BreakOverlayController.shared.dismissOverlay()
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 13, weight: .bold))
+                        Text("Snooze 5m (\(stats.remainingSnoozesToday))")
+                    }
+                }
+                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+            }
+
+            switch settings.discipline {
+            case .gentle:
+                Button(action: {
+                    timerManager.skipBreak()
+                    BreakOverlayController.shared.dismissOverlay()
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 11))
+                        Text("Skip Break")
+                    }
+                }
+                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+
+            case .firm:
+                Button(action: {
+                    if vm.pauseRemaining <= 0 {
+                        timerManager.skipBreak()
+                        BreakOverlayController.shared.dismissOverlay()
+                    }
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: vm.pauseRemaining > 0 ? "hourglass" : "forward.fill")
+                            .font(.system(size: 11))
+                        if vm.pauseRemaining > 0 {
+                            Text("Skip in \(vm.pauseRemaining)s")
+                        } else {
+                            Text("Skip Break")
+                        }
+                    }
+                }
+                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+                .disabled(vm.pauseRemaining > 0)
+
+            case .strict:
+                Button(action: {
+                    timerManager.skipBreak()
+                    BreakOverlayController.shared.dismissOverlay()
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "shield.slash.fill")
+                            .font(.system(size: 11))
+                        Text("Emergency Skip (⌘⇧Esc)")
+                    }
+                }
+                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+            }
+        }
     }
 }

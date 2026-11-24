@@ -9,6 +9,8 @@ public final class MenuBarManager: NSObject {
     var statusPanel: MenuBarStatusPanel?
     private var cancellables = Set<AnyCancellable>()
     private var settingsWindow: NSWindow?
+    private var lastStatusTitle: String = ""
+    private var lastStatusImageName: String = ""
 
     override private init() {
         super.init()
@@ -63,27 +65,43 @@ public final class MenuBarManager: NSObject {
         guard let button = statusItem.button else { return }
         let timer = TimerManager.shared
 
+        let newTitle: String
+        let newImageName: String
+        let accessibilityDesc: String
+
         if !timer.isWorkModeActive {
-            button.title = ""
-            button.image = NSImage(systemSymbolName: "eye.circle", accessibilityDescription: "Iris (Stopped)")
-            return
+            newTitle = ""
+            newImageName = "eye.circle"
+            accessibilityDesc = "Iris (Stopped)"
+        } else {
+            switch timer.state {
+            case .working:
+                let minutes = max(1, Int(ceil(timer.timeRemaining / 60.0)))
+                newTitle = " \(minutes)m"
+                newImageName = "eye.fill"
+                accessibilityDesc = "Iris (Active)"
+            case .inBreak:
+                let seconds = Int(timer.timeRemaining)
+                newTitle = " \(seconds)s"
+                newImageName = "leaf.circle.fill"
+                accessibilityDesc = "Break Active"
+            case .paused:
+                newTitle = " Paused"
+                newImageName = "pause.circle"
+                accessibilityDesc = "Paused"
+            case .idle:
+                newTitle = " Idle"
+                newImageName = "moon.fill"
+                accessibilityDesc = "Idle"
+            }
         }
 
-        switch timer.state {
-        case .working:
-            let minutes = max(1, Int(ceil(timer.timeRemaining / 60.0)))
-            button.title = " \(minutes)m"
-            button.image = NSImage(systemSymbolName: "eye.fill", accessibilityDescription: "Iris (Active)")
-        case .inBreak:
-            let seconds = Int(timer.timeRemaining)
-            button.title = " \(seconds)s"
-            button.image = NSImage(systemSymbolName: "leaf.circle.fill", accessibilityDescription: "Break Active")
-        case .paused:
-            button.title = " Paused"
-            button.image = NSImage(systemSymbolName: "pause.circle", accessibilityDescription: "Paused")
-        case .idle:
-            button.title = " Idle"
-            button.image = NSImage(systemSymbolName: "moon.fill", accessibilityDescription: "Idle")
+        if button.title != newTitle {
+            button.title = newTitle
+        }
+        if lastStatusImageName != newImageName {
+            lastStatusImageName = newImageName
+            button.image = NSImage(systemSymbolName: newImageName, accessibilityDescription: accessibilityDesc)
         }
     }
 
