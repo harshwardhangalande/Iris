@@ -55,6 +55,7 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 
 ### 1. Liquid Glass Menu Bar Popover & Animated Screen Score
 * **Live Resident Countdown**: Displays remaining work time (`18m`) or break duration (`20s`) directly in the macOS menu bar.
+* **Fluid Sliding Tab Carousel**: Seamless spring glide between the resident **Now** countdown and detailed **Stats** dashboard, with a locked segmented control indicator and synchronized direction-aware sliding content.
 * **Animated Rainbow Screen Score Gauge**: Sweeps in with a cascading spring curve on opening, featuring live real-time score count-up (`0%` → `100%`), multi-arc health breakdown (Screen Score, Break Compliance, Wellness Habits), and ambient neon glow.
 * **Now & Stats Views**: Review completed breaks, cumulative snoozes, skip penalties, and daily focus time with day-by-day swipe navigation.
 * **Zero-Overlap Native Glass**: Built with macOS `NSVisualEffectView` behind-window blending for blur and depth matching macOS Sonoma & Sequoia.
