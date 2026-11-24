@@ -687,11 +687,11 @@ public struct MenuBarPopoverView: View {
 
             } else {
                 if settings.uiStyle == .playful {
-                    // Playful Running Active State
-                    VStack(spacing: 7) {
+                    // Playful Running Active State: Symmetrically spaced with uniform padding
+                    VStack(spacing: 0) {
                         // 1. Companion + Live Countdown Timer
                         HStack(spacing: 12) {
-                            IrisMascotView(size: 44, mood: .idle)
+                            IrisMascotView(size: 46, mood: .idle)
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(formattedRemainingTime)
@@ -710,7 +710,9 @@ public struct MenuBarPopoverView: View {
 
                             Spacer()
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 2)
+
+                        Spacer(minLength: 8)
 
                         // 2. Full-Width Daily Goal Progress Card
                         VStack(spacing: 4) {
@@ -754,7 +756,7 @@ public struct MenuBarPopoverView: View {
                             .frame(height: 5)
                         }
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.vertical, 6)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
@@ -763,6 +765,8 @@ public struct MenuBarPopoverView: View {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
                         )
+
+                        Spacer(minLength: 8)
 
                         // 3. Full-Width Symmetrical 3D Action Buttons
                         HStack(spacing: 10) {
@@ -777,7 +781,7 @@ public struct MenuBarPopoverView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9)
+                            .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
 
                             Button(action: {
                                 timerManager.snoozeBreak(seconds: 300)
@@ -790,10 +794,12 @@ public struct MenuBarPopoverView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9)
+                            .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
                         }
 
-                        // 4. Quick Usability Shelf: 3 Mini Metric Badges
+                        Spacer(minLength: 8)
+
+                        // 4. Quick Usability Shelf: 3 Mini Metric Badges (Harmonized 10pt radius)
                         HStack(spacing: 8) {
                             HStack(spacing: 4) {
                                 Image(systemName: "hourglass")
@@ -804,13 +810,13 @@ public struct MenuBarPopoverView: View {
                                     .foregroundColor(primaryText)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4.5)
+                            .padding(.vertical, 5.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.03))
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
                             )
 
@@ -823,13 +829,13 @@ public struct MenuBarPopoverView: View {
                                     .foregroundColor(primaryText)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4.5)
+                            .padding(.vertical, 5.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.03))
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
                             )
 
@@ -842,16 +848,18 @@ public struct MenuBarPopoverView: View {
                                     .foregroundColor(primaryText)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4.5)
+                            .padding(.vertical, 5.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.03))
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
                             )
                         }
+
+                        Spacer(minLength: 8)
 
                         // 5. Secondary Quick Links: Skip & Stop
                         HStack(spacing: 14) {
@@ -886,11 +894,10 @@ public struct MenuBarPopoverView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(.top, 1)
                     }
                 } else {
                     // Running Active State (Classic)
-                    VStack(spacing: 8) {
+                    VStack(spacing: 0) {
                         VStack(spacing: 3) {
                             Text(formattedRemainingTime)
                                 .font(.system(size: 34, weight: .semibold, design: .rounded))
@@ -900,6 +907,8 @@ public struct MenuBarPopoverView: View {
                                 .font(.system(size: 11.5, weight: .medium, design: .rounded))
                                 .foregroundColor(secondaryText)
                         }
+
+                        Spacer(minLength: 8)
 
                         HStack(spacing: 10) {
                             Button(action: {
@@ -936,6 +945,8 @@ public struct MenuBarPopoverView: View {
                             .satisfyingPopOnHover()
                         }
 
+                        Spacer(minLength: 8)
+
                         // Classic Quick Stats
                         HStack(spacing: 8) {
                             HStack(spacing: 4) {
@@ -965,6 +976,8 @@ public struct MenuBarPopoverView: View {
                             )
                         }
 
+                        Spacer(minLength: 8)
+
                         // Advance Skip button: Skip upcoming break (-4 pts penalty)
                         Button(action: {
                             timerManager.advanceSkipUpcomingBreak()
@@ -990,6 +1003,8 @@ public struct MenuBarPopoverView: View {
                         .buttonStyle(.plain)
                         .satisfyingPopOnHover()
 
+                        Spacer(minLength: 8)
+
                         Button(action: {
                             HapticFeedbackService.shared.buttonTap()
                             timerManager.stopWorkMode()
@@ -1002,12 +1017,10 @@ public struct MenuBarPopoverView: View {
                     }
                 }
             }
-
-            Spacer(minLength: 6)
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
-        .padding(.bottom, 6)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -1046,7 +1059,7 @@ public struct MenuBarPopoverView: View {
     private var normalStatsView: some View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
 
-        return VStack(spacing: 5) {
+        return VStack(spacing: 4) {
             // Date Switcher: < Today's Screen Score > (Allows changing to previous days and returning to today)
             HStack(spacing: 8) {
                 Button(action: {
@@ -1252,12 +1265,11 @@ public struct MenuBarPopoverView: View {
                     )
                     statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "", icon: "hourglass", accent: PlayfulColor.skyBlue)
                 }
-                .padding(.top, 2)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 2)
-        .padding(.bottom, 8)
+        .padding(.top, 4)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
