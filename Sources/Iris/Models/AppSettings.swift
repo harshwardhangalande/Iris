@@ -70,6 +70,61 @@ public enum MascotCharacter: String, CaseIterable, Identifiable {
     }
 }
 
+public enum StatsFlankStyle: String, CaseIterable, Identifiable {
+    case breakdown = "breakdown"
+    case companion = "companion"
+    case sparkline = "sparkline"
+    case legend = "legend"
+    case minimal = "minimal"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .breakdown: return "Ring Breakdown"
+        case .companion: return "Mascot Companion"
+        case .sparkline: return "7-Day Sparkline"
+        case .legend: return "Activity Legend"
+        case .minimal: return "Minimal (None)"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .breakdown: return "Compliance & Habit rings"
+        case .companion: return "Reactive mascot & next rest"
+        case .sparkline: return "7-day trend bar graph"
+        case .legend: return "Color-coded metric strip"
+        case .minimal: return "Centered gauge only"
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .breakdown:
+            return "Flanks gauge with mini circular rings for Break Compliance (%) and Daily Wellness Habits."
+        case .companion:
+            return "Flanks gauge with your reactive mascot companion and a live next rest countdown / rest action."
+        case .sparkline:
+            return "Flanks gauge with a 7-day mini trend sparkline and weekly score summary."
+        case .legend:
+            return "Flanks gauge with an elegant 4-metric color-coded activity legend strip."
+        case .minimal:
+            return "Displays only the circular rainbow gauge with clean open breathing room."
+        }
+    }
+
+    public var icon: String {
+        switch self {
+        case .breakdown: return "chart.bar.xaxis"
+        case .companion: return "sparkles"
+        case .sparkline: return "waveform.path.ecg"
+        case .legend: return "list.bullet.rectangle"
+        case .minimal: return "circle"
+        }
+    }
+}
+
 public final class AppSettings: ObservableObject {
     public static let shared = AppSettings()
 
@@ -129,6 +184,7 @@ public final class AppSettings: ObservableObject {
         static let activeMascot = "iris_activeMascot"
         static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
         static let dailyBreakGoal = "iris_dailyBreakGoal"
+        static let statsFlankStyle = "iris_statsFlankStyle"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -336,6 +392,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(dailyBreakGoal, forKey: Keys.dailyBreakGoal) }
     }
 
+    @Published public var statsFlankStyle: StatsFlankStyle {
+        didSet { defaults.set(statsFlankStyle.rawValue, forKey: Keys.statsFlankStyle) }
+    }
+
     public var isPlayful: Bool {
         uiStyle == .playful
     }
@@ -416,6 +476,12 @@ public final class AppSettings: ObservableObject {
         }
         self.playfulSoundsEnabled = d.object(forKey: Keys.playfulSoundsEnabled) != nil ? d.bool(forKey: Keys.playfulSoundsEnabled) : true
         self.dailyBreakGoal = d.object(forKey: Keys.dailyBreakGoal) != nil ? max(1, d.integer(forKey: Keys.dailyBreakGoal)) : 8
+
+        if let rawFlank = d.string(forKey: Keys.statsFlankStyle), let flank = StatsFlankStyle(rawValue: rawFlank) {
+            self.statsFlankStyle = flank
+        } else {
+            self.statsFlankStyle = .breakdown
+        }
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

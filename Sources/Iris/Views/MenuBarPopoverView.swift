@@ -1088,14 +1088,8 @@ public struct MenuBarPopoverView: View {
                     .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
             )
 
-            // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes
-            AnimatedRainbowGaugeView(
-                currentDisplayStats: currentDisplayStats,
-                isDark: isDark,
-                primaryText: primaryText,
-                openCount: vm.openCount,
-                dateOffset: vm.selectedDateOffset
-            )
+            // Iris Multi-Arc Rainbow Gauge Flanked with Space Layout Widgets
+            gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
 
             // Speech Bubble Notch Pill / Health Index Badge
             if !currentDisplayStats.hasEnoughScreenTime {
@@ -1299,6 +1293,317 @@ public struct MenuBarPopoverView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
         )
+    }
+
+    // MARK: - Flanked Rainbow Gauge Section
+    @ViewBuilder
+    private func gaugeSectionWithFlanks(currentDisplayStats: DailyStats) -> some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            // Left Flank
+            if settings.statsFlankStyle != .minimal {
+                leftFlankView(currentDisplayStats: currentDisplayStats)
+                    .frame(width: 98, height: 72, alignment: .bottomLeading)
+            } else {
+                Spacer().frame(width: 98, height: 72)
+            }
+
+            Spacer(minLength: 4)
+
+            // Centered Circular Rainbow Gauge
+            AnimatedRainbowGaugeView(
+                currentDisplayStats: currentDisplayStats,
+                isDark: isDark,
+                primaryText: primaryText,
+                openCount: vm.openCount,
+                dateOffset: vm.selectedDateOffset
+            )
+
+            Spacer(minLength: 4)
+
+            // Right Flank
+            if settings.statsFlankStyle != .minimal {
+                rightFlankView(currentDisplayStats: currentDisplayStats)
+                    .frame(width: 98, height: 72, alignment: .bottomTrailing)
+            } else {
+                Spacer().frame(width: 98, height: 72)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 4)
+    }
+
+    @ViewBuilder
+    private func leftFlankView(currentDisplayStats: DailyStats) -> some View {
+        switch settings.statsFlankStyle {
+        case .breakdown:
+            // 1. Ring Breakdown: Compliance Ring
+            HStack(spacing: 7) {
+                ZStack {
+                    Circle()
+                        .stroke(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 3.5)
+                        .frame(width: 32, height: 32)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(currentDisplayStats.breakComplianceRatio))
+                        .stroke(
+                            LinearGradient(colors: [PlayfulColor.sunflower, Color.orange], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        )
+                        .frame(width: 32, height: 32)
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int(currentDisplayStats.breakComplianceRatio * 100))%")
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                }
+
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text("Compliance")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(primaryText.opacity(0.9))
+                    Text("\(currentDisplayStats.breaksCompleted)/\(max(1, currentDisplayStats.totalBreaksScheduled)) taken")
+                        .font(.system(size: 8.5, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText.opacity(0.8))
+                }
+            }
+            .padding(.leading, 2)
+            .padding(.bottom, 6)
+
+        case .companion:
+            // 2. Active Mascot Reaction
+            HStack(spacing: 6) {
+                let mood: MascotMood = {
+                    if currentDisplayStats.eyeScore >= 90 { return .celebrating }
+                    if currentDisplayStats.eyeScore >= 75 { return .idle }
+                    if currentDisplayStats.eyeScore >= 60 { return .encouraging }
+                    return .sleepy
+                }()
+                IrisMascotView(size: 38, mood: mood, character: settings.activeMascot)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(settings.activeMascot.name)
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                    Text(currentDisplayStats.indexLevel.title)
+                        .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(currentDisplayStats.indexLevel.accentColor)
+                }
+            }
+            .padding(.leading, 2)
+            .padding(.bottom, 6)
+
+        case .sparkline:
+            // 3. 7-Day Trend Sparkline
+            VStack(alignment: .leading, spacing: 3) {
+                Text("7-Day Trend")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .foregroundColor(secondaryText.opacity(0.85))
+
+                HStack(alignment: .bottom, spacing: 3.5) {
+                    ForEach(-6...0, id: \.self) { offset in
+                        let dayStat = stats.stats(for: offset)
+                        let score = dayStat.hasEnoughScreenTime ? dayStat.eyeScore : 0
+                        let barHeight = max(4.0, CGFloat(score) / 100.0 * 26.0)
+                        let isToday = (offset == 0)
+
+                        VStack(spacing: 2) {
+                            RoundedRectangle(cornerRadius: 1.5)
+                                .fill(isToday ? currentDisplayStats.indexLevel.accentColor : (isDark ? Color.white.opacity(score > 0 ? 0.35 : 0.12) : Color.black.opacity(score > 0 ? 0.35 : 0.12)))
+                                .frame(width: 5, height: barHeight)
+
+                            Text(dayLetter(for: offset))
+                                .font(.system(size: 7, weight: isToday ? .bold : .regular, design: .rounded))
+                                .foregroundColor(isToday ? primaryText : secondaryText.opacity(0.6))
+                        }
+                    }
+                }
+            }
+            .padding(.leading, 2)
+            .padding(.bottom, 4)
+
+        case .legend:
+            // 4. Activity Ring Legend (Left: Score & Taken)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4.5) {
+                    Circle().fill(Color(red: 0.65, green: 0.35, blue: 0.95)).frame(width: 6, height: 6)
+                    Text("Score")
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText)
+                    Spacer()
+                    Text("\(currentDisplayStats.eyeScore)%")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                }
+                HStack(spacing: 4.5) {
+                    Circle().fill(PlayfulColor.sunflower).frame(width: 6, height: 6)
+                    Text("Taken")
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText)
+                    Spacer()
+                    Text("\(currentDisplayStats.breaksCompleted)")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                }
+            }
+            .padding(.leading, 2)
+            .padding(.bottom, 12)
+
+        case .minimal:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func rightFlankView(currentDisplayStats: DailyStats) -> some View {
+        switch settings.statsFlankStyle {
+        case .breakdown:
+            // 1. Ring Breakdown: Wellness Habits Ring
+            HStack(spacing: 7) {
+                VStack(alignment: .trailing, spacing: 1.5) {
+                    Text("Micro-Habits")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(primaryText.opacity(0.9))
+                    Text("\(min(8, currentDisplayStats.wellnessCompleted))/8 daily")
+                        .font(.system(size: 8.5, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText.opacity(0.8))
+                }
+
+                ZStack {
+                    Circle()
+                        .stroke(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 3.5)
+                        .frame(width: 32, height: 32)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(currentDisplayStats.wellnessRatio))
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.65)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        )
+                        .frame(width: 32, height: 32)
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(Color(red: 0.10, green: 0.85, blue: 0.80))
+                }
+            }
+            .padding(.trailing, 2)
+            .padding(.bottom, 6)
+
+        case .companion:
+            // 2. Active Mascot Reaction: Live Next Rest / Rest Action
+            VStack(alignment: .trailing, spacing: 3) {
+                if timerManager.isWorkModeActive {
+                    HStack(spacing: 3) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(PlayfulColor.mintGreen)
+                        Text(formattedRemainingTime)
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundColor(primaryText)
+                    }
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        timerManager.triggerBreak(type: timerManager.nextBreakType)
+                    }) {
+                        Text("REST NOW")
+                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.teal))
+                    }
+                    .buttonStyle(.plain)
+                    .satisfyingPopOnHover()
+                } else {
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        timerManager.startWorkMode()
+                    }) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 8, weight: .black))
+                            Text("START")
+                                .font(.system(size: 8.5, weight: .black, design: .rounded))
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(Capsule().fill(Color.accentColor))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.trailing, 2)
+            .padding(.bottom, 8)
+
+        case .sparkline:
+            // 3. 7-Day Sparkline: Summary
+            VStack(alignment: .trailing, spacing: 1.5) {
+                Text("Week Avg")
+                    .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(secondaryText.opacity(0.85))
+
+                let scores = (-6...0).compactMap { offset -> Int? in
+                    let st = stats.stats(for: offset)
+                    return st.hasEnoughScreenTime ? st.eyeScore : nil
+                }
+                let avg = scores.isEmpty ? 0 : (scores.reduce(0, +) / scores.count)
+                let best = scores.max() ?? 0
+
+                Text("\(avg)%")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+
+                HStack(spacing: 2) {
+                    Text("Best:")
+                        .font(.system(size: 8, weight: .medium, design: .rounded))
+                        .foregroundColor(mutedText)
+                    Text("\(best)%")
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .foregroundColor(PlayfulColor.mintGreen)
+                }
+            }
+            .padding(.trailing, 2)
+            .padding(.bottom, 6)
+
+        case .legend:
+            // 4. Activity Ring Legend (Right: Habits & Overtime)
+            VStack(alignment: .trailing, spacing: 6) {
+                HStack(spacing: 4.5) {
+                    Text("\(min(8, currentDisplayStats.wellnessCompleted))/8")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                    Spacer()
+                    Text("Habits")
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText)
+                    Circle().fill(Color(red: 0.10, green: 0.85, blue: 0.80)).frame(width: 6, height: 6)
+                }
+                HStack(spacing: 4.5) {
+                    Text("\(currentDisplayStats.overtimeIntervalsCount)×")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                    Spacer()
+                    Text("Overtime")
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText)
+                    Circle().fill(Color(red: 0.95, green: 0.40, blue: 0.35)).frame(width: 6, height: 6)
+                }
+            }
+            .padding(.trailing, 2)
+            .padding(.bottom, 12)
+
+        case .minimal:
+            EmptyView()
+        }
+    }
+
+    private func dayLetter(for offset: Int) -> String {
+        let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEEE"
+        return formatter.string(from: date)
     }
 
     // MARK: - Screen Score Explainer Card

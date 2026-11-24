@@ -2068,6 +2068,8 @@ public struct SettingsView: View {
                     .frame(width: 320)
                 }
 
+                statsGaugeSpaceLayoutCard
+
                 switch vm.selectedStatsSubTab {
                 case .today:
                     todayStatsSection
@@ -2710,6 +2712,80 @@ public struct SettingsView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // MARK: - Popover Gauge Space Layout Card
+    private var statsGaugeSpaceLayoutCard: some View {
+        settingsCard(icon: "rectangle.3.group", title: "Popover Gauge Space Layout") {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Select what information flanks the circular rainbow gauge in the menu bar popover to make full use of card space:")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(.secondary)
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(StatsFlankStyle.allCases) { style in
+                        let isSelected = settings.statsFlankStyle == style
+                        Button(action: {
+                            HapticFeedbackService.shared.buttonTap()
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                                settings.statsFlankStyle = style
+                            }
+                        }) {
+                            HStack(spacing: 10) {
+                                ZStack {
+                                    Circle()
+                                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10))
+                                        .frame(width: 32, height: 32)
+                                    Image(systemName: style.icon)
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
+                                }
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 4) {
+                                        Text(style.title)
+                                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                            .foregroundColor(.primary)
+                                        if isSelected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 10))
+                                                .foregroundColor(.accentColor)
+                                        }
+                                    }
+
+                                    Text(style.subtitle)
+                                        .font(.system(size: 9.5))
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                }
+
+                                Spacer(minLength: 0)
+                            }
+                            .padding(9)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 11))
+                        .foregroundColor(.accentColor)
+                    Text(settings.statsFlankStyle.description)
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.top, 4)
             }
         }
     }
