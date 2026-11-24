@@ -106,27 +106,32 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    public func triggerBlinkReminder() {
+    public func triggerBlinkReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBlinkReminder()
         presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
     }
 
-    public func triggerPostureReminder() {
+    public func triggerPostureReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playPostureReminder()
         presentReminder(item: WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture"))
     }
 
-    public func triggerWaterReminder() {
+    public func triggerWaterReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playBreakStart(theme: "bell")
         presentReminder(item: WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water"))
     }
 
-    public func triggerStretchReminder() {
+    public func triggerStretchReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playPostureReminder()
         presentReminder(item: WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch"))
     }
 
-    public func triggerDeepBreathReminder() {
+    public func triggerDeepBreathReminder(isPreview: Bool = false) {
+        if isPreview { isPreviewActive = true }
         AudioPlayerService.shared.playTick()
         presentReminder(item: WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath"))
     }
@@ -146,16 +151,15 @@ public final class WellnessManager: ObservableObject {
         }
 
         HapticFeedbackService.shared.wellnessAlert()
-        if !activeReminders.contains(where: { $0.kind == item.kind }) {
-            activeReminders.append(item)
-        }
+        activeReminders.removeAll { $0.kind == item.kind }
+        activeReminders.insert(item, at: 0)
         activeMicroNotification = item.title
 
         showFloatingWindow()
 
-        // Auto-dismiss safety timer (SwiftUI handles graceful physics animation at 4.2s / 12s)
+        // Auto-dismiss safety timer (SwiftUI handles graceful physics animation at 10s-14s)
         let isOrb = AppSettings.shared.reminderAnimation == "orb"
-        let dismissDuration: TimeInterval = isPreviewActive ? 60.0 : (isOrb ? 5.0 : 16.0)
+        let dismissDuration: TimeInterval = isPreviewActive ? 60.0 : (isOrb ? 8.0 : 18.0)
 
         dismissTimer?.invalidate()
         dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
@@ -291,7 +295,8 @@ public final class WellnessManager: ObservableObject {
             defer: false
         )
 
-        window.level = .floating
+        // Position overlay at high shield-level to ensure 100% uninterrupted visibility over all apps
+        window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.backgroundColor = .clear
         window.isOpaque = false

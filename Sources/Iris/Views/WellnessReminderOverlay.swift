@@ -304,7 +304,9 @@ public struct WellnessReminderFloatingView: View {
                 combinedStackStyle
             case "playful":
                 playfulMascotBounceStyle
-            default: // "pill"
+            case "pill":
+                liquidGlassPillStyle
+            default:
                 if settings.uiStyle == .playful {
                     playfulMascotBounceStyle
                 } else {
@@ -527,6 +529,14 @@ public struct WellnessReminderFloatingView: View {
                     } else if item.kind == "posture" {
                         LottieView(name: "posture", speed: 1.0)
                             .frame(width: 28, height: 28)
+                    } else if item.kind == "stretch" {
+                        Image(systemName: "figure.stand")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(PlayfulColor.coral)
+                    } else if item.kind == "breath" {
+                        Image(systemName: "wind")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(PlayfulColor.grape)
                     } else {
                         Image(systemName: item.icon)
                             .font(.system(size: 18, weight: .semibold))
@@ -559,7 +569,7 @@ public struct WellnessReminderFloatingView: View {
         .opacity(vm.exitOpacity)
         .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 7)
         .onAppear {
-            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 4.5 : 10.0)
+            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
                 onComplete(item)
             }
@@ -569,19 +579,7 @@ public struct WellnessReminderFloatingView: View {
     // MARK: - Playful Mascot Bounce Style (Duolingo Tactile Pill)
     private var playfulMascotBounceStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
-
-        let accent: (fill: Color, bevel: Color) = {
-            switch item.kind {
-            case "blink":
-                return (PlayfulColor.mintGreen, PlayfulColor.mintGreenBevel)
-            case "water":
-                return (PlayfulColor.skyBlue, PlayfulColor.skyBlueBevel)
-            case "posture":
-                return (PlayfulColor.sunflower, PlayfulColor.sunflowerBevel)
-            default:
-                return (PlayfulColor.coral, PlayfulColor.coralBevel)
-            }
-        }()
+        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: settings.activeMascot)
 
         let depth: CGFloat = vm.isPlayfulPressed ? 1.0 : 4.0
         let currentY = (vm.isPlayfulPressed ? 3.0 : (vm.isPlayfulHovered ? -2.0 : 0.0)) + (reduceMotion ? 0 : vm.playfulBobOffset)
@@ -596,7 +594,7 @@ public struct WellnessReminderFloatingView: View {
             ZStack {
                 // 1. Bottom 3D Bevel Extrusion
                 Capsule()
-                    .fill(accent.bevel)
+                    .fill(accessory.accentBevel)
                     .offset(y: depth)
 
                 // 2. Main Pill Face with Adaptive Background & Saturated Rim
@@ -616,8 +614,8 @@ public struct WellnessReminderFloatingView: View {
                             .strokeBorder(
                                 LinearGradient(
                                     colors: [
-                                        accent.fill.opacity(0.9),
-                                        accent.fill.opacity(0.3)
+                                        accessory.accentFill.opacity(0.95),
+                                        accessory.accentFill.opacity(0.35)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
@@ -626,31 +624,74 @@ public struct WellnessReminderFloatingView: View {
                             )
                     )
 
-                // 3. Content: Animated Mascot + Title + Checkmark Badge
+                // 3. Content: Mascot with Action Accessory Badge + Themed Action Header + 3D Checkmark Action
                 HStack(spacing: 12) {
-                    // Mini Animated Mascot
-                    IrisMascotView(size: 34, mood: vm.playfulMascotMood)
-                        .padding(.leading, 8)
+                    // Mascot with Custom Action Emoji Accessory Badge
+                    ZStack(alignment: .bottomTrailing) {
+                        IrisMascotView(
+                            size: 36,
+                            mood: vm.isPlayfulPressed ? .celebrating : accessory.mascotMood,
+                            character: settings.activeMascot
+                        )
+                        .frame(width: 44, height: 44)
 
+                        // Action Emoji Badge with 3D tactile bevel
+                        ZStack {
+                            Circle()
+                                .fill(accessory.accentBevel)
+                                .frame(width: 20, height: 20)
+                                .offset(y: 1.0)
+
+                            Circle()
+                                .fill(accessory.accentFill)
+                                .frame(width: 20, height: 20)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(Color.white.opacity(0.85), lineWidth: 1.2)
+                                )
+
+                            Text(accessory.emoji)
+                                .font(.system(size: 11))
+                        }
+                        .offset(x: 3, y: 3)
+                    }
+                    .padding(.leading, 6)
+
+                    // Text Content: Custom Emoji + Badge Title + Reminder Action Title
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.kind.uppercased())
-                            .font(.system(size: 9.5, weight: .black, design: .rounded))
-                            .tracking(1.5)
-                            .foregroundColor(accent.fill)
+                        HStack(spacing: 5) {
+                            Text(accessory.emoji)
+                                .font(.system(size: 11))
+
+                            Text(accessory.badgeTitle)
+                                .font(.system(size: 9.5, weight: .black, design: .rounded))
+                                .tracking(1.2)
+                                .foregroundColor(accessory.accentFill)
+                        }
 
                         Text(item.title)
                             .font(.system(size: 13.5, weight: .bold, design: .rounded))
                             .foregroundColor(isDark ? .white : PlayfulColor.slateBase)
+                            .lineLimit(1)
                     }
 
-                    // Checkmark Action Circle
+                    // 3D Tactile Checkmark Button
                     ZStack {
                         Circle()
-                            .fill(accent.fill)
-                            .frame(width: 26, height: 26)
+                            .fill(accessory.accentBevel)
+                            .frame(width: 28, height: 28)
+                            .offset(y: 1.5)
+
+                        Circle()
+                            .fill(accessory.accentFill)
+                            .frame(width: 28, height: 28)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1.2)
+                            )
 
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .black))
+                            .font(.system(size: 12, weight: .black))
                             .foregroundColor(.white)
                     }
                     .padding(.trailing, 10)
@@ -668,13 +709,13 @@ public struct WellnessReminderFloatingView: View {
         .scaleEffect(reduceMotion ? 1.0 : (vm.playfulScale * (vm.isPlayfulHovered ? 1.03 : 1.0)), anchor: .center)
         .opacity(vm.exitOpacity)
         .shadow(
-            color: accent.fill.opacity(vm.isPlayfulHovered ? 0.32 : 0.16),
+            color: accessory.accentFill.opacity(vm.isPlayfulHovered ? 0.32 : 0.16),
             radius: vm.isPlayfulHovered ? 22 : 14,
             x: 0,
             y: vm.isPlayfulHovered ? 6 : 3
         )
         .shadow(
-            color: accent.fill.opacity(vm.isPlayfulHovered ? 0.22 : 0.10),
+            color: accessory.accentFill.opacity(vm.isPlayfulHovered ? 0.22 : 0.10),
             radius: vm.isPlayfulHovered ? 8 : 4,
             x: 0,
             y: vm.isPlayfulHovered ? 3 : 1
@@ -688,7 +729,7 @@ public struct WellnessReminderFloatingView: View {
             }
         }
         .onAppear {
-            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 5.0 : 10.0)
+            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
             vm.startPlayfulAnimationSequence(autoDismissDelay: autoDismiss, reduceMotion: reduceMotion) {
                 onComplete(item)
             }

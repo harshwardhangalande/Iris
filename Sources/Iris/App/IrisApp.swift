@@ -10,6 +10,10 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerWater", #selector(handleTriggerWater)),
             ("com.iris.triggerBlink", #selector(handleTriggerBlink)),
             ("com.iris.triggerPosture", #selector(handleTriggerPosture)),
+            ("com.iris.triggerStretch", #selector(handleTriggerStretch)),
+            ("com.iris.triggerBreath", #selector(handleTriggerBreath)),
+            ("com.iris.setMascot", #selector(handleSetMascot)),
+            ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
             ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
             ("com.iris.setWellnessPosition", #selector(handleSetWellnessPosition)),
@@ -55,17 +59,42 @@ final class IPCReceiver: NSObject {
 
     @objc private func handleTriggerWater() {
         DispatchQueue.main.async {
-            WellnessManager.shared.triggerWaterReminder()
+            WellnessManager.shared.triggerWaterReminder(isPreview: true)
         }
     }
     @objc private func handleTriggerBlink() {
         DispatchQueue.main.async {
-            WellnessManager.shared.triggerBlinkReminder()
+            WellnessManager.shared.triggerBlinkReminder(isPreview: true)
         }
     }
     @objc private func handleTriggerPosture() {
         DispatchQueue.main.async {
-            WellnessManager.shared.triggerPostureReminder()
+            WellnessManager.shared.triggerPostureReminder(isPreview: true)
+        }
+    }
+    @objc private func handleTriggerStretch() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerStretchReminder(isPreview: true)
+        }
+    }
+    @objc private func handleTriggerBreath() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.triggerDeepBreathReminder(isPreview: true)
+        }
+    }
+    @objc private func handleSetMascot(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let characterStr = notification.object as? String,
+               let character = MascotCharacter(rawValue: characterStr) {
+                AppSettings.shared.activeMascot = character
+            }
+        }
+    }
+    @objc private func handleSetReminderAnimation(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let anim = notification.object as? String {
+                AppSettings.shared.reminderAnimation = anim
+            }
         }
     }
     @objc private func handleTogglePreview() {

@@ -1387,11 +1387,34 @@ public struct SettingsView: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.teal)
                         Spacer()
-                        Button("▶ Preview Selected Animation") {
-                            wellness.triggerWaterReminder()
+                    }
+                    .padding(.top, 4)
+
+                    // Quick Test Strip for All 5 Actions
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Preview popup in this animation style:")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+
+                        HStack(spacing: 8) {
+                            Button("💧 Water") {
+                                wellness.triggerWaterReminder(isPreview: true)
+                            }
+                            Button("🧘 Posture") {
+                                wellness.triggerPostureReminder(isPreview: true)
+                            }
+                            Button("👁️ Blink") {
+                                wellness.triggerBlinkReminder(isPreview: true)
+                            }
+                            Button("🤸 Stretch") {
+                                wellness.triggerStretchReminder(isPreview: true)
+                            }
+                            Button("🌬️ Breath") {
+                                wellness.triggerDeepBreathReminder(isPreview: true)
+                            }
                         }
                     }
-                    .padding(.top, 6)
+                    .padding(.top, 4)
                 }
 
                 // Popup Screen Position (Vertical & Horizontal Sliders)
@@ -1408,7 +1431,7 @@ public struct SettingsView: View {
                             // Lottie Blink Preview
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerBlinkReminder()
+                                    wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
                                     LottieView(name: "blink", speed: 1.2)
                                         .frame(width: 54, height: 54)
@@ -1427,7 +1450,7 @@ public struct SettingsView: View {
                             // Lottie Water Ripple
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerWaterReminder()
+                                    wellness.triggerWaterReminder(isPreview: true)
                                 }) {
                                     LottieView(name: "water", speed: 1.0)
                                         .frame(width: 54, height: 54)
@@ -1446,7 +1469,7 @@ public struct SettingsView: View {
                             // Pow Burst Interactive Button
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerWaterReminder()
+                                    wellness.triggerDeepBreathReminder(isPreview: true)
                                 }) {
                                     Image(systemName: "sparkles")
                                         .font(.system(size: 20, weight: .bold))
@@ -1466,7 +1489,7 @@ public struct SettingsView: View {
                             // Rive Squash & Stretch Button
                             VStack(spacing: 6) {
                                 Button(action: {
-                                    wellness.triggerStretchReminder()
+                                    wellness.triggerStretchReminder(isPreview: true)
                                 }) {
                                     Image(systemName: "figure.stand")
                                         .font(.system(size: 20, weight: .bold))
@@ -1506,6 +1529,14 @@ public struct SettingsView: View {
                             Text("\(Int(ceil(settings.waterReminderInterval / 60))) min")
                                 .frame(width: 50, alignment: .trailing)
                         }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Hydration Popup") {
+                                wellness.triggerWaterReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
                     }
                 }
 
@@ -1526,6 +1557,14 @@ public struct SettingsView: View {
                             .frame(width: 140)
                             Text("\(Int(ceil(settings.postureReminderInterval / 60))) min")
                                 .frame(width: 50, alignment: .trailing)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Posture Popup") {
+                                wellness.triggerPostureReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
                         }
                     }
                 }
@@ -1548,6 +1587,72 @@ public struct SettingsView: View {
                             Text("\(Int(ceil(settings.blinkReminderInterval / 60))) min")
                                 .frame(width: 50, alignment: .trailing)
                         }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Blink Popup") {
+                                wellness.triggerBlinkReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
+                    }
+                }
+
+                settingsCard(title: "Stand & Move: Full Body Stretch") {
+                    Toggle("Remind me to stand and stretch", isOn: $settings.stretchReminderEnabled)
+                    if settings.stretchReminderEnabled {
+                        HStack {
+                            Text("Remind every")
+                            Spacer()
+                            Slider(
+                                value: Binding(
+                                    get: { max(1, settings.stretchReminderInterval / 60.0) },
+                                    set: { settings.stretchReminderInterval = max(1, $0) * 60.0 }
+                                ),
+                                in: 15...120,
+                                step: 5
+                            )
+                            .frame(width: 140)
+                            Text("\(Int(ceil(settings.stretchReminderInterval / 60))) min")
+                                .frame(width: 50, alignment: .trailing)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Stretch Popup") {
+                                wellness.triggerStretchReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
+                    }
+                }
+
+                settingsCard(title: "Breath & Mind: Deep Breathing") {
+                    Toggle("Remind me to take deep breaths", isOn: $settings.deepBreathReminderEnabled)
+                    if settings.deepBreathReminderEnabled {
+                        HStack {
+                            Text("Remind every")
+                            Spacer()
+                            Slider(
+                                value: Binding(
+                                    get: { max(1, settings.deepBreathReminderInterval / 60.0) },
+                                    set: { settings.deepBreathReminderInterval = max(1, $0) * 60.0 }
+                                ),
+                                in: 5...60,
+                                step: 5
+                            )
+                            .frame(width: 140)
+                            Text("\(Int(ceil(settings.deepBreathReminderInterval / 60))) min")
+                                .frame(width: 50, alignment: .trailing)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("▶ Preview Deep Breath Popup") {
+                                wellness.triggerDeepBreathReminder(isPreview: true)
+                            }
+                            .font(.system(size: 11))
+                        }
                     }
                 }
             }
@@ -1560,6 +1665,10 @@ public struct SettingsView: View {
         .onChange(of: settings.postureReminderInterval) { _ in wellness.restartTimers() }
         .onChange(of: settings.blinkReminderEnabled) { _ in wellness.restartTimers() }
         .onChange(of: settings.blinkReminderInterval) { _ in wellness.restartTimers() }
+        .onChange(of: settings.stretchReminderEnabled) { _ in wellness.restartTimers() }
+        .onChange(of: settings.stretchReminderInterval) { _ in wellness.restartTimers() }
+        .onChange(of: settings.deepBreathReminderEnabled) { _ in wellness.restartTimers() }
+        .onChange(of: settings.deepBreathReminderInterval) { _ in wellness.restartTimers() }
     }
 
     private func animationStyleCard(id: String, title: String, icon: String) -> some View {
