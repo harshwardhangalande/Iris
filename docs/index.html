@@ -743,6 +743,17 @@
       .nav-brand, .nav-right { opacity: 1 !important; filter: none !important; transform: none !important; }
     }
 
+    /* Fast-path: When page is refreshed mid-scroll or with anchor hash, bypass intro completely */
+    html.no-intro #intro-splash {
+      display: none !important;
+    }
+    html.no-intro #nav-brand,
+    html.no-intro #nav-right {
+      opacity: 1 !important;
+      filter: none !important;
+      transform: none !important;
+    }
+
     @media (max-width: 768px) {
       .hero-title { font-size: 36px; }
       .showcase-masonry { column-count: 1; }
@@ -752,6 +763,22 @@
   </style>
 </head>
 <body>
+  <script>
+    (function() {
+      var isScrolled = (window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0) > 30;
+      var hash = window.location.hash;
+      var hasHash = hash && hash !== "#hero" && hash !== "#" && hash.length > 1;
+      try {
+        if (isScrolled || hasHash || sessionStorage.getItem("iris_intro_seen") === "1") {
+          document.documentElement.classList.add("no-intro");
+        }
+      } catch(e) {
+        if (isScrolled || hasHash) {
+          document.documentElement.classList.add("no-intro");
+        }
+      }
+    })();
+  </script>
 
   <!-- Fullscreen Intro Splash Logo (Moves to Top Left) -->
   <div id="intro-splash" class="intro-splash">
@@ -1216,18 +1243,49 @@
         var heroSubtitle = document.querySelector(".hero-subtitle");
         var heroItems = document.querySelectorAll(".hero-fade-item");
 
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          if (introSplash) introSplash.style.display = "none";
+        function bypassIntro() {
+          if (introSplash && introSplash.parentNode) {
+            introSplash.parentNode.removeChild(introSplash);
+          }
           if (navBrand) navBrand.style.opacity = "1";
-          if (navRight) { navRight.style.opacity = "1"; navRight.style.transform = "none"; navRight.style.filter = "none"; }
-          document.querySelectorAll(".blur-word, .hero-fade-item").forEach(function(el) {
+          if (navRight) {
+            navRight.style.opacity = "1";
+            navRight.style.transform = "none";
+            navRight.style.filter = "none";
+          }
+          document.querySelectorAll(".hero-title .blur-word, .hero-subtitle .blur-word, .hero-fade-item, .reveal-blur").forEach(function(el) {
             el.classList.add("is-visible", "is-revealed");
           });
+        }
+
+        var isScrolled = (window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0) > 30;
+        var hash = window.location.hash;
+        var hasHash = hash && hash !== "#hero" && hash !== "#" && hash.length > 1;
+        var alreadySeen = false;
+        try { alreadySeen = sessionStorage.getItem("iris_intro_seen") === "1"; } catch(e) {}
+
+        if (isScrolled || hasHash || alreadySeen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          bypassIntro();
           return;
         }
 
+        try { sessionStorage.setItem("iris_intro_seen", "1"); } catch(e) {}
+
+        // Immediate cancel and dock logo if user scrolls before animation finishes
+        var onEarlyScroll = function() {
+          if ((window.scrollY || window.pageYOffset || 0) > 15) {
+            window.removeEventListener("scroll", onEarlyScroll);
+            bypassIntro();
+          }
+        };
+        window.addEventListener("scroll", onEarlyScroll, { passive: true });
+
         // Phase 1: Reveal in center of screen
         requestAnimationFrame(function() {
+          if ((window.scrollY || window.pageYOffset || 0) > 30) {
+            bypassIntro();
+            return;
+          }
           introBrand.style.transition = "opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), filter 0.5s cubic-bezier(0.16, 1, 0.3, 1)";
           introBrand.style.opacity = "1";
           introBrand.style.transform = "scale(1.6)";
@@ -1235,6 +1293,10 @@
 
           // Phase 2: After user sees Iris in center, glide into the top-left corner
           setTimeout(function() {
+            if ((window.scrollY || window.pageYOffset || 0) > 30) {
+              bypassIntro();
+              return;
+            }
             var destRect = navBrand.getBoundingClientRect();
             var currRect = introBrand.getBoundingClientRect();
 
@@ -1252,8 +1314,11 @@
 
             // Phase 3: Land in top-left, reveal navbar items & hero elements
             setTimeout(function() {
+              window.removeEventListener("scroll", onEarlyScroll);
               if (navBrand) navBrand.style.opacity = "1";
-              if (introSplash) introSplash.style.display = "none";
+              if (introSplash && introSplash.parentNode) {
+                introSplash.parentNode.removeChild(introSplash);
+              }
 
               if (navRight) {
                 navRight.style.transition = "opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), filter 0.45s cubic-bezier(0.16, 1, 0.3, 1)";
@@ -1276,18 +1341,11 @@
           }, 800);
         });
 
-        // Fail-safe timeout: ensure full visibility after 2.4s regardless of delays
+        // Fail-safe timeout: ensure full visibility and element removal after 2.0s regardless
         setTimeout(function() {
-          if (introSplash) introSplash.style.display = "none";
-          if (navBrand) navBrand.style.opacity = "1";
-          if (navRight) { navRight.style.opacity = "1"; navRight.style.transform = "none"; navRight.style.filter = "none"; }
-          document.querySelectorAll(".hero-title .blur-word, .hero-subtitle .blur-word").forEach(function(w) {
-            w.classList.add("is-visible");
-          });
-          document.querySelectorAll(".hero-fade-item").forEach(function(el) {
-            el.classList.add("is-revealed");
-          });
-        }, 2400);
+          window.removeEventListener("scroll", onEarlyScroll);
+          bypassIntro();
+        }, 2000);
       }
 
       if (document.readyState === "loading") {
