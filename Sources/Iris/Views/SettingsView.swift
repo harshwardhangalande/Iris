@@ -1368,10 +1368,11 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
 
-                // Animation Style Selector (Pill, Glass Orb, Hold-to-Complete, Combined Stack)
+                // Animation Style Selector (Pill, Glass Orb, Hold-to-Complete, Combined Stack, Playful Bounce)
                 settingsCard(title: "Reminder Animation Style") {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         animationStyleCard(id: "pill", title: "Liquid Glass Pill", icon: "capsule.fill")
+                        animationStyleCard(id: "playful", title: "Playful Bounce", icon: "face.smiling.fill")
                         animationStyleCard(id: "orb", title: "Glowing Glass Orb", icon: "circle.circle.fill")
                         animationStyleCard(id: "held", title: "Hold to Complete", icon: "hand.tap.fill")
                         animationStyleCard(id: "combined", title: "Combined Stack", icon: "square.stack.3d.up.fill")
