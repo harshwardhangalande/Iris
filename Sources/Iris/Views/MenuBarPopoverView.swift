@@ -89,18 +89,23 @@ public struct VisualEffectBlur: NSViewRepresentable {
     }
 }
 
-// Mathematically bounded semicircle arc shape that never overflows its bounding frame
+// Mathematically bounded elliptical arc shape that spreads horizontally to utilize card width
 struct RainbowArc: Shape {
-    var radius: CGFloat
+    var radiusX: CGFloat
+    var radiusY: CGFloat
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
+        let center = CGPoint(x: rect.midX, y: rect.maxY)
+        let transform = CGAffineTransform(translationX: center.x, y: center.y)
+            .scaledBy(x: radiusX, y: radiusY)
         p.addArc(
-            center: CGPoint(x: rect.midX, y: rect.maxY),
-            radius: radius,
+            center: .zero,
+            radius: 1.0,
             startAngle: .degrees(180),
             endAngle: .degrees(0),
-            clockwise: false
+            clockwise: false,
+            transform: transform
         )
         return p
     }
@@ -149,7 +154,7 @@ struct AnimatedScoreText: View, Animatable {
     var body: some View {
         let displayScore = min(100, max(0, Int(score.rounded())))
         Text("\(displayScore)%")
-            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .font(.system(size: 16.5, weight: .bold, design: .rounded))
             .foregroundColor(isDark ? .white : .black)
     }
 }
@@ -283,16 +288,16 @@ public struct AnimatedRainbowGaugeView: View {
 
     public var body: some View {
         ZStack(alignment: .bottom) {
-            // Background tracks (faint translucent tracks showing complete semicircle)
-            RainbowArc(radius: 64)
-                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
-            RainbowArc(radius: 52)
-                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
-            RainbowArc(radius: 40)
-                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
+            // Background tracks (faint translucent tracks showing complete elliptical arch)
+            RainbowArc(radiusX: 114, radiusY: 64)
+                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
+            RainbowArc(radiusX: 96, radiusY: 51)
+                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
+            RainbowArc(radiusX: 78, radiusY: 38)
+                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
 
             // Outer Violet Arc (Screen Score trim)
-            RainbowArc(radius: 64)
+            RainbowArc(radiusX: 114, radiusY: 64)
                 .trim(from: 0, to: min(1.0, max(0.0, vm.outerProgress)))
                 .stroke(
                     LinearGradient(
@@ -300,7 +305,7 @@ public struct AnimatedRainbowGaugeView: View {
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
-                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 7.5, lineCap: .round)
                 )
                 .shadow(
                     color: (settings.uiStyle == .playful && vm.outerProgress > 0.05) ? Color(red: 0.65, green: 0.35, blue: 0.95).opacity(isDark ? 0.35 : 0.20) : Color.clear,
@@ -309,7 +314,7 @@ public struct AnimatedRainbowGaugeView: View {
                 .opacity((vm.outerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
             // Middle Amber Arc (Break compliance trim)
-            RainbowArc(radius: 52)
+            RainbowArc(radiusX: 96, radiusY: 51)
                 .trim(from: 0, to: min(1.0, max(0.0, vm.middleProgress)))
                 .stroke(
                     LinearGradient(
@@ -317,7 +322,7 @@ public struct AnimatedRainbowGaugeView: View {
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
-                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 7.5, lineCap: .round)
                 )
                 .shadow(
                     color: (settings.uiStyle == .playful && vm.middleProgress > 0.05) ? Color(red: 0.98, green: 0.72, blue: 0.20).opacity(isDark ? 0.30 : 0.15) : Color.clear,
@@ -326,7 +331,7 @@ public struct AnimatedRainbowGaugeView: View {
                 .opacity((vm.middleProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
             // Inner Teal Arc (Wellness micro-habits trim)
-            RainbowArc(radius: 40)
+            RainbowArc(radiusX: 78, radiusY: 38)
                 .trim(from: 0, to: min(1.0, max(0.0, vm.innerProgress)))
                 .stroke(
                     LinearGradient(
@@ -334,7 +339,7 @@ public struct AnimatedRainbowGaugeView: View {
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
-                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 7.5, lineCap: .round)
                 )
                 .shadow(
                     color: (settings.uiStyle == .playful && vm.innerProgress > 0.05) ? Color(red: 0.10, green: 0.85, blue: 0.80).opacity(isDark ? 0.30 : 0.15) : Color.clear,
@@ -350,11 +355,11 @@ public struct AnimatedRainbowGaugeView: View {
                     HStack(spacing: 8) {
                         Capsule()
                             .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 10, height: 3)
+                            .frame(width: 11, height: 3)
 
                         Capsule()
                             .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 10, height: 3)
+                            .frame(width: 11, height: 3)
                     }
                     .scaleEffect(vm.eyesScale)
                 }
@@ -364,17 +369,17 @@ public struct AnimatedRainbowGaugeView: View {
                 HStack(spacing: 10) {
                     Capsule()
                         .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                        .frame(width: 12, height: 3.5)
+                        .frame(width: 13, height: 3.5)
 
                     Capsule()
                         .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                        .frame(width: 12, height: 3.5)
+                        .frame(width: 13, height: 3.5)
                 }
                 .scaleEffect(vm.eyesScale)
-                .padding(.bottom, 12)
+                .padding(.bottom, 10)
             }
         }
-        .frame(width: 140, height: 72)
+        .frame(width: 240, height: 72)
         .onAppear {
             triggerUpdate()
         }
