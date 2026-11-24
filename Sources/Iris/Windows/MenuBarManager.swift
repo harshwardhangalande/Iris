@@ -221,7 +221,7 @@ final class MenuBarStatusPanel: NSPanel {
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
 
-        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 384, height: 285))
+        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 384, height: 296))
         effect.material = .menu
         effect.blendingMode = .behindWindow
         effect.state = .active
@@ -233,7 +233,7 @@ final class MenuBarStatusPanel: NSPanel {
         self.visualEffectView = effect
 
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 384, height: 285),
+            contentRect: NSRect(x: 0, y: 0, width: 384, height: 296),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -282,7 +282,7 @@ final class MenuBarStatusPanel: NSPanel {
         guard let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
 
         let panelWidth: CGFloat = 384
-        let panelHeight: CGFloat = 285
+        let panelHeight: CGFloat = 296
 
         var x = buttonFrame.midX - (panelWidth / 2)
         x = max(screen.visibleFrame.minX + 8, min(x, screen.visibleFrame.maxX - panelWidth - 8))

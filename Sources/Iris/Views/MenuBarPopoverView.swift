@@ -456,9 +456,9 @@ public struct MenuBarPopoverView: View {
         VStack(spacing: 0) {
             // Top Navigation Bar (Fixed in place)
             topBar
-                .frame(height: 32)
+                .frame(height: 30)
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
+                .padding(.top, 12)
                 .padding(.bottom, 6)
 
             // Tab Content Area (Sliding carousel)
@@ -479,7 +479,7 @@ public struct MenuBarPopoverView: View {
             .clipped()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(width: 384, height: 285, alignment: .top)
+        .frame(width: 384, height: 296, alignment: .top)
         .background(Color.clear)
     }
 
@@ -1019,8 +1019,8 @@ public struct MenuBarPopoverView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .padding(.top, 2)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -1268,8 +1268,8 @@ public struct MenuBarPopoverView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .padding(.top, 2)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -1307,7 +1307,7 @@ public struct MenuBarPopoverView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 5)
+        .padding(.vertical, 4.5)
         .padding(.horizontal, 2)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
