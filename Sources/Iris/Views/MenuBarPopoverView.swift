@@ -407,6 +407,7 @@ public struct MenuBarPopoverView: View {
     @ObservedObject var vm: PopoverViewModel
 
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(vm: PopoverViewModel = .shared) {
         self.vm = vm
@@ -460,14 +461,22 @@ public struct MenuBarPopoverView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 6)
 
-            // Tab Content Area (Cleanly anchored to top)
-            ZStack(alignment: .top) {
-                if vm.selectedTab == "Now" {
+            // Tab Content Area (Sliding carousel)
+            GeometryReader { geo in
+                HStack(spacing: 0) {
                     nowTabView
-                } else {
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+
                     statsTabView
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                 }
+                .offset(x: vm.selectedTab == "Now" ? 0 : -geo.size.width)
+                .animation(
+                    reduceMotion ? .none : .spring(response: 0.35, dampingFraction: 0.78),
+                    value: vm.selectedTab
+                )
             }
+            .clipped()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(width: 384, height: 285, alignment: .top)
@@ -478,51 +487,68 @@ public struct MenuBarPopoverView: View {
     private var topBar: some View {
         HStack {
             // Left icon (Calendar on Stats tab, or Streak flame in Playful mode)
-            if vm.selectedTab == "Stats" {
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.15)) {
-                        vm.selectedDateOffset = 0
+            ZStack(alignment: .leading) {
+                if vm.selectedTab == "Stats" {
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            vm.selectedDateOffset = 0
+                        }
+                    }) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundColor(vm.selectedDateOffset == 0 ? primaryText : secondaryText.opacity(0.7))
                     }
-                }) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundColor(vm.selectedDateOffset == 0 ? primaryText : secondaryText.opacity(0.7))
+                    .buttonStyle(.plain)
+                    .help("Jump to Today")
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
+                } else if settings.uiStyle == .playful {
+                    HStack(spacing: 3) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(PlayfulColor.sunflower)
+                        Text("\(stats.currentStreakDays)")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .foregroundColor(primaryText)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(
+                        Capsule()
+                            .fill(PlayfulColor.sunflower.opacity(0.18))
+                    )
+                    .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
                 }
-                .buttonStyle(.plain)
-                .frame(width: 44, height: 32, alignment: .leading)
-                .help("Jump to Today")
-            } else if settings.uiStyle == .playful {
-                HStack(spacing: 3) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(PlayfulColor.sunflower)
-                    Text("\(stats.currentStreakDays)")
-                        .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .foregroundColor(primaryText)
-                }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2.5)
-                .background(
-                    Capsule()
-                        .fill(PlayfulColor.sunflower.opacity(0.18))
-                )
-                .frame(width: 44, height: 32, alignment: .leading)
-                .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
-            } else {
-                Spacer()
-                    .frame(width: 44, height: 32)
             }
+            .frame(width: 44, height: 32, alignment: .leading)
+            .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
 
             Spacer()
 
-            // Center: Segmented Control [ Now | Stats ] using Liquid Glass
-            HStack(spacing: 2) {
-                tabButton(title: "Now", isSelected: vm.selectedTab == "Now") {
-                    vm.selectedTab = "Now"
-                }
+            // Center: Segmented Control [ Now | Stats ] with Sliding Pill Highlight
+            ZStack(alignment: .leading) {
+                // Smooth Sliding Highlight Pill
+                Capsule()
+                    .fill(isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.12))
+                    .frame(width: 54, height: 23)
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
+                    )
+                    .offset(x: vm.selectedTab == "Now" ? 0 : 56)
+                    .animation(
+                        reduceMotion ? .none : .spring(response: 0.30, dampingFraction: 0.74),
+                        value: vm.selectedTab
+                    )
 
-                tabButton(title: "Stats", isSelected: vm.selectedTab == "Stats") {
-                    vm.selectedTab = "Stats"
+                HStack(spacing: 2) {
+                    tabButton(title: "Now", isSelected: vm.selectedTab == "Now") {
+                        vm.selectedTab = "Now"
+                    }
+
+                    tabButton(title: "Stats", isSelected: vm.selectedTab == "Stats") {
+                        vm.selectedTab = "Stats"
+                    }
                 }
             }
             .padding(3)
@@ -560,14 +586,7 @@ public struct MenuBarPopoverView: View {
                 .foregroundColor(isSelected ? primaryText : secondaryText)
                 .frame(width: 54)
                 .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(isSelected ? (isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.12)) : Color.clear)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(isSelected ? Color.white.opacity(0.2) : Color.clear, lineWidth: 0.5)
-                )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .satisfyingPopOnHover()
