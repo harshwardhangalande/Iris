@@ -60,7 +60,7 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 * **Now & Stats Views**: Review completed breaks, cumulative snoozes, skip penalties, and daily focus time with day-by-day swipe navigation.
 * **Zero-Overlap Native Glass**: Built with macOS `NSVisualEffectView` behind-window blending for blur and depth matching macOS Sonoma & Sequoia.
 
-### 2. Nature Mascots & Playful Mode (Duolingo-Style)
+### 2. Nature Mascots & Playful Mode
 * **5 Unique Nature Companions**: Choose your favorite desk buddy in Settings:
   * 🦉 **Ollie the Owl**: Wise, observant guide with expressive animated blinks and encouraging glances.
   * 🐸 **Pip the Tree Frog**: Cheerful, vibrant companion with leafy accents and gentle bouncing idle poses.
@@ -69,7 +69,7 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
   * 🦦 **Finley the Sea Otter**: Playful swimmer with aquatic micro-expressions cheering you through work sprints.
 * **Pressable 3D Tactile Buttons**: Chunky, rounded buttons with physical spring depth and haptic depress on click.
 * **Daily Streaks & Milestone Celebrations**: Flame counter tracking consecutive days of eye care discipline, daily break goals, and full-screen confetti bursts upon break completion.
-* **Playful / Classic Switcher**: One-click style toggle in Settings to switch between playful Duolingo-style visuals and sleek Apple Liquid Glass minimalism.
+* **Playful / Classic Switcher**: One-click style toggle in Settings to switch between tactile Playful visuals and sleek Apple Liquid Glass minimalism.
 
 ### 3. 20-20-20 Rest & Long Breaks
 * **Short Breaks (20-20-20 Rule)**: Automatically triggers every 20 minutes for 20 seconds with breathing and distance relaxation prompts.

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// MARK: - Playful Design System Tokens (Duolingo Style)
+// MARK: - Playful Design System Tokens (Tactile 3D Style)
 public enum PlayfulColor {
     // 1. Vibrant Action Accents
     public static let mintGreen = Color(red: 0.14, green: 0.82, blue: 0.56)

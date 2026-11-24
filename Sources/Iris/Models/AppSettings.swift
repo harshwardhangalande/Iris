@@ -10,7 +10,7 @@ public enum IrisUIStyle: String, CaseIterable, Identifiable {
 
     public var title: String {
         switch self {
-        case .playful: return "Playful (Duolingo Style)"
+        case .playful: return "Playful (Tactile 3D)"
         case .classic: return "Classic (Liquid Glass)"
         }
     }

@@ -578,7 +578,7 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - Playful Mascot Bounce Style (Duolingo Tactile Pill)
+    // MARK: - Playful Mascot Bounce Style (Tactile 3D Pill)
     private var playfulMascotBounceStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
         let effectiveCharacter = item.character ?? settings.activeMascot
