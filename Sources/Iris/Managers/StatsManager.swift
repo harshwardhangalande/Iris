@@ -98,17 +98,20 @@ public struct DailyStats: Codable, Equatable {
         return skipPenalty + advanceSkipPenalty + snoozePenalty + overtimePenalty
     }
 
-    /// Bonus points earned for discipline and wellness micro-habits
+    /// Bonus points earned for discipline and wellness micro-habits (used as recovery credits)
     public var totalBonusPoints: Double {
         let completionBonus = Double(breaksCompleted) * 3.0
-        let wellnessBonus = Double(wellnessCompleted) * 1.0
-        return completionBonus + wellnessBonus
+        let cappedWellness = Double(min(wellnessCompleted, 8)) * 1.0
+        return completionBonus + cappedWellness
     }
 
     /// Screen Score from 0 to 100 based on standard 100 base, penalties, and recovery credits
     public var eyeScore: Int {
         guard hasEnoughScreenTime else { return 0 }
-        let raw = 100.0 - totalPenaltyPoints + totalBonusPoints
+        // Recovery credits offset deductions, but cannot increase score above 100
+        // or create an unpenalized surplus that wipes out future deductions.
+        let netPenalty = max(0.0, totalPenaltyPoints - totalBonusPoints)
+        let raw = 100.0 - netPenalty
         return max(0, min(100, Int(raw.rounded())))
     }
 

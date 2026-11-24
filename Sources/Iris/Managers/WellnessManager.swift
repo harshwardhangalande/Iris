@@ -175,7 +175,9 @@ public final class WellnessManager: ObservableObject {
             return
         }
         HapticFeedbackService.shared.buttonTap()
-        StatsManager.shared.recordWellnessCompleted()
+        if !isPreviewActive {
+            StatsManager.shared.recordWellnessCompleted()
+        }
         activeReminders.removeAll { $0.id == item.id }
         if activeReminders.isEmpty {
             dismissAll()

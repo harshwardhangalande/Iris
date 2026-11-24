@@ -446,7 +446,7 @@ public struct WellnessReminderFloatingView: View {
                     vm.orbOpacity = 0.0
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    onComplete(item)
+                    onDismissAll()
                 }
             }
             vm.autoDismissWorkItem = workItem
@@ -573,7 +573,7 @@ public struct WellnessReminderFloatingView: View {
         .onAppear {
             let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
-                onComplete(item)
+                onDismissAll()
             }
         }
     }
@@ -734,7 +734,7 @@ public struct WellnessReminderFloatingView: View {
         .onAppear {
             let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
             vm.startPlayfulAnimationSequence(autoDismissDelay: autoDismiss, reduceMotion: reduceMotion) {
-                onComplete(item)
+                onDismissAll()
             }
         }
         .onDisappear {

@@ -347,36 +347,15 @@ public struct AnimatedRainbowGaugeView: View {
                 )
                 .opacity((vm.innerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
-            // Center Display
+            // Center Display: Clean score percentage when calculated, or "--" placeholder when not available
             if currentDisplayStats.hasEnoughScreenTime {
-                VStack(spacing: 2) {
-                    AnimatedScoreText(score: vm.animatedScore, isDark: isDark)
-
-                    HStack(spacing: 8) {
-                        Capsule()
-                            .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 11, height: 3)
-
-                        Capsule()
-                            .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 11, height: 3)
-                    }
-                    .scaleEffect(vm.eyesScale)
-                }
-                .padding(.bottom, 6)
+                AnimatedScoreText(score: vm.animatedScore, isDark: isDark)
+                    .padding(.bottom, 8)
             } else {
-                // Relaxed Eyes in center "--  --"
-                HStack(spacing: 10) {
-                    Capsule()
-                        .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                        .frame(width: 13, height: 3.5)
-
-                    Capsule()
-                        .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                        .frame(width: 13, height: 3.5)
-                }
-                .scaleEffect(vm.eyesScale)
-                .padding(.bottom, 10)
+                Text("--")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundColor(isDark ? Color.white.opacity(0.55) : Color.black.opacity(0.45))
+                    .padding(.bottom, 8)
             }
         }
         .frame(width: 240, height: 72)
@@ -387,6 +366,9 @@ public struct AnimatedRainbowGaugeView: View {
             triggerUpdate()
         }
         .onChange(of: dateOffset) { _ in
+            triggerUpdate()
+        }
+        .onChange(of: currentDisplayStats) { _ in
             triggerUpdate()
         }
     }
@@ -1382,7 +1364,7 @@ public struct MenuBarPopoverView: View {
                         Text("• Break Completed: +3 pts recovery credit")
                             .font(.system(size: 10, design: .rounded))
                             .foregroundColor(secondaryText)
-                        Text("• Wellness Habit: +1 pt per micro-habit")
+                        Text("• Wellness Habit: +1 pt per micro-habit (up to 8/day)")
                             .font(.system(size: 10, design: .rounded))
                             .foregroundColor(secondaryText)
                     }
