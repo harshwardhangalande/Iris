@@ -4,11 +4,18 @@ import AppKit
 public final class PopoverViewModel: ObservableObject {
     public static let shared = PopoverViewModel()
 
-    @Published public var selectedTab: String = "Now" // "Now" or "Stats"
+    @Published public var selectedTab: String = "Now" {
+        didSet {
+            if selectedTab == "Stats" && oldValue != "Stats" {
+                openCount &+= 1
+            }
+        }
+    }
     @Published public var selectedDateOffset: Int = 0  // 0 = today, -1 = yesterday
     @Published public var showScreenScoreExplainer: Bool = false
     @Published public var appearanceScale: CGFloat = 1.0
     @Published public var appearanceOpacity: Double = 1.0
+    @Published public var openCount: Int = 0
 
     public init() {}
 
@@ -29,6 +36,7 @@ public final class PopoverViewModel: ObservableObject {
         // Appears directly in place at 96% scale anchored to the top menu bar, then gives a crisp spring expand to 100%
         appearanceScale = 0.96
         appearanceOpacity = 1.0
+        openCount &+= 1
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
             withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
                 self?.appearanceScale = 1.0
@@ -125,6 +133,271 @@ struct SpeechBubbleNotchShape: Shape {
         p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
         p.closeSubpath()
         return p
+    }
+}
+
+// MARK: - Animated Score Number (Real-time count up)
+struct AnimatedScoreText: View, Animatable {
+    var score: Double
+    var isDark: Bool
+
+    var animatableData: Double {
+        get { score }
+        set { score = newValue }
+    }
+
+    var body: some View {
+        let displayScore = min(100, max(0, Int(score.rounded())))
+        Text("\(displayScore)%")
+            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .foregroundColor(isDark ? .white : .black)
+    }
+}
+
+// MARK: - Rainbow Gauge View Model
+public final class RainbowGaugeViewModel: ObservableObject {
+    @Published public var outerProgress: CGFloat = 0.0
+    @Published public var middleProgress: CGFloat = 0.0
+    @Published public var innerProgress: CGFloat = 0.0
+    @Published public var animatedScore: Double = 0.0
+    @Published public var eyesScale: CGFloat = 0.75
+
+    private var lastSeenOpenCount: Int = -1
+    private var lastSeenDateOffset: Int = 0
+
+    public init() {}
+
+    @MainActor
+    public func handleUpdate(
+        targetOuter: CGFloat,
+        targetMiddle: CGFloat,
+        targetInner: CGFloat,
+        targetScore: Double,
+        openCount: Int,
+        dateOffset: Int,
+        reduceMotion: Bool,
+        isPlayful: Bool
+    ) {
+        if reduceMotion {
+            outerProgress = targetOuter
+            middleProgress = targetMiddle
+            innerProgress = targetInner
+            animatedScore = targetScore
+            eyesScale = 1.0
+            lastSeenOpenCount = openCount
+            lastSeenDateOffset = dateOffset
+            return
+        }
+
+        let isEntrance = (openCount != lastSeenOpenCount)
+        lastSeenOpenCount = openCount
+        lastSeenDateOffset = dateOffset
+
+        let spring = isPlayful
+            ? Animation.spring(response: 0.68, dampingFraction: 0.74)
+            : Animation.easeInOut(duration: 0.55)
+
+        if isEntrance {
+            outerProgress = 0.0
+            middleProgress = 0.0
+            innerProgress = 0.0
+            animatedScore = 0.0
+            eyesScale = 0.75
+
+            withAnimation(spring) {
+                outerProgress = targetOuter
+                animatedScore = targetScore
+            }
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                withAnimation(spring) {
+                    self?.middleProgress = targetMiddle
+                }
+            }
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) { [weak self] in
+                withAnimation(spring) {
+                    self?.innerProgress = targetInner
+                }
+            }
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) {
+                    self?.eyesScale = 1.0
+                }
+            }
+        } else {
+            withAnimation(spring) {
+                outerProgress = targetOuter
+                middleProgress = targetMiddle
+                innerProgress = targetInner
+                animatedScore = targetScore
+            }
+        }
+    }
+}
+
+// MARK: - Animated Multi-Arc Rainbow Gauge
+public struct AnimatedRainbowGaugeView: View {
+    @ObservedObject var timerManager = TimerManager.shared
+    @ObservedObject var settings = AppSettings.shared
+    @StateObject private var vm = RainbowGaugeViewModel()
+
+    let currentDisplayStats: DailyStats
+    let isDark: Bool
+    let primaryText: Color
+    let openCount: Int
+    let dateOffset: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(
+        currentDisplayStats: DailyStats,
+        isDark: Bool,
+        primaryText: Color,
+        openCount: Int,
+        dateOffset: Int
+    ) {
+        self.currentDisplayStats = currentDisplayStats
+        self.isDark = isDark
+        self.primaryText = primaryText
+        self.openCount = openCount
+        self.dateOffset = dateOffset
+    }
+
+    private var targetOuter: CGFloat {
+        currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.eyeScore) / 100.0 : (timerManager.isWorkModeActive ? 0.0 : 1.0)
+    }
+
+    private var targetMiddle: CGFloat {
+        currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.breakComplianceRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0)
+    }
+
+    private var targetInner: CGFloat {
+        currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.wellnessRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0)
+    }
+
+    private var targetScore: Double {
+        currentDisplayStats.hasEnoughScreenTime ? Double(currentDisplayStats.eyeScore) : 0.0
+    }
+
+    public var body: some View {
+        ZStack(alignment: .bottom) {
+            // Background tracks (faint translucent tracks showing complete semicircle)
+            RainbowArc(radius: 64)
+                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
+            RainbowArc(radius: 52)
+                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
+            RainbowArc(radius: 40)
+                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
+
+            // Outer Violet Arc (Screen Score trim)
+            RainbowArc(radius: 64)
+                .trim(from: 0, to: min(1.0, max(0.0, vm.outerProgress)))
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(red: 0.65, green: 0.35, blue: 0.95), Color(red: 0.50, green: 0.25, blue: 0.85)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                )
+                .shadow(
+                    color: (settings.uiStyle == .playful && vm.outerProgress > 0.05) ? Color(red: 0.65, green: 0.35, blue: 0.95).opacity(isDark ? 0.35 : 0.20) : Color.clear,
+                    radius: 4, x: 0, y: 0
+                )
+                .opacity((vm.outerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
+
+            // Middle Amber Arc (Break compliance trim)
+            RainbowArc(radius: 52)
+                .trim(from: 0, to: min(1.0, max(0.0, vm.middleProgress)))
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(red: 0.98, green: 0.72, blue: 0.20), Color(red: 0.95, green: 0.55, blue: 0.15)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                )
+                .shadow(
+                    color: (settings.uiStyle == .playful && vm.middleProgress > 0.05) ? Color(red: 0.98, green: 0.72, blue: 0.20).opacity(isDark ? 0.30 : 0.15) : Color.clear,
+                    radius: 3, x: 0, y: 0
+                )
+                .opacity((vm.middleProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
+
+            // Inner Teal Arc (Wellness micro-habits trim)
+            RainbowArc(radius: 40)
+                .trim(from: 0, to: min(1.0, max(0.0, vm.innerProgress)))
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.65)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                )
+                .shadow(
+                    color: (settings.uiStyle == .playful && vm.innerProgress > 0.05) ? Color(red: 0.10, green: 0.85, blue: 0.80).opacity(isDark ? 0.30 : 0.15) : Color.clear,
+                    radius: 3, x: 0, y: 0
+                )
+                .opacity((vm.innerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
+
+            // Center Display
+            if currentDisplayStats.hasEnoughScreenTime {
+                VStack(spacing: 2) {
+                    AnimatedScoreText(score: vm.animatedScore, isDark: isDark)
+
+                    HStack(spacing: 8) {
+                        Capsule()
+                            .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
+                            .frame(width: 10, height: 3)
+
+                        Capsule()
+                            .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
+                            .frame(width: 10, height: 3)
+                    }
+                    .scaleEffect(vm.eyesScale)
+                }
+                .padding(.bottom, 6)
+            } else {
+                // Relaxed Eyes in center "--  --"
+                HStack(spacing: 10) {
+                    Capsule()
+                        .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
+                        .frame(width: 12, height: 3.5)
+
+                    Capsule()
+                        .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
+                        .frame(width: 12, height: 3.5)
+                }
+                .scaleEffect(vm.eyesScale)
+                .padding(.bottom, 12)
+            }
+        }
+        .frame(width: 140, height: 72)
+        .padding(.vertical, 2)
+        .onAppear {
+            triggerUpdate()
+        }
+        .onChange(of: openCount) { _ in
+            triggerUpdate()
+        }
+        .onChange(of: dateOffset) { _ in
+            triggerUpdate()
+        }
+    }
+
+    private func triggerUpdate() {
+        vm.handleUpdate(
+            targetOuter: targetOuter,
+            targetMiddle: targetMiddle,
+            targetInner: targetInner,
+            targetScore: targetScore,
+            openCount: openCount,
+            dateOffset: dateOffset,
+            reduceMotion: reduceMotion,
+            isPlayful: settings.uiStyle == .playful
+        )
     }
 }
 
@@ -602,88 +875,13 @@ public struct MenuBarPopoverView: View {
             .padding(.top, 2)
 
             // Iris Multi-Arc Rainbow Gauge with Relaxed Eyes
-            ZStack(alignment: .bottom) {
-                // Background tracks (faint translucent tracks showing complete semicircle)
-                RainbowArc(radius: 64)
-                    .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
-                RainbowArc(radius: 52)
-                    .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
-                RainbowArc(radius: 40)
-                    .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
-
-                // Outer Violet Arc (Screen Score trim)
-                RainbowArc(radius: 64)
-                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.eyeScore) / 100.0 : (timerManager.isWorkModeActive ? 0.0 : 1.0))
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color(red: 0.65, green: 0.35, blue: 0.95), Color(red: 0.50, green: 0.25, blue: 0.85)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
-                    )
-                    .opacity(!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0)
-
-                // Middle Amber Arc (Break compliance trim)
-                RainbowArc(radius: 52)
-                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.breakComplianceRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0))
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color(red: 0.98, green: 0.72, blue: 0.20), Color(red: 0.95, green: 0.55, blue: 0.15)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
-                    )
-                    .opacity(!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0)
-
-                // Inner Teal Arc (Wellness micro-habits trim)
-                RainbowArc(radius: 40)
-                    .trim(from: 0, to: currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.wellnessRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0))
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.65)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
-                    )
-                    .opacity(!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0)
-
-                // Center Display
-                if currentDisplayStats.hasEnoughScreenTime {
-                    VStack(spacing: 2) {
-                        Text("\(currentDisplayStats.eyeScore)%")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .foregroundColor(primaryText)
-
-                        HStack(spacing: 8) {
-                            Capsule()
-                                .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                                .frame(width: 10, height: 3)
-
-                            Capsule()
-                                .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                                .frame(width: 10, height: 3)
-                        }
-                    }
-                    .padding(.bottom, 6)
-                } else {
-                    // Relaxed Eyes in center "--  --"
-                    HStack(spacing: 10) {
-                        Capsule()
-                            .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 12, height: 3.5)
-
-                        Capsule()
-                            .fill(isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                            .frame(width: 12, height: 3.5)
-                    }
-                    .padding(.bottom, 12)
-                }
-            }
-            .frame(width: 140, height: 72)
-            .padding(.vertical, 2)
+            AnimatedRainbowGaugeView(
+                currentDisplayStats: currentDisplayStats,
+                isDark: isDark,
+                primaryText: primaryText,
+                openCount: vm.openCount,
+                dateOffset: vm.selectedDateOffset
+            )
 
             // Speech Bubble Notch Pill / Health Index Badge
             if !currentDisplayStats.hasEnoughScreenTime {
