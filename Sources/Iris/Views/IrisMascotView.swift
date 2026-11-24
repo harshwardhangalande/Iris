@@ -142,16 +142,16 @@ public struct IrisMascotView: View {
             // Dynamic Mascot Character Body
             Group {
                 switch activeCharacter {
-                case .iris:
-                    irisCharacterBody
-                case .blinky:
-                    blinkyCharacterBody
                 case .ollie:
                     ollieCharacterBody
-                case .mochi:
-                    mochiCharacterBody
-                case .pixel:
-                    pixelCharacterBody
+                case .pip:
+                    pipCharacterBody
+                case .koa:
+                    koaCharacterBody
+                case .barnaby:
+                    barnabyCharacterBody
+                case .finley:
+                    finleyCharacterBody
                 }
             }
             .offset(y: reduceMotion ? 0.0 : vm.bounceOffset)
@@ -179,285 +179,153 @@ public struct IrisMascotView: View {
 
     private var glowColor: Color {
         switch activeCharacter {
-        case .iris:
-            return PlayfulColor.skyBlue
-        case .blinky:
-            return PlayfulColor.mintGreen
         case .ollie:
             return PlayfulColor.sunflower
-        case .mochi:
-            return Color(red: 0.24, green: 0.88, blue: 0.75)
-        case .pixel:
-            return PlayfulColor.grape
+        case .pip:
+            return PlayfulColor.mintGreen
+        case .koa:
+            return Color(red: 0.58, green: 0.72, blue: 0.88)
+        case .barnaby:
+            return Color(red: 1.0, green: 0.62, blue: 0.74)
+        case .finley:
+            return Color(red: 0.28, green: 0.76, blue: 0.86)
         }
     }
 
     // =========================================================================
-    // MARK: - 1. IRIS: The Cosmic Eye / Cyclops
+    // MARK: - 1. PIP: The Tree Frog (Moist Eyes, Hydration & Blinking)
     // =========================================================================
-    private var irisCharacterBody: some View {
+    private var pipCharacterBody: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.44, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.98, green: 0.99, blue: 1.0), Color(red: 0.88, green: 0.92, blue: 0.98)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.44, style: .continuous)
-                        .stroke(Color.white.opacity(0.85), lineWidth: max(1.5, size * 0.03))
-                )
-                .shadow(color: Color.black.opacity(0.12), radius: size * 0.1, x: 0, y: size * 0.06)
-
-            // Blushing Cheeks
-            if currentMood != .sleepy {
-                HStack {
-                    Circle()
-                        .fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55))
-                        .frame(width: size * 0.22, height: size * 0.14)
-                    Spacer()
-                    Circle()
-                        .fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55))
-                        .frame(width: size * 0.22, height: size * 0.14)
+            // Golden Suction-Cup Feet at the bottom
+            HStack(spacing: size * 0.44) {
+                HStack(spacing: 3) {
+                    Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
+                    Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
+                    Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
                 }
-                .padding(.horizontal, size * 0.12)
-                .offset(y: size * 0.12)
+                HStack(spacing: 3) {
+                    Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
+                    Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
+                    Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
+                }
             }
+            .offset(y: size * 0.38)
 
-            // Central Eye
-            irisEyeCenterpiece
-
-            // Mouth
-            irisMouthExpression
-                .offset(y: size * 0.28)
-        }
-        .frame(width: size, height: size * 0.96)
-    }
-
-    private var irisEyeCenterpiece: some View {
-        ZStack {
-            Circle()
-                .fill(Color.white)
-                .frame(width: size * 0.64, height: size * 0.64)
-                .shadow(color: Color.black.opacity(0.08), radius: 3, x: 0, y: 2)
-
-            if vm.isBlinking || currentMood == .sleepy {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(
-                        to: CGPoint(x: size * 0.44, y: 0),
-                        control: CGPoint(x: size * 0.22, y: currentMood == .sleepy ? size * 0.08 : -size * 0.14)
-                    )
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.05), lineCap: .round))
-                .frame(width: size * 0.44, height: size * 0.1)
-                .offset(y: -size * 0.02)
-            } else if currentMood == .celebrating {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(
-                        to: CGPoint(x: size * 0.46, y: 0),
-                        control: CGPoint(x: size * 0.23, y: -size * 0.18)
-                    )
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(3.0, size * 0.06), lineCap: .round))
-                .frame(width: size * 0.46, height: size * 0.12)
-                .offset(y: -size * 0.02)
-            } else {
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [PlayfulColor.skyBlue, Color(red: 0.12, green: 0.50, blue: 0.98)],
-                                center: .center,
-                                startRadius: 2,
-                                endRadius: size * 0.25
-                            )
-                        )
-                        .frame(width: size * 0.42, height: size * 0.42)
-
-                    Circle()
-                        .fill(PlayfulColor.slateText)
-                        .frame(width: size * 0.24, height: size * 0.24)
-
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: size * 0.11, height: size * 0.11)
-                        .offset(x: size * 0.06, y: -size * 0.06)
-
-                    Circle()
-                        .fill(Color.white.opacity(0.85))
-                        .frame(width: size * 0.05, height: size * 0.05)
-                        .offset(x: -size * 0.05, y: size * 0.05)
-                }
-                .offset(vm.pupilOffset)
-            }
-        }
-        .offset(y: -size * 0.04)
-    }
-
-    private var irisMouthExpression: some View {
-        Group {
-            switch currentMood {
-            case .idle:
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.18, y: 0), control: CGPoint(x: size * 0.09, y: size * 0.08))
-                }
-                .stroke(PlayfulColor.slateText.opacity(0.8), style: StrokeStyle(lineWidth: max(2.0, size * 0.035), lineCap: .round))
-                .frame(width: size * 0.18, height: size * 0.06)
-
-            case .encouraging:
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.24, y: 0), control: CGPoint(x: size * 0.12, y: size * 0.12))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.04), lineCap: .round))
-                .frame(width: size * 0.24, height: size * 0.08)
-
-            case .celebrating:
-                ZStack {
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: 0))
-                        path.addQuadCurve(to: CGPoint(x: size * 0.26, y: 0), control: CGPoint(x: size * 0.13, y: size * 0.18))
-                        path.closeSubpath()
-                    }
-                    .fill(PlayfulColor.coral)
-
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: 0))
-                        path.addQuadCurve(to: CGPoint(x: size * 0.26, y: 0), control: CGPoint(x: size * 0.13, y: size * 0.18))
-                    }
-                    .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
-                }
-                .frame(width: size * 0.26, height: size * 0.12)
-
-            case .sleepy:
-                Circle()
-                    .stroke(PlayfulColor.slateText.opacity(0.7), lineWidth: max(1.8, size * 0.03))
-                    .frame(width: size * 0.08, height: size * 0.08)
-            }
-        }
-    }
-
-    // =========================================================================
-    // MARK: - 2. BLINKY: The Hydrating Tear Drop Sprite
-    // =========================================================================
-    private var blinkyCharacterBody: some View {
-        ZStack {
-            // Teardrop Shape Body
-            TeardropVectorShape()
+            // Frog Main Body
+            RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.32, green: 0.88, blue: 0.98),
-                            Color(red: 0.10, green: 0.62, blue: 0.94)
+                            Color(red: 0.42, green: 0.88, blue: 0.42),
+                            Color(red: 0.20, green: 0.68, blue: 0.26)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay(
-                    TeardropVectorShape()
+                    RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
                         .stroke(Color.white.opacity(0.85), lineWidth: max(1.5, size * 0.03))
                 )
-                .shadow(color: Color(red: 0.10, green: 0.62, blue: 0.94).opacity(0.35), radius: size * 0.1, x: 0, y: size * 0.06)
+                .shadow(color: Color(red: 0.15, green: 0.50, blue: 0.20).opacity(0.30), radius: size * 0.08, x: 0, y: size * 0.05)
+                .frame(width: size * 1.02, height: size * 0.80)
+                .offset(y: size * 0.06)
 
-            // Gloss Reflection Highlight
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.44, y: size * 0.18))
-                path.addQuadCurve(to: CGPoint(x: size * 0.24, y: size * 0.48), control: CGPoint(x: size * 0.28, y: size * 0.28))
+            // Pale Mint Belly Patch
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(Color(red: 0.88, green: 0.98, blue: 0.86))
+                .frame(width: size * 0.60, height: size * 0.36)
+                .offset(y: size * 0.24)
+
+            // Raised Frog Eye Spheres (perched on top of head)
+            HStack(spacing: size * 0.22) {
+                pipEye
+                pipEye
             }
-            .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: max(2.0, size * 0.04), lineCap: .round))
+            .offset(y: -size * 0.24)
 
-            // Cheeks
+            // Rosy Blushing Cheeks
             HStack {
                 Circle()
-                    .fill(Color(red: 1.0, green: 0.45, blue: 0.60).opacity(0.60))
-                    .frame(width: size * 0.16, height: size * 0.10)
+                    .fill(Color(red: 1.0, green: 0.45, blue: 0.55).opacity(0.55))
+                    .frame(width: size * 0.18, height: size * 0.10)
                 Spacer()
                 Circle()
-                    .fill(Color(red: 1.0, green: 0.45, blue: 0.60).opacity(0.60))
-                    .frame(width: size * 0.16, height: size * 0.10)
+                    .fill(Color(red: 1.0, green: 0.45, blue: 0.55).opacity(0.55))
+                    .frame(width: size * 0.18, height: size * 0.10)
             }
-            .padding(.horizontal, size * 0.18)
-            .offset(y: size * 0.20)
+            .padding(.horizontal, size * 0.12)
+            .offset(y: size * 0.08)
 
-            // Face (Eyes & Mouth)
-            if currentMood == .encouraging {
-                // Break Mode: Relaxing Cucumber Slices!
-                HStack(spacing: size * 0.08) {
-                    cucumberSliceView
-                    cucumberSliceView
-                }
-                .offset(y: size * 0.10)
-            } else {
-                // Beaded Eyes
-                HStack(spacing: size * 0.18) {
-                    blinkyEye
-                    blinkyEye
-                }
-                .offset(y: size * 0.10)
-            }
-
-            // Cheerful Mouth
+            // Wide Froggy Smile
             Path { path in
                 path.move(to: CGPoint(x: 0, y: 0))
                 path.addQuadCurve(
-                    to: CGPoint(x: size * 0.16, y: 0),
-                    control: CGPoint(x: size * 0.08, y: currentMood == .sleepy ? size * 0.02 : size * 0.08)
+                    to: CGPoint(x: size * 0.32, y: 0),
+                    control: CGPoint(x: size * 0.16, y: currentMood == .celebrating ? size * 0.16 : size * 0.10)
                 )
             }
-            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.0, size * 0.035), lineCap: .round))
-            .frame(width: size * 0.16, height: size * 0.06)
-            .offset(y: size * 0.26)
+            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.038), lineCap: .round))
+            .frame(width: size * 0.32, height: size * 0.08)
+            .offset(y: size * 0.12)
+
+            // Break / Celebration Accessory
+            if currentMood == .encouraging {
+                // Cooling dewdrop on head
+                Image(systemName: "drop.fill")
+                    .font(.system(size: size * 0.16))
+                    .foregroundColor(PlayfulColor.skyBlue)
+                    .offset(y: -size * 0.42)
+            }
         }
-        .frame(width: size * 0.94, height: size)
+        .frame(width: size * 1.06, height: size * 0.98)
     }
 
-    private var blinkyEye: some View {
+    private var pipEye: some View {
         ZStack {
+            // Raised Frog Eye Socket (Green Backing)
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.48, green: 0.90, blue: 0.48), Color(red: 0.24, green: 0.72, blue: 0.30)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: size * 0.40, height: size * 0.40)
+                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: max(1.5, size * 0.03)))
+
+            // Golden Iris Background
+            Circle()
+                .fill(Color(red: 1.0, green: 0.82, blue: 0.28))
+                .frame(width: size * 0.32, height: size * 0.32)
+
             if vm.isBlinking || currentMood == .sleepy {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.06))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
-                .frame(width: size * 0.14, height: size * 0.04)
-            } else if currentMood == .celebrating {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: -size * 0.08))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.22, y: 0), control: CGPoint(x: size * 0.11, y: size * 0.08))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.045), lineCap: .round))
-                .frame(width: size * 0.14, height: size * 0.06)
+                .frame(width: size * 0.22, height: size * 0.06)
+            } else if currentMood == .celebrating {
+                Image(systemName: "star.fill")
+                    .font(.system(size: size * 0.18))
+                    .foregroundColor(PlayfulColor.sunflower)
             } else {
-                Circle()
-                    .fill(PlayfulColor.slateText)
-                    .frame(width: size * 0.16, height: size * 0.16)
-                    .overlay(
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: size * 0.06, height: size * 0.06)
-                            .offset(x: size * 0.03, y: -size * 0.03)
-                    )
-            }
-        }
-    }
+                // Horizontal Oval Frog Pupil with Shimmer
+                ZStack {
+                    Capsule()
+                        .fill(PlayfulColor.slateText)
+                        .frame(width: size * 0.20, height: size * 0.14)
 
-    private var cucumberSliceView: some View {
-        ZStack {
-            Circle()
-                .fill(Color(red: 0.40, green: 0.82, blue: 0.45))
-                .frame(width: size * 0.22, height: size * 0.22)
-            Circle()
-                .stroke(Color(red: 0.15, green: 0.55, blue: 0.22), lineWidth: 2)
-                .frame(width: size * 0.22, height: size * 0.22)
-            Circle()
-                .fill(Color(red: 0.65, green: 0.94, blue: 0.68))
-                .frame(width: size * 0.14, height: size * 0.14)
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: size * 0.07, height: size * 0.07)
+                        .offset(x: size * 0.04, y: -size * 0.03)
+                }
+                .offset(vm.pupilOffset)
+            }
         }
     }
 
@@ -586,219 +454,400 @@ public struct IrisMascotView: View {
     }
 
     // =========================================================================
-    // MARK: - 4. MOCHI: The Zen Garden Pebble with Head Sprout
+    // MARK: - 3. KOA: The Zen Koala (Slow Pauses & Posture Relaxation)
     // =========================================================================
-    private var mochiCharacterBody: some View {
+    private var koaCharacterBody: some View {
         ZStack {
-            // Head Sprout or Blooming Flower
-            ZStack {
-                if vm.sproutBloom || currentMood == .celebrating {
-                    // Blooming Flower
-                    HStack(spacing: 2) {
-                        Circle()
-                            .fill(Color(red: 1.0, green: 0.45, blue: 0.70))
-                            .frame(width: size * 0.18, height: size * 0.18)
-                        Circle()
-                            .fill(PlayfulColor.sunflower)
-                            .frame(width: size * 0.14, height: size * 0.14)
-                        Circle()
-                            .fill(Color(red: 1.0, green: 0.45, blue: 0.70))
-                            .frame(width: size * 0.18, height: size * 0.18)
-                    }
-                } else {
-                    // Green Sprout
-                    HStack(spacing: 2) {
-                        Capsule()
-                            .fill(PlayfulColor.mintGreen)
-                            .frame(width: size * 0.08, height: size * 0.16)
-                            .rotationEffect(.degrees(-35))
-                        Capsule()
-                            .fill(PlayfulColor.mintGreen)
-                            .frame(width: size * 0.08, height: size * 0.16)
-                            .rotationEffect(.degrees(35))
-                    }
+            // Big Fluffy Koala Ears
+            HStack {
+                ZStack {
+                    Circle()
+                        .fill(Color(red: 0.60, green: 0.64, blue: 0.70))
+                        .frame(width: size * 0.38, height: size * 0.38)
+                    Circle()
+                        .fill(Color(red: 0.94, green: 0.82, blue: 0.86))
+                        .frame(width: size * 0.24, height: size * 0.24)
                 }
-            }
-            .offset(y: -size * 0.42)
+                .rotationEffect(.degrees(vm.wingAngle - 8))
 
-            // Zen Pebble Silhouette
-            RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
+                Spacer()
+
+                ZStack {
+                    Circle()
+                        .fill(Color(red: 0.60, green: 0.64, blue: 0.70))
+                        .frame(width: size * 0.38, height: size * 0.38)
+                    Circle()
+                        .fill(Color(red: 0.94, green: 0.82, blue: 0.86))
+                        .frame(width: size * 0.24, height: size * 0.24)
+                }
+                .rotationEffect(.degrees(-vm.wingAngle + 8))
+            }
+            .padding(.horizontal, -size * 0.04)
+            .offset(y: -size * 0.26)
+
+            // Main Koala Body & Head
+            RoundedRectangle(cornerRadius: size * 0.42, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.88, green: 0.95, blue: 0.92),
-                            Color(red: 0.72, green: 0.86, blue: 0.80)
+                            Color(red: 0.66, green: 0.70, blue: 0.76),
+                            Color(red: 0.52, green: 0.56, blue: 0.62)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
+                    RoundedRectangle(cornerRadius: size * 0.42, style: .continuous)
+                        .stroke(Color.white.opacity(0.85), lineWidth: max(1.5, size * 0.03))
+                )
+                .shadow(color: Color.black.opacity(0.12), radius: size * 0.08, x: 0, y: size * 0.05)
+                .frame(width: size * 0.98, height: size * 0.90)
+
+            // Soft White Chest Patch
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(Color(red: 0.96, green: 0.96, blue: 0.98))
+                .frame(width: size * 0.52, height: size * 0.32)
+                .offset(y: size * 0.26)
+
+            // Koala Eyes
+            HStack(spacing: size * 0.26) {
+                koaEye
+                koaEye
+            }
+            .offset(y: -size * 0.08)
+
+            // Prominent Koala Oval Black Nose
+            Capsule()
+                .fill(Color(red: 0.16, green: 0.18, blue: 0.22))
+                .frame(width: size * 0.28, height: size * 0.36)
+                .overlay(
+                    // Soft highlight shine on nose
+                    Ellipse()
+                        .fill(Color.white.opacity(0.35))
+                        .frame(width: size * 0.10, height: size * 0.06)
+                        .offset(x: -size * 0.04, y: -size * 0.08)
+                )
+                .offset(y: size * 0.04)
+
+            // Eucalyptus Leaf in Mouth
+            HStack {
+                Spacer()
+                ZStack {
+                    Capsule()
+                        .fill(Color(red: 0.28, green: 0.78, blue: 0.44))
+                        .frame(width: size * 0.24, height: size * 0.10)
+                        .rotationEffect(.degrees(-25))
+                        .overlay(
+                            Path { path in
+                                path.move(to: CGPoint(x: 2, y: size * 0.05))
+                                path.addLine(to: CGPoint(x: size * 0.22, y: size * 0.05))
+                            }
+                            .stroke(Color.white.opacity(0.4), lineWidth: 1)
+                        )
+                }
+            }
+            .padding(.trailing, size * 0.08)
+            .offset(y: size * 0.16)
+
+            // Gentle Pink Blush Cheeks
+            HStack {
+                Circle().fill(Color(red: 1.0, green: 0.60, blue: 0.70).opacity(0.45)).frame(width: size * 0.14, height: size * 0.08)
+                Spacer()
+                Circle().fill(Color(red: 1.0, green: 0.60, blue: 0.70).opacity(0.45)).frame(width: size * 0.14, height: size * 0.08)
+            }
+            .padding(.horizontal, size * 0.10)
+            .offset(y: size * 0.06)
+        }
+        .frame(width: size * 1.08, height: size * 0.98)
+    }
+
+    private var koaEye: some View {
+        ZStack {
+            if vm.isBlinking || currentMood == .sleepy {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.06))
+                }
+                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
+                .frame(width: size * 0.14, height: size * 0.04)
+            } else if currentMood == .celebrating {
+                Image(systemName: "star.fill")
+                    .font(.system(size: size * 0.16))
+                    .foregroundColor(PlayfulColor.sunflower)
+            } else {
+                Circle()
+                    .fill(PlayfulColor.slateText)
+                    .frame(width: size * 0.16, height: size * 0.16)
+                    .overlay(
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: size * 0.06, height: size * 0.06)
+                            .offset(x: size * 0.03, y: -size * 0.03)
+                    )
+                    .offset(vm.pupilOffset)
+            }
+        }
+    }
+
+    // =========================================================================
+    // MARK: - 4. BARNABY: The Curious Bunny (Looking 20 Feet Away)
+    // =========================================================================
+    private var barnabyCharacterBody: some View {
+        ZStack {
+            // Tall Bunny Ears with Inner Rose Shading
+            HStack(spacing: size * 0.12) {
+                // Left Ear (slightly tilted)
+                ZStack {
+                    Capsule()
+                        .fill(Color(red: 0.96, green: 0.92, blue: 0.88))
+                        .frame(width: size * 0.18, height: size * 0.48)
+                        .overlay(Capsule().stroke(Color.white.opacity(0.85), lineWidth: 1.5))
+                    Capsule()
+                        .fill(Color(red: 0.98, green: 0.72, blue: 0.78))
+                        .frame(width: size * 0.10, height: size * 0.36)
+                }
+                .rotationEffect(.degrees(-10 + vm.wingAngle * 0.3))
+
+                // Right Ear (tilted opposite)
+                ZStack {
+                    Capsule()
+                        .fill(Color(red: 0.96, green: 0.92, blue: 0.88))
+                        .frame(width: size * 0.18, height: size * 0.48)
+                        .overlay(Capsule().stroke(Color.white.opacity(0.85), lineWidth: 1.5))
+                    Capsule()
+                        .fill(Color(red: 0.98, green: 0.72, blue: 0.78))
+                        .frame(width: size * 0.10, height: size * 0.36)
+                }
+                .rotationEffect(.degrees(12 - vm.wingAngle * 0.3))
+            }
+            .offset(y: -size * 0.44)
+
+            // Rounded Bunny Body / Head
+            RoundedRectangle(cornerRadius: size * 0.42, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.99, green: 0.96, blue: 0.93),
+                            Color(red: 0.92, green: 0.86, blue: 0.80)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.42, style: .continuous)
                         .stroke(Color.white.opacity(0.9), lineWidth: max(1.5, size * 0.03))
                 )
                 .shadow(color: Color.black.opacity(0.10), radius: size * 0.08, x: 0, y: size * 0.05)
-                .frame(width: size * 1.08, height: size * 0.80)
+                .frame(width: size * 0.96, height: size * 0.86)
+                .offset(y: size * 0.06)
 
-            // Blushing Cheeks
+            // Pink Cheeks
             HStack {
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.60, blue: 0.65).opacity(0.55))
-                    .frame(width: size * 0.18, height: size * 0.11)
+                Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55)).frame(width: size * 0.16, height: size * 0.10)
                 Spacer()
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.60, blue: 0.65).opacity(0.55))
-                    .frame(width: size * 0.18, height: size * 0.11)
+                Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55)).frame(width: size * 0.16, height: size * 0.10)
             }
-            .padding(.horizontal, size * 0.16)
-            .offset(y: size * 0.08)
+            .padding(.horizontal, size * 0.12)
+            .offset(y: size * 0.12)
 
-            // Minimalist Eyes
-            HStack(spacing: size * 0.28) {
-                mochiEye
-                mochiEye
+            // Big Bunny Eyes looking upward into the distance (20 ft away!)
+            HStack(spacing: size * 0.22) {
+                barnabyEye
+                barnabyEye
             }
             .offset(y: -size * 0.02)
 
-            // Sweet Cat Smile (ω)
+            // Tiny Pink Heart Nose
+            Path { path in
+                path.move(to: CGPoint(x: size * 0.06, y: size * 0.08))
+                path.addLine(to: CGPoint(x: 0, y: 0))
+                path.addLine(to: CGPoint(x: size * 0.12, y: 0))
+                path.closeSubpath()
+            }
+            .fill(Color(red: 0.98, green: 0.50, blue: 0.62))
+            .frame(width: size * 0.12, height: size * 0.08)
+            .offset(y: size * 0.12)
+
+            // Cheerful Bunny Mouth (w curve)
             Path { path in
                 path.move(to: CGPoint(x: 0, y: 0))
                 path.addQuadCurve(to: CGPoint(x: size * 0.08, y: 0), control: CGPoint(x: size * 0.04, y: size * 0.06))
                 path.addQuadCurve(to: CGPoint(x: size * 0.16, y: 0), control: CGPoint(x: size * 0.12, y: size * 0.06))
             }
-            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.0, size * 0.035), lineCap: .round))
-            .frame(width: size * 0.16, height: size * 0.05)
-            .offset(y: size * 0.10)
+            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(1.8, size * 0.03), lineCap: .round))
+            .frame(width: size * 0.16, height: size * 0.06)
+            .offset(y: size * 0.20)
+
+            // Whiskers
+            HStack {
+                VStack(spacing: 3) {
+                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(-8))
+                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(8))
+                }
+                Spacer()
+                VStack(spacing: 3) {
+                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(8))
+                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(-8))
+                }
+            }
+            .padding(.horizontal, size * 0.06)
+            .offset(y: size * 0.14)
         }
+        .frame(width: size * 0.98, height: size * 1.08)
     }
 
-    private var mochiEye: some View {
+    private var barnabyEye: some View {
         ZStack {
             if vm.isBlinking || currentMood == .sleepy {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.12, y: 0), control: CGPoint(x: size * 0.06, y: size * 0.04))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.15, y: 0), control: CGPoint(x: size * 0.075, y: size * 0.06))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
-                .frame(width: size * 0.12, height: size * 0.03)
+                .frame(width: size * 0.15, height: size * 0.04)
             } else if currentMood == .celebrating {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.12, y: 0), control: CGPoint(x: size * 0.06, y: -size * 0.06))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.045), lineCap: .round))
-                .frame(width: size * 0.12, height: size * 0.05)
+                Image(systemName: "star.fill")
+                    .font(.system(size: size * 0.18))
+                    .foregroundColor(PlayfulColor.coral)
             } else {
                 Circle()
-                    .fill(PlayfulColor.slateText)
-                    .frame(width: size * 0.12, height: size * 0.12)
+                    .fill(Color(red: 0.22, green: 0.16, blue: 0.24))
+                    .frame(width: size * 0.18, height: size * 0.18)
+                    .overlay(
+                        ZStack {
+                            Circle().fill(Color.white).frame(width: size * 0.08, height: size * 0.08).offset(x: size * 0.04, y: -size * 0.04)
+                            Circle().fill(Color.white.opacity(0.75)).frame(width: size * 0.04, height: size * 0.04).offset(x: -size * 0.03, y: size * 0.03)
+                        }
+                    )
+                    .offset(vm.pupilOffset)
             }
         }
     }
 
     // =========================================================================
-    // MARK: - 5. PIXEL: The Retro CRT Monitor Critter
+    // MARK: - 5. FINLEY: The Sea Otter (Face & Eye Relaxation, Refreshing Waters)
     // =========================================================================
-    private var pixelCharacterBody: some View {
+    private var finleyCharacterBody: some View {
         ZStack {
-            // Antennas
-            HStack(spacing: size * 0.40) {
-                Capsule()
-                    .fill(PlayfulColor.slateBase)
-                    .frame(width: 3, height: size * 0.22)
-                    .rotationEffect(.degrees(-20))
-                    .overlay(Circle().fill(PlayfulColor.coral).frame(width: 8, height: 8).offset(y: -size * 0.11))
-                Capsule()
-                    .fill(PlayfulColor.slateBase)
-                    .frame(width: 3, height: size * 0.22)
-                    .rotationEffect(.degrees(20))
-                    .overlay(Circle().fill(PlayfulColor.sunflower).frame(width: 8, height: 8).offset(y: -size * 0.11))
+            // Cute Rounded Otter Ears
+            HStack {
+                Circle()
+                    .fill(Color(red: 0.46, green: 0.30, blue: 0.18))
+                    .frame(width: size * 0.20, height: size * 0.20)
+                Spacer()
+                Circle()
+                    .fill(Color(red: 0.46, green: 0.30, blue: 0.18))
+                    .frame(width: size * 0.20, height: size * 0.20)
             }
-            .offset(y: -size * 0.44)
+            .padding(.horizontal, size * 0.04)
+            .offset(y: -size * 0.32)
 
-            // Chunky CRT Outer Case
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+            // Warm Caramel Otter Body
+            RoundedRectangle(cornerRadius: size * 0.42, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.94, green: 0.94, blue: 0.96),
-                            Color(red: 0.82, green: 0.83, blue: 0.88)
+                            Color(red: 0.60, green: 0.40, blue: 0.26),
+                            Color(red: 0.46, green: 0.28, blue: 0.16)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    RoundedRectangle(cornerRadius: size * 0.42, style: .continuous)
                         .stroke(Color.white.opacity(0.85), lineWidth: max(1.5, size * 0.03))
                 )
-                .shadow(color: Color.black.opacity(0.14), radius: size * 0.08, x: 0, y: size * 0.05)
-                .frame(width: size * 1.04, height: size * 0.88)
+                .shadow(color: Color.black.opacity(0.12), radius: size * 0.08, x: 0, y: size * 0.05)
+                .frame(width: size * 0.98, height: size * 0.92)
 
-            // Recessed Dark Screen Display
-            RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.10, blue: 0.14))
-                .frame(width: size * 0.82, height: size * 0.64)
-                .overlay(
-                    // Subtle CRT scanlines
-                    VStack(spacing: 3) {
-                        ForEach(0..<10, id: \.self) { _ in
-                            Divider().background(Color.white.opacity(0.04))
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.16, style: .continuous))
-                )
-                .shadow(color: PlayfulColor.mintGreen.opacity(0.25), radius: 6, x: 0, y: 0)
+            // Cream Muzzle Patch
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(Color(red: 0.96, green: 0.90, blue: 0.82))
+                .frame(width: size * 0.62, height: size * 0.42)
+                .offset(y: size * 0.14)
 
-            // Digital Face Expression (Glowing Phosphor)
-            pixelDigitalFace
-                .foregroundColor(PlayfulColor.mintGreen)
+            // Otter Eyes
+            HStack(spacing: size * 0.26) {
+                finleyEye
+                finleyEye
+            }
+            .offset(y: -size * 0.08)
 
-            // Power LED Indicator
-            Circle()
-                .fill(PlayfulColor.mintGreen)
-                .frame(width: 5, height: 5)
-                .offset(x: size * 0.38, y: size * 0.32)
+            // Heart / Triangle Black Nose
+            Path { path in
+                path.move(to: CGPoint(x: size * 0.07, y: size * 0.07))
+                path.addLine(to: CGPoint(x: 0, y: 0))
+                path.addLine(to: CGPoint(x: size * 0.14, y: 0))
+                path.closeSubpath()
+            }
+            .fill(Color(red: 0.14, green: 0.12, blue: 0.16))
+            .frame(width: size * 0.14, height: size * 0.07)
+            .offset(y: size * 0.06)
+
+            // Smiling Mouth & Whiskers
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 0))
+                path.addQuadCurve(to: CGPoint(x: size * 0.09, y: 0), control: CGPoint(x: size * 0.045, y: size * 0.06))
+                path.addQuadCurve(to: CGPoint(x: size * 0.18, y: 0), control: CGPoint(x: size * 0.135, y: size * 0.06))
+            }
+            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(1.8, size * 0.03), lineCap: .round))
+            .frame(width: size * 0.18, height: size * 0.06)
+            .offset(y: size * 0.16)
+
+            // Playful Paws folded on chest holding a smooth pebble or clapping
+            ZStack {
+                // Smooth river stone held in paws
+                Capsule()
+                    .fill(Color(red: 0.70, green: 0.76, blue: 0.82))
+                    .frame(width: size * 0.24, height: size * 0.14)
+                    .overlay(Capsule().stroke(Color.white.opacity(0.5), lineWidth: 1))
+
+                HStack(spacing: size * 0.08) {
+                    Circle()
+                        .fill(Color(red: 0.50, green: 0.32, blue: 0.20))
+                        .frame(width: size * 0.18, height: size * 0.18)
+                        .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 1))
+                        .rotationEffect(.degrees(currentMood == .celebrating ? -20 : 0))
+
+                    Circle()
+                        .fill(Color(red: 0.50, green: 0.32, blue: 0.20))
+                        .frame(width: size * 0.18, height: size * 0.18)
+                        .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 1))
+                        .rotationEffect(.degrees(currentMood == .celebrating ? 20 : 0))
+                }
+            }
+            .offset(y: size * 0.30)
         }
+        .frame(width: size * 1.02, height: size * 0.96)
     }
 
-    private var pixelDigitalFace: some View {
-        Group {
-            if currentMood == .encouraging {
-                // Cool 8-bit Sunglasses [ ⌐■_■ ]
-                HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(PlayfulColor.mintGreen)
-                        .frame(width: size * 0.20, height: size * 0.14)
-                    Rectangle()
-                        .fill(PlayfulColor.mintGreen)
-                        .frame(width: size * 0.08, height: 3)
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(PlayfulColor.mintGreen)
-                        .frame(width: size * 0.20, height: size * 0.14)
+    private var finleyEye: some View {
+        ZStack {
+            if vm.isBlinking || currentMood == .sleepy {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.05))
                 }
+                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
+                .frame(width: size * 0.14, height: size * 0.04)
             } else if currentMood == .celebrating {
-                // Star Eyes [ ★ _ ★ ]
-                HStack(spacing: size * 0.18) {
-                    Image(systemName: "star.fill")
-                        .font(.system(size: size * 0.16))
-                    Image(systemName: "star.fill")
-                        .font(.system(size: size * 0.16))
-                }
-            } else if currentMood == .sleepy || vm.isBlinking {
-                // Sleepy Lines [ - _ - ]
-                HStack(spacing: size * 0.18) {
-                    Capsule().frame(width: size * 0.16, height: 3.5)
-                    Capsule().frame(width: size * 0.16, height: 3.5)
-                }
+                Image(systemName: "star.fill")
+                    .font(.system(size: size * 0.16))
+                    .foregroundColor(PlayfulColor.skyBlue)
             } else {
-                // Cheerful Digital Eyes [ ^ _ ^ ]
-                HStack(spacing: size * 0.18) {
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: size * 0.14, weight: .black))
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: size * 0.14, weight: .black))
-                }
+                Circle()
+                    .fill(Color(red: 0.18, green: 0.14, blue: 0.16))
+                    .frame(width: size * 0.16, height: size * 0.16)
+                    .overlay(
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: size * 0.06, height: size * 0.06)
+                            .offset(x: size * 0.03, y: -size * 0.03)
+                    )
+                    .offset(vm.pupilOffset)
             }
         }
     }

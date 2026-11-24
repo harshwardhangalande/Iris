@@ -2724,9 +2724,9 @@ public struct SettingsView: View {
 
                 if settings.isPlayful {
                     // Mascot Character Showcase Card
-                    settingsCard(title: "Mascot Character Showcase (5 Unique Characters)") {
+                    settingsCard(title: "Mascot Character Showcase (5 Nature & Animal Companions)") {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("Choose your everyday eye-care companion. Try all 5 and switch between them at any time:")
+                            Text("Choose your everyday eye-care companion from nature. Try all 5 and switch between them at any time:")
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
 

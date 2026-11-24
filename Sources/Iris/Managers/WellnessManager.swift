@@ -14,18 +14,30 @@ public final class WellnessManager: ObservableObject {
     private var reminderWindow: NSWindow?
     private var dismissTimer: Timer?
 
-    private var settingsCancellable: AnyCancellable?
     private var positionCancellables = Set<AnyCancellable>()
 
     private init() {
         restartTimers()
 
-        // Automatically reload timers when AppSettings are updated
-        settingsCancellable = AppSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.restartTimers()
-            }
+        // Automatically reload timers ONLY when actual wellness intervals or toggles change
+        Publishers.MergeMany([
+            AppSettings.shared.$blinkReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$blinkReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$postureReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$postureReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$waterReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$waterReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$stretchReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$stretchReminderInterval.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$deepBreathReminderEnabled.map { _ in () }.eraseToAnyPublisher(),
+            AppSettings.shared.$deepBreathReminderInterval.map { _ in () }.eraseToAnyPublisher()
+        ])
+        .dropFirst(10) // Drop initial emissions from the 10 merged publishers
+        .debounce(for: .milliseconds(400), scheduler: RunLoop.main)
+        .sink { [weak self] _ in
+            self?.restartTimers()
+        }
+        .store(in: &positionCancellables)
 
         // Real-time window repositioning when position sliders change
         AppSettings.shared.$wellnessVerticalPosition
@@ -126,6 +138,13 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
+
+        // Suppress automatic wellness reminders during meetings or active full-screen breaks
+        if !isPreviewActive {
+            if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+            if case .inBreak = TimerManager.shared.state { return }
+        }
+
         HapticFeedbackService.shared.wellnessAlert()
         if !activeReminders.contains(where: { $0.kind == item.kind }) {
             activeReminders.append(item)

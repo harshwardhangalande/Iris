@@ -26,46 +26,46 @@ public enum IrisUIStyle: String, CaseIterable, Identifiable {
 }
 
 public enum MascotCharacter: String, CaseIterable, Identifiable {
-    case iris = "iris"
-    case blinky = "blinky"
     case ollie = "ollie"
-    case mochi = "mochi"
-    case pixel = "pixel"
+    case pip = "pip"
+    case koa = "koa"
+    case barnaby = "barnaby"
+    case finley = "finley"
 
     public var id: String { rawValue }
 
     public var name: String {
         switch self {
-        case .iris: return "Iris"
-        case .blinky: return "Blinky"
         case .ollie: return "Ollie"
-        case .mochi: return "Mochi"
-        case .pixel: return "Pixel"
+        case .pip: return "Pip"
+        case .koa: return "Koa"
+        case .barnaby: return "Barnaby"
+        case .finley: return "Finley"
         }
     }
 
     public var title: String {
         switch self {
-        case .iris: return "Iris (Cosmic Eye)"
-        case .blinky: return "Blinky (Tear Drop)"
         case .ollie: return "Ollie (20/20 Owl)"
-        case .mochi: return "Mochi (Zen Pebble)"
-        case .pixel: return "Pixel (Retro CRT)"
+        case .pip: return "Pip (Tree Frog)"
+        case .koa: return "Koa (Zen Koala)"
+        case .barnaby: return "Barnaby (Curious Bunny)"
+        case .finley: return "Finley (Sea Otter)"
         }
     }
 
     public var description: String {
         switch self {
-        case .iris:
-            return "Curious cosmic eye with responsive pupil, expressive catchlights, and rainbow reflection."
-        case .blinky:
-            return "Cheerful hydrating water droplet with cucumber slices during breaks and splash celebration."
         case .ollie:
-            return "Fluffy nocturnal owl with big warm lenses, feather tufts, and flapping wing celebrations."
-        case .mochi:
-            return "Serene rounded river stone with a blooming four-leaf head sprout and calming breathing."
-        case .pixel:
-            return "Vintage mini-CRT monitor with springy cat-ear antennas and animated 8-bit digital expressions."
+            return "Wise nocturnal owl with 20/20 vision goggles, feather tufts, and flapping wing celebrations."
+        case .pip:
+            return "Vibrant tree frog with huge golden eyes and suction-pad paws, reminding you to blink and stay hydrated."
+        case .koa:
+            return "Peaceful eucalyptus koala with fuzzy ears and a leafy snack, champion of slow pauses and posture relaxation."
+        case .barnaby:
+            return "Alert meadow bunny with tall twitching ears, encouraging you to look 20 feet into the distance."
+        case .finley:
+            return "Playful river otter with cozy face-rubbing paws and water splashes, relieving eye strain and tension."
         }
     }
 }
@@ -412,7 +412,7 @@ public final class AppSettings: ObservableObject {
         if let rawMascot = d.string(forKey: Keys.activeMascot), let mascot = MascotCharacter(rawValue: rawMascot) {
             self.activeMascot = mascot
         } else {
-            self.activeMascot = .iris
+            self.activeMascot = .ollie
         }
         self.playfulSoundsEnabled = d.object(forKey: Keys.playfulSoundsEnabled) != nil ? d.bool(forKey: Keys.playfulSoundsEnabled) : true
         self.dailyBreakGoal = d.object(forKey: Keys.dailyBreakGoal) != nil ? max(1, d.integer(forKey: Keys.dailyBreakGoal)) : 8
