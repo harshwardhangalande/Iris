@@ -117,7 +117,7 @@ public final class MascotViewModel: ObservableObject {
                 }
             } else if currentMood == .celebrating {
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.48)) {
-                    self.bounceOffset = -12
+                    self.bounceOffset = -min(10, max(5, size * 0.14))
                     self.leftLimbAngle = 30.0
                     self.rightLimbAngle = -30.0
                     self.sproutBloom = true

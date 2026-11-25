@@ -459,10 +459,10 @@ public struct MenuBarPopoverView: View {
             topBar
                 .frame(height: 30)
                 .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 6)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
 
-            // Tab Content Area (Sliding carousel)
+            // Tab Content Area (Sliding carousel — extra top mask headroom prevents clipping mascot jumps/ears)
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     nowTabView
@@ -477,7 +477,7 @@ public struct MenuBarPopoverView: View {
                     value: vm.selectedTab
                 )
             }
-            .clipped()
+            .mask(Rectangle().padding(.top, -22))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(width: 384, height: 296, alignment: .top)
@@ -619,7 +619,7 @@ public struct MenuBarPopoverView: View {
                 if settings.uiStyle == .playful {
                     // Playful Stopped State
                     VStack(spacing: 10) {
-                        Spacer(minLength: 4)
+                        Spacer(minLength: 8)
 
                         Button(action: {
                             vm.triggerPetReaction(
@@ -716,8 +716,10 @@ public struct MenuBarPopoverView: View {
 
             } else {
                 if settings.uiStyle == .playful {
-                    // Playful Running Active State: Symmetrically spaced with uniform padding
+                    // Playful Running Active State: Symmetrically spaced with uniform padding & mascot headroom
                     VStack(spacing: 0) {
+                        Spacer().frame(height: 8)
+
                         // 1. Companion + Live Countdown Timer (Click mascot to pet!)
                         HStack(spacing: 13) {
                             Button(action: {
@@ -783,16 +785,6 @@ public struct MenuBarPopoverView: View {
                                             .minimumScaleFactor(0.85)
                                     }
                                     .foregroundColor(PlayfulColor.skyBlue)
-                                } else {
-                                    HStack(spacing: 5) {
-                                        Circle()
-                                            .fill(PlayfulColor.primary)
-                                            .frame(width: 6, height: 6)
-                                        Text("Until next \(timerManager.nextBreakType.title) (\(timerManager.nextBreakType == .shortBreak ? "20s" : "5m"))")
-                                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                                            .foregroundColor(PlayfulColor.primary)
-                                            .lineLimit(1)
-                                    }
                                 }
                             }
                         }
@@ -1017,10 +1009,6 @@ public struct MenuBarPopoverView: View {
                             Text(formattedRemainingTime)
                                 .font(.system(size: 34, weight: .semibold, design: .rounded))
                                 .foregroundColor(primaryText)
-
-                            Text("Until next \(timerManager.nextBreakType.title) (\(timerManager.nextBreakType == .shortBreak ? "20s" : "5m"))")
-                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                                .foregroundColor(secondaryText)
                         }
 
                         Spacer(minLength: 8)
