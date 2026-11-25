@@ -201,4 +201,16 @@ struct IrisAuditTests {
         #expect(IrisIdentityRank.masterOfFlow.nextRank == nil)
         #expect(IrisIdentityRank.masterOfFlow.rangeLabel == "100+")
     }
+
+    @Test("PopoverViewModel computes exact day offsets from calendar coordinates")
+    func popoverCalendarDayOffsetCalculation() {
+        let cal = POSIXDateFormatters.gregorianCalendar
+        let now = Date()
+        let todayComps = cal.dateComponents([.year, .month, .day], from: now)
+        #expect(PopoverViewModel.dayOffsetFromToday(year: todayComps.year!, month: todayComps.month!, day: todayComps.day!, referenceDate: now) == 0)
+
+        let yesterday = cal.date(byAdding: .day, value: -1, to: now)!
+        let yComps = cal.dateComponents([.year, .month, .day], from: yesterday)
+        #expect(PopoverViewModel.dayOffsetFromToday(year: yComps.year!, month: yComps.month!, day: yComps.day!, referenceDate: now) == -1)
+    }
 }

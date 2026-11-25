@@ -11,12 +11,15 @@ public final class PopoverViewModel: ObservableObject {
                 showIdentityRankChart = false
             } else if selectedTab == "Now" && oldValue != "Now" {
                 showScreenScoreExplainer = false
+                showMonthCalendarView = false
             }
         }
     }
     @Published public var selectedDateOffset: Int = 0  // 0 = today, -1 = yesterday
     @Published public var showScreenScoreExplainer: Bool = false
     @Published public var showIdentityRankChart: Bool = false
+    @Published public var showMonthCalendarView: Bool = false
+    @Published public var selectedCalendarMonthDate: Date = Date()
     @Published public var openCount: Int = 0
     @Published public var petReactionText: String? = nil
     @Published public var isPetCelebrating: Bool = false
@@ -56,6 +59,39 @@ public final class PopoverViewModel: ObservableObject {
         } else {
             let targetDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: offset, to: Date()) ?? Date()
             return "\(Self.monthDayFormatter.string(from: targetDate))'s Screen Score"
+        }
+    }
+
+    public static func dayOffsetFromToday(year: Int, month: Int, day: Int, referenceDate: Date = Date()) -> Int? {
+        let cal = POSIXDateFormatters.gregorianCalendar
+        let todayStart = cal.startOfDay(for: referenceDate)
+        guard let target = cal.date(from: DateComponents(year: year, month: month, day: day)) else {
+            return nil
+        }
+        return cal.dateComponents([.day], from: todayStart, to: target).day
+    }
+
+    public var canStepCalendarMonthForward: Bool {
+        let cal = POSIXDateFormatters.gregorianCalendar
+        let selComps = cal.dateComponents([.year, .month], from: selectedCalendarMonthDate)
+        let nowComps = cal.dateComponents([.year, .month], from: Date())
+        guard let sy = selComps.year, let sm = selComps.month, let ny = nowComps.year, let nm = nowComps.month else {
+            return false
+        }
+        return (sy < ny) || (sy == ny && sm < nm)
+    }
+
+    public func stepCalendarMonth(_ delta: Int) {
+        let cal = POSIXDateFormatters.gregorianCalendar
+        guard let next = cal.date(byAdding: .month, value: delta, to: selectedCalendarMonthDate) else { return }
+        let nextComps = cal.dateComponents([.year, .month], from: next)
+        let nowComps = cal.dateComponents([.year, .month], from: Date())
+        if let ny = nowComps.year, let nm = nowComps.month,
+           let ty = nextComps.year, let tm = nextComps.month,
+           (ty > ny || (ty == ny && tm > nm)) {
+            selectedCalendarMonthDate = Date()
+        } else {
+            selectedCalendarMonthDate = next
         }
     }
 
@@ -496,25 +532,40 @@ public struct MenuBarPopoverView: View {
             ZStack(alignment: .leading) {
                 if vm.selectedTab == "Stats" {
                     Button(action: {
-                        withAnimation(.easeInOut(duration: 0.15)) {
-                            vm.selectedDateOffset = 0
+                        HapticFeedbackService.shared.buttonTap()
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            vm.showScreenScoreExplainer = false
+                            vm.showMonthCalendarView.toggle()
+                            if vm.showMonthCalendarView {
+                                let cal = POSIXDateFormatters.gregorianCalendar
+                                vm.selectedCalendarMonthDate = cal.date(byAdding: .day, value: vm.selectedDateOffset, to: Date()) ?? Date()
+                            }
                         }
                     }) {
                         Image(systemName: "calendar")
                             .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(vm.selectedDateOffset == 0 ? PlayfulColor.primary : iconTint)
+                            .foregroundColor(vm.showMonthCalendarView ? PlayfulColor.primary : iconTint)
                             .frame(width: 28, height: 28)
                             .background(
                                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+                                    .fill(
+                                        vm.showMonthCalendarView
+                                            ? PlayfulColor.primary.opacity(0.16)
+                                            : (isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+                                    )
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
+                                    .strokeBorder(
+                                        vm.showMonthCalendarView
+                                            ? PlayfulColor.primary.opacity(0.42)
+                                            : (isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)),
+                                        lineWidth: vm.showMonthCalendarView ? 0.9 : 0.5
+                                    )
                             )
                     }
                     .buttonStyle(.plain)
-                    .help("Jump to Today")
+                    .help(vm.showMonthCalendarView ? "Close Monthly Calendar" : "View Monthly Insights Calendar")
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
                 }
             }
@@ -1215,10 +1266,267 @@ public struct MenuBarPopoverView: View {
         Group {
             if vm.showScreenScoreExplainer {
                 screenScoreExplainerView
+            } else if vm.showMonthCalendarView {
+                monthCalendarView
             } else {
                 normalStatsView
             }
         }
+    }
+
+    // MARK: - Monthly Calendar Insights View (Inline 384x296)
+    private var monthCalendarView: some View {
+        let report = stats.monthlyReport(for: vm.selectedCalendarMonthDate)
+        let cal = POSIXDateFormatters.gregorianCalendar
+        let firstDate = cal.date(from: DateComponents(year: report.year, month: report.month, day: 1)) ?? Date()
+        let firstWeekday = cal.component(.weekday, from: firstDate) // 1 = Sun
+        let leadingSpaces = max(0, firstWeekday - 1)
+        let totalCells = leadingSpaces + report.daysInMonth
+        let weekRows = Int(ceil(Double(totalCells) / 7.0))
+        let cellHeight: CGFloat = weekRows >= 6 ? 19.0 : 22.0
+        let gridSpacing: CGFloat = weekRows >= 6 ? 2.5 : 3.5
+
+        let weekdaySymbols = ["S", "M", "T", "W", "T", "F", "S"]
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+
+        return VStack(spacing: 5) {
+            // 1. Month Switcher + Today Shortcut + Close
+            HStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    Button(action: {
+                        HapticFeedbackService.shared.dateStep()
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            vm.stepCalendarMonth(-1)
+                        }
+                    }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(secondaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Previous Month")
+
+                    Text(report.monthTitle)
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+
+                    Button(action: {
+                        if vm.canStepCalendarMonthForward {
+                            HapticFeedbackService.shared.dateStep()
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                vm.stepCalendarMonth(1)
+                            }
+                        }
+                    }) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(vm.canStepCalendarMonthForward ? secondaryText : secondaryText.opacity(0.25))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!vm.canStepCalendarMonthForward)
+                    .help("Next Month")
+                }
+
+                Spacer()
+
+                if vm.canStepCalendarMonthForward || vm.selectedDateOffset != 0 {
+                    Button(action: {
+                        HapticFeedbackService.shared.dateStep()
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            vm.selectedCalendarMonthDate = Date()
+                            vm.selectedDateOffset = 0
+                            vm.showMonthCalendarView = false
+                        }
+                    }) {
+                        Text("Today")
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundColor(PlayfulColor.primary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                    .fill(PlayfulColor.primary.opacity(0.14))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("Jump to Today's Score")
+                }
+
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        vm.showMonthCalendarView = false
+                    }
+                }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13.5))
+                        .foregroundColor(secondaryText)
+                }
+                .buttonStyle(.plain)
+                .help("Back to Daily Stats")
+            }
+
+            // 2. Monthly Insights Summary Strip
+            HStack(spacing: 5) {
+                monthInsightChip(
+                    value: report.averageEyeScore > 0 ? "\(report.averageEyeScore)%" : "--",
+                    label: "Avg Score",
+                    icon: "sparkles",
+                    tint: report.averageEyeScore > 0 ? report.overallIndexLevel.accentColor : secondaryText
+                )
+                monthInsightChip(
+                    value: report.formattedTotalWorkTime,
+                    label: "\(report.activeDaysCount)d Active",
+                    icon: "hourglass",
+                    tint: PlayfulColor.primary
+                )
+                monthInsightChip(
+                    value: "\(report.totalBreaksCompleted)",
+                    label: "Rests",
+                    icon: "cup.and.saucer.fill",
+                    tint: PlayfulColor.secondary
+                )
+                monthInsightChip(
+                    value: "\(report.totalWellnessCompleted)",
+                    label: "Habits",
+                    icon: "leaf.fill",
+                    tint: PlayfulColor.primary
+                )
+            }
+
+            // 3. Weekday Header Row
+            HStack(spacing: 4) {
+                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, sym in
+                    Text(sym)
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .foregroundColor(mutedText)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            // 4. Monthly Heatmap Grid (Tap any past/today day to view daily stats)
+            LazyVGrid(columns: columns, spacing: gridSpacing) {
+                ForEach(0..<leadingSpaces, id: \.self) { _ in
+                    Color.clear
+                        .frame(height: cellHeight)
+                }
+
+                ForEach(1...report.daysInMonth, id: \.self) { day in
+                    let dayOffset = PopoverViewModel.dayOffsetFromToday(year: report.year, month: report.month, day: day)
+                    let isToday = (dayOffset == 0)
+                    let isSelected = (dayOffset == vm.selectedDateOffset)
+                    let isFuture = (dayOffset ?? 1) > 0
+                    let dayStat: DailyStats = (day - 1 < report.dailyStats.count)
+                        ? report.dailyStats[day - 1]
+                        : DailyStats(dateString: String(format: "%04d-%02d-%02d", report.year, report.month, day))
+                    let isActive = !isFuture && (dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0)
+
+                    Button(action: {
+                        guard let offset = dayOffset, offset <= 0 else { return }
+                        HapticFeedbackService.shared.dateStep()
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            vm.selectedDateOffset = offset
+                            vm.showMonthCalendarView = false
+                        }
+                    }) {
+                        HStack(spacing: 2) {
+                            Text("\(day)")
+                                .font(.system(size: 9.5, weight: (isToday || isSelected) ? .heavy : (isActive ? .bold : .medium), design: .rounded))
+                                .monospacedDigit()
+                                .foregroundColor(
+                                    isFuture
+                                        ? mutedText.opacity(0.45)
+                                        : (isToday ? PlayfulColor.primary : (isActive ? primaryText : secondaryText.opacity(0.72)))
+                                )
+
+                            if dayStat.hasEnoughScreenTime && !isFuture {
+                                Circle()
+                                    .fill(dayStat.indexLevel.accentColor)
+                                    .frame(width: 4, height: 4)
+                            } else if isActive {
+                                Circle()
+                                    .fill(PlayfulColor.primary.opacity(0.55))
+                                    .frame(width: 3.5, height: 3.5)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: cellHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                .fill(
+                                    dayStat.hasEnoughScreenTime && !isFuture
+                                        ? dayStat.indexLevel.accentColor.opacity(isDark ? 0.20 : 0.15)
+                                        : (isActive
+                                            ? PlayfulColor.primary.opacity(isDark ? 0.12 : 0.09)
+                                            : (isDark ? Color.white.opacity(0.035) : Color.black.opacity(0.025)))
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                .strokeBorder(
+                                    isToday
+                                        ? PlayfulColor.primary.opacity(0.85)
+                                        : (isSelected ? (isDark ? Color.white.opacity(0.45) : Color.black.opacity(0.35)) : Color.clear),
+                                    lineWidth: (isToday || isSelected) ? 1.0 : 0.0
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isFuture)
+                    .help(
+                        isFuture
+                            ? "Upcoming day"
+                            : (dayStat.hasEnoughScreenTime
+                                ? "\(dayStat.dateString): \(dayStat.eyeScore)% \(dayStat.indexLevel.title) · \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)"
+                                : (isActive ? "\(dayStat.dateString): \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)" : "\(dayStat.dateString): No activity recorded"))
+                    )
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
+        )
+        .padding(.horizontal, 14)
+        .padding(.top, 2)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func monthInsightChip(value: String, label: String, icon: String, tint: Color) -> some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundColor(tint)
+                Text(value)
+                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            Text(label)
+                .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+                .foregroundColor(secondaryText)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 3.5)
+        .padding(.horizontal, 3)
+        .background(
+            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                .fill(isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
+        )
     }
 
     private var normalStatsView: some View {

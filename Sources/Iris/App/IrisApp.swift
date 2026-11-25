@@ -60,7 +60,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper)),
             ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction)),
             ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders)),
-            ("com.iris.showRankChart", #selector(handleShowRankChart))
+            ("com.iris.showRankChart", #selector(handleShowRankChart)),
+            ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar))
         ]
 
         for (name, selector) in actions {
@@ -281,6 +282,13 @@ final class IPCReceiver: NSObject {
         DispatchQueue.main.async {
             MenuBarManager.shared.showPopover(tab: "Now")
             PopoverViewModel.shared.showIdentityRankChart = true
+        }
+    }
+    @objc private func handleShowMonthCalendar() {
+        DispatchQueue.main.async {
+            MenuBarManager.shared.showPopover(tab: "Stats")
+            PopoverViewModel.shared.showScreenScoreExplainer = false
+            PopoverViewModel.shared.showMonthCalendarView = true
         }
     }
     @objc private func handleDismissReminders() {
