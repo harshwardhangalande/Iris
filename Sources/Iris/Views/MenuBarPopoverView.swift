@@ -759,11 +759,15 @@ public struct MenuBarPopoverView: View {
                                 }
 
                                 if let quip = vm.petReactionText {
-                                    Text("💬 \(quip)")
-                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(PlayfulColor.secondary)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.85)
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "bubble.left.fill")
+                                            .font(.system(size: 9, weight: .bold))
+                                        Text(quip)
+                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
+                                    }
+                                    .foregroundColor(PlayfulColor.secondary)
                                 } else if let shieldMsg = stats.lastShieldNotice {
                                     HStack(spacing: 4) {
                                         Image(systemName: "shield.lefthalf.filled")

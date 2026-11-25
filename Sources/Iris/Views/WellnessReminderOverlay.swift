@@ -774,9 +774,6 @@ public struct WellnessReminderFloatingView: View {
 
                         VStack(alignment: .leading, spacing: 1.5) {
                             HStack(spacing: 4) {
-                                Text(accessory.emoji)
-                                    .font(.system(size: 10))
-
                                 Text(accessory.badgeTitle)
                                     .font(.system(size: 9, weight: .black, design: .rounded))
                                     .tracking(0.8)
