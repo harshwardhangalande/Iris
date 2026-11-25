@@ -26,6 +26,7 @@ public final class WellnessManager: ObservableObject {
 
     private var cancellables = Set<AnyCancellable>()
     private var reminderWindow: WellnessReminderPanel?
+    private var windowToken = UUID()
     private var dismissTimer: Timer?
     private var baseWindowOrigin: NSPoint?
     private var trackpadSwipeOffsetX: CGFloat = 0
@@ -176,7 +177,11 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func triggerBlinkReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
-        AudioPlayerService.shared.playBlinkReminder()
+        if !isPreview {
+            guard TimerManager.shared.isWorkModeActive,
+                  case .working = TimerManager.shared.state,
+                  !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
+        }
         let ch = character ?? AppSettings.shared.activeMascot
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "blink", character: ch, continuousWorkMinutes: mins)
@@ -185,7 +190,11 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func triggerPostureReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
-        AudioPlayerService.shared.playPostureReminder()
+        if !isPreview {
+            guard TimerManager.shared.isWorkModeActive,
+                  case .working = TimerManager.shared.state,
+                  !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
+        }
         let ch = character ?? AppSettings.shared.activeMascot
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "posture", character: ch, continuousWorkMinutes: mins)
@@ -194,7 +203,11 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func triggerWaterReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
-        AudioPlayerService.shared.playBreakStart(theme: "bell")
+        if !isPreview {
+            guard TimerManager.shared.isWorkModeActive,
+                  case .working = TimerManager.shared.state,
+                  !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
+        }
         let ch = character ?? AppSettings.shared.activeMascot
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "water", character: ch, continuousWorkMinutes: mins)
@@ -203,7 +216,11 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func triggerStretchReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
-        AudioPlayerService.shared.playPostureReminder()
+        if !isPreview {
+            guard TimerManager.shared.isWorkModeActive,
+                  case .working = TimerManager.shared.state,
+                  !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
+        }
         let ch = character ?? AppSettings.shared.activeMascot
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch", character: ch, continuousWorkMinutes: mins)
@@ -212,12 +229,31 @@ public final class WellnessManager: ObservableObject {
     }
 
     public func triggerDeepBreathReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
-        AudioPlayerService.shared.playTick()
+        if !isPreview {
+            guard TimerManager.shared.isWorkModeActive,
+                  case .working = TimerManager.shared.state,
+                  !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
+        }
         let ch = character ?? AppSettings.shared.activeMascot
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "breath", character: ch, continuousWorkMinutes: mins)
         let item = WellnessReminderItem(title: headline, icon: "wind", kind: "breath", character: character)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
+    }
+
+    private func playReminderSound(for kind: String) {
+        switch kind {
+        case "blink":
+            AudioPlayerService.shared.playBlinkReminder()
+        case "posture", "stretch":
+            AudioPlayerService.shared.playPostureReminder()
+        case "water":
+            AudioPlayerService.shared.playBreakStart(theme: "bell")
+        case "breath":
+            AudioPlayerService.shared.playTick()
+        default:
+            AudioPlayerService.shared.playBlinkReminder()
+        }
     }
 
     public func presentReminder(item: WellnessReminderItem) {
@@ -228,10 +264,11 @@ public final class WellnessManager: ObservableObject {
             return
         }
 
-        // Suppress automatic wellness reminders during meetings or active full-screen breaks
+        // Suppress automatic wellness reminders unless actively working and not in a meeting or break
         if !isPreviewActive {
+            guard TimerManager.shared.isWorkModeActive else { return }
+            guard case .working = TimerManager.shared.state else { return }
             if MeetingDetector.shared.isMeetingOrRecordingActive { return }
-            if case .inBreak = TimerManager.shared.state { return }
 
             // Strictly show one reminder pill at a time: queue additional live triggers sequentially
             if !activeReminders.isEmpty {
@@ -242,6 +279,7 @@ public final class WellnessManager: ObservableObject {
             batchTotalCount = 1
         }
 
+        playReminderSound(for: item.kind)
         HapticFeedbackService.shared.wellnessAlert()
         activeReminders = [item]
         activeMicroNotification = item.title
@@ -295,6 +333,16 @@ public final class WellnessManager: ObservableObject {
         } else {
             showFloatingWindow()
         }
+    }
+
+    public func autoDismissCurrentReminder() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.autoDismissCurrentReminder()
+            }
+            return
+        }
+        finishCurrentAndAdvanceQueue()
     }
 
     private func finishCurrentAndAdvanceQueue() {
@@ -434,6 +482,7 @@ public final class WellnessManager: ObservableObject {
 
         let startOrigin = win.frame.origin
         let flyX = startOrigin.x + max(180, 240 - dragOffset)
+        let activeToken = windowToken
         win.ignoresMouseEvents = true
         self.reminderWindow = nil
         self.activeReminders.removeAll()
@@ -447,6 +496,7 @@ public final class WellnessManager: ObservableObject {
             win.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             win.orderOut(nil)
+            guard self?.windowToken == activeToken else { return }
             self?.trackpadSwipeOffsetX = 0
             self?.isSwipeDismissing = false
             self?.baseWindowOrigin = nil
@@ -507,6 +557,7 @@ public final class WellnessManager: ObservableObject {
 
     private func showFloatingWindow() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        windowToken = UUID()
 
         let contentView = WellnessReminderFloatingView(
             items: activeReminders,
@@ -514,6 +565,9 @@ public final class WellnessManager: ObservableObject {
             isPreview: isPreviewActive,
             onComplete: { [weak self] item in
                 self?.completeReminder(item)
+            },
+            onAutoDismiss: { [weak self] in
+                self?.autoDismissCurrentReminder()
             },
             onDismissAll: { [weak self] in
                 self?.dismissAll()

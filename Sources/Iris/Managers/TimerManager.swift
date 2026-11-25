@@ -36,6 +36,7 @@ public final class TimerManager: ObservableObject {
     private var settings = AppSettings.shared
     private var pauseResumeTime: Date?
     private var isAutoPausedByMeeting = false
+    private var wasWorkModeActiveBeforeBreak = true
 
     private init() {
         self.timeRemaining = settings.shortBreakInterval
@@ -96,7 +97,11 @@ public final class TimerManager: ObservableObject {
             wasInBreak = false
         }
         isWorkModeActive = false
+        isAutoPausedByMeeting = false
+        pauseResumeTime = nil
+        wasWorkModeActiveBeforeBreak = true
         ticker?.cancel()
+        ticker = nil
         state = .idle
         onBreakEnded?()
         if wasInBreak {
@@ -117,6 +122,9 @@ public final class TimerManager: ObservableObject {
     public func startWorkTimer() {
         ticker?.cancel()
         isWorkModeActive = true
+        isAutoPausedByMeeting = false
+        pauseResumeTime = nil
+        wasWorkModeActiveBeforeBreak = true
         state = .working
         timeRemaining = nextBreakInterval()
 
@@ -141,15 +149,18 @@ public final class TimerManager: ObservableObject {
     private var lastCheckedPlannedBreakMinute: String = ""
 
     private func checkPlannedBreaks() {
+        if case .inBreak = state { return }
+        if settings.pauseOnCameraMic || settings.pauseOnScreenShare {
+            MeetingDetector.shared.checkStatus()
+            if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+        }
+
         let now = Date()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        let currentHM = formatter.string(from: now)
+        let currentHM = POSIXDateFormatters.hhmm.string(from: now)
         guard currentHM != lastCheckedPlannedBreakMinute else { return }
         lastCheckedPlannedBreakMinute = currentHM
 
-        let calendar = Calendar.current
-        let weekday = calendar.component(.weekday, from: now)
+        let weekday = POSIXDateFormatters.gregorianCalendar.component(.weekday, from: now)
         let isoWeekday = weekday == 1 ? 7 : weekday - 1
 
         for pb in settings.plannedBreaks where pb.isEnabled {
@@ -162,7 +173,13 @@ public final class TimerManager: ObservableObject {
     }
 
     private func tick() {
-        guard isWorkModeActive else { return }
+        let isCurrentlyInBreak: Bool
+        if case .inBreak = state {
+            isCurrentlyInBreak = true
+        } else {
+            isCurrentlyInBreak = false
+        }
+        guard isWorkModeActive || isCurrentlyInBreak else { return }
 
         // Check for planned breaks
         checkPlannedBreaks()
@@ -181,6 +198,11 @@ public final class TimerManager: ObservableObject {
                 if case .paused = state {
                     state = .working
                 }
+            }
+        } else if isAutoPausedByMeeting {
+            isAutoPausedByMeeting = false
+            if case .paused = state {
+                state = .working
             }
         }
 
@@ -213,6 +235,13 @@ public final class TimerManager: ObservableObject {
     }
 
     public func triggerBreak(type: BreakType) {
+        if case .inBreak = state {
+            // Preserve pre-break work mode state across nested triggers
+        } else {
+            wasWorkModeActiveBeforeBreak = isWorkModeActive
+        }
+        isAutoPausedByMeeting = false
+        pauseResumeTime = nil
         state = .inBreak(type)
         let duration: TimeInterval
         switch type {
@@ -226,6 +255,14 @@ public final class TimerManager: ObservableObject {
 
         timeRemaining = duration
         currentBreakDuration = duration
+
+        if ticker == nil {
+            ticker = Timer.publish(every: 1.0, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in
+                    self?.tick()
+                }
+        }
 
         MediaPlaybackManager.shared.pauseMediaOnBreakStart()
         AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
@@ -248,37 +285,55 @@ public final class TimerManager: ObservableObject {
         NotificationCenter.default.post(name: .irisBreakCompleted, object: self)
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
         BreakOverlayController.shared.dismissOverlay()
-        startWorkTimer()
+        if wasWorkModeActiveBeforeBreak {
+            startWorkTimer()
+        } else {
+            stopWorkMode()
+        }
     }
 
     public func skipBreak() {
         HapticFeedbackService.shared.buttonTap()
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
-        if case .inBreak = state {
+        if case .inBreak(let breakType) = state {
             StatsManager.shared.recordBreakSkipped()
+            if case .longBreak = breakType {
+                totalWorkSecondsAccumulated = 0
+            }
         }
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSkipped, object: self)
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
         BreakOverlayController.shared.dismissOverlay()
-        startWorkTimer()
+        if wasWorkModeActiveBeforeBreak {
+            startWorkTimer()
+        } else {
+            stopWorkMode()
+        }
     }
 
     public func advanceSkipUpcomingBreak() {
         HapticFeedbackService.shared.buttonTap()
         StatsManager.shared.recordAdvanceSkip()
+        if nextBreakType == .longBreak {
+            totalWorkSecondsAccumulated = 0
+        }
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSkipped, object: self)
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
         startWorkTimer()
     }
 
-    public func snoozeBreak(seconds: TimeInterval = 300) {
-        HapticFeedbackService.shared.buttonTap()
-        MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
-        if StatsManager.shared.remainingSnoozesToday > 0 {
-            StatsManager.shared.recordBreakSnoozed()
+    @discardableResult
+    public func snoozeBreak(seconds: TimeInterval = 300) -> Bool {
+        guard StatsManager.shared.remainingSnoozesToday > 0 else {
+            HapticFeedbackService.shared.buttonTap()
+            return false
         }
+        HapticFeedbackService.shared.buttonTap()
+        isAutoPausedByMeeting = false
+        pauseResumeTime = nil
+        StatsManager.shared.recordBreakSnoozed()
 
         let wasInBreak: Bool
         if case .inBreak = state {
@@ -286,12 +341,16 @@ public final class TimerManager: ObservableObject {
         } else {
             wasInBreak = false
         }
+        if wasInBreak {
+            MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+        }
 
         onBreakEnded?()
         NotificationCenter.default.post(name: .irisBreakSnoozed, object: self)
         NotificationCenter.default.post(name: .irisBreakEnded, object: self)
         BreakOverlayController.shared.dismissOverlay()
 
+        wasWorkModeActiveBeforeBreak = true
         isWorkModeActive = true
         state = .working
 
@@ -313,9 +372,11 @@ public final class TimerManager: ObservableObject {
             .sink { [weak self] _ in
                 self?.tick()
             }
+        return true
     }
 
     public func pause(duration: TimeInterval? = nil, reason: String? = nil) {
+        isAutoPausedByMeeting = false
         if let duration = duration {
             pauseResumeTime = Date().addingTimeInterval(duration)
         } else {
@@ -326,6 +387,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func resume() {
+        isAutoPausedByMeeting = false
         pauseResumeTime = nil
         state = .working
     }

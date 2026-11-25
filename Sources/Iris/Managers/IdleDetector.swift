@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import CoreGraphics
 import Combine
@@ -12,10 +13,62 @@ public final class IdleDetector: ObservableObject {
     public var onUserReturnedFromIdle: ((Double) -> Void)?
 
     private var idleStartTime: Date?
+    private var sleepStartTime: Date?
 
     public init(thresholdProvider: @escaping () -> Double) {
         self.thresholdProvider = thresholdProvider
+        observeWorkspaceSleepWake()
         startMonitoring()
+    }
+
+    deinit {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
+
+    private func observeWorkspaceSleepWake() {
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleScreenSleep),
+            name: NSWorkspace.screensDidSleepNotification,
+            object: nil
+        )
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleSystemWake),
+            name: NSWorkspace.didWakeNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleScreenSleep() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if self.sleepStartTime == nil {
+                self.sleepStartTime = Date()
+            }
+            if !self.isUserIdle {
+                self.isUserIdle = true
+                self.idleStartTime = self.sleepStartTime
+                self.onUserBecameIdle?()
+            }
+        }
+    }
+
+    @objc private func handleSystemWake() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let sleepDuration = self.sleepStartTime.map { Date().timeIntervalSince($0) } ?? 0
+            self.sleepStartTime = nil
+            if self.isUserIdle {
+                let totalIdle = self.idleStartTime.map { Date().timeIntervalSince($0) } ?? sleepDuration
+                self.isUserIdle = false
+                self.idleStartTime = nil
+                self.onUserReturnedFromIdle?(max(totalIdle, sleepDuration))
+            } else if sleepDuration >= self.thresholdProvider() {
+                self.onUserReturnedFromIdle?(sleepDuration)
+            }
+        }
     }
 
     /// Returns idle time in seconds using sandbox-compliant CoreGraphics API

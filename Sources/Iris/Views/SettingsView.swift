@@ -320,8 +320,22 @@ public struct SettingsView: View {
 
                         HStack(spacing: 8) {
                             Picker("", selection: Binding(
-                                get: { "custom" },
-                                set: { _ in }
+                                get: {
+                                    switch Int(settings.shortBreakInterval.rounded()) {
+                                    case 1200: return "20m"
+                                    case 1500: return "25m"
+                                    case 1800: return "30m"
+                                    default: return "custom"
+                                    }
+                                },
+                                set: { preset in
+                                    switch preset {
+                                    case "20m": settings.shortBreakInterval = 1200
+                                    case "25m": settings.shortBreakInterval = 1500
+                                    case "30m": settings.shortBreakInterval = 1800
+                                    default: break
+                                    }
+                                }
                             )) {
                                 Text("Custom").tag("custom")
                                 Text("20 min").tag("20m")
@@ -438,41 +452,11 @@ public struct SettingsView: View {
 
                         Spacer()
 
-                        Text("Every 3rd break is a 5 mins long break")
+                        Text("Every \(Int(settings.longBreakInterval / 60)) min · \(Int(settings.longBreakDuration / 60)) min long break")
                             .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.secondary)
                     }
 
-                    Divider().padding(.vertical, 2)
-
-                    // Office hours row
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
-                                .frame(width: 22, height: 22)
-                            Image(systemName: "briefcase.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-
-                        Text("Office hours")
-                            .font(.system(size: 13))
-
-                        Spacer()
-
-                        Text("08:00 to 02:00 everyday")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.secondary)
-                    }
                     Divider().padding(.vertical, 2)
 
                     // Pause background media during breaks
@@ -718,11 +702,6 @@ public struct SettingsView: View {
                     Divider().padding(.vertical, 2)
 
                     Toggle("Let me \"End break\" early if nearly done", isOn: $settings.endBreakEarlyIfNearlyDone)
-                        .font(.system(size: 13))
-
-                    Divider().padding(.vertical, 2)
-
-                    Toggle("Lock my Mac automatically when a break starts", isOn: $settings.lockMacOnBreakStart)
                         .font(.system(size: 13))
                 }
             }
@@ -1689,16 +1668,6 @@ public struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
-        .onChange(of: settings.waterReminderEnabled) { _ in wellness.restartTimers() }
-        .onChange(of: settings.waterReminderInterval) { _ in wellness.restartTimers() }
-        .onChange(of: settings.postureReminderEnabled) { _ in wellness.restartTimers() }
-        .onChange(of: settings.postureReminderInterval) { _ in wellness.restartTimers() }
-        .onChange(of: settings.blinkReminderEnabled) { _ in wellness.restartTimers() }
-        .onChange(of: settings.blinkReminderInterval) { _ in wellness.restartTimers() }
-        .onChange(of: settings.stretchReminderEnabled) { _ in wellness.restartTimers() }
-        .onChange(of: settings.stretchReminderInterval) { _ in wellness.restartTimers() }
-        .onChange(of: settings.deepBreathReminderEnabled) { _ in wellness.restartTimers() }
-        .onChange(of: settings.deepBreathReminderInterval) { _ in wellness.restartTimers() }
     }
 
     private func animationStyleCard(id: String, title: String, icon: String) -> some View {

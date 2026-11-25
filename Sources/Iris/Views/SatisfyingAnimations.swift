@@ -44,31 +44,38 @@ public struct LottieView: NSViewRepresentable {
     }
 
     private func resolveAnimation(name: String) -> LottieAnimation? {
+        let safeName = name.replacingOccurrences(of: "[^a-zA-Z0-9_-]", with: "", options: .regularExpression)
+        guard !safeName.isEmpty else { return nil }
+
         // 1. Bundle.main in Animations subdirectory
-        if let path = Bundle.main.path(forResource: name, ofType: "json", inDirectory: "Animations") {
-            if let anim = LottieAnimation.filepath(path) { return anim }
+        if let path = Bundle.main.path(forResource: safeName, ofType: "json", inDirectory: "Animations"),
+           let anim = LottieAnimation.filepath(path) {
+            return anim
         }
         // 2. Bundle.main at root
-        if let path = Bundle.main.path(forResource: name, ofType: "json") {
-            if let anim = LottieAnimation.filepath(path) { return anim }
+        if let path = Bundle.main.path(forResource: safeName, ofType: "json"),
+           let anim = LottieAnimation.filepath(path) {
+            return anim
         }
         // 3. Bundle.module in SPM resource bundle
-        if let modulePath = Bundle.module.path(forResource: name, ofType: "json", inDirectory: "Animations")
-            ?? Bundle.module.path(forResource: name, ofType: "json") {
-            if let anim = LottieAnimation.filepath(modulePath) { return anim }
+        if let modulePath = Bundle.module.path(forResource: safeName, ofType: "json", inDirectory: "Animations")
+            ?? Bundle.module.path(forResource: safeName, ofType: "json"),
+           let anim = LottieAnimation.filepath(modulePath) {
+            return anim
         }
         // 4. Fallback search inside app bundle Resources directory
         if let resURL = Bundle.main.resourceURL {
-            let animURL = resURL.appendingPathComponent("Animations/\(name).json")
+            let animURL = resURL.appendingPathComponent("Animations/\(safeName).json")
             if FileManager.default.fileExists(atPath: animURL.path), let anim = LottieAnimation.filepath(animURL.path) {
                 return anim
             }
         }
-        // 5. Hardcoded workspace fallback
-        let devPath = "Resources/Animations/\(name).json"
-        if FileManager.default.fileExists(atPath: devPath) {
-            return LottieAnimation.filepath(devPath)
+        #if DEBUG
+        let relPath = "Sources/Iris/Resources/Animations/\(safeName).json"
+        if FileManager.default.fileExists(atPath: relPath) {
+            return LottieAnimation.filepath(relPath)
         }
+        #endif
         return nil
     }
 }

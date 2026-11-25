@@ -1,6 +1,5 @@
 import Foundation
 import AppKit
-import CoreAudio
 
 public final class VideoPlaybackDetector: ObservableObject {
     public static let shared = VideoPlaybackDetector()
@@ -11,6 +10,7 @@ public final class VideoPlaybackDetector: ObservableObject {
     private var checkTimer: Timer?
     private var lastCheckTime: Date = .distantPast
     private var cachedIsPlaying: Bool = false
+    private let stateLock = NSLock()
 
     private let videoBundleIdentifiers: Set<String> = [
         "com.colliderli.iina",
@@ -48,86 +48,88 @@ public final class VideoPlaybackDetector: ObservableObject {
         checkTimer = nil
     }
 
-    /// Checks whether any audio is currently streaming through the default macOS output device
     public static func isAudioOutputActive() -> Bool {
-        var addr = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var dev: AudioDeviceID = 0
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        let err = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev)
-        guard err == noErr, dev != kAudioDeviceUnknown else { return false }
-
-        var running: UInt32 = 0
-        size = UInt32(MemoryLayout<UInt32>.size)
-        addr.mSelector = kAudioDevicePropertyDeviceIsRunningSomewhere
-        let err2 = AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &running)
-        return err2 == noErr && running != 0
+        AudioHALHelper.isDefaultOutputActive()
     }
 
-    /// Fast synchronous evaluation with 0.8s cache to avoid redundant CoreAudio / workspace queries during rapid ticks
+    /// Thread-safe synchronous evaluation with 0.8s cache to avoid redundant CoreAudio / workspace queries.
     public func isVideoPlayingOnScreen() -> Bool {
         let now = Date()
-        if now.timeIntervalSince(lastCheckTime) < 0.8 {
-            return cachedIsPlaying
+        stateLock.lock()
+        let isFresh = now.timeIntervalSince(lastCheckTime) < 0.8
+        let cached = cachedIsPlaying
+        stateLock.unlock()
+
+        if isFresh {
+            return cached
         }
-        let result = evaluateVideoPlaying()
-        cachedIsPlaying = result
+        let (playing, appName) = evaluateVideoPlaying()
+        stateLock.lock()
+        cachedIsPlaying = playing
         lastCheckTime = now
+        stateLock.unlock()
+
         DispatchQueue.main.async { [weak self] in
-            self?.isVideoPlaying = result
+            self?.applyPublishedState(playing: playing, appName: appName)
         }
-        return result
+        return playing
     }
 
     public func updateStatus() {
-        let result = evaluateVideoPlaying()
-        cachedIsPlaying = result
+        let (playing, appName) = evaluateVideoPlaying()
+        stateLock.lock()
+        cachedIsPlaying = playing
         lastCheckTime = Date()
-        if isVideoPlaying != result {
+        stateLock.unlock()
+
+        if Thread.isMainThread {
+            applyPublishedState(playing: playing, appName: appName)
+        } else {
             DispatchQueue.main.async { [weak self] in
-                self?.isVideoPlaying = result
+                self?.applyPublishedState(playing: playing, appName: appName)
             }
         }
     }
 
-    private func evaluateVideoPlaying() -> Bool {
+    private func applyPublishedState(playing: Bool, appName: String?) {
+        if isVideoPlaying != playing {
+            isVideoPlaying = playing
+        }
+        if activeVideoAppName != appName {
+            activeVideoAppName = appName
+        }
+    }
+
+    private func evaluateVideoPlaying() -> (Bool, String?) {
         let runningApps = NSWorkspace.shared.runningApplications
+        let isOutputting = Self.isAudioOutputActive()
+        let frontmost = NSWorkspace.shared.frontmostApplication
 
         // 1. Check dedicated video players (IINA, VLC, QuickTime, mpv, Infuse, etc.)
-        let activeVideoApp = runningApps.first { app in
-            guard let id = app.bundleIdentifier else { return false }
-            return videoBundleIdentifiers.contains(id) && !app.isTerminated
-        }
-
-        if let videoApp = activeVideoApp {
-            let isOutputting = Self.isAudioOutputActive()
-            let isFrontmost = (NSWorkspace.shared.frontmostApplication?.bundleIdentifier == videoApp.bundleIdentifier)
+        if let videoApp = runningApps.first(where: {
+            guard let id = $0.bundleIdentifier else { return false }
+            return videoBundleIdentifiers.contains(id) && !$0.isTerminated
+        }) {
+            let isFrontmost = (frontmost?.bundleIdentifier == videoApp.bundleIdentifier)
             if isOutputting || isFrontmost {
-                activeVideoAppName = videoApp.localizedName
-                return true
+                return (true, videoApp.localizedName)
             }
         }
 
-        // 2. Check MediaPlaybackManager / MediaRemote playback
-        if MediaPlaybackManager.shared.isMediaPlaying {
-            activeVideoAppName = MediaPlaybackManager.shared.lastKnownPlayingTitle.isEmpty ? "Media" : MediaPlaybackManager.shared.lastKnownPlayingTitle
-            return true
+        // 2. Active MediaRemote playback only counts when audio is actually outputting
+        if isOutputting && MediaPlaybackManager.shared.isMediaPlaying {
+            let title = MediaPlaybackManager.shared.lastKnownPlayingTitle
+            return (true, title.isEmpty ? "Media" : title)
         }
 
-        // 3. Check web browsers with active audio output when frontmost or in full-screen
-        if let frontmost = NSWorkspace.shared.frontmostApplication,
+        // 3. Check web browsers with active audio output when frontmost
+        if let frontmost = frontmost,
            let id = frontmost.bundleIdentifier,
-           browserBundleIdentifiers.contains(id) {
-            if Self.isAudioOutputActive() {
-                activeVideoAppName = frontmost.localizedName
-                return true
-            }
+           browserBundleIdentifiers.contains(id),
+           isOutputting {
+            return (true, frontmost.localizedName)
         }
 
-        activeVideoAppName = nil
-        return false
+        return (false, nil)
     }
 }

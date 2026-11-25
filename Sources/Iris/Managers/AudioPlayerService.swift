@@ -65,7 +65,8 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
             }
         }
 
-        // 2. Relative paths when running via 'swift run'
+        #if DEBUG
+        // 2. Relative paths only in Debug / 'swift run' development builds
         let relativeCandidates = [
             "Resources/Sounds/\(safeName).mp3",
             "Resources/Sounds/\(safeName).m4a",
@@ -79,6 +80,7 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
                 return fullURL
             }
         }
+        #endif
 
         return nil
     }
@@ -103,11 +105,16 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
             player.delegate = self
             player.volume = Float(max(0.0, min(1.0, volume)))
             player.prepareToPlay()
-            player.play()
 
             playerLock.lock()
             activePlayers.append(player)
             playerLock.unlock()
+
+            if !player.play() {
+                playerLock.lock()
+                activePlayers.removeAll(where: { $0 === player })
+                playerLock.unlock()
+            }
         } catch {
             print("AudioPlayerService error playing \(name): \(error)")
             NSSound.beep()
@@ -115,6 +122,12 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
     }
 
     public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        playerLock.lock()
+        activePlayers.removeAll(where: { $0 === player })
+        playerLock.unlock()
+    }
+
+    public func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
         playerLock.lock()
         activePlayers.removeAll(where: { $0 === player })
         playerLock.unlock()
@@ -161,17 +174,10 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
     }
 
     public func playPlayfulCelebration() {
-        guard AppSettings.shared.playfulSoundsEnabled else { return }
+        guard AppSettings.shared.soundEnabled && AppSettings.shared.playfulSoundsEnabled else { return }
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
         if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
         playSound(named: "coin-suffix", volume: AppSettings.shared.soundVolume, force: true)
-    }
-
-    public func playPlayfulMilestone() {
-        guard AppSettings.shared.playfulSoundsEnabled else { return }
-        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
-        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
-        playSound(named: "twinkle-end", volume: AppSettings.shared.soundVolume, force: true)
     }
 
     public func playTactilePop() {

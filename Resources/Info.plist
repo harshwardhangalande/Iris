@@ -32,7 +32,5 @@
     <false/>
     <key>NSSupportsSuddenTermination</key>
     <false/>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>Iris pauses and resumes music playback during scheduled rest breaks.</string>
 </dict>
 </plist>

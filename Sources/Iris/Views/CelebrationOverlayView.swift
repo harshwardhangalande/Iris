@@ -8,12 +8,15 @@ public final class CelebrationViewModel: ObservableObject {
     @Published public var isDismissing: Bool = false
     
     private var autoDismissWorkItem: DispatchWorkItem?
+    private var presentationGeneration: Int = 0
 
     deinit {
         autoDismissWorkItem?.cancel()
     }
 
     public func startPresentation(reduceMotion: Bool, onDismiss: @escaping () -> Void) {
+        presentationGeneration += 1
+        let gen = presentationGeneration
         scale = reduceMotion ? 1.0 : 0.6
         opacity = 0.0
         particleProgress = 0.0
@@ -32,7 +35,8 @@ public final class CelebrationViewModel: ObservableObject {
 
         autoDismissWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.dismiss(reduceMotion: reduceMotion, onDismiss: onDismiss)
+            guard let self = self, self.presentationGeneration == gen else { return }
+            self.dismiss(reduceMotion: reduceMotion, onDismiss: onDismiss)
         }
         autoDismissWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6, execute: work)
@@ -42,13 +46,15 @@ public final class CelebrationViewModel: ObservableObject {
         guard !isDismissing else { return }
         isDismissing = true
         autoDismissWorkItem?.cancel()
+        let gen = presentationGeneration
 
         withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
             scale = reduceMotion ? 1.0 : 0.8
             opacity = 0.0
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+            guard self?.presentationGeneration == gen else { return }
             onDismiss()
         }
     }
@@ -91,16 +97,13 @@ public struct CelebrationOverlayView: View {
 
     public var body: some View {
         ZStack {
-            // Click-through / Dismiss on outside tap
-            Color.black.opacity(0.22)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    vm.dismiss(reduceMotion: reduceMotion, onDismiss: onDismiss)
-                }
+            // Pass clicks through everywhere outside the card itself (no modal full-screen blocker)
+            Color.clear
 
             // Confetti Burst Particles (runs only on primary display)
             if !reduceMotion {
                 confettiParticles
+                    .allowsHitTesting(false)
             }
 
             // Peak-End Restorative Finale Card

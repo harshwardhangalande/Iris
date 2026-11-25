@@ -2,7 +2,6 @@ import SwiftUI
 
 final class BreakOverlayViewModel: ObservableObject {
     @Published var guidanceMessage: String = ""
-    @Published var splitOffset: CGFloat = 0.0
     @Published var pauseRemaining: Int = 3
     @Published var isSnoozeHovered: Bool = false
     @Published var isSkipHovered: Bool = false
@@ -196,11 +195,30 @@ public struct BreakOverlayView: View {
     // MARK: - Action Controls
     private var actionControlsView: some View {
         HStack(spacing: 16) {
+            if settings.endBreakEarlyIfNearlyDone && timerManager.timeRemaining <= 5 && timerManager.timeRemaining > 0 {
+                Button(action: {
+                    timerManager.completeBreak(type: breakType)
+                }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 12))
+                        Text("End Break")
+                    }
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.95))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(pillBackground(isHovered: false))
+                    .overlay(pillBorder(isHovered: false))
+                    .shadow(color: Color.black.opacity(0.25), radius: 8, y: 4)
+                }
+                .buttonStyle(.plain)
+            }
+
             // Snooze Button
             if stats.remainingSnoozesToday > 0 && settings.discipline != .strict {
                 Button(action: {
                     timerManager.snoozeBreak(seconds: 300)
-                    BreakOverlayController.shared.dismissOverlay()
                 }) {
                     HStack(spacing: 7) {
                         Image(systemName: "clock.arrow.circlepath")
@@ -252,11 +270,11 @@ public struct BreakOverlayView: View {
 
             case .firm:
                 Button(action: {
+                    guard vm.pauseRemaining <= 0 else { return }
                     timerManager.skipBreak()
-                    BreakOverlayController.shared.dismissOverlay()
                 }) {
                     HStack(spacing: 6) {
-                        Image(systemName: "circle")
+                        Image(systemName: vm.pauseRemaining > 0 ? "hourglass" : "circle")
                             .font(.system(size: 10, weight: .bold))
                         if vm.pauseRemaining > 0 {
                             Text("Skip Break (\(vm.pauseRemaining)s)")
@@ -265,44 +283,34 @@ public struct BreakOverlayView: View {
                         }
                     }
                     .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.85))
+                    .foregroundColor(.white.opacity(vm.pauseRemaining > 0 ? 0.55 : 0.85))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .background(pillBackground(isHovered: vm.isSkipHovered))
-                    .overlay(pillBorder(isHovered: vm.isSkipHovered))
+                    .background(pillBackground(isHovered: vm.pauseRemaining <= 0 && vm.isSkipHovered))
+                    .overlay(pillBorder(isHovered: vm.pauseRemaining <= 0 && vm.isSkipHovered))
                     .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
-                    .scaleEffect(vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
+                    .scaleEffect((vm.pauseRemaining <= 0 && vm.isSkipHovered) ? 1.02 : 1.0, anchor: .center)
                     .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
                 }
                 .buttonStyle(.plain)
+                .disabled(vm.pauseRemaining > 0)
                 .onHover { hovering in
                     vm.isSkipHovered = hovering
                 }
 
             case .strict:
-                Button(action: {
-                    timerManager.skipBreak()
-                    BreakOverlayController.shared.dismissOverlay()
-                }) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "circle.slash")
-                            .font(.system(size: 10))
-                        Text("Emergency Skip (⌘⇧Esc)")
-                    }
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.5))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(pillBackground(isHovered: vm.isSkipHovered))
-                    .overlay(pillBorder(isHovered: vm.isSkipHovered))
-                    .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
-                    .scaleEffect(vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
-                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 10))
+                    Text("Emergency exit: ⌘⇧Esc")
                 }
-                .buttonStyle(.plain)
-                .onHover { hovering in
-                    vm.isSkipHovered = hovering
-                }
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.5))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(pillBackground(isHovered: false))
+                .overlay(pillBorder(isHovered: false))
+                .allowsHitTesting(false)
             }
         }
     }
@@ -523,10 +531,22 @@ public struct BreakOverlayView: View {
 
     private var playfulActionControlsView: some View {
         HStack(spacing: 16) {
+            if settings.endBreakEarlyIfNearlyDone && timerManager.timeRemaining <= 5 && timerManager.timeRemaining > 0 {
+                Button(action: {
+                    timerManager.completeBreak(type: breakType)
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 13, weight: .bold))
+                        Text("End Break")
+                    }
+                }
+                .pressable3D(variant: .primary, cornerRadius: 16, depth: 3.5)
+            }
+
             if stats.remainingSnoozesToday > 0 && settings.discipline != .strict {
                 Button(action: {
                     timerManager.snoozeBreak(seconds: 300)
-                    BreakOverlayController.shared.dismissOverlay()
                 }) {
                     HStack(spacing: 8) {
                         Image(systemName: "clock.arrow.circlepath")
@@ -572,17 +592,21 @@ public struct BreakOverlayView: View {
                 .disabled(vm.pauseRemaining > 0)
 
             case .strict:
-                Button(action: {
-                    timerManager.skipBreak()
-                    BreakOverlayController.shared.dismissOverlay()
-                }) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "shield.slash.fill")
-                            .font(.system(size: 11))
-                        Text("Emergency Skip (⌘⇧Esc)")
-                    }
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11))
+                    Text("Emergency exit: ⌘⇧Esc")
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                 }
-                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+                .foregroundColor(.white.opacity(0.62))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    Capsule()
+                        .fill(PlayfulColor.slateBase.opacity(0.65))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
+                )
+                .allowsHitTesting(false)
             }
         }
     }

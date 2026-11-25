@@ -162,9 +162,11 @@ public final class NotchWhisperController: ObservableObject {
         }
 
         let lead = Double(max(5, AppSettings.shared.notchWhisperLeadTime))
-        if case .working = state {
-            if remaining > lead + 2 {
-                suppressedUntilNextBreak = false
+        if case .working = state, TimerManager.shared.isWorkModeActive {
+            if remaining > lead {
+                if remaining > lead + 2 {
+                    suppressedUntilNextBreak = false
+                }
                 if whisperMode == .countdown && isVisible {
                     hideWhisper()
                 }
@@ -190,7 +192,7 @@ public final class NotchWhisperController: ObservableObject {
             if case .inBreak = state {
                 suppressedUntilNextBreak = false
             }
-            if isVisible && whisperMode == .countdown {
+            if isVisible && (whisperMode == .countdown || !TimerManager.shared.isWorkModeActive || state == .idle) {
                 hideWhisper()
             }
         }
@@ -208,8 +210,12 @@ public final class NotchWhisperController: ObservableObject {
         headline = "Iris resumed"
         subtitle = ContextualCopyEngine.shared.courtesyResumeSubtitle(character: AppSettings.shared.activeMascot)
         showWhisper()
+        scheduleCourtesyAutoHide(delay: 4.5)
+    }
 
-        resumeTimer = Timer.scheduledTimer(withTimeInterval: 4.5, repeats: false) { [weak self] _ in
+    private func scheduleCourtesyAutoHide(delay: TimeInterval) {
+        resumeTimer?.invalidate()
+        resumeTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self = self else { return }
             if self.whisperMode == .courtesyResume && !self.isExpanded && !self.isPreviewing {
                 self.hideWhisper()
@@ -272,6 +278,7 @@ public final class NotchWhisperController: ObservableObject {
         windowShrinkWorkItem = nil
 
         if expanded {
+            resumeTimer?.invalidate()
             updateWindowFrame(expanded: true)
             withAnimation(.spring(response: 0.30, dampingFraction: 0.74)) {
                 isExpanded = true
@@ -279,6 +286,9 @@ public final class NotchWhisperController: ObservableObject {
         } else {
             withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) {
                 isExpanded = false
+            }
+            if whisperMode == .courtesyResume && !isPreviewing {
+                scheduleCourtesyAutoHide(delay: 1.5)
             }
             let shrink = DispatchWorkItem { [weak self] in
                 guard let self = self, !self.isExpanded, self.isVisible else { return }
@@ -299,11 +309,15 @@ public final class NotchWhisperController: ObservableObject {
 
     public func snoozeFiveMinutes() {
         HapticFeedbackService.shared.buttonTap()
+        let wasPreview = isPreviewing
         isPreviewing = false
         previewTimer?.invalidate()
         suppressedUntilNextBreak = false
+        if !wasPreview && StatsManager.shared.remainingSnoozesToday <= 0 {
+            return
+        }
         hideWhisper()
-        TimerManager.shared.snoozeBreak(seconds: 300)
+        _ = TimerManager.shared.snoozeBreak(seconds: 300)
     }
 
     public func dismissCurrentCycle() {
@@ -361,7 +375,7 @@ public final class NotchWhisperController: ObservableObject {
         guard let screen = preferredNotchScreen() else { return }
         configureGeometry(for: screen)
 
-        if let existing = whisperWindow {
+        if let existing = whisperWindow, existing.screen == screen {
             isVisible = true
             let frame = targetFrame(for: screen, expanded: isExpanded)
             existing.setFrame(frame, display: true)
@@ -371,11 +385,14 @@ public final class NotchWhisperController: ObservableObject {
                 existing.animator().alphaValue = 1.0
             }
             return
+        } else if let staleWindow = whisperWindow {
+            whisperWindow = nil
+            staleWindow.orderOut(nil)
         }
 
         let frame = targetFrame(for: screen, expanded: isExpanded)
         let panel = NotchWhisperPanel(
-            contentRect: frame,
+            contentRect: screen.localContentRect(forGlobalRect: frame),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false,
@@ -622,21 +639,23 @@ struct NotchWhisperView: View {
                 }
                 .buttonStyle(.plain)
 
+                let canSnooze = controller.isPreviewing || StatsManager.shared.remainingSnoozesToday > 0
                 Button(action: {
                     controller.snoozeFiveMinutes()
                 }) {
                     HStack(spacing: 4) {
                         Image(systemName: "moon.zzz.fill")
                             .font(.system(size: 9.5, weight: .bold))
-                        Text("Snooze 5m")
+                        Text(canSnooze ? "Snooze 5m" : "0 Left")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                     }
-                    .foregroundColor(.white.opacity(0.88))
+                    .foregroundColor(.white.opacity(canSnooze ? 0.88 : 0.42))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                    .background(Capsule().fill(Color.white.opacity(canSnooze ? 0.12 : 0.06)))
                 }
                 .buttonStyle(.plain)
+                .disabled(!canSnooze)
             }
         }
         .padding(.horizontal, 18)

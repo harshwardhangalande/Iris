@@ -59,13 +59,6 @@ public struct Pressable3DButtonStyle: ButtonStyle {
         let colors = variant.colors(for: colorScheme)
         let isPressed = configuration.isPressed
 
-        // Trigger native Force Touch haptic tap on press down
-        if isPressed {
-            DispatchQueue.main.async {
-                HapticFeedbackService.shared.buttonTap()
-            }
-        }
-
         return configuration.label
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .foregroundColor(colors.text)
@@ -91,6 +84,11 @@ public struct Pressable3DButtonStyle: ButtonStyle {
             )
             .opacity(isPressed && reduceMotion ? 0.75 : 1.0)
             .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.62), value: isPressed)
+            .onChange(of: isPressed) { pressed in
+                if pressed {
+                    HapticFeedbackService.shared.buttonTap()
+                }
+            }
     }
 }
 

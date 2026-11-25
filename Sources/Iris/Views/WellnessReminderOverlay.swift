@@ -19,13 +19,8 @@ public struct WellnessReminderItem: Identifiable, Equatable {
 final class WellnessReminderViewModel: ObservableObject {
     @Published var holdProgress: Double = 0.0
     @Published var isHolding: Bool = false
-    @Published var orbWobble: CGFloat = 0.0
     @Published var orbScale: CGFloat = 0.0
     @Published var orbOpacity: Double = 0.0
-    @Published var pillScale: CGFloat = 0.0
-    @Published var pillOpacity: Double = 0.0
-    @Published var isBlinking: Bool = false
-    @Published var postureOffset: CGFloat = 0.0
     @Published var isCompletedTriggered: Bool = false
 
     // Multi-Stage Physics Pill Properties
@@ -231,10 +226,6 @@ final class WellnessReminderViewModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
     }
 
-    func triggerPlayfulClick(reduceMotion: Bool, completion: @escaping () -> Void) {
-        triggerPlayfulAdvanceOrClick(isLastItem: true, reduceMotion: reduceMotion, completion: completion)
-    }
-
     func triggerPlayfulDismissal(reduceMotion: Bool, completion: @escaping () -> Void) {
         guard !isDismissing else { return }
         isDismissing = true
@@ -256,53 +247,6 @@ final class WellnessReminderViewModel: ObservableObject {
     }
 }
 
-// MARK: - Animated Blinking Eyelashes Vector View (Matches Video 1)
-struct BlinkingEyeView: View {
-    let isBlinking: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            singleEye
-            singleEye
-        }
-    }
-
-    private var singleEye: some View {
-        ZStack {
-            if isBlinking {
-                // Closed eyelid arc with cute eyelashes
-                Path { path in
-                    path.move(to: CGPoint(x: 2, y: 10))
-                    path.addQuadCurve(to: CGPoint(x: 18, y: 10), control: CGPoint(x: 10, y: 15))
-                    path.move(to: CGPoint(x: 6, y: 13))
-                    path.addLine(to: CGPoint(x: 4, y: 17))
-                    path.move(to: CGPoint(x: 10, y: 14))
-                    path.addLine(to: CGPoint(x: 10, y: 19))
-                    path.move(to: CGPoint(x: 14, y: 13))
-                    path.addLine(to: CGPoint(x: 16, y: 17))
-                }
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .frame(width: 20, height: 20)
-            } else {
-                // Open stylized eye with eyelid curves
-                Path { path in
-                    path.move(to: CGPoint(x: 2, y: 10))
-                    path.addQuadCurve(to: CGPoint(x: 18, y: 10), control: CGPoint(x: 10, y: 4))
-                    path.addQuadCurve(to: CGPoint(x: 2, y: 10), control: CGPoint(x: 10, y: 16))
-                }
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                .overlay(
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: 5, height: 5)
-                )
-                .frame(width: 20, height: 20)
-            }
-        }
-        .animation(.easeInOut(duration: 0.15), value: isBlinking)
-    }
-}
-
 public struct WellnessReminderFloatingView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.colorScheme) var colorScheme
@@ -313,6 +257,7 @@ public struct WellnessReminderFloatingView: View {
     let batchTotal: Int
     let isPreview: Bool
     let onComplete: (WellnessReminderItem) -> Void
+    let onAutoDismiss: () -> Void
     let onDismissAll: () -> Void
 
     public init(
@@ -320,12 +265,14 @@ public struct WellnessReminderFloatingView: View {
         batchTotal: Int = 1,
         isPreview: Bool = false,
         onComplete: @escaping (WellnessReminderItem) -> Void,
+        onAutoDismiss: (() -> Void)? = nil,
         onDismissAll: @escaping () -> Void
     ) {
         self.items = items
         self.batchTotal = max(1, batchTotal)
         self.isPreview = isPreview
         self.onComplete = onComplete
+        self.onAutoDismiss = onAutoDismiss ?? onDismissAll
         self.onDismissAll = onDismissAll
     }
 
@@ -381,8 +328,9 @@ public struct WellnessReminderFloatingView: View {
                         withAnimation(.spring(response: 0.26, dampingFraction: 0.72)) {
                             vm.swipeDragOffsetX = 0
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            vm.isSwipingHorizontally = false
+                        let viewModel = vm
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak viewModel] in
+                            viewModel?.isSwipingHorizontally = false
                         }
                     }
                 }
@@ -488,27 +436,9 @@ public struct WellnessReminderFloatingView: View {
                 vm.orbOpacity = 1.0
             }
 
-            // Blinking eyes animation sequence with safe weak references
-            if item.kind == "blink" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak vm] in
-                    vm?.isBlinking = true
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak vm] in
-                    vm?.isBlinking = false
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak vm] in
-                    vm?.isBlinking = true
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) { [weak vm] in
-                    vm?.isBlinking = false
-                }
-            } else if item.kind == "posture" {
-                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
-                    vm.postureOffset = -8.0
-                }
-            }
+            // Skip short auto-dismiss during preview (WellnessManager handles the 60s preview timeout)
+            guard !isPreview else { return }
 
-            // Auto-collapse and dismiss after 2.9 seconds via cancellable work item
             let workItem = DispatchWorkItem { [weak vm] in
                 guard let vm = vm else { return }
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
@@ -516,11 +446,11 @@ public struct WellnessReminderFloatingView: View {
                     vm.orbOpacity = 0.0
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    onDismissAll()
+                    onAutoDismiss()
                 }
             }
             vm.autoDismissWorkItem = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.9, execute: workItem)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.5, execute: workItem)
         }
         .onDisappear {
             vm.autoDismissWorkItem?.cancel()
@@ -641,9 +571,9 @@ public struct WellnessReminderFloatingView: View {
         .opacity(vm.exitOpacity)
         .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 7)
         .onAppear {
-            let autoDismiss: TimeInterval? = isPreview ? 60.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
+            let autoDismiss: TimeInterval? = isPreview ? nil : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
             vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
-                onDismissAll()
+                onAutoDismiss()
             }
         }
     }
@@ -690,9 +620,9 @@ public struct WellnessReminderFloatingView: View {
                     onComplete(item)
                 }
             } else {
-                let autoDismiss: TimeInterval? = isPreview ? 12.0 : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
+                let autoDismiss: TimeInterval? = isPreview ? nil : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
                 vm.startPlayfulAnimationSequence(autoDismissDelay: autoDismiss, reduceMotion: reduceMotion) {
-                    onDismissAll()
+                    onAutoDismiss()
                 }
             }
         }
@@ -846,83 +776,6 @@ public struct WellnessReminderFloatingView: View {
             x: 0,
             y: isFront ? 5 : 2
         )
-    }
-
-    // MARK: - 2. Glowing Glass Orb (Iris GlassOrb)
-    private var glassOrbStyle: some View {
-        let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
-
-        return VStack(spacing: 12) {
-            // Wobbling Refractive Glass Orb
-            ZStack {
-                // Outer Chromatic Ripple Glow
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [Color.teal.opacity(0.4), Color.purple.opacity(0.2), Color.clear],
-                            center: .center,
-                            startRadius: 20,
-                            endRadius: 55
-                        )
-                    )
-                    .frame(width: 90, height: 90)
-                    .scaleEffect(1.0 + (sin(vm.orbWobble * 3) * 0.08))
-
-                // Glass Sphere Surface
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.35), Color.white.opacity(0.08)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 64, height: 64)
-                    .overlay(
-                        Circle()
-                            .stroke(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.7), Color.teal.opacity(0.4), Color.purple.opacity(0.5)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 2
-                            )
-                    )
-                    .shadow(color: Color.teal.opacity(0.4), radius: 12, x: 0, y: 4)
-
-                // Specular Light Glint
-                Circle()
-                    .fill(Color.white.opacity(0.85))
-                    .frame(width: 14, height: 10)
-                    .offset(x: -14, y: -16)
-                    .blur(radius: 1)
-
-                // Center Icon
-                Image(systemName: item.icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(.white)
-            }
-            .onAppear {
-                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-                    vm.orbWobble = 1.0
-                }
-            }
-
-            // Expandable Text Label
-            Button(action: {
-                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                onComplete(item)
-            }) {
-                Text(item.title)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 8)
-                    .liquidGlassCapsule()
-            }
-            .buttonStyle(.plain)
-        }
     }
 
     // MARK: - 3. Hold-to-Complete Button (Video 3)

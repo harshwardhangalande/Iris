@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import Combine
 
-public final class MenuBarManager: NSObject {
+public final class MenuBarManager: NSObject, NSWindowDelegate {
     public static let shared = MenuBarManager()
 
     private enum StatusIconKind: Equatable {
@@ -14,7 +14,6 @@ public final class MenuBarManager: NSObject {
     var statusPanel: MenuBarStatusPanel?
     private var cancellables = Set<AnyCancellable>()
     private var settingsWindow: NSWindow?
-    private var lastStatusTitle: String = ""
     private var lastStatusIconKind: StatusIconKind?
     private lazy var menuBarAppIcon: NSImage = Self.buildMenuBarTemplateIcon(widthPt: 19, heightPt: 18)
 
@@ -251,6 +250,7 @@ public final class MenuBarManager: NSObject {
     }
 
     @objc public func resetAllStatsFromMenu() {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Reset All Eye Health Scores & Stats?"
         alert.informativeText = "This will permanently clear all recorded history, monthly reports, and all-time statistics back to clean baseline."
@@ -301,6 +301,7 @@ public final class MenuBarManager: NSObject {
     }
 
     @objc public func checkForUpdates() {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Iris is up to date"
         alert.informativeText = "You are currently running version 3.0.0 (Sage Companion Edition)."
@@ -328,10 +329,17 @@ public final class MenuBarManager: NSObject {
         window.center()
         window.level = .floating
         window.isReleasedWhenClosed = false
+        window.delegate = self
 
         self.settingsWindow = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        if let closedWindow = notification.object as? NSWindow, closedWindow === settingsWindow {
+            settingsWindow = nil
+        }
     }
 
     @objc public func quitApp() {
@@ -343,6 +351,7 @@ public final class MenuBarManager: NSObject {
 final class MenuBarStatusPanel: NSPanel {
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var closeGeneration: Int = 0
     private var lastDismissTime: Date = .distantPast
     private let viewModel: PopoverViewModel
     private let visualEffectView: NSVisualEffectView
@@ -410,6 +419,7 @@ final class MenuBarStatusPanel: NSPanel {
         let buttonFrame = buttonWindow.convertToScreen(button.bounds)
         guard let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
 
+        closeGeneration += 1
         let panelWidth: CGFloat = 384
         let panelHeight: CGFloat = 296
 
@@ -432,6 +442,8 @@ final class MenuBarStatusPanel: NSPanel {
 
     func closePanel() {
         guard isVisible else { return }
+        closeGeneration += 1
+        let gen = closeGeneration
         lastDismissTime = Date()
         stopMonitoring()
 
@@ -440,7 +452,8 @@ final class MenuBarStatusPanel: NSPanel {
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             self.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
-            self?.orderOut(nil)
+            guard let self = self, self.closeGeneration == gen else { return }
+            self.orderOut(nil)
         })
     }
 

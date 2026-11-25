@@ -43,6 +43,7 @@ public final class MascotViewModel: ObservableObject {
     private var blinkTimer: Timer?
     private var lookTimer: Timer?
     private var emoteLoopTimer: Timer?
+    private var blinkResetWorkItem: DispatchWorkItem?
     private var pendingWorkItems: [DispatchWorkItem] = []
 
     deinit {
@@ -167,6 +168,8 @@ public final class MascotViewModel: ObservableObject {
     }
 
     private func scheduleNextBlink(getMood: @escaping () -> MascotMood) {
+        blinkTimer?.invalidate()
+        blinkResetWorkItem?.cancel()
         let interval = Double.random(in: 3.2...5.8)
         blinkTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             guard let self = self else { return }
@@ -178,19 +181,23 @@ public final class MascotViewModel: ObservableObject {
             withAnimation(.easeInOut(duration: 0.08)) {
                 self.isBlinking = true
             }
-            self.scheduleWork(after: 0.12) { [weak self] in
+            let resetItem = DispatchWorkItem { [weak self] in
                 guard let self = self else { return }
                 withAnimation(.easeInOut(duration: 0.08)) {
                     self.isBlinking = false
                 }
                 self.scheduleNextBlink(getMood: getMood)
             }
+            self.blinkResetWorkItem = resetItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: resetItem)
         }
     }
 
     public func stopAnimations() {
         blinkTimer?.invalidate()
         blinkTimer = nil
+        blinkResetWorkItem?.cancel()
+        blinkResetWorkItem = nil
         lookTimer?.invalidate()
         lookTimer = nil
         emoteLoopTimer?.invalidate()
@@ -202,7 +209,6 @@ public final class MascotViewModel: ObservableObject {
 public struct IrisMascotView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.colorScheme) var colorScheme
-    @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var settings = AppSettings.shared
     @StateObject private var vm = MascotViewModel()
 
@@ -223,13 +229,7 @@ public struct IrisMascotView: View {
     }
 
     private var currentMood: MascotMood {
-        if let forced = forcedMood { return forced }
-        switch timerManager.state {
-        case .inBreak:
-            return .encouraging
-        case .working, .idle, .paused:
-            return .idle
-        }
+        forcedMood ?? .idle
     }
 
     private var isDark: Bool {
@@ -1096,35 +1096,6 @@ public struct IrisMascotView: View {
 // =============================================================================
 // MARK: - Reusable Vector Shapes for Characters
 // =============================================================================
-struct TeardropVectorShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let w = rect.width
-        let h = rect.height
-
-        p.move(to: CGPoint(x: w * 0.5, y: h * 0.05))
-        p.addCurve(
-            to: CGPoint(x: w * 0.96, y: h * 0.65),
-            control1: CGPoint(x: w * 0.75, y: h * 0.25),
-            control2: CGPoint(x: w * 0.98, y: h * 0.45)
-        )
-        p.addArc(
-            center: CGPoint(x: w * 0.5, y: h * 0.65),
-            radius: w * 0.46,
-            startAngle: .degrees(0),
-            endAngle: .degrees(180),
-            clockwise: false
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.5, y: h * 0.05),
-            control1: CGPoint(x: w * 0.02, y: h * 0.45),
-            control2: CGPoint(x: w * 0.25, y: h * 0.25)
-        )
-        p.closeSubpath()
-        return p
-    }
-}
-
 struct TriangleEarShape: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()

@@ -170,7 +170,6 @@ public final class AppSettings: ObservableObject {
         static let plannedBreaksData = "iris_plannedBreaksData"
         static let doubleEscapeAction = "iris_doubleEscapeAction"
         static let endBreakEarlyIfNearlyDone = "iris_endBreakEarlyIfNearlyDone"
-        static let lockMacOnBreakStart = "iris_lockMacOnBreakStart"
         static let autoStartOnLaunch = "iris_autoStartOnLaunch"
         static let pauseMediaOnBreak = "iris_pauseMediaOnBreak"
         static let trackpadHapticsEnabled = "iris_trackpadHapticsEnabled"
@@ -194,24 +193,53 @@ public final class AppSettings: ObservableObject {
         static let contextualCopyEnabled = "iris_contextualCopyEnabled"
     }
 
+    public static func clamp(_ value: Double, min minVal: Double, max maxVal: Double, fallback: Double) -> Double {
+        guard value.isFinite else { return fallback }
+        return Swift.min(Swift.max(value, minVal), maxVal)
+    }
+
+    public static func clampInt(_ value: Int, min minVal: Int, max maxVal: Int) -> Int {
+        Swift.min(Swift.max(value, minVal), maxVal)
+    }
+
     @Published public var shortBreakInterval: TimeInterval {
-        didSet { defaults.set(shortBreakInterval, forKey: Keys.shortBreakInterval) }
+        didSet {
+            let clamped = Self.clamp(shortBreakInterval, min: 60, max: 43200, fallback: 1200)
+            if clamped != shortBreakInterval { shortBreakInterval = clamped; return }
+            defaults.set(shortBreakInterval, forKey: Keys.shortBreakInterval)
+        }
     }
 
     @Published public var shortBreakDuration: TimeInterval {
-        didSet { defaults.set(shortBreakDuration, forKey: Keys.shortBreakDuration) }
+        didSet {
+            let clamped = Self.clamp(shortBreakDuration, min: 5, max: 600, fallback: 20)
+            if clamped != shortBreakDuration { shortBreakDuration = clamped; return }
+            defaults.set(shortBreakDuration, forKey: Keys.shortBreakDuration)
+        }
     }
 
     @Published public var longBreakInterval: TimeInterval {
-        didSet { defaults.set(longBreakInterval, forKey: Keys.longBreakInterval) }
+        didSet {
+            let clamped = Self.clamp(longBreakInterval, min: 300, max: 86400, fallback: 3600)
+            if clamped != longBreakInterval { longBreakInterval = clamped; return }
+            defaults.set(longBreakInterval, forKey: Keys.longBreakInterval)
+        }
     }
 
     @Published public var longBreakDuration: TimeInterval {
-        didSet { defaults.set(longBreakDuration, forKey: Keys.longBreakDuration) }
+        didSet {
+            let clamped = Self.clamp(longBreakDuration, min: 60, max: 3600, fallback: 300)
+            if clamped != longBreakDuration { longBreakDuration = clamped; return }
+            defaults.set(longBreakDuration, forKey: Keys.longBreakDuration)
+        }
     }
 
     @Published public var idleThreshold: TimeInterval {
-        didSet { defaults.set(idleThreshold, forKey: Keys.idleThreshold) }
+        didSet {
+            let clamped = Self.clamp(idleThreshold, min: 30, max: 7200, fallback: 180)
+            if clamped != idleThreshold { idleThreshold = clamped; return }
+            defaults.set(idleThreshold, forKey: Keys.idleThreshold)
+        }
     }
 
     @Published public var discipline: DisciplineLevel {
@@ -235,7 +263,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var soundVolume: Double {
-        didSet { defaults.set(soundVolume, forKey: Keys.soundVolume) }
+        didSet {
+            let clamped = Self.clamp(soundVolume, min: 0.0, max: 1.0, fallback: 0.8)
+            if clamped != soundVolume { soundVolume = clamped; return }
+            defaults.set(soundVolume, forKey: Keys.soundVolume)
+        }
     }
 
     @Published public var ambientVisual: String {
@@ -255,7 +287,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var blinkReminderInterval: TimeInterval {
-        didSet { defaults.set(blinkReminderInterval, forKey: Keys.blinkReminderInterval) }
+        didSet {
+            let clamped = Self.clamp(blinkReminderInterval, min: 60, max: 43200, fallback: 300)
+            if clamped != blinkReminderInterval { blinkReminderInterval = clamped; return }
+            defaults.set(blinkReminderInterval, forKey: Keys.blinkReminderInterval)
+        }
     }
 
     @Published public var postureReminderEnabled: Bool {
@@ -263,11 +299,19 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var postureReminderInterval: TimeInterval {
-        didSet { defaults.set(postureReminderInterval, forKey: Keys.postureReminderInterval) }
+        didSet {
+            let clamped = Self.clamp(postureReminderInterval, min: 60, max: 43200, fallback: 900)
+            if clamped != postureReminderInterval { postureReminderInterval = clamped; return }
+            defaults.set(postureReminderInterval, forKey: Keys.postureReminderInterval)
+        }
     }
 
     @Published public var dailySnoozeLimit: Int {
-        didSet { defaults.set(dailySnoozeLimit, forKey: Keys.dailySnoozeLimit) }
+        didSet {
+            let clamped = Self.clampInt(dailySnoozeLimit, min: 0, max: 20)
+            if clamped != dailySnoozeLimit { dailySnoozeLimit = clamped; return }
+            defaults.set(dailySnoozeLimit, forKey: Keys.dailySnoozeLimit)
+        }
     }
 
     // MARK: - Tactile & Visual Features
@@ -292,7 +336,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var waterReminderInterval: TimeInterval {
-        didSet { defaults.set(waterReminderInterval, forKey: Keys.waterReminderInterval) }
+        didSet {
+            let clamped = Self.clamp(waterReminderInterval, min: 60, max: 43200, fallback: 1800)
+            if clamped != waterReminderInterval { waterReminderInterval = clamped; return }
+            defaults.set(waterReminderInterval, forKey: Keys.waterReminderInterval)
+        }
     }
 
     @Published public var stretchReminderEnabled: Bool {
@@ -300,7 +348,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var stretchReminderInterval: TimeInterval {
-        didSet { defaults.set(stretchReminderInterval, forKey: Keys.stretchReminderInterval) }
+        didSet {
+            let clamped = Self.clamp(stretchReminderInterval, min: 60, max: 43200, fallback: 2700)
+            if clamped != stretchReminderInterval { stretchReminderInterval = clamped; return }
+            defaults.set(stretchReminderInterval, forKey: Keys.stretchReminderInterval)
+        }
     }
 
     @Published public var deepBreathReminderEnabled: Bool {
@@ -308,7 +360,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var deepBreathReminderInterval: TimeInterval {
-        didSet { defaults.set(deepBreathReminderInterval, forKey: Keys.deepBreathReminderInterval) }
+        didSet {
+            let clamped = Self.clamp(deepBreathReminderInterval, min: 60, max: 43200, fallback: 1200)
+            if clamped != deepBreathReminderInterval { deepBreathReminderInterval = clamped; return }
+            defaults.set(deepBreathReminderInterval, forKey: Keys.deepBreathReminderInterval)
+        }
     }
 
     @Published public var lockScreenWidgetEnabled: Bool {
@@ -324,7 +380,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var lockScreenVerticalOffset: Double {
-        didSet { defaults.set(lockScreenVerticalOffset, forKey: Keys.lockScreenVerticalOffset) }
+        didSet {
+            let clamped = Self.clamp(lockScreenVerticalOffset, min: -250, max: 250, fallback: 0.0)
+            if clamped != lockScreenVerticalOffset { lockScreenVerticalOffset = clamped; return }
+            defaults.set(lockScreenVerticalOffset, forKey: Keys.lockScreenVerticalOffset)
+        }
     }
 
     @Published public var plannedBreaks: [PlannedBreak] {
@@ -341,10 +401,6 @@ public final class AppSettings: ObservableObject {
 
     @Published public var endBreakEarlyIfNearlyDone: Bool {
         didSet { defaults.set(endBreakEarlyIfNearlyDone, forKey: Keys.endBreakEarlyIfNearlyDone) }
-    }
-
-    @Published public var lockMacOnBreakStart: Bool {
-        didSet { defaults.set(lockMacOnBreakStart, forKey: Keys.lockMacOnBreakStart) }
     }
 
     @Published public var autoStartOnLaunch: Bool {
@@ -364,7 +420,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var screenEdgeGlowLeadTime: Int {
-        didSet { defaults.set(screenEdgeGlowLeadTime, forKey: Keys.screenEdgeGlowLeadTime) }
+        didSet {
+            let clamped = Self.clampInt(screenEdgeGlowLeadTime, min: 5, max: 120)
+            if clamped != screenEdgeGlowLeadTime { screenEdgeGlowLeadTime = clamped; return }
+            defaults.set(screenEdgeGlowLeadTime, forKey: Keys.screenEdgeGlowLeadTime)
+        }
     }
 
     @Published public var autoMuteSoundWhenVideoPlaying: Bool {
@@ -376,11 +436,19 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var wellnessVerticalPosition: Double {
-        didSet { defaults.set(wellnessVerticalPosition, forKey: Keys.wellnessVerticalPosition) }
+        didSet {
+            let clamped = Self.clamp(wellnessVerticalPosition, min: 0.02, max: 0.90, fallback: 0.0625)
+            if clamped != wellnessVerticalPosition { wellnessVerticalPosition = clamped; return }
+            defaults.set(wellnessVerticalPosition, forKey: Keys.wellnessVerticalPosition)
+        }
     }
 
     @Published public var wellnessHorizontalPosition: Double {
-        didSet { defaults.set(wellnessHorizontalPosition, forKey: Keys.wellnessHorizontalPosition) }
+        didSet {
+            let clamped = Self.clamp(wellnessHorizontalPosition, min: 0.05, max: 0.95, fallback: 0.50)
+            if clamped != wellnessHorizontalPosition { wellnessHorizontalPosition = clamped; return }
+            defaults.set(wellnessHorizontalPosition, forKey: Keys.wellnessHorizontalPosition)
+        }
     }
 
     @Published public var uiStyle: IrisUIStyle {
@@ -396,7 +464,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var dailyBreakGoal: Int {
-        didSet { defaults.set(dailyBreakGoal, forKey: Keys.dailyBreakGoal) }
+        didSet {
+            let clamped = Self.clampInt(dailyBreakGoal, min: 1, max: 50)
+            if clamped != dailyBreakGoal { dailyBreakGoal = clamped; return }
+            defaults.set(dailyBreakGoal, forKey: Keys.dailyBreakGoal)
+        }
     }
 
     @Published public var statsFlankStyle: StatsFlankStyle {
@@ -412,7 +484,11 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var notchWhisperLeadTime: Int {
-        didSet { defaults.set(notchWhisperLeadTime, forKey: Keys.notchWhisperLeadTime) }
+        didSet {
+            let clamped = Self.clampInt(notchWhisperLeadTime, min: 5, max: 120)
+            if clamped != notchWhisperLeadTime { notchWhisperLeadTime = clamped; return }
+            defaults.set(notchWhisperLeadTime, forKey: Keys.notchWhisperLeadTime)
+        }
     }
 
     @Published public var colorTheme: IrisColorTheme {
@@ -438,11 +514,11 @@ public final class AppSettings: ObservableObject {
     private init() {
         let d = UserDefaults.standard
         
-        self.shortBreakInterval = d.object(forKey: Keys.shortBreakInterval) != nil ? d.double(forKey: Keys.shortBreakInterval) : 20 * 60 // 20m
-        self.shortBreakDuration = d.object(forKey: Keys.shortBreakDuration) != nil ? d.double(forKey: Keys.shortBreakDuration) : 20 // 20s
-        self.longBreakInterval = d.object(forKey: Keys.longBreakInterval) != nil ? d.double(forKey: Keys.longBreakInterval) : 60 * 60 // 60m
-        self.longBreakDuration = d.object(forKey: Keys.longBreakDuration) != nil ? d.double(forKey: Keys.longBreakDuration) : 5 * 60 // 5m
-        self.idleThreshold = d.object(forKey: Keys.idleThreshold) != nil ? d.double(forKey: Keys.idleThreshold) : 3 * 60 // 3m
+        self.shortBreakInterval = Self.clamp(d.object(forKey: Keys.shortBreakInterval) != nil ? d.double(forKey: Keys.shortBreakInterval) : 20 * 60, min: 60, max: 43200, fallback: 1200)
+        self.shortBreakDuration = Self.clamp(d.object(forKey: Keys.shortBreakDuration) != nil ? d.double(forKey: Keys.shortBreakDuration) : 20, min: 5, max: 600, fallback: 20)
+        self.longBreakInterval = Self.clamp(d.object(forKey: Keys.longBreakInterval) != nil ? d.double(forKey: Keys.longBreakInterval) : 60 * 60, min: 300, max: 86400, fallback: 3600)
+        self.longBreakDuration = Self.clamp(d.object(forKey: Keys.longBreakDuration) != nil ? d.double(forKey: Keys.longBreakDuration) : 5 * 60, min: 60, max: 3600, fallback: 300)
+        self.idleThreshold = Self.clamp(d.object(forKey: Keys.idleThreshold) != nil ? d.double(forKey: Keys.idleThreshold) : 3 * 60, min: 30, max: 7200, fallback: 180)
         
         if let rawDiscipline = d.string(forKey: Keys.discipline), let disc = DisciplineLevel(rawValue: rawDiscipline) {
             self.discipline = disc
@@ -454,16 +530,16 @@ public final class AppSettings: ObservableObject {
         self.soundEnabled = d.object(forKey: Keys.soundEnabled) != nil ? d.bool(forKey: Keys.soundEnabled) : true
         self.playStartSound = d.object(forKey: Keys.playStartSound) != nil ? d.bool(forKey: Keys.playStartSound) : true
         self.playEndSound = d.object(forKey: Keys.playEndSound) != nil ? d.bool(forKey: Keys.playEndSound) : true
-        self.soundVolume = d.object(forKey: Keys.soundVolume) != nil ? d.double(forKey: Keys.soundVolume) : 0.8
+        self.soundVolume = Self.clamp(d.object(forKey: Keys.soundVolume) != nil ? d.double(forKey: Keys.soundVolume) : 0.8, min: 0.0, max: 1.0, fallback: 0.8)
         self.ambientVisual = d.string(forKey: Keys.ambientVisual) ?? "liquid-glass"
         self.pauseOnScreenShare = d.object(forKey: Keys.pauseOnScreenShare) != nil ? d.bool(forKey: Keys.pauseOnScreenShare) : true
         self.pauseOnCameraMic = d.object(forKey: Keys.pauseOnCameraMic) != nil ? d.bool(forKey: Keys.pauseOnCameraMic) : true
 
         self.blinkReminderEnabled = d.object(forKey: Keys.blinkReminderEnabled) != nil ? d.bool(forKey: Keys.blinkReminderEnabled) : true
-        self.blinkReminderInterval = d.object(forKey: Keys.blinkReminderInterval) != nil ? d.double(forKey: Keys.blinkReminderInterval) : 5 * 60
+        self.blinkReminderInterval = Self.clamp(d.object(forKey: Keys.blinkReminderInterval) != nil ? d.double(forKey: Keys.blinkReminderInterval) : 5 * 60, min: 60, max: 43200, fallback: 300)
         self.postureReminderEnabled = d.object(forKey: Keys.postureReminderEnabled) != nil ? d.bool(forKey: Keys.postureReminderEnabled) : true
-        self.postureReminderInterval = d.object(forKey: Keys.postureReminderInterval) != nil ? d.double(forKey: Keys.postureReminderInterval) : 15 * 60
-        self.dailySnoozeLimit = d.object(forKey: Keys.dailySnoozeLimit) != nil ? d.integer(forKey: Keys.dailySnoozeLimit) : 5
+        self.postureReminderInterval = Self.clamp(d.object(forKey: Keys.postureReminderInterval) != nil ? d.double(forKey: Keys.postureReminderInterval) : 15 * 60, min: 60, max: 43200, fallback: 900)
+        self.dailySnoozeLimit = Self.clampInt(d.object(forKey: Keys.dailySnoozeLimit) != nil ? d.integer(forKey: Keys.dailySnoozeLimit) : 5, min: 0, max: 20)
 
         // Tactile & Visual defaults
         self.breakStyle = d.string(forKey: Keys.breakStyle) ?? "splitScreen"
@@ -472,31 +548,28 @@ public final class AppSettings: ObservableObject {
         self.reminderAnimation = d.string(forKey: Keys.reminderAnimation) ?? "pill"
 
         self.waterReminderEnabled = d.object(forKey: Keys.waterReminderEnabled) != nil ? d.bool(forKey: Keys.waterReminderEnabled) : true
-        self.waterReminderInterval = d.object(forKey: Keys.waterReminderInterval) != nil ? d.double(forKey: Keys.waterReminderInterval) : 30 * 60
+        self.waterReminderInterval = Self.clamp(d.object(forKey: Keys.waterReminderInterval) != nil ? d.double(forKey: Keys.waterReminderInterval) : 30 * 60, min: 60, max: 43200, fallback: 1800)
         self.stretchReminderEnabled = d.object(forKey: Keys.stretchReminderEnabled) != nil ? d.bool(forKey: Keys.stretchReminderEnabled) : true
-        self.stretchReminderInterval = d.object(forKey: Keys.stretchReminderInterval) != nil ? d.double(forKey: Keys.stretchReminderInterval) : 45 * 60
+        self.stretchReminderInterval = Self.clamp(d.object(forKey: Keys.stretchReminderInterval) != nil ? d.double(forKey: Keys.stretchReminderInterval) : 45 * 60, min: 60, max: 43200, fallback: 2700)
         self.deepBreathReminderEnabled = d.object(forKey: Keys.deepBreathReminderEnabled) != nil ? d.bool(forKey: Keys.deepBreathReminderEnabled) : true
-        self.deepBreathReminderInterval = d.object(forKey: Keys.deepBreathReminderInterval) != nil ? d.double(forKey: Keys.deepBreathReminderInterval) : 20 * 60
+        self.deepBreathReminderInterval = Self.clamp(d.object(forKey: Keys.deepBreathReminderInterval) != nil ? d.double(forKey: Keys.deepBreathReminderInterval) : 20 * 60, min: 60, max: 43200, fallback: 1200)
 
         self.lockScreenWidgetEnabled = d.object(forKey: Keys.lockScreenWidgetEnabled) != nil ? d.bool(forKey: Keys.lockScreenWidgetEnabled) : true
         self.lockScreenLiquidGlass = d.object(forKey: Keys.lockScreenLiquidGlass) != nil ? d.bool(forKey: Keys.lockScreenLiquidGlass) : true
         self.lockScreenOverScreenSaver = d.object(forKey: Keys.lockScreenOverScreenSaver) != nil ? d.bool(forKey: Keys.lockScreenOverScreenSaver) : true
-        self.lockScreenVerticalOffset = d.object(forKey: Keys.lockScreenVerticalOffset) != nil ? d.double(forKey: Keys.lockScreenVerticalOffset) : 0.0
+        self.lockScreenVerticalOffset = Self.clamp(d.object(forKey: Keys.lockScreenVerticalOffset) != nil ? d.double(forKey: Keys.lockScreenVerticalOffset) : 0.0, min: -250, max: 250, fallback: 0.0)
 
         self.doubleEscapeAction = d.string(forKey: Keys.doubleEscapeAction) ?? "snooze5m"
         self.endBreakEarlyIfNearlyDone = d.object(forKey: Keys.endBreakEarlyIfNearlyDone) != nil ? d.bool(forKey: Keys.endBreakEarlyIfNearlyDone) : true
-        self.lockMacOnBreakStart = d.object(forKey: Keys.lockMacOnBreakStart) != nil ? d.bool(forKey: Keys.lockMacOnBreakStart) : false
         self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
         self.pauseMediaOnBreak = d.object(forKey: Keys.pauseMediaOnBreak) != nil ? d.bool(forKey: Keys.pauseMediaOnBreak) : true
         self.trackpadHapticsEnabled = d.object(forKey: Keys.trackpadHapticsEnabled) != nil ? d.bool(forKey: Keys.trackpadHapticsEnabled) : true
         self.screenEdgeGlowEnabled = d.object(forKey: Keys.screenEdgeGlowEnabled) != nil ? d.bool(forKey: Keys.screenEdgeGlowEnabled) : true
-        self.screenEdgeGlowLeadTime = d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? max(5, d.integer(forKey: Keys.screenEdgeGlowLeadTime)) : 30
+        self.screenEdgeGlowLeadTime = Self.clampInt(d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? d.integer(forKey: Keys.screenEdgeGlowLeadTime) : 30, min: 5, max: 120)
         self.autoMuteSoundWhenVideoPlaying = d.object(forKey: Keys.autoMuteSoundWhenVideoPlaying) != nil ? d.bool(forKey: Keys.autoMuteSoundWhenVideoPlaying) : true
         self.autoMuteAudioOnBreak = d.object(forKey: Keys.autoMuteAudioOnBreak) != nil ? d.bool(forKey: Keys.autoMuteAudioOnBreak) : true
-        let rawVertical = d.object(forKey: Keys.wellnessVerticalPosition) != nil ? d.double(forKey: Keys.wellnessVerticalPosition) : 0.0625
-        self.wellnessVerticalPosition = min(max(rawVertical, 0.02), 0.90)
-        let rawHorizontal = d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : 0.50
-        self.wellnessHorizontalPosition = min(max(rawHorizontal, 0.05), 0.95)
+        self.wellnessVerticalPosition = Self.clamp(d.object(forKey: Keys.wellnessVerticalPosition) != nil ? d.double(forKey: Keys.wellnessVerticalPosition) : 0.0625, min: 0.02, max: 0.90, fallback: 0.0625)
+        self.wellnessHorizontalPosition = Self.clamp(d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : 0.50, min: 0.05, max: 0.95, fallback: 0.50)
 
         if let rawStyle = d.string(forKey: Keys.uiStyle), let style = IrisUIStyle(rawValue: rawStyle) {
             self.uiStyle = style
@@ -510,7 +583,7 @@ public final class AppSettings: ObservableObject {
             self.activeMascot = .ollie
         }
         self.playfulSoundsEnabled = d.object(forKey: Keys.playfulSoundsEnabled) != nil ? d.bool(forKey: Keys.playfulSoundsEnabled) : true
-        self.dailyBreakGoal = d.object(forKey: Keys.dailyBreakGoal) != nil ? max(1, d.integer(forKey: Keys.dailyBreakGoal)) : 8
+        self.dailyBreakGoal = Self.clampInt(d.object(forKey: Keys.dailyBreakGoal) != nil ? d.integer(forKey: Keys.dailyBreakGoal) : 8, min: 1, max: 50)
 
         if let rawFlank = d.string(forKey: Keys.statsFlankStyle), let flank = StatsFlankStyle(rawValue: rawFlank) {
             self.statsFlankStyle = flank
@@ -519,7 +592,7 @@ public final class AppSettings: ObservableObject {
         }
         self.showMenuBarTimer = d.object(forKey: Keys.showMenuBarTimer) != nil ? d.bool(forKey: Keys.showMenuBarTimer) : true
         self.notchWhisperEnabled = d.object(forKey: Keys.notchWhisperEnabled) != nil ? d.bool(forKey: Keys.notchWhisperEnabled) : true
-        self.notchWhisperLeadTime = d.object(forKey: Keys.notchWhisperLeadTime) != nil ? max(5, d.integer(forKey: Keys.notchWhisperLeadTime)) : 15
+        self.notchWhisperLeadTime = Self.clampInt(d.object(forKey: Keys.notchWhisperLeadTime) != nil ? d.integer(forKey: Keys.notchWhisperLeadTime) : 15, min: 5, max: 120)
 
         if let rawTheme = d.string(forKey: Keys.colorTheme), let parsedTheme = IrisColorTheme(rawValue: rawTheme) {
             self.colorTheme = parsedTheme

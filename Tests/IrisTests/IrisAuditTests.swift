@@ -1,0 +1,157 @@
+import Foundation
+import AppKit
+import Testing
+@testable import Iris
+
+@Suite("Iris Security & Code Audit Tests")
+struct IrisAuditTests {
+
+    @Test("AppSettings clamps NaN, infinite, and out-of-range values")
+    func appSettingsClamping() {
+        let settings = AppSettings.shared
+        let prevInterval = settings.shortBreakInterval
+        let prevDuration = settings.shortBreakDuration
+        let prevVolume = settings.soundVolume
+        let prevSnoozes = settings.dailySnoozeLimit
+        let prevVertical = settings.wellnessVerticalPosition
+        let prevHorizontal = settings.wellnessHorizontalPosition
+        let prevLockOffset = settings.lockScreenVerticalOffset
+
+        defer {
+            settings.shortBreakInterval = prevInterval
+            settings.shortBreakDuration = prevDuration
+            settings.soundVolume = prevVolume
+            settings.dailySnoozeLimit = prevSnoozes
+            settings.wellnessVerticalPosition = prevVertical
+            settings.wellnessHorizontalPosition = prevHorizontal
+            settings.lockScreenVerticalOffset = prevLockOffset
+        }
+
+        settings.shortBreakInterval = .nan
+        #expect(settings.shortBreakInterval == 1200)
+
+        settings.shortBreakInterval = 10
+        #expect(settings.shortBreakInterval == 60)
+
+        settings.shortBreakInterval = 999_999
+        #expect(settings.shortBreakInterval == 43200)
+
+        settings.shortBreakDuration = .infinity
+        #expect(settings.shortBreakDuration == 20)
+
+        settings.soundVolume = 3.5
+        #expect(settings.soundVolume == 1.0)
+        settings.soundVolume = -2.0
+        #expect(settings.soundVolume == 0.0)
+        settings.soundVolume = .nan
+        #expect(settings.soundVolume == 0.8)
+
+        settings.dailySnoozeLimit = -5
+        #expect(settings.dailySnoozeLimit == 0)
+        settings.dailySnoozeLimit = 99
+        #expect(settings.dailySnoozeLimit == 20)
+
+        settings.wellnessVerticalPosition = .nan
+        #expect(abs(settings.wellnessVerticalPosition - 0.0625) < 0.0001)
+        settings.wellnessHorizontalPosition = 2.0
+        #expect(abs(settings.wellnessHorizontalPosition - 0.95) < 0.0001)
+
+        settings.lockScreenVerticalOffset = -500
+        #expect(settings.lockScreenVerticalOffset == -250)
+        settings.lockScreenVerticalOffset = 500
+        #expect(settings.lockScreenVerticalOffset == 250)
+    }
+
+    @Test("Empty overall and monthly reports return notEnoughData instead of 100%")
+    func emptyReportsDoNotFabricate100() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let stats = StatsManager(defaults: isolatedDefaults)
+        let overall = stats.overallReport()
+        #expect(overall.overallScore == 0)
+        #expect(overall.overallIndexLevel == .notEnoughData)
+        #expect(overall.totalDaysTracked == 0)
+
+        let monthly = stats.monthlyReport(for: Date())
+        #expect(monthly.averageEyeScore == 0)
+        #expect(monthly.overallIndexLevel == .notEnoughData)
+    }
+
+    @Test("Resetting today's specific day clears pillars, breaks, and snoozes")
+    func resetSpecificDayClearsTodayPillars() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let stats = StatsManager(defaults: isolatedDefaults)
+        stats.recordBreakCompleted()
+        stats.recordBreakSnoozed()
+        stats.recordWellnessCompleted(kind: "water")
+
+        #expect(stats.todayStats.breaksCompleted == 1)
+        #expect(stats.snoozesUsedToday == 1)
+        #expect(stats.completedPillarsToday.contains(.water))
+
+        let todayKey = StatsManager.dateKey(for: Date())
+        stats.resetSpecificDayScore(dateString: todayKey)
+
+        #expect(stats.todayStats.breaksCompleted == 0)
+        #expect(stats.snoozesUsedToday == 0)
+        #expect(stats.completedPillarsToday.isEmpty)
+    }
+
+    @Test("StatsManager historical cache invalidates when a past day is reset")
+    func statsCachingInvalidatesAfterReset() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let stats = StatsManager(defaults: isolatedDefaults)
+        stats.seedSampleMonthDataForTesting()
+
+        let cal = POSIXDateFormatters.gregorianCalendar
+        let day = cal.component(.day, from: Date())
+        guard day > 1 else { return }
+
+        let initialLifetime = stats.lifetimeRestActionsCount
+        #expect(initialLifetime > 0)
+
+        let yesterday = cal.date(byAdding: .day, value: -1, to: Date())!
+        let yesterdayKey = StatsManager.dateKey(for: yesterday)
+        let yesterdayStats = stats.stats(for: -1)
+        let yesterdayActions = yesterdayStats.breaksCompleted + yesterdayStats.wellnessCompleted
+
+        stats.resetSpecificDayScore(dateString: yesterdayKey)
+        #expect(stats.lifetimeRestActionsCount == initialLifetime - yesterdayActions)
+    }
+
+    @Test("POSIX date formatters and multi-display coordinate conversion produce expected offsets")
+    func posixAndMultiDisplayCoordinates() {
+        let d = Date(timeIntervalSince1970: 1_700_000_000)
+        let dayKey = POSIXDateFormatters.yyyyMMdd.string(from: d)
+        #expect(dayKey.count == 10)
+        #expect(dayKey.contains("-"))
+
+        let hhmm = POSIXDateFormatters.hhmm.string(from: d)
+        #expect(hhmm.count == 5)
+        #expect(hhmm.contains(":"))
+
+        if let primary = NSScreen.screens.first {
+            let localFull = primary.localFullScreenRect
+            #expect(localFull.origin == .zero)
+            #expect(localFull.size == primary.frame.size)
+
+            let globalProbe = NSRect(
+                x: primary.frame.origin.x + 120,
+                y: primary.frame.origin.y + 80,
+                width: 240,
+                height: 48
+            )
+            let localProbe = primary.localContentRect(forGlobalRect: globalProbe)
+            #expect(abs(localProbe.origin.x - 120) < 0.001)
+            #expect(abs(localProbe.origin.y - 80) < 0.001)
+        }
+    }
+}

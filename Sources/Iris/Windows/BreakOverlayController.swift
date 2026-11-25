@@ -21,6 +21,11 @@ public final class BreakOverlayController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            guard case .working = TimerManager.shared.state else {
+                if case .inBreak = TimerManager.shared.state { return }
+                self?.dismissOverlay()
+                return
+            }
             self?.dismissOverlay()
         }
 
@@ -29,6 +34,7 @@ public final class BreakOverlayController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            if case .inBreak = TimerManager.shared.state { return }
             self?.dismissOverlay()
         }
 
@@ -37,6 +43,7 @@ public final class BreakOverlayController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            if case .inBreak = TimerManager.shared.state { return }
             self?.dismissOverlay()
         }
     }
@@ -48,7 +55,7 @@ public final class BreakOverlayController {
         for screen in NSScreen.screens {
             let isPrimary = (screen == primaryScreen)
             let window = BreakOverlayWindow(
-                contentRect: screen.frame,
+                contentRect: screen.localFullScreenRect,
                 styleMask: [.borderless],
                 backing: .buffered,
                 defer: false,
@@ -136,12 +143,17 @@ final class BreakOverlayWindow: NSWindow {
                 if let last = Self.lastEscapeTime, now.timeIntervalSince(last) <= 0.8 {
                     Self.lastEscapeTime = nil
                     let action = AppSettings.shared.doubleEscapeAction
-                    if action == "snooze5m" {
-                        TimerManager.shared.snoozeBreak(seconds: 300)
-                    } else {
+                    switch action {
+                    case "snooze5m":
+                        if TimerManager.shared.snoozeBreak(seconds: 300) {
+                            BreakOverlayController.shared.dismissOverlay()
+                        }
+                    case "skip":
                         TimerManager.shared.skipBreak()
+                        BreakOverlayController.shared.dismissOverlay()
+                    default:
+                        return
                     }
-                    BreakOverlayController.shared.dismissOverlay()
                     return
                 } else {
                     Self.lastEscapeTime = now

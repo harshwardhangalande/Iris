@@ -13,12 +13,18 @@ public final class PopoverViewModel: ObservableObject {
     }
     @Published public var selectedDateOffset: Int = 0  // 0 = today, -1 = yesterday
     @Published public var showScreenScoreExplainer: Bool = false
-    @Published public var appearanceScale: CGFloat = 1.0
-    @Published public var appearanceOpacity: Double = 1.0
     @Published public var openCount: Int = 0
     @Published public var petReactionText: String? = nil
     @Published public var isPetCelebrating: Bool = false
     private var petResetWorkItem: DispatchWorkItem?
+
+    private static let monthDayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = POSIXDateFormatters.gregorianCalendar
+        f.dateFormat = "MMM d"
+        return f
+    }()
 
     public init() {}
 
@@ -44,23 +50,13 @@ public final class PopoverViewModel: ObservableObject {
         } else if offset == -1 {
             return "Yesterday's Screen Score"
         } else {
-            let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
-            let formatter = DateFormatter()
-            formatter.dateFormat = "MMM d"
-            return "\(formatter.string(from: targetDate))'s Screen Score"
+            let targetDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+            return "\(Self.monthDayFormatter.string(from: targetDate))'s Screen Score"
         }
     }
 
     public func triggerOpenAnimation() {
-        // Appears directly in place at 96% scale anchored to the top menu bar, then gives a crisp spring expand to 100%
-        appearanceScale = 0.96
-        appearanceOpacity = 1.0
         openCount &+= 1
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
-                self?.appearanceScale = 1.0
-            }
-        }
     }
 }
 
@@ -179,10 +175,8 @@ public final class RainbowGaugeViewModel: ObservableObject {
     @Published public var middleProgress: CGFloat = 0.0
     @Published public var innerProgress: CGFloat = 0.0
     @Published public var animatedScore: Double = 0.0
-    @Published public var eyesScale: CGFloat = 0.75
 
     private var lastSeenOpenCount: Int = -1
-    private var lastSeenDateOffset: Int = 0
 
     public init() {}
 
@@ -202,15 +196,12 @@ public final class RainbowGaugeViewModel: ObservableObject {
             middleProgress = targetMiddle
             innerProgress = targetInner
             animatedScore = targetScore
-            eyesScale = 1.0
             lastSeenOpenCount = openCount
-            lastSeenDateOffset = dateOffset
             return
         }
 
         let isEntrance = (openCount != lastSeenOpenCount)
         lastSeenOpenCount = openCount
-        lastSeenDateOffset = dateOffset
 
         let spring = isPlayful
             ? Animation.spring(response: 0.68, dampingFraction: 0.74)
@@ -221,7 +212,6 @@ public final class RainbowGaugeViewModel: ObservableObject {
             middleProgress = 0.0
             innerProgress = 0.0
             animatedScore = 0.0
-            eyesScale = 0.75
 
             withAnimation(spring) {
                 outerProgress = targetOuter
@@ -237,12 +227,6 @@ public final class RainbowGaugeViewModel: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) { [weak self] in
                 withAnimation(spring) {
                     self?.innerProgress = targetInner
-                }
-            }
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) {
-                    self?.eyesScale = 1.0
                 }
             }
         } else {
@@ -896,12 +880,14 @@ public struct MenuBarPopoverView: View {
                                 HStack(spacing: 5) {
                                     Image(systemName: "moon.zzz.fill")
                                         .font(.system(size: 11, weight: .bold))
-                                    Text("Snooze 5m")
+                                    Text(stats.remainingSnoozesToday > 0 ? "Snooze 5m" : "No Snoozes Left")
                                         .font(.system(size: 12.5, weight: .black, design: .rounded))
                                 }
                                 .frame(maxWidth: .infinity)
                             }
                             .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
+                            .disabled(stats.remainingSnoozesToday <= 0)
+                            .opacity(stats.remainingSnoozesToday > 0 ? 1.0 : 0.45)
                         }
 
                         Spacer(minLength: 8)
@@ -1030,7 +1016,7 @@ public struct MenuBarPopoverView: View {
                             Button(action: {
                                 timerManager.snoozeBreak(seconds: 300)
                             }) {
-                                Text("Snooze 5m")
+                                Text(stats.remainingSnoozesToday > 0 ? "Snooze 5m" : "No Snoozes")
                                     .font(.system(size: 12, weight: .medium, design: .rounded))
                                     .foregroundColor(primaryText)
                                     .frame(maxWidth: .infinity)
@@ -1041,10 +1027,12 @@ public struct MenuBarPopoverView: View {
                                     )
                                     .overlay(
                                         Capsule()
-                                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                                            .strokeBorder(isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12), lineWidth: 0.5)
                                     )
                             }
                             .buttonStyle(.plain)
+                            .disabled(stats.remainingSnoozesToday <= 0)
+                            .opacity(stats.remainingSnoozesToday > 0 ? 1.0 : 0.45)
                             .satisfyingPopOnHover()
                         }
 
@@ -1217,7 +1205,7 @@ public struct MenuBarPopoverView: View {
                 HStack(spacing: 5) {
                     Text(vm.selectedDateOffset < 0 ? "No screen time recorded for this day" : "Not enough screen time to calculate the score")
                         .font(.system(size: 11, weight: .regular, design: .rounded))
-                        .foregroundColor(Color.white.opacity(0.55))
+                        .foregroundColor(secondaryText)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
@@ -1227,7 +1215,7 @@ public struct MenuBarPopoverView: View {
                 )
                 .overlay(
                     SpeechBubbleNotchShape()
-                        .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+                        .stroke(isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.10), lineWidth: 0.5)
                 )
             } else {
                 HStack(spacing: 6) {
@@ -1266,7 +1254,7 @@ public struct MenuBarPopoverView: View {
                     Text("What is screen score?")
                         .font(.system(size: 10.5, weight: .regular, design: .rounded))
                 }
-                .foregroundColor(Color.white.opacity(0.40))
+                .foregroundColor(mutedText)
             }
             .buttonStyle(.plain)
 
@@ -1311,16 +1299,16 @@ public struct MenuBarPopoverView: View {
                 VStack(spacing: 6) {
                     Image(systemName: "snowflake")
                         .font(.system(size: 22, weight: .light))
-                        .foregroundColor(Color.white.opacity(0.85))
+                        .foregroundColor(iconTint)
                         .padding(.top, 4)
 
                     Text("Today's stats are frozen")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white)
+                        .foregroundColor(primaryText)
 
                     Text("Iris is currently stopped, so no activity is being\ntracked. Start Iris to resume recording.")
                         .font(.system(size: 11, weight: .regular, design: .rounded))
-                        .foregroundColor(Color.white.opacity(0.60))
+                        .foregroundColor(secondaryText)
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1332,16 +1320,16 @@ public struct MenuBarPopoverView: View {
                     }) {
                         Text("Start Iris")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundColor(primaryText)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 6)
                             .background(
                                 Capsule()
-                                    .fill(Color.white.opacity(0.20))
+                                    .fill(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.08))
                             )
                             .overlay(
                                 Capsule()
-                                    .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5)
+                                    .strokeBorder(isDark ? Color.white.opacity(0.28) : Color.black.opacity(0.14), lineWidth: 0.5)
                             )
                     }
                     .buttonStyle(.plain)

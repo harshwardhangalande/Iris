@@ -86,6 +86,10 @@ public final class LaunchAtLoginManager: ObservableObject {
 
     private func installLaunchAgentFallback() {
         let appBundlePath = Bundle.main.bundlePath
+        // Refuse persisting temporary DMG mount or App Translocation paths
+        guard !appBundlePath.hasPrefix("/Volumes/"), !appBundlePath.contains("AppTranslocation") else {
+            return
+        }
         let executablePath = Bundle.main.executablePath ?? "\(appBundlePath)/Contents/MacOS/Iris"
 
         let plistContent: [String: Any] = [
@@ -104,8 +108,9 @@ public final class LaunchAtLoginManager: ObservableObject {
 
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            process.arguments = ["load", "-w", launchAgentURL.path]
+            process.arguments = ["bootstrap", "gui/\(getuid())", launchAgentURL.path]
             try? process.run()
+            process.waitUntilExit()
         }
     }
 
@@ -113,8 +118,9 @@ public final class LaunchAtLoginManager: ObservableObject {
         if FileManager.default.fileExists(atPath: launchAgentURL.path) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            process.arguments = ["unload", "-w", launchAgentURL.path]
+            process.arguments = ["bootout", "gui/\(getuid())", launchAgentURL.path]
             try? process.run()
+            process.waitUntilExit()
             try? FileManager.default.removeItem(at: launchAgentURL)
         }
     }

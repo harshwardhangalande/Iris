@@ -50,9 +50,10 @@ public final class ScreenEdgeGlowController: ObservableObject {
             .sink { [weak self] state in
                 guard let self = self else { return }
                 guard !self.isPreviewing else { return }
-                if case .inBreak = state {
-                    self.hideGlow()
+                if case .working = state {
+                    return
                 }
+                self.hideGlow()
             }
             .store(in: &cancellables)
 
@@ -88,6 +89,15 @@ public final class ScreenEdgeGlowController: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self = self, self.isGlowVisible else { return }
+                self.hideGlow()
+                self.showGlow()
+            }
+            .store(in: &cancellables)
     }
 
     public func previewGlow(duration: TimeInterval = 4.0) {
@@ -120,7 +130,7 @@ public final class ScreenEdgeGlowController: ObservableObject {
 
         for screen in NSScreen.screens {
             let window = NonInteractiveGlowPanel(
-                contentRect: screen.frame,
+                contentRect: screen.localFullScreenRect,
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false,

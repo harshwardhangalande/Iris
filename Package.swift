@@ -27,6 +27,11 @@ let package = Package(
             resources: [
                 .copy("Resources")
             ]
+        ),
+        .testTarget(
+            name: "IrisTests",
+            dependencies: ["Iris"],
+            path: "Tests/IrisTests"
         )
     ]
 )

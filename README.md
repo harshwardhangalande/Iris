@@ -100,8 +100,8 @@ Unlike heavyweight Electron alternatives, Iris consumes virtually **zero CPU**, 
 
 ### 7. Discipline Modes
 * **Gentle**: Skip breaks with a single tap or the `Esc` key.
-* **Firm**: Requires holding the skip button for 3 seconds to prevent accidental or impulsive skips.
-* **Strict**: Unskippable break screen ensuring full eye relaxation.
+* **Firm**: Enforces a 3-second cooldown before skipping (plus configurable Double-`Esc` skip/snooze action) to prevent accidental or impulsive skips.
+* **Strict**: Unskippable break screen with emergency exit (`⌘⇧Esc`) only.
 
 ### 8. Compact Swipeable Wellness Popups & 2s Tiny Habits
 * One-by-one sequential, compact, tick-free micro-reminders for **Posture Correction**, **Drinking Water**, **Eye Blinking**, **Stretching**, and **Deep Breathing**, starring all 5 mascots with 25 bespoke animated emotes.
@@ -146,10 +146,11 @@ Download the latest disk image from the [Releases Page](https://github.com/harsh
 
 ### Option 4: Terminal One-Liner
 ```bash
-curl -sL "https://github.com/harshwardhangalande/Iris/releases/download/v3.0.0/Iris-v3.0.0.dmg" -o "/tmp/Iris.dmg" && \
-hdiutil attach "/tmp/Iris.dmg" -nobrowse -mountpoint "/Volumes/Iris" && \
-cp -R "/Volumes/Iris/Iris.app" "/Applications/" && \
-hdiutil detach "/Volumes/Iris" && rm "/tmp/Iris.dmg"
+TMPDIR_IRIS=$(mktemp -d) && MNT_IRIS=$(mktemp -d) && \
+curl -fsSL "https://github.com/harshwardhangalande/Iris/releases/download/v3.0.0/Iris-v3.0.0.dmg" -o "$TMPDIR_IRIS/Iris.dmg" && \
+hdiutil attach "$TMPDIR_IRIS/Iris.dmg" -nobrowse -mountpoint "$MNT_IRIS" && \
+cp -R "$MNT_IRIS/Iris.app" "/Applications/" && \
+hdiutil detach "$MNT_IRIS" && rm -rf "$TMPDIR_IRIS" "$MNT_IRIS"
 ```
 
 ---

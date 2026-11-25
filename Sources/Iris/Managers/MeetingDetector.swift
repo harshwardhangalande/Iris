@@ -1,6 +1,5 @@
 import Foundation
 import AppKit
-import CoreAudio
 
 public final class MeetingDetector: ObservableObject {
     public static let shared = MeetingDetector()
@@ -11,6 +10,16 @@ public final class MeetingDetector: ObservableObject {
     private var checkTimer: Timer?
 
     private let videoCallBundleIdentifiers: Set<String> = [
+        "us.zoom.xos",
+        "com.microsoft.teams",
+        "com.microsoft.teams2",
+        "com.cisco.webexmeetingsapp",
+        "com.apple.FaceTime",
+        "com.obsproject.obs-studio"
+    ]
+
+    private let screenShareBundleIdentifiers: Set<String> = [
+        "com.apple.screencaptureui",
         "us.zoom.xos",
         "com.microsoft.teams",
         "com.microsoft.teams2",
@@ -35,44 +44,44 @@ public final class MeetingDetector: ObservableObject {
         checkTimer = nil
     }
 
-    /// Queries CoreAudio HAL to check whether microphone/audio input is actively streaming anywhere on macOS
     public static func isAudioInputActive() -> Bool {
-        var addr = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultInputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var dev: AudioDeviceID = 0
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        let err = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev)
-        guard err == noErr, dev != kAudioDeviceUnknown else { return false }
-
-        var running: UInt32 = 0
-        size = UInt32(MemoryLayout<UInt32>.size)
-        addr.mSelector = kAudioDevicePropertyDeviceIsRunningSomewhere
-        let err2 = AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &running)
-        return err2 == noErr && running != 0
+        AudioHALHelper.isDefaultInputActive()
     }
 
     public func checkStatus() {
-        // 1. Check if microphone input is actively streaming (Zoom, Meet, Teams, FaceTime, Slack Huddles, Discord)
-        if Self.isAudioInputActive() {
-            isMeetingOrRecordingActive = true
-            activeReason = "Microphone / Call in progress"
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.checkStatus()
+            }
             return
         }
 
-        // 2. Check if a dedicated video conferencing application is frontmost
-        let frontmostApp = NSWorkspace.shared.frontmostApplication
-        if let frontmost = frontmostApp,
-           let bundleId = frontmost.bundleIdentifier,
-           videoCallBundleIdentifiers.contains(bundleId) {
-            isMeetingOrRecordingActive = true
-            activeReason = "\(frontmost.localizedName ?? "Meeting app") is active"
-            return
+        let settings = AppSettings.shared
+        var newActive = false
+        var newReason: String? = nil
+
+        if settings.pauseOnCameraMic && Self.isAudioInputActive() {
+            newActive = true
+            newReason = "Microphone / Call in progress"
+        } else if settings.pauseOnScreenShare,
+                  let frontmost = NSWorkspace.shared.frontmostApplication,
+                  let bundleId = frontmost.bundleIdentifier,
+                  screenShareBundleIdentifiers.contains(bundleId) {
+            newActive = true
+            newReason = "\(frontmost.localizedName ?? "Meeting / Share") is active"
+        } else if settings.pauseOnCameraMic,
+                  let frontmost = NSWorkspace.shared.frontmostApplication,
+                  let bundleId = frontmost.bundleIdentifier,
+                  videoCallBundleIdentifiers.contains(bundleId) {
+            newActive = true
+            newReason = "\(frontmost.localizedName ?? "Meeting app") is active"
         }
 
-        isMeetingOrRecordingActive = false
-        activeReason = nil
+        if isMeetingOrRecordingActive != newActive {
+            isMeetingOrRecordingActive = newActive
+        }
+        if activeReason != newReason {
+            activeReason = newReason
+        }
     }
 }

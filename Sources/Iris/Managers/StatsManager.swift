@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Combine
 import SwiftUI
@@ -304,7 +305,7 @@ public final class StatsManager: ObservableObject {
 
     public let maxRestShields: Int = 2
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let statsKey = "iris_daily_stats_v2"
     private let allDatesKey = "iris_recorded_dates_v1"
     private let pillarsKeyPrefix = "iris_daily_pillars_v1"
@@ -313,22 +314,47 @@ public final class StatsManager: ObservableObject {
     private let shieldMilestoneKey = "iris_lastShieldMilestone_v1"
     private var isDirty = false
     private var autoSaveTimer: AnyCancellable?
-
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
+    private var historicalCache: [String: DailyStats] = [:]
+    private var cachedHistoricalActionsCount: Int?
+    private var cachedConsecutiveProtectedBeforeToday: Int?
 
     public static func dateKey(for date: Date) -> String {
-        return dateFormatter.string(from: date)
+        POSIXDateFormatters.yyyyMMdd.string(from: date)
     }
 
     private static func todayKey() -> String {
-        return dateFormatter.string(from: Date())
+        POSIXDateFormatters.yyyyMMdd.string(from: Date())
     }
 
-    private init() {
+    private func invalidateHistoricalCache() {
+        historicalCache.removeAll()
+        cachedHistoricalActionsCount = nil
+        cachedConsecutiveProtectedBeforeToday = nil
+    }
+
+    private func decodedStats(forKey key: String) -> DailyStats {
+        if key == todayStats.dateString {
+            return todayStats
+        }
+        if let cached = historicalCache[key] {
+            return cached
+        }
+        if let data = defaults.data(forKey: "\(statsKey)_\(key)"),
+           let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
+            historicalCache[key] = loaded
+            return loaded
+        }
+        let empty = DailyStats(dateString: key)
+        historicalCache[key] = empty
+        return empty
+    }
+
+    internal convenience init() {
+        self.init(defaults: .standard)
+    }
+
+    internal init(defaults: UserDefaults) {
+        self.defaults = defaults
         let key = Self.todayKey()
         if let data = defaults.data(forKey: "\(statsKey)_\(key)"),
            let stats = try? JSONDecoder().decode(DailyStats.self, from: data) {
@@ -372,18 +398,22 @@ public final class StatsManager: ObservableObject {
                 self?.flushIfDirty()
             }
 
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.flushIfDirty()
+        }
+
         evaluateRestShieldRecoveryIfNeeded()
     }
 
     public func stats(for offset: Int) -> DailyStats {
         if offset == 0 { return todayStats }
-        let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let targetDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: offset, to: Date()) ?? Date()
         let key = Self.dateKey(for: targetDate)
-        if let data = defaults.data(forKey: "\(statsKey)_\(key)"),
-           let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
-            return loaded
-        }
-        return DailyStats(dateString: key)
+        return decodedStats(forKey: key)
     }
 
     public func recordBreakCompleted() {
@@ -459,8 +489,8 @@ public final class StatsManager: ObservableObject {
     }
 
     private func evaluateRestShieldRecoveryIfNeeded() {
-        let yesterdayDate = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-        let dayBeforeDate = Calendar.current.date(byAdding: .day, value: -2, to: Date()) ?? Date()
+        let yesterdayDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+        let dayBeforeDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: -2, to: Date()) ?? Date()
         let yesterdayKey = Self.dateKey(for: yesterdayDate)
         let yesterdayStats = stats(for: -1)
         let dayBeforeStats = stats(for: -2)
@@ -475,23 +505,19 @@ public final class StatsManager: ObservableObject {
         if AppSettings.shared.isCrunchPauseEnabled {
             shieldedDates.insert(yesterdayKey)
             defaults.set(Array(shieldedDates), forKey: shieldedDatesKey)
+            invalidateHistoricalCache()
             lastShieldNotice = "Crunch Pause protected your streak"
         } else if restShieldsCount > 0 {
             restShieldsCount -= 1
             defaults.set(restShieldsCount, forKey: shieldsCountKey)
             shieldedDates.insert(yesterdayKey)
             defaults.set(Array(shieldedDates), forKey: shieldedDatesKey)
+            invalidateHistoricalCache()
             let savedStreak = currentStreakDays
             if savedStreak > 0 {
                 lastShieldNotice = "Rest Shield saved your \(savedStreak)-day streak!"
             }
         }
-    }
-
-    public func recordOvertimeInterval() {
-        verifyDate()
-        todayStats.overtimeIntervalsCount += 1
-        saveImmediate()
     }
 
     public func addWorkTime(seconds: TimeInterval) {
@@ -517,42 +543,44 @@ public final class StatsManager: ObservableObject {
 
     // MARK: - Playful Gamification: Streaks, Rest Shields & Daily Goals
     private func isDayProtected(offset: Int) -> Bool {
-        let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let targetDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: offset, to: Date()) ?? Date()
         let key = Self.dateKey(for: targetDate)
         let st = stats(for: offset)
         return st.breaksCompleted > 0 || shieldedDates.contains(key)
     }
 
-    public var currentStreakDays: Int {
-        let today = stats(for: 0)
-
+    private func computeConsecutiveProtectedBeforeToday() -> Int {
         var streak = 0
-        var startOffset = 0
-
-        if today.breaksCompleted > 0 {
-            streak = 1
-            startOffset = -1
-        } else if isDayProtected(offset: -1) {
-            // Streak is preserved from yesterday/shielded day until end of today
-            streak = 1
-            startOffset = -2
-        } else {
-            return 0
-        }
-
-        for offset in stride(from: startOffset, through: -365, by: -1) {
+        for offset in stride(from: -1, through: -365, by: -1) {
             if isDayProtected(offset: offset) {
                 streak += 1
             } else {
                 break
             }
         }
+        cachedConsecutiveProtectedBeforeToday = streak
         return streak
     }
 
+    public var currentStreakDays: Int {
+        let beforeToday = cachedConsecutiveProtectedBeforeToday ?? computeConsecutiveProtectedBeforeToday()
+        return todayStats.breaksCompleted > 0 ? (1 + beforeToday) : beforeToday
+    }
+
+    private func computeHistoricalActionsCount() -> Int {
+        let todayKey = todayStats.dateString
+        var total = 0
+        for dateStr in recordedDates where dateStr != todayKey {
+            let st = decodedStats(forKey: dateStr)
+            total += st.breaksCompleted + st.wellnessCompleted
+        }
+        cachedHistoricalActionsCount = total
+        return total
+    }
+
     public var lifetimeRestActionsCount: Int {
-        let all = allRecordedStats()
-        return all.reduce(0) { $0 + $1.breaksCompleted + $1.wellnessCompleted }
+        let historical = cachedHistoricalActionsCount ?? computeHistoricalActionsCount()
+        return historical + todayStats.breaksCompleted + todayStats.wellnessCompleted
     }
 
     public var currentIdentityRank: IrisIdentityRank {
@@ -577,6 +605,7 @@ public final class StatsManager: ObservableObject {
         let key = Self.todayKey()
         if todayStats.dateString != key {
             flushIfDirty()
+            invalidateHistoricalCache()
             todayStats = DailyStats(dateString: key)
             snoozesUsedToday = 0
             completedPillarsToday = []
@@ -610,9 +639,11 @@ public final class StatsManager: ObservableObject {
         for dateStr in recordedDates {
             if dateStr == todayKey {
                 list.append(todayStats)
-            } else if let data = defaults.data(forKey: "\(statsKey)_\(dateStr)"),
-                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
-                list.append(loaded)
+            } else {
+                let loaded = decodedStats(forKey: dateStr)
+                if loaded.workTimeSeconds > 0 || loaded.totalBreaksScheduled > 0 || loaded.wellnessCompleted > 0 {
+                    list.append(loaded)
+                }
             }
         }
         if !list.contains(where: { $0.dateString == todayKey }) {
@@ -648,32 +679,36 @@ public final class StatsManager: ObservableObject {
             }
         }
 
-        if scores.isEmpty {
-            if todayStats.hasEnoughScreenTime {
-                scores.append(todayStats.eyeScore)
-                complianceRatios.append(todayStats.breakComplianceRatio)
-                wellnessRatios.append(todayStats.wellnessRatio)
-            } else {
-                scores.append(100)
-                complianceRatios.append(1.0)
-                wellnessRatios.append(0.0)
-            }
+        if scores.isEmpty && todayStats.hasEnoughScreenTime {
+            scores.append(todayStats.eyeScore)
+            complianceRatios.append(todayStats.breakComplianceRatio)
+            wellnessRatios.append(todayStats.wellnessRatio)
         }
 
-        let avgScore = Int(Double(scores.reduce(0, +)) / Double(scores.count))
-        let avgCompliance = complianceRatios.reduce(0.0, +) / Double(complianceRatios.count)
-        let avgWellness = wellnessRatios.reduce(0.0, +) / Double(wellnessRatios.count)
-
+        let avgScore: Int
+        let avgCompliance: Double
+        let avgWellness: Double
         let overallIndex: ScreenScoreIndex
-        if avgScore >= 90 { overallIndex = .optimal }
-        else if avgScore >= 75 { overallIndex = .balanced }
-        else if avgScore >= 60 { overallIndex = .moderate }
-        else { overallIndex = .fatigued }
+
+        if scores.isEmpty {
+            avgScore = 0
+            avgCompliance = 0.0
+            avgWellness = 0.0
+            overallIndex = .notEnoughData
+        } else {
+            avgScore = Int(Double(scores.reduce(0, +)) / Double(scores.count))
+            avgCompliance = complianceRatios.reduce(0.0, +) / Double(complianceRatios.count)
+            avgWellness = wellnessRatios.reduce(0.0, +) / Double(wellnessRatios.count)
+            if avgScore >= 90 { overallIndex = .optimal }
+            else if avgScore >= 75 { overallIndex = .balanced }
+            else if avgScore >= 60 { overallIndex = .moderate }
+            else { overallIndex = .fatigued }
+        }
 
         let activeDays = statsList.filter { $0.workTimeSeconds > 0 || $0.totalBreaksScheduled > 0 }.count
 
         return OverallStatsReport(
-            totalDaysTracked: max(1, activeDays),
+            totalDaysTracked: activeDays,
             totalScreenTimeSeconds: totalWorkTime,
             totalBreaksCompleted: totalCompleted,
             totalBreaksSnoozed: totalSnoozed,
@@ -688,7 +723,7 @@ public final class StatsManager: ObservableObject {
     }
 
     public func monthlyReport(for date: Date = Date()) -> MonthStatsReport {
-        let calendar = Calendar.current
+        let calendar = POSIXDateFormatters.gregorianCalendar
         let year = calendar.component(.year, from: date)
         let month = calendar.component(.month, from: date)
 
@@ -714,15 +749,7 @@ public final class StatsManager: ObservableObject {
 
         for day in 1...daysInMonth {
             let dayKey = String(format: "%04d-%02d-%02d", year, month, day)
-            let dayStat: DailyStats
-            if dayKey == todayStats.dateString {
-                dayStat = todayStats
-            } else if let data = defaults.data(forKey: "\(statsKey)_\(dayKey)"),
-                      let loaded = try? JSONDecoder().decode(DailyStats.self, from: data) {
-                dayStat = loaded
-            } else {
-                dayStat = DailyStats(dateString: dayKey)
-            }
+            let dayStat = decodedStats(forKey: dayKey)
             monthStats.append(dayStat)
 
             if dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0 {
@@ -746,26 +773,30 @@ public final class StatsManager: ObservableObject {
         let avgScore: Int
         let avgCompliance: Double
         let avgWellness: Double
+        let overallIndex: ScreenScoreIndex
 
         if !scores.isEmpty {
             avgScore = Int(Double(scores.reduce(0, +)) / Double(scores.count))
             avgCompliance = complianceRatios.reduce(0.0, +) / Double(complianceRatios.count)
             avgWellness = wellnessRatios.reduce(0.0, +) / Double(wellnessRatios.count)
+            if avgScore >= 90 { overallIndex = .optimal }
+            else if avgScore >= 75 { overallIndex = .balanced }
+            else if avgScore >= 60 { overallIndex = .moderate }
+            else { overallIndex = .fatigued }
         } else if todayStats.dateString.hasPrefix(prefix) && todayStats.hasEnoughScreenTime {
             avgScore = todayStats.eyeScore
             avgCompliance = todayStats.breakComplianceRatio
             avgWellness = todayStats.wellnessRatio
+            if avgScore >= 90 { overallIndex = .optimal }
+            else if avgScore >= 75 { overallIndex = .balanced }
+            else if avgScore >= 60 { overallIndex = .moderate }
+            else { overallIndex = .fatigued }
         } else {
-            avgScore = 100
-            avgCompliance = 1.0
+            avgScore = 0
+            avgCompliance = 0.0
             avgWellness = 0.0
+            overallIndex = .notEnoughData
         }
-
-        let overallIndex: ScreenScoreIndex
-        if avgScore >= 90 { overallIndex = .optimal }
-        else if avgScore >= 75 { overallIndex = .balanced }
-        else if avgScore >= 60 { overallIndex = .moderate }
-        else { overallIndex = .fatigued }
 
         return MonthStatsReport(
             year: year,
@@ -798,13 +829,11 @@ public final class StatsManager: ObservableObject {
             }
         }
 
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM"
-        return monthsSet.compactMap { formatter.date(from: $0) }.sorted(by: >)
+        return monthsSet.compactMap { POSIXDateFormatters.yyyyMM.date(from: $0) }.sorted(by: >)
     }
 
     public func seedSampleMonthDataForTesting() {
-        let calendar = Calendar.current
+        let calendar = POSIXDateFormatters.gregorianCalendar
         let now = Date()
         let year = calendar.component(.year, from: now)
         let month = calendar.component(.month, from: now)
@@ -834,6 +863,7 @@ public final class StatsManager: ObservableObject {
                 recordedDates.append(dayKey)
             }
         }
+        invalidateHistoricalCache()
         recordedDates.sort(by: >)
         defaults.set(recordedDates, forKey: allDatesKey)
         objectWillChange.send()
@@ -844,22 +874,21 @@ public final class StatsManager: ObservableObject {
             resetTodayStats()
             return
         }
-        let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let targetDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: offset, to: Date()) ?? Date()
         let key = Self.dateKey(for: targetDate)
         resetSpecificDayScore(dateString: key)
     }
 
     public func resetSpecificDayScore(dateString: String) {
         if dateString == todayStats.dateString {
-            todayStats = DailyStats(dateString: todayStats.dateString)
-            snoozesUsedToday = 0
-            saveImmediate()
-            objectWillChange.send()
+            resetTodayStats()
             return
         }
         defaults.removeObject(forKey: "\(statsKey)_\(dateString)")
+        defaults.removeObject(forKey: "\(pillarsKeyPrefix)_\(dateString)")
         recordedDates.removeAll(where: { $0 == dateString })
         defaults.set(recordedDates, forKey: allDatesKey)
+        invalidateHistoricalCache()
         objectWillChange.send()
     }
 
@@ -889,13 +918,10 @@ public final class StatsManager: ObservableObject {
         completedPillarsToday = []
         recordedDates = [todayKey]
         defaults.set(recordedDates, forKey: allDatesKey)
+        invalidateHistoricalCache()
         todayStats = DailyStats(dateString: todayKey)
         snoozesUsedToday = 0
         saveImmediate()
         objectWillChange.send()
-    }
-
-    public func resetStatsForTesting() {
-        resetTodayStats()
     }
 }

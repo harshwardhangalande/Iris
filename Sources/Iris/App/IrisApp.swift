@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 
+#if DEBUG
 final class IPCReceiver: NSObject {
     static let shared = IPCReceiver()
 
@@ -107,8 +108,9 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleSetReminderAnimation(_ notification: Notification) {
         DispatchQueue.main.async {
-            if let anim = notification.object as? String {
-                AppSettings.shared.reminderAnimation = anim
+            let allowed = ["pill", "playful", "held", "combined", "orb"]
+            if let anim = notification.object as? String, allowed.contains(anim.lowercased()) {
+                AppSettings.shared.reminderAnimation = anim.lowercased()
             }
         }
     }
@@ -127,16 +129,16 @@ final class IPCReceiver: NSObject {
         DispatchQueue.main.async {
             if let obj = notification.object as? String {
                 let parts = obj.split(separator: ":")
-                if parts.count == 2, let h = Double(parts[0]), let v = Double(parts[1]) {
-                    AppSettings.shared.wellnessHorizontalPosition = h
-                    AppSettings.shared.wellnessVerticalPosition = v
+                if parts.count == 2, let h = Double(parts[0]), let v = Double(parts[1]), h.isFinite, v.isFinite {
+                    AppSettings.shared.wellnessHorizontalPosition = min(max(h, 0.05), 0.95)
+                    AppSettings.shared.wellnessVerticalPosition = min(max(v, 0.02), 0.90)
                 }
             }
-            if let str = notification.userInfo?["vertical"] as? String, let v = Double(str) {
-                AppSettings.shared.wellnessVerticalPosition = v
+            if let str = notification.userInfo?["vertical"] as? String, let v = Double(str), v.isFinite {
+                AppSettings.shared.wellnessVerticalPosition = min(max(v, 0.02), 0.90)
             }
-            if let str = notification.userInfo?["horizontal"] as? String, let h = Double(str) {
-                AppSettings.shared.wellnessHorizontalPosition = h
+            if let str = notification.userInfo?["horizontal"] as? String, let h = Double(str), h.isFinite {
+                AppSettings.shared.wellnessHorizontalPosition = min(max(h, 0.05), 0.95)
             }
         }
     }
@@ -179,54 +181,58 @@ final class IPCReceiver: NSObject {
         }
     }
     @objc private func handleToggleLaunchAtLogin() {
-        LaunchAtLoginManager.shared.toggle()
+        DispatchQueue.main.async { LaunchAtLoginManager.shared.toggle() }
     }
     @objc private func handleShowPopover() {
-        MenuBarManager.shared.showPopover()
+        DispatchQueue.main.async { MenuBarManager.shared.showPopover() }
     }
     @objc private func handleShowPopoverNow() {
-        MenuBarManager.shared.showPopover(tab: "Now")
+        DispatchQueue.main.async { MenuBarManager.shared.showPopover(tab: "Now") }
     }
     @objc private func handleShowPopoverStats() {
-        MenuBarManager.shared.showPopover(tab: "Stats")
+        DispatchQueue.main.async { MenuBarManager.shared.showPopover(tab: "Stats") }
     }
     @objc private func handleShowPopoverYesterday() {
-        MenuBarManager.shared.showPopover(tab: "Stats")
-        PopoverViewModel.shared.selectedDateOffset = -1
-    }
-    @objc private func handleOpenStatsOverall() {
-        SettingsViewModel.shared.selectedStatsSubTab = .overall
-        MenuBarManager.shared.openSettingsTab(section: .stats)
-    }
-    @objc private func handleOpenStatsMonthly() {
-        SettingsViewModel.shared.selectedStatsSubTab = .monthly
-        MenuBarManager.shared.openSettingsTab(section: .stats)
-    }
-    @objc private func handleSeedSampleStats() {
-        StatsManager.shared.seedSampleMonthDataForTesting()
-    }
-    @objc private func handleAdvanceSkip() {
-        TimerManager.shared.advanceSkipUpcomingBreak()
-    }
-    @objc private func handleSnoozeBreak() {
         DispatchQueue.main.async {
-            TimerManager.shared.snoozeBreak(seconds: 300)
+            MenuBarManager.shared.showPopover(tab: "Stats")
+            PopoverViewModel.shared.selectedDateOffset = -1
         }
     }
+    @objc private func handleOpenStatsOverall() {
+        DispatchQueue.main.async {
+            SettingsViewModel.shared.selectedStatsSubTab = .overall
+            MenuBarManager.shared.openSettingsTab(section: .stats)
+        }
+    }
+    @objc private func handleOpenStatsMonthly() {
+        DispatchQueue.main.async {
+            SettingsViewModel.shared.selectedStatsSubTab = .monthly
+            MenuBarManager.shared.openSettingsTab(section: .stats)
+        }
+    }
+    @objc private func handleSeedSampleStats() {
+        DispatchQueue.main.async { StatsManager.shared.seedSampleMonthDataForTesting() }
+    }
+    @objc private func handleAdvanceSkip() {
+        DispatchQueue.main.async { TimerManager.shared.advanceSkipUpcomingBreak() }
+    }
+    @objc private func handleSnoozeBreak() {
+        DispatchQueue.main.async { TimerManager.shared.snoozeBreak(seconds: 300) }
+    }
     @objc private func handleTriggerBreak() {
-        TimerManager.shared.triggerBreak(type: .shortBreak)
+        DispatchQueue.main.async { TimerManager.shared.triggerBreak(type: .shortBreak) }
     }
     @objc private func handleDismissBreak() {
-        TimerManager.shared.skipBreak()
+        DispatchQueue.main.async { TimerManager.shared.skipBreak() }
     }
     @objc private func handleStartWork() {
-        TimerManager.shared.startWorkMode()
+        DispatchQueue.main.async { TimerManager.shared.startWorkMode() }
     }
     @objc private func handlePauseMedia() {
-        MediaPlaybackManager.shared.pauseMediaOnBreakStart()
+        DispatchQueue.main.async { MediaPlaybackManager.shared.pauseMediaOnBreakStart() }
     }
     @objc private func handleResumeMedia() {
-        MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+        DispatchQueue.main.async { MediaPlaybackManager.shared.resumeMediaOnBreakEnd() }
     }
     @objc private func handleCheckMedia() {
         MediaPlaybackManager.shared.checkIsPlaying { isPlaying in
@@ -235,25 +241,25 @@ final class IPCReceiver: NSObject {
         }
     }
     @objc private func handleTestLockScreen() {
-        LockScreenWidgetController.shared.togglePreview()
+        DispatchQueue.main.async { LockScreenWidgetController.shared.togglePreview() }
     }
     @objc private func handleDismissLockScreen() {
-        LockScreenWidgetController.shared.dismissWidget()
+        DispatchQueue.main.async { LockScreenWidgetController.shared.dismissWidget() }
     }
     @objc private func handleResetTodayStats() {
-        StatsManager.shared.resetTodayStats()
+        DispatchQueue.main.async { StatsManager.shared.resetTodayStats() }
     }
     @objc private func handleResetAllStats() {
-        StatsManager.shared.resetAllStats()
+        DispatchQueue.main.async { StatsManager.shared.resetAllStats() }
     }
     @objc private func handleTestHapticTap() {
-        HapticFeedbackService.shared.buttonTap()
+        DispatchQueue.main.async { HapticFeedbackService.shared.buttonTap() }
     }
     @objc private func handleTestHapticPulse() {
-        HapticFeedbackService.shared.breakCompleted()
+        DispatchQueue.main.async { HapticFeedbackService.shared.breakCompleted() }
     }
     @objc private func handleTestHapticTick() {
-        HapticFeedbackService.shared.countdownTick()
+        DispatchQueue.main.async { HapticFeedbackService.shared.countdownTick() }
     }
     @objc private func handlePreviewGlow() {
         DispatchQueue.main.async {
@@ -316,6 +322,7 @@ final class IPCReceiver: NSObject {
         }
     }
 }
+#endif
 
 @main
 public final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -336,7 +343,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = CelebrationOverlayController.shared
         _ = WellnessManager.shared
         _ = MeetingDetector.shared
-        _ = AutomationManager.shared
         _ = ScreenEdgeGlowController.shared
         _ = NotchWhisperController.shared
         _ = LockScreenWidgetController.shared
@@ -349,8 +355,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             print("Iris started automatically: 20-minute countdown active towards next vision rest break.")
         }
 
-        // Start Distributed Notification IPC Listener with .deliverImmediately
+        #if DEBUG
+        // Debug-only test IPC listener (disabled in Release builds to block local IPC spoofing)
         IPCReceiver.shared.startListening()
+        #endif
 
         print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }

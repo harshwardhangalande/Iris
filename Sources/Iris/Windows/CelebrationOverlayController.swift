@@ -1,6 +1,11 @@
 import AppKit
 import SwiftUI
 
+final class CelebrationPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 public final class CelebrationOverlayController {
     public static let shared = CelebrationOverlayController()
 
@@ -36,16 +41,16 @@ public final class CelebrationOverlayController {
 
         guard let primaryScreen = NSScreen.screens.first else { return }
 
-        let window = NSWindow(
-            contentRect: primaryScreen.frame,
-            styleMask: [.borderless],
+        let window = CelebrationPanel(
+            contentRect: primaryScreen.localFullScreenRect,
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false,
             screen: primaryScreen
         )
 
         window.level = .floating
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.backgroundColor = .clear
         window.isOpaque = false
         window.hasShadow = false
@@ -55,11 +60,13 @@ public final class CelebrationOverlayController {
         }
 
         window.contentView = NSHostingView(rootView: celebrationView)
-        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
         self.celebrationWindow = window
 
-        // Play playful completion sound
-        AudioPlayerService.shared.playPlayfulCelebration()
+        // Avoid stacking a second chime when standard break-end sound already played
+        if !AppSettings.shared.playEndSound {
+            AudioPlayerService.shared.playPlayfulCelebration()
+        }
     }
 
     public func dismissCelebration() {

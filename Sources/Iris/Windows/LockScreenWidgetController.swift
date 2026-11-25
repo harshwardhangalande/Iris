@@ -73,15 +73,26 @@ public final class LockScreenWidgetController: ObservableObject {
             .store(in: &cancellables)
     }
 
-    @objc private func handleScreenLocked() {
-        guard AppSettings.shared.lockScreenWidgetEnabled else { return }
-        if case .inBreak = TimerManager.shared.state {
-            presentWidget(isPreview: false)
+    @objc private func handleScreenLocked(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            guard AppSettings.shared.lockScreenWidgetEnabled else { return }
+            // Verify real CGSession lock state (or physical sleep) to ignore spoofed distributed notifications
+            if notification.name == NSNotification.Name("com.apple.screenIsLocked") {
+                let dict = CGSessionCopyCurrentDictionary() as? [String: Any]
+                let isSessionLocked = (dict?["CGSSessionScreenIsLocked"] as? Bool) ?? false
+                guard isSessionLocked else { return }
+            }
+            if case .inBreak = TimerManager.shared.state {
+                self.presentWidget(isPreview: false)
+            }
         }
     }
 
     @objc private func handleScreenUnlocked() {
-        dismissWidget()
+        DispatchQueue.main.async { [weak self] in
+            self?.dismissWidget()
+        }
     }
 
     public func togglePreview() {
@@ -108,7 +119,7 @@ public final class LockScreenWidgetController: ObservableObject {
         dismissWidget(keepPreviewState: isPreview)
 
         let settings = AppSettings.shared
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
         let contentView = LockScreenPillView(isPreview: isPreview) { [weak self] in
             self?.dismissWidget()
@@ -122,9 +133,10 @@ public final class LockScreenWidgetController: ObservableObject {
         // Positioned under macOS big lock screen clock
         let defaultY = screen.frame.origin.y + (screen.frame.height * 0.58)
         let y = defaultY + CGFloat(settings.lockScreenVerticalOffset)
+        let globalRect = NSRect(x: x, y: y, width: width, height: height)
 
         let window = NonInteractiveStatusPanel(
-            contentRect: NSRect(x: x, y: y, width: width, height: height),
+            contentRect: screen.localContentRect(forGlobalRect: globalRect),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false,
@@ -185,6 +197,13 @@ public struct LockScreenPillView: View {
         return String(format: "%02d:%02d", m, s)
     }
 
+    private var activeBreakType: BreakType {
+        if case .inBreak(let type) = timer.state {
+            return type
+        }
+        return timer.nextBreakType
+    }
+
     public var body: some View {
         Button(action: {
             if isPreview {
@@ -192,11 +211,11 @@ public struct LockScreenPillView: View {
             }
         }) {
             HStack(spacing: 8) {
-                Image(systemName: timer.nextBreakType == .shortBreak ? "eye.fill" : "cup.and.saucer.fill")
+                Image(systemName: activeBreakType == .shortBreak ? "eye.fill" : "cup.and.saucer.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white)
 
-                Text("\(timer.nextBreakType.title) • \(formattedTime)")
+                Text("\(activeBreakType.title) • \(formattedTime)")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(.white)
 

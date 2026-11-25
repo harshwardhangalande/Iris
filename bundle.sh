@@ -30,44 +30,47 @@ if [ -d "Frameworks/Lottie.xcframework/macos-arm64_x86_64/Lottie.framework" ]; t
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS/Iris" 2>/dev/null || true
 fi
 
-# Copy resources
+# Copy resources (AppIcon + SPM Iris_Iris.bundle holds Sounds, Fonts, Animations)
 if [ -f "Resources/AppIcon.icns" ]; then
     cp Resources/AppIcon.icns "$RESOURCES/AppIcon.icns"
 fi
 
-if [ -d "Resources/Sounds" ]; then
-    mkdir -p "$RESOURCES/Sounds"
-    cp -R Resources/Sounds/* "$RESOURCES/Sounds/"
-fi
-
-if [ -d "Resources/Fonts" ]; then
-    mkdir -p "$RESOURCES/Fonts"
-    cp -R Resources/Fonts/* "$RESOURCES/Fonts/"
-fi
-
-if [ -d "Resources/Animations" ]; then
-    mkdir -p "$RESOURCES/Animations"
-    cp -R Resources/Animations/* "$RESOURCES/Animations/"
-fi
-
-# Copy SPM resource bundle if present
+# Copy SPM resource bundle
 SPM_BUNDLE=$(find .build -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
 if [ -n "$SPM_BUNDLE" ] && [ -d "$SPM_BUNDLE" ]; then
     echo "Bundling SPM resource bundle: $SPM_BUNDLE"
     cp -R "$SPM_BUNDLE" "$RESOURCES/"
 fi
 
-# Sign embedded frameworks
-if [ -d "$FRAMEWORKS/Lottie.framework" ]; then
-    codesign --force --sign - "$FRAMEWORKS/Lottie.framework/Versions/A/Lottie"
-    codesign --force --sign - "$FRAMEWORKS/Lottie.framework"
+# Select signing identity: explicit CODESIGN_IDENTITY env, or first valid Apple cert, else ad-hoc "-"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [ -z "$SIGN_IDENTITY" ]; then
+    SIGN_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk '/Developer ID Application/ {print $2; exit}')
+fi
+if [ -z "$SIGN_IDENTITY" ]; then
+    SIGN_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ {print $2; exit}')
+fi
+if [ -z "$SIGN_IDENTITY" ]; then
+    SIGN_IDENTITY="-"
 fi
 
-echo "Signing application bundle with hardened runtime..."
+SIGN_OPTS=(--force --sign "$SIGN_IDENTITY")
+if [ "$SIGN_IDENTITY" != "-" ]; then
+    # Hardened Runtime library validation requires matching Team ID across embedded frameworks
+    SIGN_OPTS+=(--options runtime)
+fi
+
+echo "Signing embedded frameworks with identity: $SIGN_IDENTITY"
+if [ -d "$FRAMEWORKS/Lottie.framework" ]; then
+    codesign "${SIGN_OPTS[@]}" "$FRAMEWORKS/Lottie.framework/Versions/A/Lottie"
+    codesign "${SIGN_OPTS[@]}" "$FRAMEWORKS/Lottie.framework"
+fi
+
+echo "Signing application bundle..."
 if [ -f "Resources/Iris.entitlements" ]; then
-    codesign --force --options runtime --deep --sign - --entitlements Resources/Iris.entitlements "$APP_DIR"
+    codesign "${SIGN_OPTS[@]}" --entitlements Resources/Iris.entitlements "$APP_DIR"
 else
-    codesign --force --options runtime --deep --sign - "$APP_DIR"
+    codesign "${SIGN_OPTS[@]}" "$APP_DIR"
 fi
 
 echo "Successfully built, packaged, and signed: $APP_DIR"
