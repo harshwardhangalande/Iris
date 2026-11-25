@@ -95,6 +95,19 @@ public final class PopoverViewModel: ObservableObject {
         }
     }
 
+    public var canStepDayForward: Bool {
+        selectedDateOffset < 0
+    }
+
+    public func stepDayBackward() {
+        selectedDateOffset -= 1
+    }
+
+    public func stepDayForward() {
+        guard canStepDayForward else { return }
+        selectedDateOffset += 1
+    }
+
     public func triggerOpenAnimation() {
         openCount &+= 1
     }
@@ -533,7 +546,7 @@ public struct MenuBarPopoverView: View {
                 if vm.selectedTab == "Stats" {
                     Button(action: {
                         HapticFeedbackService.shared.buttonTap()
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
                             vm.showScreenScoreExplainer = false
                             vm.showMonthCalendarView.toggle()
                             if vm.showMonthCalendarView {
@@ -563,9 +576,12 @@ public struct MenuBarPopoverView: View {
                                         lineWidth: vm.showMonthCalendarView ? 0.9 : 0.5
                                     )
                             )
+                            .contentShape(Rectangle())
+                            .scaleEffect(vm.showMonthCalendarView && !reduceMotion ? 1.04 : 1.0)
                     }
                     .buttonStyle(.plain)
                     .help(vm.showMonthCalendarView ? "Close Monthly Calendar" : "View Monthly Insights Calendar")
+                    .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.72), value: vm.showMonthCalendarView)
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
                 }
             }
@@ -1263,15 +1279,27 @@ public struct MenuBarPopoverView: View {
 
     // MARK: - Stats Tab (Screenshots 2 & 4)
     private var statsTabView: some View {
-        Group {
+        ZStack(alignment: .top) {
             if vm.showScreenScoreExplainer {
                 screenScoreExplainerView
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
             } else if vm.showMonthCalendarView {
                 monthCalendarView
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)).combined(with: .offset(y: -6)),
+                                removal: .opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading))
+                            )
+                    )
             } else {
                 normalStatsView
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
             }
         }
+        .animation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80), value: vm.showMonthCalendarView)
+        .animation(reduceMotion ? .none : .spring(response: 0.30, dampingFraction: 0.82), value: vm.showScreenScoreExplainer)
     }
 
     // MARK: - Monthly Calendar Insights View (Inline 384x296)
@@ -1292,16 +1320,18 @@ public struct MenuBarPopoverView: View {
         return VStack(spacing: 5) {
             // 1. Month Switcher + Today Shortcut + Close
             HStack(spacing: 6) {
-                HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     Button(action: {
                         HapticFeedbackService.shared.dateStep()
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
                             vm.stepCalendarMonth(-1)
                         }
                     }) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(secondaryText)
+                            .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("Previous Month")
@@ -1313,7 +1343,7 @@ public struct MenuBarPopoverView: View {
                     Button(action: {
                         if vm.canStepCalendarMonthForward {
                             HapticFeedbackService.shared.dateStep()
-                            withAnimation(.easeInOut(duration: 0.15)) {
+                            withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
                                 vm.stepCalendarMonth(1)
                             }
                         }
@@ -1321,9 +1351,11 @@ public struct MenuBarPopoverView: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(vm.canStepCalendarMonthForward ? secondaryText : secondaryText.opacity(0.25))
+                            .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(!vm.canStepCalendarMonthForward)
+                    .allowsHitTesting(vm.canStepCalendarMonthForward)
                     .help("Next Month")
                 }
 
@@ -1332,7 +1364,7 @@ public struct MenuBarPopoverView: View {
                 if vm.canStepCalendarMonthForward || vm.selectedDateOffset != 0 {
                     Button(action: {
                         HapticFeedbackService.shared.dateStep()
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
                             vm.selectedCalendarMonthDate = Date()
                             vm.selectedDateOffset = 0
                             vm.showMonthCalendarView = false
@@ -1347,19 +1379,22 @@ public struct MenuBarPopoverView: View {
                                 RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
                                     .fill(PlayfulColor.primary.opacity(0.14))
                             )
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("Jump to Today's Score")
                 }
 
                 Button(action: {
-                    withAnimation(.easeInOut(duration: 0.18)) {
+                    withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
                         vm.showMonthCalendarView = false
                     }
                 }) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 13.5))
                         .foregroundColor(secondaryText)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Back to Daily Stats")
@@ -1423,7 +1458,7 @@ public struct MenuBarPopoverView: View {
                     Button(action: {
                         guard let offset = dayOffset, offset <= 0 else { return }
                         HapticFeedbackService.shared.dateStep()
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
                             vm.selectedDateOffset = offset
                             vm.showMonthCalendarView = false
                         }
@@ -1533,17 +1568,19 @@ public struct MenuBarPopoverView: View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
 
         return VStack(spacing: 4) {
-            // Date Switcher: < Today's Screen Score > (Allows changing to previous days and returning to today)
-            HStack(spacing: 8) {
+            // Date Switcher: < Today's Screen Score > (Generous 26x22 hit targets for reliable switching)
+            HStack(spacing: 4) {
                 Button(action: {
                     HapticFeedbackService.shared.dateStep()
-                    withAnimation(.easeInOut(duration: 0.15)) {
-                        vm.selectedDateOffset -= 1
+                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
+                        vm.stepDayBackward()
                     }
                 }) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(secondaryText.opacity(0.8))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(secondaryText.opacity(0.85))
+                        .frame(width: 26, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Previous Day")
@@ -1551,25 +1588,28 @@ public struct MenuBarPopoverView: View {
                 Text(vm.dateTitle(for: vm.selectedDateOffset))
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundColor(primaryText.opacity(0.9))
+                    .frame(minWidth: 140)
+                    .multilineTextAlignment(.center)
 
                 Button(action: {
-                    if vm.selectedDateOffset < 0 {
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(.easeInOut(duration: 0.15)) {
-                            vm.selectedDateOffset += 1
-                        }
+                    guard vm.canStepDayForward else { return }
+                    HapticFeedbackService.shared.dateStep()
+                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
+                        vm.stepDayForward()
                     }
                 }) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(vm.selectedDateOffset < 0 ? secondaryText.opacity(0.8) : secondaryText.opacity(0.2))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22))
+                        .frame(width: 26, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(vm.selectedDateOffset >= 0)
+                .allowsHitTesting(vm.canStepDayForward)
                 .help("Next Day")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 3.5)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
             .background(
                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
@@ -1578,6 +1618,7 @@ public struct MenuBarPopoverView: View {
                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
             )
+            .zIndex(2)
 
             // Iris Multi-Arc Rainbow Gauge Flanked with Space Layout Widgets
             gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)

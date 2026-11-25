@@ -212,5 +212,16 @@ struct IrisAuditTests {
         let yesterday = cal.date(byAdding: .day, value: -1, to: now)!
         let yComps = cal.dateComponents([.year, .month, .day], from: yesterday)
         #expect(PopoverViewModel.dayOffsetFromToday(year: yComps.year!, month: yComps.month!, day: yComps.day!, referenceDate: now) == -1)
+
+        let vm = PopoverViewModel()
+        vm.selectedDateOffset = -1
+        #expect(vm.canStepDayForward == true)
+        vm.stepDayForward()
+        #expect(vm.selectedDateOffset == 0)
+        #expect(vm.canStepDayForward == false)
+        vm.stepDayForward()
+        #expect(vm.selectedDateOffset == 0)
+        vm.stepDayBackward()
+        #expect(vm.selectedDateOffset == -1)
     }
 }
