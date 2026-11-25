@@ -487,7 +487,7 @@ public struct MenuBarPopoverView: View {
     // MARK: - Top Navigation Bar
     private var topBar: some View {
         HStack {
-            // Left icon (Calendar on Stats tab, or Streak Flame + Rest Shield in Playful mode)
+            // Left: Calendar jump button on Stats tab
             ZStack(alignment: .leading) {
                 if vm.selectedTab == "Stats" {
                     Button(action: {
@@ -502,40 +502,9 @@ public struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                     .help("Jump to Today")
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
-                } else if settings.uiStyle == .playful {
-                    HStack(spacing: 5) {
-                        HStack(spacing: 3) {
-                            Image(systemName: "flame.fill")
-                                .font(.system(size: 11.5, weight: .bold))
-                                .foregroundColor(PlayfulColor.secondary)
-                            Text("\(stats.currentStreakDays)")
-                                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                .foregroundColor(primaryText)
-                        }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2.5)
-                        .background(Capsule().fill(PlayfulColor.secondary.opacity(0.18)))
-                        .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
-
-                        if stats.restShieldsCount > 0 {
-                            HStack(spacing: 2.5) {
-                                Image(systemName: "shield.lefthalf.filled")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundColor(PlayfulColor.skyBlue)
-                                Text("\(stats.restShieldsCount)")
-                                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                                    .foregroundColor(primaryText)
-                            }
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill(PlayfulColor.skyBlue.opacity(0.16)))
-                            .help("\(stats.restShieldsCount) Rest Shield\(stats.restShieldsCount == 1 ? "" : "s") ready — protects streak if you miss a day")
-                        }
-                    }
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
                 }
             }
-            .frame(width: 82, height: 32, alignment: .leading)
+            .frame(width: 112, height: 32, alignment: .leading)
             .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
 
             Spacer()
@@ -578,16 +547,52 @@ public struct MenuBarPopoverView: View {
 
             Spacer()
 
-            // Right: Settings Gear Icon (Screenshot 3)
-            Button(action: {
-                openGearMenu()
-            }) {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundColor(iconTint)
+            // Right: Streak Flame + Rest Shield (Playful Now tab) + Settings Gear Icon
+            HStack(spacing: 5) {
+                if vm.selectedTab == "Now" && settings.uiStyle == .playful {
+                    HStack(spacing: 4) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(PlayfulColor.secondary)
+                            Text("\(stats.currentStreakDays)")
+                                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                .foregroundColor(primaryText)
+                        }
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(PlayfulColor.secondary.opacity(0.18)))
+                        .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
+
+                        if stats.restShieldsCount > 0 {
+                            HStack(spacing: 2.5) {
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundColor(PlayfulColor.skyBlue)
+                                Text("\(stats.restShieldsCount)")
+                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                    .foregroundColor(primaryText)
+                            }
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(PlayfulColor.skyBlue.opacity(0.16)))
+                            .help("\(stats.restShieldsCount) Rest Shield\(stats.restShieldsCount == 1 ? "" : "s") ready — protects streak if you miss a day")
+                        }
+                    }
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
+                }
+
+                Button(action: {
+                    openGearMenu()
+                }) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundColor(iconTint)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-            .frame(width: 82, height: 32, alignment: .trailing)
+            .frame(width: 112, height: 32, alignment: .trailing)
+            .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
         }
     }
 
@@ -623,7 +628,7 @@ public struct MenuBarPopoverView: View {
                                 streakDays: stats.currentStreakDays
                             )
                         }) {
-                            IrisMascotView(size: 52, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                            IrisMascotView(size: 64, mood: vm.isPetCelebrating ? .celebrating : .idle)
                         }
                         .buttonStyle(.plain)
 
@@ -714,7 +719,7 @@ public struct MenuBarPopoverView: View {
                     // Playful Running Active State: Symmetrically spaced with uniform padding
                     VStack(spacing: 0) {
                         // 1. Companion + Live Countdown Timer (Click mascot to pet!)
-                        HStack(spacing: 12) {
+                        HStack(spacing: 13) {
                             Button(action: {
                                 vm.triggerPetReaction(
                                     character: settings.activeMascot,
@@ -722,7 +727,7 @@ public struct MenuBarPopoverView: View {
                                     streakDays: stats.currentStreakDays
                                 )
                             }) {
-                                IrisMascotView(size: 44, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                                IrisMascotView(size: 58, mood: vm.isPetCelebrating ? .celebrating : .idle)
                             }
                             .buttonStyle(.plain)
                             .help("Tap to pet \(settings.activeMascot.name)")
