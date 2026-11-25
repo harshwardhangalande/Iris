@@ -73,6 +73,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var columnVisibility: NavigationSplitViewVisibility = .all
     @Published var benchPetReaction: String? = nil
     @Published var isBenchPetCelebrating: Bool = false
+    @Published var showingRankChart: Bool = false
     private var benchPetResetWork: DispatchWorkItem?
 
     func triggerBenchPet(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
@@ -3018,16 +3019,33 @@ public struct SettingsView: View {
                                                 .padding(.vertical, 2)
                                                 .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
 
-                                            HStack(spacing: 3) {
-                                                Image(systemName: stats.currentIdentityRank.badgeIcon)
-                                                    .font(.system(size: 8.5, weight: .bold))
-                                                Text(stats.currentIdentityRank.rawValue)
-                                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                            Button(action: {
+                                                HapticFeedbackService.shared.buttonTap()
+                                                vm.showingRankChart.toggle()
+                                            }) {
+                                                HStack(spacing: 3) {
+                                                    Image(systemName: stats.currentIdentityRank.badgeIcon)
+                                                        .font(.system(size: 8.5, weight: .bold))
+                                                    Text(stats.currentIdentityRank.rawValue)
+                                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                                                }
+                                                .foregroundColor(PlayfulColor.secondary)
+                                                .padding(.horizontal, 6.5)
+                                                .padding(.vertical, 2)
+                                                .background(Capsule().fill(PlayfulColor.secondary.opacity(0.16)))
                                             }
-                                            .foregroundColor(PlayfulColor.secondary)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Capsule().fill(PlayfulColor.secondary.opacity(0.16)))
+                                            .buttonStyle(.plain)
+                                            .help("Click to view full Identity Rank chart")
+                                            .popover(isPresented: $vm.showingRankChart, arrowEdge: .bottom) {
+                                                IdentityRankChartView(
+                                                    lifetimeActions: stats.lifetimeRestActionsCount,
+                                                    compact: false
+                                                ) {
+                                                    vm.showingRankChart = false
+                                                }
+                                                .frame(width: 310)
+                                                .padding(8)
+                                            }
                                         }
 
                                         if let petQuip = vm.benchPetReaction {

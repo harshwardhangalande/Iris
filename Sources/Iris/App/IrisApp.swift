@@ -59,7 +59,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.dismissNotchWhisper", #selector(handleDismissNotchWhisper)),
             ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper)),
             ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction)),
-            ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders))
+            ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders)),
+            ("com.iris.showRankChart", #selector(handleShowRankChart))
         ]
 
         for (name, selector) in actions {
@@ -274,6 +275,12 @@ final class IPCReceiver: NSObject {
     @objc private func handleTriggerCelebration() {
         DispatchQueue.main.async {
             CelebrationOverlayController.shared.presentCelebration()
+        }
+    }
+    @objc private func handleShowRankChart() {
+        DispatchQueue.main.async {
+            MenuBarManager.shared.showPopover(tab: "Now")
+            PopoverViewModel.shared.showIdentityRankChart = true
         }
     }
     @objc private func handleDismissReminders() {

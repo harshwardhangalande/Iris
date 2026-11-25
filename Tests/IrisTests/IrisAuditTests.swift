@@ -187,4 +187,18 @@ struct IrisAuditTests {
         #expect(AudioHALHelper.resolveParentApplication(forPID: -1, rawBundleID: "") == nil)
         #expect(AudioHALHelper.isPIDOutputtingAudio(-1) == false)
     }
+
+    @Test("IrisIdentityRank thresholds, labels, and progression order match tier chart")
+    func identityRankTierChartOrder() {
+        #expect(IrisIdentityRank.forLifetimeActions(0) == .mindfulStarter)
+        #expect(IrisIdentityRank.forLifetimeActions(4) == .mindfulStarter)
+        #expect(IrisIdentityRank.forLifetimeActions(5) == .focusApprentice)
+        #expect(IrisIdentityRank.forLifetimeActions(20) == .rhythmKeeper)
+        #expect(IrisIdentityRank.forLifetimeActions(50) == .visionGuardian)
+        #expect(IrisIdentityRank.forLifetimeActions(100) == .masterOfFlow)
+
+        #expect(IrisIdentityRank.mindfulStarter.nextRank == .focusApprentice)
+        #expect(IrisIdentityRank.masterOfFlow.nextRank == nil)
+        #expect(IrisIdentityRank.masterOfFlow.rangeLabel == "100+")
+    }
 }

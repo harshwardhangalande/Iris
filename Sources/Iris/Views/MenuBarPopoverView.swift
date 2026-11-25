@@ -8,11 +8,15 @@ public final class PopoverViewModel: ObservableObject {
         didSet {
             if selectedTab == "Stats" && oldValue != "Stats" {
                 openCount &+= 1
+                showIdentityRankChart = false
+            } else if selectedTab == "Now" && oldValue != "Now" {
+                showScreenScoreExplainer = false
             }
         }
     }
     @Published public var selectedDateOffset: Int = 0  // 0 = today, -1 = yesterday
     @Published public var showScreenScoreExplainer: Bool = false
+    @Published public var showIdentityRankChart: Bool = false
     @Published public var openCount: Int = 0
     @Published public var petReactionText: String? = nil
     @Published public var isPetCelebrating: Bool = false
@@ -450,8 +454,24 @@ public struct MenuBarPopoverView: View {
             // Tab Content Area (Sliding carousel — extra top mask headroom prevents clipping mascot jumps/ears)
             GeometryReader { geo in
                 HStack(spacing: 0) {
-                    nowTabView
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                    Group {
+                        if vm.showIdentityRankChart {
+                            IdentityRankChartView(
+                                lifetimeActions: stats.lifetimeRestActionsCount,
+                                isDark: isDark,
+                                compact: true
+                            ) {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    vm.showIdentityRankChart = false
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                        } else {
+                            nowTabView
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
 
                     statsTabView
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -714,26 +734,39 @@ public struct MenuBarPopoverView: View {
 
                                     Spacer(minLength: 4)
 
-                                    // Identity Rank + Rest Shield Chips (Cohesive 6pt Squircles)
+                                    // Clickable Identity Rank + Rest Shield Chips (Cohesive 6pt Squircles)
                                     VStack(alignment: .trailing, spacing: 3) {
-                                        HStack(spacing: 3) {
-                                            Image(systemName: stats.currentIdentityRank.badgeIcon)
-                                                .font(.system(size: 8.5, weight: .bold))
-                                            Text(stats.currentIdentityRank.rawValue)
-                                                .font(.system(size: 9, weight: .heavy, design: .rounded))
-                                                .lineLimit(1)
+                                        Button(action: {
+                                            HapticFeedbackService.shared.buttonTap()
+                                            withAnimation(.easeInOut(duration: 0.2)) {
+                                                vm.showIdentityRankChart = true
+                                            }
+                                        }) {
+                                            HStack(spacing: 3) {
+                                                Image(systemName: stats.currentIdentityRank.badgeIcon)
+                                                    .font(.system(size: 8.5, weight: .bold))
+                                                Text(stats.currentIdentityRank.rawValue)
+                                                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                                                    .lineLimit(1)
+                                                Image(systemName: "chevron.right")
+                                                    .font(.system(size: 7, weight: .bold))
+                                                    .opacity(0.65)
+                                            }
+                                            .foregroundColor(PlayfulColor.primary)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2.5)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                    .fill(PlayfulColor.primary.opacity(0.14))
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                    .strokeBorder(PlayfulColor.primary.opacity(0.24), lineWidth: 0.6)
+                                            )
                                         }
-                                        .foregroundColor(PlayfulColor.primary)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2.5)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                                .fill(PlayfulColor.primary.opacity(0.14))
-                                        )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                                .strokeBorder(PlayfulColor.primary.opacity(0.24), lineWidth: 0.6)
-                                        )
+                                        .buttonStyle(.plain)
+                                        .satisfyingPopOnHover()
+                                        .help("Tap to view full Identity Rank chart (\(stats.lifetimeRestActionsCount) rests & habits)")
 
                                         if stats.restShieldsCount > 0 {
                                             HStack(spacing: 3) {
@@ -1830,6 +1863,30 @@ public struct MenuBarPopoverView: View {
                         Text("• Wellness Habit: +1 pt per micro-habit (up to 8/day)")
                             .font(.system(size: 10, design: .rounded))
                             .foregroundColor(secondaryText)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("3 Rainbow Gauge Rings:")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(primaryText)
+                        HStack(spacing: 5) {
+                            Circle().fill(PlayfulColor.grape).frame(width: 6, height: 6)
+                            Text("Outer Violet: Overall Screen Score (%)")
+                                .font(.system(size: 10, design: .rounded))
+                                .foregroundColor(secondaryText)
+                        }
+                        HStack(spacing: 5) {
+                            Circle().fill(PlayfulColor.secondary).frame(width: 6, height: 6)
+                            Text("Middle Amber: Break Compliance (taken / scheduled)")
+                                .font(.system(size: 10, design: .rounded))
+                                .foregroundColor(secondaryText)
+                        }
+                        HStack(spacing: 5) {
+                            Circle().fill(PlayfulColor.primary).frame(width: 6, height: 6)
+                            Text("Inner Teal: Micro-Habits (0–8 daily goal)")
+                                .font(.system(size: 10, design: .rounded))
+                                .foregroundColor(secondaryText)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
