@@ -52,7 +52,11 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerCelebration", #selector(handleTriggerCelebration)),
             ("com.iris.triggerAllPopups", #selector(handleTriggerAllPopups)),
             ("com.iris.dismissReminders", #selector(handleDismissReminders)),
-            ("com.iris.toggleMenuBarTimer", #selector(handleToggleMenuBarTimer))
+            ("com.iris.toggleMenuBarTimer", #selector(handleToggleMenuBarTimer)),
+            ("com.iris.previewNotchWhisper", #selector(handlePreviewNotchWhisper)),
+            ("com.iris.previewNotchWhisperExpanded", #selector(handlePreviewNotchWhisperExpanded)),
+            ("com.iris.dismissNotchWhisper", #selector(handleDismissNotchWhisper)),
+            ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper))
         ]
 
         for (name, selector) in actions {
@@ -274,6 +278,26 @@ final class IPCReceiver: NSObject {
             AppSettings.shared.showMenuBarTimer.toggle()
         }
     }
+    @objc private func handlePreviewNotchWhisper() {
+        DispatchQueue.main.async {
+            NotchWhisperController.shared.previewWhisper(duration: 12.0, expanded: false)
+        }
+    }
+    @objc private func handlePreviewNotchWhisperExpanded() {
+        DispatchQueue.main.async {
+            NotchWhisperController.shared.previewWhisper(duration: 12.0, expanded: true)
+        }
+    }
+    @objc private func handleDismissNotchWhisper() {
+        DispatchQueue.main.async {
+            NotchWhisperController.shared.cancelPreview()
+        }
+    }
+    @objc private func handleToggleNotchWhisper() {
+        DispatchQueue.main.async {
+            AppSettings.shared.notchWhisperEnabled.toggle()
+        }
+    }
 }
 
 @main
@@ -297,6 +321,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = MeetingDetector.shared
         _ = AutomationManager.shared
         _ = ScreenEdgeGlowController.shared
+        _ = NotchWhisperController.shared
         _ = LockScreenWidgetController.shared
         _ = MediaPlaybackManager.shared
         _ = VideoPlaybackDetector.shared

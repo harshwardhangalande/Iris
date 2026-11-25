@@ -135,6 +135,7 @@ public struct SettingsView: View {
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
     @ObservedObject var glowController = ScreenEdgeGlowController.shared
+    @ObservedObject var notchController = NotchWhisperController.shared
     @ObservedObject var videoDetector = VideoPlaybackDetector.shared
     @ObservedObject var vm: SettingsViewModel
 
@@ -522,6 +523,9 @@ public struct SettingsView: View {
                     }
                 }
 
+                // Notch Whisper Section
+                notchWhisperSettingsCard
+
                 // Screen Edge Glow Warning Section
                 settingsCard(title: "Screen Edge Glow Warning") {
                     HStack(spacing: 10) {
@@ -880,6 +884,9 @@ public struct SettingsView: View {
                         }
                     }
                 }
+
+                // Notch Whisper
+                notchWhisperSettingsCard
 
                 // Screen Edge Glow Warning
                 settingsCard(title: "Screen Edge Glow Warning") {
@@ -3096,6 +3103,19 @@ public struct SettingsView: View {
 
                 settingsCard(title: "Menu Bar & Startup") {
                     VStack(alignment: .leading, spacing: 10) {
+                        Toggle(isOn: $settings.notchWhisperEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Enable Notch Whisper")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Show a subtle dark capsule whisper under your Mac's notch ahead of breaks")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+
+                        Divider().opacity(0.35)
+
                         Toggle(isOn: Binding(
                             get: { !settings.showMenuBarTimer },
                             set: { settings.showMenuBarTimer = !$0 }
@@ -3187,6 +3207,108 @@ public struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
+        }
+    }
+
+    // MARK: - Shared Notch Whisper Settings Card
+    private var notchWhisperSettingsCard: some View {
+        settingsCard(title: "Notch Whisper") {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color(red: 0.12, green: 0.13, blue: 0.16))
+                        .frame(width: 22, height: 22)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(PlayfulColor.mintGreen.opacity(0.6), lineWidth: 1)
+                        )
+                    Image(systemName: "macwindow.on.rectangle")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(PlayfulColor.mintGreen)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Enable Notch Whisper")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.primary)
+                    Text("Whisper upcoming break countdowns out of the top center notch area")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $settings.notchWhisperEnabled)
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                settings.notchWhisperEnabled.toggle()
+            }
+
+            if settings.notchWhisperEnabled {
+                Divider().padding(.vertical, 2)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Whisper lead time")
+                            .font(.system(size: 13))
+                        Text("When the notch whisper peeks out before a break begins")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Picker("", selection: $settings.notchWhisperLeadTime) {
+                        Text("5 seconds before").tag(5)
+                        Text("10 seconds before").tag(10)
+                        Text("15 seconds before (Default)").tag(15)
+                        Text("20 seconds before").tag(20)
+                        Text("30 seconds before").tag(30)
+                    }
+                    .labelsHidden()
+                    .frame(width: 195)
+                }
+
+                Divider().padding(.vertical, 2)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Preview Notch Whisper")
+                            .font(.system(size: 13))
+                        Text("Hover over the notch capsule to expand Rest Now & Snooze controls")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        if notchController.isPreviewing {
+                            notchController.cancelPreview()
+                        } else {
+                            notchController.previewWhisper(duration: 10.0)
+                        }
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: notchController.isPreviewing ? "stop.fill" : "play.fill")
+                            Text(notchController.isPreviewing ? "Hide Preview" : "Preview Whisper")
+                        }
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundColor(notchController.isPreviewing ? .red : .teal)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(notchController.isPreviewing ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 

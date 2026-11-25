@@ -270,6 +270,10 @@ public final class MenuBarManager: NSObject {
         AppSettings.shared.showMenuBarTimer.toggle()
     }
 
+    @objc public func toggleNotchWhisperFromMenu() {
+        AppSettings.shared.notchWhisperEnabled.toggle()
+    }
+
     @objc public func openRoadmap() {
         if let url = URL(string: "https://github.com/harshwardhangalande/Iris#roadmap") {
             NSWorkspace.shared.open(url)

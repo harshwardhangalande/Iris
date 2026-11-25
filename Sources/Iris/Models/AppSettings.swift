@@ -186,6 +186,8 @@ public final class AppSettings: ObservableObject {
         static let dailyBreakGoal = "iris_dailyBreakGoal"
         static let statsFlankStyle = "iris_statsFlankStyle"
         static let showMenuBarTimer = "iris_showMenuBarTimer"
+        static let notchWhisperEnabled = "iris_notchWhisperEnabled"
+        static let notchWhisperLeadTime = "iris_notchWhisperLeadTime"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -401,6 +403,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(showMenuBarTimer, forKey: Keys.showMenuBarTimer) }
     }
 
+    @Published public var notchWhisperEnabled: Bool {
+        didSet { defaults.set(notchWhisperEnabled, forKey: Keys.notchWhisperEnabled) }
+    }
+
+    @Published public var notchWhisperLeadTime: Int {
+        didSet { defaults.set(notchWhisperLeadTime, forKey: Keys.notchWhisperLeadTime) }
+    }
+
     public var isPlayful: Bool {
         uiStyle == .playful
     }
@@ -488,6 +498,8 @@ public final class AppSettings: ObservableObject {
             self.statsFlankStyle = .breakdown
         }
         self.showMenuBarTimer = d.object(forKey: Keys.showMenuBarTimer) != nil ? d.bool(forKey: Keys.showMenuBarTimer) : true
+        self.notchWhisperEnabled = d.object(forKey: Keys.notchWhisperEnabled) != nil ? d.bool(forKey: Keys.notchWhisperEnabled) : true
+        self.notchWhisperLeadTime = d.object(forKey: Keys.notchWhisperLeadTime) != nil ? max(5, d.integer(forKey: Keys.notchWhisperLeadTime)) : 15
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

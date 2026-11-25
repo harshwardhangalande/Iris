@@ -1743,6 +1743,12 @@ public struct MenuBarPopoverView: View {
         showTimerItem.target = MenuBarManager.shared
         menu.addItem(showTimerItem)
 
+        // Notch Whisper toggle item
+        let notchWhisperItem = NSMenuItem(title: "Notch Whisper", action: #selector(MenuBarManager.shared.toggleNotchWhisperFromMenu), keyEquivalent: "")
+        notchWhisperItem.state = AppSettings.shared.notchWhisperEnabled ? .on : .off
+        notchWhisperItem.target = MenuBarManager.shared
+        menu.addItem(notchWhisperItem)
+
         menu.addItem(NSMenuItem.separator())
 
         // 2. Links
