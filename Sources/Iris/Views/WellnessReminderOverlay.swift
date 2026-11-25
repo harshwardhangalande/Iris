@@ -36,6 +36,8 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var exitScale: CGFloat = 1.0
     @Published var exitOpacity: Double = 1.0
     @Published var isDismissing: Bool = false
+    @Published var swipeDragOffsetX: CGFloat = 0.0
+    var isSwipingHorizontally: Bool = false
 
     // Playful Animation Properties
     @Published var playfulYOffset: CGFloat = -24.0
@@ -359,6 +361,38 @@ public struct WellnessReminderFloatingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .offset(x: vm.swipeDragOffsetX)
+        .opacity(max(0.20, 1.0 - max(0.0, Double(vm.swipeDragOffsetX)) / 185.0))
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 16, coordinateSpace: .local)
+                .onChanged { value in
+                    guard !vm.isDismissing else { return }
+                    let raw = value.translation.width
+                    if abs(raw) >= 16 {
+                        vm.isSwipingHorizontally = true
+                    }
+                    if vm.isSwipingHorizontally {
+                        vm.swipeDragOffsetX = max(-14, raw)
+                    }
+                }
+                .onEnded { value in
+                    guard !vm.isDismissing else { return }
+                    let dragged = value.translation.width
+                    let predicted = value.predictedEndTranslation.width
+                    if dragged >= 56 || predicted >= 110 {
+                        vm.isDismissing = true
+                        WellnessManager.shared.dismissBySwipingRight(fromDragOffset: vm.swipeDragOffsetX)
+                    } else {
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.72)) {
+                            vm.swipeDragOffsetX = 0
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                            vm.isSwipingHorizontally = false
+                        }
+                    }
+                }
+        )
         .id(items.map { $0.id.uuidString }.joined())
     }
 
@@ -634,48 +668,19 @@ public struct WellnessReminderFloatingView: View {
         let currentIndex = max(1, total - items.count + 1)
         let stepBadge: String? = total > 1 ? "\(currentIndex) / \(total)" : nil
 
-        return VStack(spacing: 8) {
-            playfulCapsulePillView(
-                item: item,
-                character: effectiveCharacter,
-                fixedWidth: nil,
-                isFront: true,
-                deckBadge: stepBadge,
-                isLastItem: !hasMoreInSequence,
-                backShadeOpacity: 0.0
-            )
-            .offset(y: (vm.isPlayfulPressed ? 3.0 : (vm.isPlayfulHovered ? -2.0 : 0.0)) + (reduceMotion ? 0 : vm.playfulBobOffset))
-            .rotationEffect(.degrees(reduceMotion ? 0 : vm.playfulRotation + (vm.isPlayfulHovered ? -1.5 : 0)))
-            .scaleEffect(reduceMotion ? 1.0 : (vm.playfulScale * (vm.isPlayfulHovered ? 1.03 : 1.0)), anchor: .center)
-            .opacity(vm.exitOpacity)
-
-            if total > 1 && (vm.isPlayfulHovered || isPreview) {
-                Button(action: {
-                    HapticFeedbackService.shared.buttonTap()
-                    vm.triggerPlayfulDismissal(reduceMotion: reduceMotion) {
-                        onDismissAll()
-                    }
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 8.5, weight: .bold))
-                        Text("End Preview")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                    }
-                    .foregroundColor(isDark ? .white.opacity(0.82) : PlayfulColor.slateBase.opacity(0.82))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3.5)
-                    .background(
-                        Capsule().fill(isDark ? Color(red: 0.16, green: 0.17, blue: 0.22).opacity(0.90) : Color.white.opacity(0.90))
-                    )
-                    .overlay(
-                        Capsule().strokeBorder(Color.white.opacity(isDark ? 0.16 : 0.6), lineWidth: 1)
-                    )
-                    .shadow(color: Color.black.opacity(0.18), radius: 6, y: 2)
-                }
-                .buttonStyle(.plain)
-            }
-        }
+        return playfulCapsulePillView(
+            item: item,
+            character: effectiveCharacter,
+            fixedWidth: nil,
+            isFront: true,
+            deckBadge: stepBadge,
+            isLastItem: !hasMoreInSequence,
+            backShadeOpacity: 0.0
+        )
+        .offset(y: (vm.isPlayfulPressed ? 3.0 : (vm.isPlayfulHovered ? -2.0 : 0.0)) + (reduceMotion ? 0 : vm.playfulBobOffset))
+        .rotationEffect(.degrees(reduceMotion ? 0 : vm.playfulRotation + (vm.isPlayfulHovered ? -1.5 : 0)))
+        .scaleEffect(reduceMotion ? 1.0 : (vm.playfulScale * (vm.isPlayfulHovered ? 1.03 : 1.0)), anchor: .center)
+        .opacity(vm.exitOpacity)
         .onHover { hovering in
             withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
                 vm.isPlayfulHovered = hovering
@@ -715,6 +720,7 @@ public struct WellnessReminderFloatingView: View {
         let depth: CGFloat = (isFront && vm.isPlayfulPressed) ? 1.0 : 4.0
 
         let triggerFullComplete = {
+            guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
             AudioPlayerService.shared.playPlayfulCelebration()
             HapticFeedbackService.shared.buttonTap()
             vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
@@ -808,6 +814,7 @@ public struct WellnessReminderFloatingView: View {
 
                 // Sibling Button (No nested Buttons!): BJ Fogg "Tiny Habit" 2-Second Micro-Credit Action
                 Button(action: {
+                    guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
                     vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
                         WellnessManager.shared.completeTinyWin(item)
                     }

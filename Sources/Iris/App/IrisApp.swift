@@ -57,7 +57,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.previewNotchWhisperExpanded", #selector(handlePreviewNotchWhisperExpanded)),
             ("com.iris.dismissNotchWhisper", #selector(handleDismissNotchWhisper)),
             ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper)),
-            ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction))
+            ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction)),
+            ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders))
         ]
 
         for (name, selector) in actions {
@@ -307,6 +308,11 @@ final class IPCReceiver: NSObject {
                 streakDays: StatsManager.shared.currentStreakDays
             )
             MenuBarManager.shared.showPopover(tab: "Now")
+        }
+    }
+    @objc private func handleSwipeDismissReminders() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.dismissBySwipingRight()
         }
     }
 }

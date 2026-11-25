@@ -3159,7 +3159,7 @@ public struct SettingsView: View {
                                                 .foregroundColor(.primary)
                                                 .lineLimit(1)
 
-                                            Text("Tap a card to preview on bench, or play all one by one on screen.")
+                                            Text("Tap card to preview, or swipe popup right to dismiss.")
                                                 .font(.system(size: 10.5))
                                                 .foregroundColor(.secondary)
                                                 .lineLimit(1)

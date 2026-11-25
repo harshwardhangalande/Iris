@@ -3,6 +3,17 @@ import Combine
 import AppKit
 import SwiftUI
 
+final class WellnessReminderPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    var onScrollWheel: ((NSEvent) -> Void)?
+
+    override func scrollWheel(with event: NSEvent) {
+        onScrollWheel?(event)
+    }
+}
+
 public final class WellnessManager: ObservableObject {
     public static let shared = WellnessManager()
 
@@ -14,8 +25,12 @@ public final class WellnessManager: ObservableObject {
     private var queueWorkItem: DispatchWorkItem?
 
     private var cancellables = Set<AnyCancellable>()
-    private var reminderWindow: NSWindow?
+    private var reminderWindow: WellnessReminderPanel?
     private var dismissTimer: Timer?
+    private var baseWindowOrigin: NSPoint?
+    private var trackpadSwipeOffsetX: CGFloat = 0
+    private var isSwipeDismissing = false
+    private var trackpadSnapBackWork: DispatchWorkItem?
 
     private var positionCancellables = Set<AnyCancellable>()
 
@@ -314,14 +329,127 @@ public final class WellnessManager: ObservableObject {
         isPreviewActive = false
         dismissTimer?.invalidate()
 
+        trackpadSnapBackWork?.cancel()
+        trackpadSnapBackWork = nil
+        trackpadSwipeOffsetX = 0
+        isSwipeDismissing = false
+        baseWindowOrigin = nil
+
         guard let win = reminderWindow else { return }
         self.reminderWindow = nil
+        win.ignoresMouseEvents = true
 
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.3
+            context.duration = 0.25
             win.animator().alphaValue = 0.0
         }, completionHandler: {
             win.orderOut(nil)
+        })
+    }
+
+    // MARK: - Right-Swipe to Dismiss (Trackpad 2-Finger Scroll Swipe + Click-Drag)
+    public func handleTrackpadScroll(event: NSEvent) {
+        guard !isSwipeDismissing,
+              let win = reminderWindow,
+              let base = baseWindowOrigin else { return }
+
+        // Ignore post-flick OS inertia so momentum never dismisses subsequent popups
+        guard event.momentumPhase.isEmpty else { return }
+
+        let dx = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
+        let dy = event.scrollingDeltaY
+
+        if event.phase == .ended || event.phase == .cancelled {
+            finalizeTrackpadSwipe(win: win, base: base)
+            return
+        }
+
+        guard abs(dx) > abs(dy) * 0.45 || trackpadSwipeOffsetX > 4 else { return }
+
+        trackpadSnapBackWork?.cancel()
+        trackpadSwipeOffsetX = max(-14, trackpadSwipeOffsetX + dx)
+
+        let alpha = max(0.18, 1.0 - max(0, trackpadSwipeOffsetX) / 185.0)
+        win.setFrameOrigin(NSPoint(x: base.x + trackpadSwipeOffsetX, y: base.y))
+        win.alphaValue = alpha
+
+        if trackpadSwipeOffsetX >= 82 {
+            dismissBySwipingRight()
+            return
+        }
+
+        // Legacy scroll devices without phase need an idle snap-back
+        if event.phase.isEmpty {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self = self, !self.isSwipeDismissing,
+                      let currentWin = self.reminderWindow,
+                      let currentBase = self.baseWindowOrigin else { return }
+                self.finalizeTrackpadSwipe(win: currentWin, base: currentBase)
+            }
+            trackpadSnapBackWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: work)
+        }
+    }
+
+    private func finalizeTrackpadSwipe(win: NSWindow, base: NSPoint) {
+        trackpadSnapBackWork?.cancel()
+        if trackpadSwipeOffsetX >= 45 {
+            dismissBySwipingRight()
+        } else {
+            trackpadSwipeOffsetX = 0
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.22
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                win.animator().setFrameOrigin(base)
+                win.animator().alphaValue = 1.0
+            }
+        }
+    }
+
+    public func dismissBySwipingRight(fromDragOffset dragOffset: CGFloat = 0) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.dismissBySwipingRight(fromDragOffset: dragOffset)
+            }
+            return
+        }
+        guard !isSwipeDismissing else { return }
+        isSwipeDismissing = true
+        trackpadSnapBackWork?.cancel()
+        dismissTimer?.invalidate()
+        pendingQueue.removeAll()
+        queueWorkItem?.cancel()
+        queueWorkItem = nil
+        batchTotalCount = 1
+
+        HapticFeedbackService.shared.buttonTap()
+
+        guard let win = reminderWindow else {
+            activeReminders.removeAll()
+            activeMicroNotification = nil
+            isPreviewActive = false
+            isSwipeDismissing = false
+            return
+        }
+
+        let startOrigin = win.frame.origin
+        let flyX = startOrigin.x + max(180, 240 - dragOffset)
+        win.ignoresMouseEvents = true
+        self.reminderWindow = nil
+        self.activeReminders.removeAll()
+        self.activeMicroNotification = nil
+        self.isPreviewActive = false
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.24
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            win.animator().setFrameOrigin(NSPoint(x: flyX, y: startOrigin.y))
+            win.animator().alphaValue = 0.0
+        }, completionHandler: { [weak self] in
+            win.orderOut(nil)
+            self?.trackpadSwipeOffsetX = 0
+            self?.isSwipeDismissing = false
+            self?.baseWindowOrigin = nil
         })
     }
 
@@ -354,6 +482,7 @@ public final class WellnessManager: ObservableObject {
         let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
+        updateBaseOriginIfNeeded(targetFrame.origin)
         win.setFrame(targetFrame, display: true, animate: animated)
 
         if isPreviewActive {
@@ -398,6 +527,7 @@ public final class WellnessManager: ObservableObject {
         let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
+        updateBaseOriginIfNeeded(targetFrame.origin)
 
         if let win = reminderWindow {
             win.contentView = hostingView
@@ -407,12 +537,15 @@ public final class WellnessManager: ObservableObject {
             return
         }
 
-        let window = NSWindow(
+        let window = WellnessReminderPanel(
             contentRect: targetFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
+        window.onScrollWheel = { [weak self] event in
+            self?.handleTrackpadScroll(event: event)
+        }
 
         // Position overlay at high shield-level to ensure 100% uninterrupted visibility over all apps
         window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
@@ -425,5 +558,11 @@ public final class WellnessManager: ObservableObject {
 
         self.reminderWindow = window
         window.orderFrontRegardless()
+    }
+
+    private func updateBaseOriginIfNeeded(_ origin: NSPoint) {
+        trackpadSwipeOffsetX = 0
+        isSwipeDismissing = false
+        baseWindowOrigin = origin
     }
 }
