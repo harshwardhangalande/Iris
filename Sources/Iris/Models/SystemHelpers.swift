@@ -38,6 +38,148 @@ public enum AudioHALHelper {
         return err == noErr && running != 0
     }
 
+    public struct ActiveAudioApplication: Equatable {
+        public let pid: pid_t
+        public let bundleIdentifier: String
+        public let localizedName: String
+    }
+
+    /// Queries CoreAudio process objects (macOS 14.2+) to identify which running apps are actively outputting audio.
+    public static func activeAudioOutputApplications() -> [ActiveAudioApplication] {
+        guard #available(macOS 14.2, *) else { return [] }
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyProcessObjectList,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        let sizeStatus = AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size)
+        guard sizeStatus == noErr, size > 0 else { return [] }
+
+        let count = Int(size) / MemoryLayout<AudioObjectID>.size
+        var processObjects = [AudioObjectID](repeating: 0, count: count)
+        let dataStatus = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &processObjects)
+        guard dataStatus == noErr else { return [] }
+
+        var results: [ActiveAudioApplication] = []
+        var seenPIDs = Set<pid_t>()
+
+        for procObj in processObjects {
+            var runOutAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioProcessPropertyIsRunningOutput,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var isOut: UInt32 = 0
+            var outSize = UInt32(MemoryLayout<UInt32>.size)
+            guard AudioObjectGetPropertyData(procObj, &runOutAddr, 0, nil, &outSize, &isOut) == noErr, isOut != 0 else {
+                continue
+            }
+
+            var pidAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioProcessPropertyPID,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var pid: pid_t = 0
+            var pidSize = UInt32(MemoryLayout<pid_t>.size)
+            guard AudioObjectGetPropertyData(procObj, &pidAddr, 0, nil, &pidSize, &pid) == noErr, pid > 0 else {
+                continue
+            }
+
+            var bidAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioProcessPropertyBundleID,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var bidRef: Unmanaged<CFString>?
+            var bidSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+            let rawBundleID = AudioObjectGetPropertyData(procObj, &bidAddr, 0, nil, &bidSize, &bidRef) == noErr
+                ? (bidRef?.takeRetainedValue() as String? ?? "")
+                : ""
+
+            if let resolved = resolveParentApplication(forPID: pid, rawBundleID: rawBundleID),
+               !seenPIDs.contains(resolved.pid) {
+                seenPIDs.insert(resolved.pid)
+                results.append(resolved)
+            }
+        }
+        return results
+    }
+
+    public static func isPIDOutputtingAudio(_ targetPID: pid_t) -> Bool {
+        activeAudioOutputApplications().contains { $0.pid == targetPID }
+    }
+
+    public static func isBundleOutputtingAudio(_ bundleIdentifier: String) -> Bool {
+        activeAudioOutputApplications().contains { $0.bundleIdentifier == bundleIdentifier }
+    }
+
+    /// Resolves Chromium/WebKit helper audio PIDs back to their user-facing host .app bundle.
+    public static func resolveParentApplication(forPID pid: pid_t, rawBundleID: String) -> ActiveAudioApplication? {
+        var curPID = pid
+        for _ in 0..<8 {
+            if let app = NSRunningApplication(processIdentifier: curPID),
+               let bundleID = app.bundleIdentifier,
+               app.activationPolicy == .regular {
+                return ActiveAudioApplication(
+                    pid: app.processIdentifier,
+                    bundleIdentifier: bundleID,
+                    localizedName: app.localizedName ?? bundleID
+                )
+            }
+            guard let nextParent = parentPID(of: curPID), nextParent > 1, nextParent != curPID else {
+                break
+            }
+            curPID = nextParent
+        }
+
+        // XPC services launched by launchd (e.g. WebKit.GPU / SafariPlatformSupport) lack a regular ppid chain.
+        if rawBundleID.hasPrefix("com.apple.WebKit") {
+            let safari = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first
+            let target = safari ?? NSWorkspace.shared.frontmostApplication
+            if let app = target, let bid = app.bundleIdentifier {
+                return ActiveAudioApplication(
+                    pid: app.processIdentifier,
+                    bundleIdentifier: bid,
+                    localizedName: app.localizedName ?? "Safari"
+                )
+            }
+        }
+
+        for suffix in [".helper.renderer", ".helper.plugin", ".helper", ".Helper"] {
+            if rawBundleID.hasSuffix(suffix) {
+                let parentBid = String(rawBundleID.dropLast(suffix.count))
+                if let app = NSRunningApplication.runningApplications(withBundleIdentifier: parentBid).first {
+                    return ActiveAudioApplication(
+                        pid: app.processIdentifier,
+                        bundleIdentifier: parentBid,
+                        localizedName: app.localizedName ?? parentBid
+                    )
+                }
+            }
+        }
+
+        if let direct = NSRunningApplication(processIdentifier: pid), let bid = direct.bundleIdentifier {
+            return ActiveAudioApplication(
+                pid: direct.processIdentifier,
+                bundleIdentifier: bid,
+                localizedName: direct.localizedName ?? bid
+            )
+        }
+        return nil
+    }
+
+    private static func parentPID(of pid: pid_t) -> pid_t? {
+        var info = kinfo_proc()
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var size = MemoryLayout<kinfo_proc>.size
+        guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0, size > 0 else {
+            return nil
+        }
+        return info.kp_eproc.e_ppid
+    }
+
     public static func getSystemOutputMute() -> Bool {
         guard let dev = defaultDeviceID(selector: kAudioHardwarePropertyDefaultOutputDevice) else { return false }
         var addr = AudioObjectPropertyAddress(

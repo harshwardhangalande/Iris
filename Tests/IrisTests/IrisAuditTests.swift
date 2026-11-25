@@ -161,4 +161,30 @@ struct IrisAuditTests {
             #expect(abs(localProbe.origin.y - 80) < 0.001)
         }
     }
+
+    @Test("MediaPlaybackManager detects HLS streams even when PlaybackRate is omitted")
+    func mediaPlaybackInfoParsesPlaybackStateWithoutRate() {
+        let rateMissingPlaying = MediaPlaybackManager.parsePlaybackInfo(
+            ["kMRMediaRemoteNowPlayingInfoTitle": "Episode 1"],
+            fallbackPlaybackState: 1
+        )
+        #expect(rateMissingPlaying.isPlaying == true)
+        #expect(rateMissingPlaying.title == "Episode 1")
+
+        let rateZeroPaused = MediaPlaybackManager.parsePlaybackInfo(
+            ["kMRMediaRemoteNowPlayingInfoPlaybackRate": NSNumber(value: 0.0), "kMRMediaRemoteNowPlayingInfoTitle": "IINA"],
+            fallbackPlaybackState: 2
+        )
+        #expect(rateZeroPaused.isPlaying == false)
+
+        let ratePositivePlaying = MediaPlaybackManager.parsePlaybackInfo(
+            ["kMRMediaRemoteNowPlayingInfoPlaybackRate": NSNumber(value: 1.0)],
+            fallbackPlaybackState: nil
+        )
+        #expect(ratePositivePlaying.isPlaying == true)
+
+        // CoreAudio parent app helper queries should execute cleanly without crashing on invalid PIDs
+        #expect(AudioHALHelper.resolveParentApplication(forPID: -1, rawBundleID: "") == nil)
+        #expect(AudioHALHelper.isPIDOutputtingAudio(-1) == false)
+    }
 }

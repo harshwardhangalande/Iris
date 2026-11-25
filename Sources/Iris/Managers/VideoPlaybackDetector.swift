@@ -12,7 +12,7 @@ public final class VideoPlaybackDetector: ObservableObject {
     private var cachedIsPlaying: Bool = false
     private let stateLock = NSLock()
 
-    private let videoBundleIdentifiers: Set<String> = [
+    public static let videoBundleIdentifiers: Set<String> = [
         "com.colliderli.iina",
         "org.videolan.vlc",
         "com.apple.QuickTimePlayerX",
@@ -23,13 +23,17 @@ public final class VideoPlaybackDetector: ObservableObject {
         "com.subliminal.Elmedia-Player"
     ]
 
-    private let browserBundleIdentifiers: Set<String> = [
+    public static let browserBundleIdentifiers: Set<String> = [
         "com.apple.Safari",
         "com.google.Chrome",
         "com.brave.Browser",
         "company.thebrowser.Browser",
         "org.mozilla.firefox",
-        "com.microsoft.edgemac"
+        "com.microsoft.edgemac",
+        "com.vivaldi.Vivaldi",
+        "com.operasoftware.Opera",
+        "app.zen-browser.zen",
+        "com.kagi.kagimacOS"
     ]
 
     private init() {
@@ -104,14 +108,16 @@ public final class VideoPlaybackDetector: ObservableObject {
         let runningApps = NSWorkspace.shared.runningApplications
         let isOutputting = Self.isAudioOutputActive()
         let frontmost = NSWorkspace.shared.frontmostApplication
+        let activeAudioApps = AudioHALHelper.activeAudioOutputApplications()
 
         // 1. Check dedicated video players (IINA, VLC, QuickTime, mpv, Infuse, etc.)
         if let videoApp = runningApps.first(where: {
             guard let id = $0.bundleIdentifier else { return false }
-            return videoBundleIdentifiers.contains(id) && !$0.isTerminated
+            return Self.videoBundleIdentifiers.contains(id) && !$0.isTerminated
         }) {
             let isFrontmost = (frontmost?.bundleIdentifier == videoApp.bundleIdentifier)
-            if isOutputting || isFrontmost {
+            let isPlayerOutputting = activeAudioApps.contains { $0.bundleIdentifier == videoApp.bundleIdentifier }
+            if isPlayerOutputting || isOutputting || isFrontmost {
                 return (true, videoApp.localizedName)
             }
         }
@@ -122,10 +128,15 @@ public final class VideoPlaybackDetector: ObservableObject {
             return (true, title.isEmpty ? "Media" : title)
         }
 
-        // 3. Check web browsers with active audio output when frontmost
+        // 3. Per-process CoreAudio output check detects browser videos even on secondary displays or background PiP
+        if let audioBrowser = activeAudioApps.first(where: { Self.browserBundleIdentifiers.contains($0.bundleIdentifier) }) {
+            return (true, audioBrowser.localizedName)
+        }
+
+        // 4. Check web browsers with active audio output when frontmost (fallback for older macOS < 14.2)
         if let frontmost = frontmost,
            let id = frontmost.bundleIdentifier,
-           browserBundleIdentifiers.contains(id),
+           Self.browserBundleIdentifiers.contains(id),
            isOutputting {
             return (true, frontmost.localizedName)
         }
