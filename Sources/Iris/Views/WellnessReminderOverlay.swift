@@ -759,18 +759,19 @@ public struct WellnessReminderFloatingView: View {
                         )
                 )
 
-            // 3. Compact Content: Interactive Mascot + Copy (Left Button) & 2s Tiny Habit Chip (Right Button, no tick)
-            HStack(spacing: 8) {
+            // 3. Compact Content with balanced mascot breathing room (Left Button) & 2s Tiny Habit Chip (Right Button)
+            HStack(spacing: 12) {
                 Button(action: triggerFullComplete) {
-                    HStack(spacing: 9) {
+                    HStack(spacing: 12) {
                         IrisMascotView(
-                            size: 30,
+                            size: 28,
                             mood: (isFront && vm.isPlayfulPressed) ? .celebrating : accessory.mascotMood,
                             character: character,
                             actionKind: (isFront && !vm.isPlayfulPressed) ? item.kind : nil
                         )
-                        .frame(width: 36, height: 36)
-                        .padding(.leading, 4)
+                        .frame(width: 40, height: 42)
+                        .padding(.leading, 8)
+                        .padding(.vertical, 2)
 
                         VStack(alignment: .leading, spacing: 1.5) {
                             HStack(spacing: 4) {
@@ -817,7 +818,7 @@ public struct WellnessReminderFloatingView: View {
                             .font(.system(size: 9, weight: .heavy, design: .rounded))
                     }
                     .foregroundColor(accessory.accentFill)
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, 7.5)
                     .padding(.vertical, 4.5)
                     .background(
                         Capsule()
@@ -832,8 +833,8 @@ public struct WellnessReminderFloatingView: View {
                 .help("Low-friction 2-second tiny habit credit")
                 .padding(.trailing, 8)
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 6)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
         }
         .frame(width: fixedWidth)
         .fixedSize(horizontal: fixedWidth == nil, vertical: true)
