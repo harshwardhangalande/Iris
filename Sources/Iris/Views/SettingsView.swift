@@ -3533,7 +3533,8 @@ public struct SettingsView: View {
             Text("Iris")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
 
-            Text("Version 3.0.0 (Biophilic Sage Edition)")
+            let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.0"
+            Text("Version \(appVersion) (Biophilic Sage Edition)")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
 

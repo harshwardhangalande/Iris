@@ -302,9 +302,10 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
 
     @objc public func checkForUpdates() {
         NSApp.activate(ignoringOtherApps: true)
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.0"
         let alert = NSAlert()
         alert.messageText = "Iris is up to date"
-        alert.informativeText = "You are currently running version 3.0.0 (Sage Companion Edition)."
+        alert.informativeText = "You are currently running version \(appVersion) (Biophilic Sage Edition)."
         alert.addButton(withTitle: "OK")
         alert.runModal()
     }
