@@ -60,6 +60,13 @@ struct IrisAuditTests {
         #expect(settings.lockScreenVerticalOffset == -250)
         settings.lockScreenVerticalOffset = 500
         #expect(settings.lockScreenVerticalOffset == 250)
+
+        let prevBreathing = settings.showBreathingGuide
+        defer { settings.showBreathingGuide = prevBreathing }
+        settings.showBreathingGuide = false
+        #expect(settings.showBreathingGuide == false)
+        settings.showBreathingGuide = true
+        #expect(settings.showBreathingGuide == true)
     }
 
     @Test("Empty overall and monthly reports return notEnoughData instead of 100%")

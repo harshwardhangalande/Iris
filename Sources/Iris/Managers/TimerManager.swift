@@ -8,6 +8,7 @@ public extension Notification.Name {
     static let irisBreakSkipped = Notification.Name("irisBreakSkipped")
     static let irisBreakSnoozed = Notification.Name("irisBreakSnoozed")
     static let irisBreakCompleted = Notification.Name("irisBreakCompleted")
+    static let irisIdleCycleReset = Notification.Name("irisIdleCycleReset")
 }
 
 public enum AppState: Equatable {
@@ -26,6 +27,7 @@ public final class TimerManager: ObservableObject {
     @Published public private(set) var currentBreakDuration: TimeInterval = 0
     @Published public private(set) var totalWorkSecondsAccumulated: TimeInterval = 0
     @Published public private(set) var nextBreakType: BreakType = .shortBreak
+    @Published public private(set) var isGraceWaitingForTyping: Bool = false
 
     public var onBreakStarted: ((BreakType) -> Void)?
     public var onBreakEnded: (() -> Void)?
@@ -37,6 +39,9 @@ public final class TimerManager: ObservableObject {
     private var pauseResumeTime: Date?
     private var isAutoPausedByMeeting = false
     private var wasWorkModeActiveBeforeBreak = true
+    private var graceElapsedSeconds: Int = 0
+    private var preIdleRemainingSeconds: TimeInterval?
+    private var preIdleNextBreakType: BreakType?
 
     private init() {
         self.timeRemaining = settings.shortBreakInterval
@@ -68,6 +73,10 @@ public final class TimerManager: ObservableObject {
         idleDetector.onUserBecameIdle = { [weak self] in
             guard let self = self, self.isWorkModeActive else { return }
             if case .working = self.state {
+                self.preIdleRemainingSeconds = self.timeRemaining
+                self.preIdleNextBreakType = self.nextBreakType
+                self.isGraceWaitingForTyping = false
+                self.graceElapsedSeconds = 0
                 self.state = .idle
             }
         }
@@ -76,12 +85,38 @@ public final class TimerManager: ObservableObject {
             guard let self = self, self.isWorkModeActive else { return }
             if case .idle = self.state {
                 if idleDuration >= 600 {
+                    let prevRemaining = self.preIdleRemainingSeconds
                     self.resetCycle()
+                    if let prev = prevRemaining {
+                        self.preIdleRemainingSeconds = prev
+                    }
+                    NotificationCenter.default.post(
+                        name: .irisIdleCycleReset,
+                        object: self,
+                        userInfo: [
+                            "idleSeconds": idleDuration,
+                            "previousRemaining": prevRemaining ?? self.timeRemaining
+                        ]
+                    )
                 } else {
+                    self.preIdleRemainingSeconds = nil
+                    self.preIdleNextBreakType = nil
                     self.state = .working
                 }
             }
         }
+    }
+
+    public func undoIdleCycleReset() {
+        guard isWorkModeActive, let restored = preIdleRemainingSeconds else { return }
+        let restoredType = preIdleNextBreakType ?? nextBreakType
+        preIdleRemainingSeconds = nil
+        preIdleNextBreakType = nil
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
+        nextBreakType = restoredType
+        timeRemaining = max(10, restored)
+        state = .working
     }
 
     public func startWorkMode() {
@@ -100,6 +135,10 @@ public final class TimerManager: ObservableObject {
         isAutoPausedByMeeting = false
         pauseResumeTime = nil
         wasWorkModeActiveBeforeBreak = true
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
+        preIdleRemainingSeconds = nil
+        preIdleNextBreakType = nil
         ticker?.cancel()
         ticker = nil
         state = .idle
@@ -125,6 +164,8 @@ public final class TimerManager: ObservableObject {
         isAutoPausedByMeeting = false
         pauseResumeTime = nil
         wasWorkModeActiveBeforeBreak = true
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
         state = .working
         timeRemaining = nextBreakInterval()
 
@@ -213,7 +254,20 @@ public final class TimerManager: ObservableObject {
 
             if timeRemaining > 1 {
                 timeRemaining -= 1
+                if isGraceWaitingForTyping {
+                    isGraceWaitingForTyping = false
+                }
+                graceElapsedSeconds = 0
+            } else if IdleDetector.getHIDIdleTime() < 1.8 && graceElapsedSeconds < 15 {
+                // Typing-aware flow protection: wait up to 15s until brief typing pause
+                timeRemaining = 0
+                if !isGraceWaitingForTyping {
+                    isGraceWaitingForTyping = true
+                }
+                graceElapsedSeconds += 1
             } else {
+                isGraceWaitingForTyping = false
+                graceElapsedSeconds = 0
                 triggerBreak(type: nextBreakType)
             }
 
@@ -242,6 +296,10 @@ public final class TimerManager: ObservableObject {
         }
         isAutoPausedByMeeting = false
         pauseResumeTime = nil
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
+        preIdleRemainingSeconds = nil
+        preIdleNextBreakType = nil
         state = .inBreak(type)
         let duration: TimeInterval
         switch type {
@@ -333,6 +391,8 @@ public final class TimerManager: ObservableObject {
         HapticFeedbackService.shared.buttonTap()
         isAutoPausedByMeeting = false
         pauseResumeTime = nil
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
         StatsManager.shared.recordBreakSnoozed()
 
         let wasInBreak: Bool
@@ -377,6 +437,8 @@ public final class TimerManager: ObservableObject {
 
     public func pause(duration: TimeInterval? = nil, reason: String? = nil) {
         isAutoPausedByMeeting = false
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
         if let duration = duration {
             pauseResumeTime = Date().addingTimeInterval(duration)
         } else {

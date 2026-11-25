@@ -703,6 +703,11 @@ public struct SettingsView: View {
 
                     Toggle("Let me \"End break\" early if nearly done", isOn: $settings.endBreakEarlyIfNearlyDone)
                         .font(.system(size: 13))
+
+                    Divider().padding(.vertical, 2)
+
+                    Toggle("Show guided breathing & focus halo on breaks", isOn: $settings.showBreathingGuide)
+                        .font(.system(size: 13))
                 }
             }
             .padding(24)

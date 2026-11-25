@@ -45,6 +45,7 @@ public final class MascotViewModel: ObservableObject {
     private var emoteLoopTimer: Timer?
     private var blinkResetWorkItem: DispatchWorkItem?
     private var pendingWorkItems: [DispatchWorkItem] = []
+    private var isPointerHovering: Bool = false
 
     deinit {
         stopAnimations()
@@ -111,6 +112,7 @@ public final class MascotViewModel: ObservableObject {
             guard let self = self else { return }
             let currentMood = getMood()
             if currentMood == .encouraging {
+                guard !self.isPointerHovering else { return }
                 let randomX = CGFloat.random(in: -size * 0.08...size * 0.08)
                 let randomY = CGFloat.random(in: -size * 0.04...size * 0.04)
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
@@ -119,6 +121,7 @@ public final class MascotViewModel: ObservableObject {
             } else if currentMood == .celebrating {
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.48)) {
                     self.bounceOffset = -min(10, max(5, size * 0.14))
+                    self.bodyScale = CGSize(width: 1.07, height: 0.94)
                     self.leftLimbAngle = 30.0
                     self.rightLimbAngle = -30.0
                     self.sproutBloom = true
@@ -126,11 +129,13 @@ public final class MascotViewModel: ObservableObject {
                 self.scheduleWork(after: 0.24) { [weak self] in
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.65)) {
                         self?.bounceOffset = 0
+                        self?.bodyScale = CGSize(width: 1.0, height: 1.0)
                         self?.leftLimbAngle = 0.0
                         self?.rightLimbAngle = 0.0
                     }
                 }
             } else {
+                guard !self.isPointerHovering else { return }
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                     self.pupilOffset = .zero
                     self.bounceOffset = 0
@@ -138,6 +143,28 @@ public final class MascotViewModel: ObservableObject {
                     self.rightLimbAngle = 0.0
                     self.sproutBloom = false
                 }
+            }
+        }
+    }
+
+    public func updatePointerGaze(location: CGPoint?, size: CGFloat, allowBodyTilt: Bool, reduceMotion: Bool) {
+        guard !reduceMotion else { return }
+        guard let point = location else {
+            isPointerHovering = false
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.75)) {
+                pupilOffset = .zero
+                if allowBodyTilt { bodyTiltAngle = 0 }
+            }
+            return
+        }
+        isPointerHovering = true
+        let frameSpan = max(1.0, size * 1.3)
+        let normX = max(-1.0, min(1.0, ((point.x / frameSpan) - 0.5) * 2.0))
+        let normY = max(-1.0, min(1.0, ((point.y / frameSpan) - 0.5) * 2.0))
+        withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.82)) {
+            pupilOffset = CGSize(width: normX * size * 0.085, height: normY * size * 0.045)
+            if allowBodyTilt {
+                bodyTiltAngle = Double(normX) * 3.5
             }
         }
     }
@@ -303,6 +330,14 @@ public struct IrisMascotView: View {
             }
         }
         .frame(width: size * 1.3, height: size * 1.3)
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active(let location):
+                vm.updatePointerGaze(location: location, size: size, allowBodyTilt: !hasEmote, reduceMotion: reduceMotion)
+            case .ended:
+                vm.updatePointerGaze(location: nil, size: size, allowBodyTilt: !hasEmote, reduceMotion: reduceMotion)
+            }
+        }
         .onAppear {
             vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
         }

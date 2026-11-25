@@ -323,7 +323,8 @@ public final class WellnessManager: ObservableObject {
             return
         }
         HapticFeedbackService.shared.buttonTap()
-        AudioPlayerService.shared.playTinyWinChime()
+        let progressionStep = max(1, batchTotalCount - activeReminders.count + 1, StatsManager.shared.completedPillarsToday.count + 1)
+        AudioPlayerService.shared.playTinyWinChime(step: min(5, progressionStep))
         if !isPreviewActive {
             StatsManager.shared.recordWellnessCompleted(kind: item.kind)
         }

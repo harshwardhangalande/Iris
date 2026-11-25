@@ -85,7 +85,7 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         return nil
     }
 
-    public func playSound(named name: String, volume: Double = 0.8, force: Bool = false) {
+    public func playSound(named name: String, volume: Double = 0.8, playbackRate: Float = 1.0, force: Bool = false) {
         guard force || AppSettings.shared.soundEnabled else { return }
 
         // Auto-mute sound if video is playing on screen
@@ -104,6 +104,10 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
             let player = try AVAudioPlayer(contentsOf: url)
             player.delegate = self
             player.volume = Float(max(0.0, min(1.0, volume)))
+            if abs(playbackRate - 1.0) > 0.01 {
+                player.enableRate = true
+                player.rate = max(0.5, min(2.0, playbackRate))
+            }
             player.prepareToPlay()
 
             playerLock.lock()
@@ -187,11 +191,14 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         playSound(named: "reminder-custom-touch", volume: AppSettings.shared.soundVolume * 0.55, force: true)
     }
 
-    public func playTinyWinChime() {
+    public func playTinyWinChime(step: Int = 1) {
         guard AppSettings.shared.tactileSoundDelightsEnabled && AppSettings.shared.soundEnabled else { return }
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
         if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
-        playSound(named: "reminder-custom-glow", volume: AppSettings.shared.soundVolume * 0.55, force: true)
+        // Subtle ascending pentatonic progression across sequential habits or constellation nodes
+        let rates: [Float] = [1.0, 1.08, 1.16, 1.26, 1.38]
+        let clampedIdx = max(0, min(rates.count - 1, step - 1))
+        playSound(named: "reminder-custom-glow", volume: AppSettings.shared.soundVolume * 0.55, playbackRate: rates[clampedIdx], force: true)
     }
 
     public func playShieldSaved() {

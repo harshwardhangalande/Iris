@@ -165,6 +165,7 @@ struct AnimatedScoreText: View, Animatable {
         let displayScore = min(100, max(0, Int(score.rounded())))
         Text("\(displayScore)%")
             .font(.system(size: 15, weight: .bold, design: .rounded))
+            .monospacedDigit()
             .foregroundColor(isDark ? .white : .black)
     }
 }
@@ -539,13 +540,18 @@ public struct MenuBarPopoverView: View {
                             Image(systemName: "flame.fill")
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(PlayfulColor.secondary)
+                                .shadow(color: stats.currentStreakDays > 0 ? PlayfulColor.secondary.opacity(0.45) : .clear, radius: 4)
                             Text("\(stats.currentStreakDays)")
                                 .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
                                 .foregroundColor(primaryText)
                         }
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 2.5)
-                        .background(Capsule().fill(PlayfulColor.secondary.opacity(0.18)))
+                        .background(Capsule().fill(PlayfulColor.secondary.opacity(stats.currentStreakDays > 0 ? 0.22 : 0.14)))
+                        .overlay(Capsule().strokeBorder(PlayfulColor.secondary.opacity(stats.currentStreakDays > 0 ? 0.42 : 0.12), lineWidth: 0.8))
+                        .animation(reduceMotion ? .none : .spring(response: 0.35, dampingFraction: 0.65), value: stats.currentStreakDays)
                         .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
 
                         if stats.restShieldsCount > 0 {
@@ -723,6 +729,8 @@ public struct MenuBarPopoverView: View {
                                     Text(formattedRemainingTime)
                                         .font(.system(size: 32, weight: .black, design: .rounded))
                                         .monospacedDigit()
+                                        .contentTransition(.numericText(countsDown: true))
+                                        .animation(reduceMotion ? .none : .spring(response: 0.26, dampingFraction: 0.8), value: formattedRemainingTime)
                                         .foregroundColor(primaryText)
 
                                     Spacer(minLength: 4)
@@ -769,6 +777,15 @@ public struct MenuBarPopoverView: View {
                                             .minimumScaleFactor(0.85)
                                     }
                                     .foregroundColor(PlayfulColor.skyBlue)
+                                } else if timerManager.isGraceWaitingForTyping {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "keyboard.badge.ellipsis")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                        Text("Finishing your thought...")
+                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                            .lineLimit(1)
+                                    }
+                                    .foregroundColor(PlayfulColor.secondary)
                                 }
                             }
                         }
@@ -796,7 +813,10 @@ public struct MenuBarPopoverView: View {
                                         let isDone = stats.completedPillarsToday.contains(pillar)
                                         Button(action: {
                                             HapticFeedbackService.shared.buttonTap()
-                                            AudioPlayerService.shared.playTinyWinChime()
+                                            let chimeStep = isDone
+                                                ? max(1, stats.completedPillarsToday.count)
+                                                : min(WellnessPillar.allCases.count, stats.completedPillarsToday.count + 1)
+                                            AudioPlayerService.shared.playTinyWinChime(step: chimeStep)
                                             stats.markPillarCompleted(pillar)
                                         }) {
                                             HStack(spacing: 2.5) {
@@ -842,6 +862,7 @@ public struct MenuBarPopoverView: View {
                                             )
                                         )
                                         .frame(width: max(5, barGeo.size.width * ratio), height: 4.5)
+                                        .animation(reduceMotion ? .none : .spring(response: 0.45, dampingFraction: 0.78), value: ratio)
                                 }
                             }
                             .frame(height: 4.5)
@@ -854,8 +875,14 @@ public struct MenuBarPopoverView: View {
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                                .strokeBorder(
+                                    stats.completedPillarsToday.count >= WellnessPillar.allCases.count
+                                        ? AnyShapeStyle(LinearGradient(colors: [PlayfulColor.primary.opacity(0.55), PlayfulColor.skyBlue.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
+                                        : AnyShapeStyle(Color.white.opacity(0.08)),
+                                    lineWidth: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? 1.0 : 0.5
+                                )
                         )
+                        .shadow(color: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? PlayfulColor.primary.opacity(0.22) : .clear, radius: 6)
 
                         Spacer(minLength: 6)
 
@@ -994,6 +1021,9 @@ public struct MenuBarPopoverView: View {
                         VStack(spacing: 3) {
                             Text(formattedRemainingTime)
                                 .font(.system(size: 34, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .contentTransition(.numericText(countsDown: true))
+                                .animation(reduceMotion ? .none : .spring(response: 0.26, dampingFraction: 0.8), value: formattedRemainingTime)
                                 .foregroundColor(primaryText)
                         }
 
@@ -1411,12 +1441,12 @@ public struct MenuBarPopoverView: View {
             // Left Flank
             if settings.statsFlankStyle != .minimal {
                 leftFlankView(currentDisplayStats: currentDisplayStats)
-                    .frame(width: 98, height: 72, alignment: .bottomLeading)
+                    .frame(width: 104, height: 72, alignment: .bottomLeading)
             } else {
-                Spacer().frame(width: 98, height: 72)
+                Spacer().frame(width: 104, height: 72)
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
             // Centered Circular Rainbow Gauge
             AnimatedRainbowGaugeView(
@@ -1427,14 +1457,14 @@ public struct MenuBarPopoverView: View {
                 dateOffset: vm.selectedDateOffset
             )
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
             // Right Flank
             if settings.statsFlankStyle != .minimal {
                 rightFlankView(currentDisplayStats: currentDisplayStats)
-                    .frame(width: 98, height: 72, alignment: .bottomTrailing)
+                    .frame(width: 104, height: 72, alignment: .bottomTrailing)
             } else {
-                Spacer().frame(width: 98, height: 72)
+                Spacer().frame(width: 104, height: 72)
             }
         }
         .frame(maxWidth: .infinity)
@@ -1468,9 +1498,12 @@ public struct MenuBarPopoverView: View {
                     Text("Compliance")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundColor(primaryText.opacity(0.9))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Text("\(currentDisplayStats.breaksCompleted)/\(max(1, currentDisplayStats.totalBreaksScheduled)) taken")
                         .font(.system(size: 8.5, weight: .medium, design: .rounded))
                         .foregroundColor(secondaryText.opacity(0.8))
+                        .lineLimit(1)
                 }
             }
             .padding(.leading, 2)

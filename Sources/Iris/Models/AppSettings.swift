@@ -170,6 +170,7 @@ public final class AppSettings: ObservableObject {
         static let plannedBreaksData = "iris_plannedBreaksData"
         static let doubleEscapeAction = "iris_doubleEscapeAction"
         static let endBreakEarlyIfNearlyDone = "iris_endBreakEarlyIfNearlyDone"
+        static let showBreathingGuide = "iris_showBreathingGuide"
         static let autoStartOnLaunch = "iris_autoStartOnLaunch"
         static let pauseMediaOnBreak = "iris_pauseMediaOnBreak"
         static let trackpadHapticsEnabled = "iris_trackpadHapticsEnabled"
@@ -403,6 +404,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(endBreakEarlyIfNearlyDone, forKey: Keys.endBreakEarlyIfNearlyDone) }
     }
 
+    @Published public var showBreathingGuide: Bool {
+        didSet { defaults.set(showBreathingGuide, forKey: Keys.showBreathingGuide) }
+    }
+
     @Published public var autoStartOnLaunch: Bool {
         didSet { defaults.set(autoStartOnLaunch, forKey: Keys.autoStartOnLaunch) }
     }
@@ -561,6 +566,7 @@ public final class AppSettings: ObservableObject {
 
         self.doubleEscapeAction = d.string(forKey: Keys.doubleEscapeAction) ?? "snooze5m"
         self.endBreakEarlyIfNearlyDone = d.object(forKey: Keys.endBreakEarlyIfNearlyDone) != nil ? d.bool(forKey: Keys.endBreakEarlyIfNearlyDone) : true
+        self.showBreathingGuide = d.object(forKey: Keys.showBreathingGuide) != nil ? d.bool(forKey: Keys.showBreathingGuide) : true
         self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
         self.pauseMediaOnBreak = d.object(forKey: Keys.pauseMediaOnBreak) != nil ? d.bool(forKey: Keys.pauseMediaOnBreak) : true
         self.trackpadHapticsEnabled = d.object(forKey: Keys.trackpadHapticsEnabled) != nil ? d.bool(forKey: Keys.trackpadHapticsEnabled) : true

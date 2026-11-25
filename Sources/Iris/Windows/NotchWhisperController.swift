@@ -76,6 +76,7 @@ public final class NotchWhisperController: ObservableObject {
     public enum WhisperMode: Equatable {
         case countdown
         case courtesyResume
+        case idleReturned(idleMinutes: Int)
         case preview
     }
 
@@ -89,6 +90,8 @@ public final class NotchWhisperController: ObservableObject {
     @Published public private(set) var subtitle: String = "20-20-20 Vision Rest · Look 20ft away"
     @Published public private(set) var hasHardwareNotch: Bool = false
     @Published public private(set) var topNotchInset: CGFloat = 0
+    @Published public private(set) var morphProgress: CGFloat = 0.0
+    @Published public private(set) var isGraceWaiting: Bool = false
 
     private var whisperWindow: NotchWhisperPanel?
     private var cancellables = Set<AnyCancellable>()
@@ -152,6 +155,23 @@ public final class NotchWhisperController: ObservableObject {
                 self.evaluateTimerState(remaining: TimerManager.shared.timeRemaining, state: TimerManager.shared.state)
             }
             .store(in: &cancellables)
+
+        TimerManager.shared.$isGraceWaitingForTyping
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self = self else { return }
+                self.evaluateTimerState(remaining: TimerManager.shared.timeRemaining, state: TimerManager.shared.state)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: .irisIdleCycleReset)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] notif in
+                guard let self = self else { return }
+                let idleSecs = (notif.userInfo?["idleSeconds"] as? Double) ?? 600
+                self.triggerIdleReturnedWhisper(idleSeconds: idleSecs)
+            }
+            .store(in: &cancellables)
     }
 
     private func evaluateTimerState(remaining: TimeInterval, state: AppState) {
@@ -163,6 +183,20 @@ public final class NotchWhisperController: ObservableObject {
 
         let lead = Double(max(5, AppSettings.shared.notchWhisperLeadTime))
         if case .working = state, TimerManager.shared.isWorkModeActive {
+            if TimerManager.shared.isGraceWaitingForTyping && !suppressedUntilNextBreak {
+                whisperMode = .countdown
+                isGraceWaiting = true
+                secondsRemaining = 1
+                totalLeadSeconds = Int(lead)
+                headline = "Finishing thought..."
+                subtitle = "Typing grace · Rest on pause or +5m"
+                if !isVisible {
+                    showWhisper()
+                }
+                return
+            }
+
+            isGraceWaiting = false
             if remaining > lead {
                 if remaining > lead + 2 {
                     suppressedUntilNextBreak = false
@@ -189,6 +223,7 @@ public final class NotchWhisperController: ObservableObject {
                 }
             }
         } else {
+            isGraceWaiting = false
             if case .inBreak = state {
                 suppressedUntilNextBreak = false
             }
@@ -196,6 +231,28 @@ public final class NotchWhisperController: ObservableObject {
                 hideWhisper()
             }
         }
+    }
+
+    private var isTransientMode: Bool {
+        switch whisperMode {
+        case .courtesyResume, .idleReturned:
+            return true
+        case .countdown, .preview:
+            return false
+        }
+    }
+
+    private func triggerIdleReturnedWhisper(idleSeconds: Double) {
+        guard AppSettings.shared.notchWhisperEnabled else { return }
+        guard !isPreviewing else { return }
+        resumeTimer?.invalidate()
+        isGraceWaiting = false
+        let mins = max(1, Int(round(idleSeconds / 60.0)))
+        whisperMode = .idleReturned(idleMinutes: mins)
+        headline = "Cycle refreshed"
+        subtitle = "Away \(mins)m · Hover to Undo reset"
+        showWhisper()
+        scheduleCourtesyAutoHide(delay: 5.0)
     }
 
     private func triggerCourtesyResumeIfNeeded() {
@@ -206,6 +263,7 @@ public final class NotchWhisperController: ObservableObject {
         guard TimerManager.shared.timeRemaining > lead else { return }
 
         resumeTimer?.invalidate()
+        isGraceWaiting = false
         whisperMode = .courtesyResume
         headline = "Iris resumed"
         subtitle = ContextualCopyEngine.shared.courtesyResumeSubtitle(character: AppSettings.shared.activeMascot)
@@ -217,7 +275,7 @@ public final class NotchWhisperController: ObservableObject {
         resumeTimer?.invalidate()
         resumeTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self = self else { return }
-            if self.whisperMode == .courtesyResume && !self.isExpanded && !self.isPreviewing {
+            if self.isTransientMode && !self.isExpanded && !self.isPreviewing {
                 self.hideWhisper()
             }
         }
@@ -287,7 +345,7 @@ public final class NotchWhisperController: ObservableObject {
             withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) {
                 isExpanded = false
             }
-            if whisperMode == .courtesyResume && !isPreviewing {
+            if isTransientMode && !isPreviewing {
                 scheduleCourtesyAutoHide(delay: 1.5)
             }
             let shrink = DispatchWorkItem { [weak self] in
@@ -318,6 +376,15 @@ public final class NotchWhisperController: ObservableObject {
         }
         hideWhisper()
         _ = TimerManager.shared.snoozeBreak(seconds: 300)
+    }
+
+    public func undoIdleReset() {
+        HapticFeedbackService.shared.buttonTap()
+        isPreviewing = false
+        previewTimer?.invalidate()
+        resumeTimer?.invalidate()
+        hideWhisper()
+        TimerManager.shared.undoIdleCycleReset()
     }
 
     public func dismissCurrentCycle() {
@@ -375,14 +442,21 @@ public final class NotchWhisperController: ObservableObject {
         guard let screen = preferredNotchScreen() else { return }
         configureGeometry(for: screen)
 
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
         if let existing = whisperWindow, existing.screen == screen {
             isVisible = true
             let frame = targetFrame(for: screen, expanded: isExpanded)
+            existing.ignoresMouseEvents = false
             existing.setFrame(frame, display: true)
+            existing.alphaValue = 1.0
             existing.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.22
-                existing.animator().alphaValue = 1.0
+            if reduceMotion {
+                morphProgress = 1.0
+            } else {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                    morphProgress = 1.0
+                }
             }
             return
         } else if let staleWindow = whisperWindow {
@@ -403,8 +477,9 @@ public final class NotchWhisperController: ObservableObject {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
-        panel.alphaValue = 0.0
+        panel.alphaValue = 1.0
 
+        morphProgress = reduceMotion ? 1.0 : 0.02
         let hosting = NSHostingView(rootView: NotchWhisperView(controller: self))
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
@@ -414,9 +489,12 @@ public final class NotchWhisperController: ObservableObject {
         self.isVisible = true
         panel.orderFrontRegardless()
 
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.26
-            panel.animator().alphaValue = 1.0
+        if !reduceMotion {
+            DispatchQueue.main.async { [weak self] in
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                    self?.morphProgress = 1.0
+                }
+            }
         }
     }
 
@@ -436,12 +514,22 @@ public final class NotchWhisperController: ObservableObject {
         whisperWindow = nil
         win.ignoresMouseEvents = true
 
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.22
-            win.animator().alphaValue = 0.0
-        }, completionHandler: {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if reduceMotion {
+            morphProgress = 0.0
             win.orderOut(nil)
-        })
+            return
+        }
+
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+            morphProgress = 0.0
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { [weak self] in
+            if self?.whisperWindow !== win {
+                win.orderOut(nil)
+            }
+        }
     }
 }
 
@@ -457,11 +545,27 @@ struct NotchWhisperView: View {
     @StateObject private var vm = NotchWhisperViewModel()
 
     private var accentColor: Color {
+        if controller.isGraceWaiting {
+            return PlayfulColor.secondary
+        }
         switch controller.whisperMode {
         case .courtesyResume:
             return PlayfulColor.skyBlue
-        case .countdown, .preview:
+        case .idleReturned:
+            return PlayfulColor.grape
+        case .countdown:
+            return controller.secondsRemaining <= 5 ? PlayfulColor.secondary : PlayfulColor.mintGreen
+        case .preview:
             return PlayfulColor.mintGreen
+        }
+    }
+
+    private var isTransientMode: Bool {
+        switch controller.whisperMode {
+        case .courtesyResume, .idleReturned:
+            return true
+        case .countdown, .preview:
+            return false
         }
     }
 
@@ -523,6 +627,13 @@ struct NotchWhisperView: View {
                 )
             )
             .shadow(color: Color.black.opacity(0.45), radius: controller.isExpanded ? 14 : 8, y: 4)
+            .scaleEffect(
+                x: reduceMotion ? 1.0 : (0.76 + 0.24 * controller.morphProgress),
+                y: reduceMotion ? 1.0 : max(0.08, controller.morphProgress),
+                anchor: .top
+            )
+            .opacity(reduceMotion ? (controller.isVisible ? 1.0 : 0.0) : Double(controller.morphProgress))
+            .blur(radius: reduceMotion ? 0 : (1.0 - controller.morphProgress) * 5.0)
             .onHover { hovering in
                 controller.setExpanded(hovering)
             }
@@ -541,7 +652,7 @@ struct NotchWhisperView: View {
         HStack(spacing: 8) {
             IrisMascotView(
                 size: 19,
-                mood: controller.whisperMode == .courtesyResume ? .celebrating : .encouraging,
+                mood: isTransientMode ? .celebrating : .encouraging,
                 character: settings.activeMascot
             )
             .frame(width: 22, height: 22)
@@ -550,14 +661,21 @@ struct NotchWhisperView: View {
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
                 .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+                .animation(reduceMotion ? .none : .spring(response: 0.26, dampingFraction: 0.8), value: controller.headline)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
 
-            if controller.whisperMode == .courtesyResume {
+            if isTransientMode {
                 Image(systemName: "sparkles")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(accentColor)
+            } else if controller.isGraceWaiting {
+                Image(systemName: "keyboard.badge.ellipsis")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(accentColor)
+                    .opacity(vm.pulseOpacity)
             } else {
                 ZStack {
                     Circle()
@@ -580,7 +698,7 @@ struct NotchWhisperView: View {
             HStack(spacing: 10) {
                 IrisMascotView(
                     size: 30,
-                    mood: controller.whisperMode == .courtesyResume ? .celebrating : .encouraging,
+                    mood: isTransientMode ? .celebrating : .encouraging,
                     character: settings.activeMascot
                 )
                 .frame(width: 34, height: 34)
@@ -591,6 +709,8 @@ struct NotchWhisperView: View {
                             .font(.system(size: 13, weight: .heavy, design: .rounded))
                             .foregroundColor(.white)
                             .monospacedDigit()
+                            .contentTransition(.numericText(countsDown: true))
+                            .animation(reduceMotion ? .none : .spring(response: 0.26, dampingFraction: 0.8), value: controller.headline)
 
                         Text(settings.activeMascot.name.uppercased())
                             .font(.system(size: 8.5, weight: .black, design: .rounded))
@@ -623,39 +743,73 @@ struct NotchWhisperView: View {
 
             // Quick Whisper Action Row
             HStack(spacing: 8) {
-                Button(action: {
-                    controller.triggerBreakNow()
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "cup.and.saucer.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                        Text("Rest Now")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                if case .idleReturned = controller.whisperMode {
+                    Button(action: {
+                        controller.undoIdleReset()
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.uturn.backward.circle.fill")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text("Undo Reset")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                        }
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(accentColor.opacity(0.88)))
                     }
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(accentColor.opacity(0.88)))
-                }
-                .buttonStyle(.plain)
+                    .buttonStyle(.plain)
 
-                let canSnooze = controller.isPreviewing || StatsManager.shared.remainingSnoozesToday > 0
-                Button(action: {
-                    controller.snoozeFiveMinutes()
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "moon.zzz.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                        Text(canSnooze ? "Snooze 5m" : "0 Left")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                    Button(action: {
+                        controller.dismissCurrentCycle()
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text("Keep Fresh")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                        }
+                        .foregroundColor(.white.opacity(0.88))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.white.opacity(0.12)))
                     }
-                    .foregroundColor(.white.opacity(canSnooze ? 0.88 : 0.42))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(canSnooze ? 0.12 : 0.06)))
+                    .buttonStyle(.plain)
+                } else {
+                    Button(action: {
+                        controller.triggerBreakNow()
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "cup.and.saucer.fill")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text("Rest Now")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                        }
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(accentColor.opacity(0.88)))
+                    }
+                    .buttonStyle(.plain)
+
+                    let canSnooze = controller.isPreviewing || StatsManager.shared.remainingSnoozesToday > 0
+                    Button(action: {
+                        controller.snoozeFiveMinutes()
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "moon.zzz.fill")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text(canSnooze ? "Snooze 5m" : "0 Left")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                        }
+                        .foregroundColor(.white.opacity(canSnooze ? 0.88 : 0.42))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.white.opacity(canSnooze ? 0.12 : 0.06)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSnooze)
                 }
-                .buttonStyle(.plain)
-                .disabled(!canSnooze)
             }
         }
         .padding(.horizontal, 18)

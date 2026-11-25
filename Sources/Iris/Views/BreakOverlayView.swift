@@ -7,6 +7,8 @@ final class BreakOverlayViewModel: ObservableObject {
     @Published var isSkipHovered: Bool = false
     @Published var punchScale: CGFloat = 1.0
     @Published var lastNotchSecond: Int = -1
+    @Published var revealProgress: CGFloat = 0.0
+    @Published var bouncedPropID: String? = nil
     private var pauseTimer: Timer?
 
     deinit {
@@ -32,6 +34,7 @@ final class BreakOverlayViewModel: ObservableObject {
 }
 
 public struct BreakOverlayView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var stats = StatsManager.shared
@@ -108,14 +111,19 @@ public struct BreakOverlayView: View {
                         .ignoresSafeArea()
                 }
 
-                // 2. Foreground Content Layer
-                if !isPrimaryScreen {
-                    secondaryDisplayView
-                } else if settings.isPlayful {
-                    playfulForegroundView(geo: geo)
-                } else {
-                    classicForegroundView(geo: geo)
+                // 2. Foreground Content Layer with smooth Frosted Blur-to-Calm entrance
+                Group {
+                    if !isPrimaryScreen {
+                        secondaryDisplayView
+                    } else if settings.isPlayful {
+                        playfulForegroundView(geo: geo)
+                    } else {
+                        classicForegroundView(geo: geo)
+                    }
                 }
+                .scaleEffect(reduceMotion ? 1.0 : (0.95 + 0.05 * vm.revealProgress))
+                .opacity(reduceMotion ? 1.0 : Double(vm.revealProgress))
+                .blur(radius: reduceMotion ? 0 : (1.0 - vm.revealProgress) * 12.0)
             }
         }
         .onAppear {
@@ -127,6 +135,14 @@ public struct BreakOverlayView: View {
                 streakDays: stats.currentStreakDays
             )
             vm.startPauseCountdown()
+            if reduceMotion {
+                vm.revealProgress = 1.0
+            } else {
+                vm.revealProgress = 0.0
+                withAnimation(.spring(response: 0.56, dampingFraction: 0.86)) {
+                    vm.revealProgress = 1.0
+                }
+            }
         }
         .preferredColorScheme(.dark)
     }
@@ -146,34 +162,52 @@ public struct BreakOverlayView: View {
                     .foregroundColor(.white)
             }
 
-            // Circular Countdown Ring
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.15), lineWidth: 7)
-                    .frame(width: 152, height: 152)
+            // Circular Countdown Ring + Concentric Guided Breathing Halo
+            VStack(spacing: 12) {
+                ZStack {
+                    if settings.showBreathingGuide {
+                        BreathingFocusHalo(
+                            ringSize: 156,
+                            primaryColor: Color(red: 0.10, green: 0.85, blue: 0.80),
+                            secondaryColor: Color(red: 0.20, green: 0.95, blue: 0.70),
+                            enabled: settings.showBreathingGuide
+                        )
+                    }
 
-                Circle()
-                    .trim(from: 0.0, to: CGFloat(progress))
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.70)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
-                    )
-                    .frame(width: 152, height: 152)
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 1.0), value: progress)
+                    Circle()
+                        .stroke(Color.white.opacity(0.15), lineWidth: 7)
+                        .frame(width: 152, height: 152)
 
-                VStack(spacing: 3) {
-                    Text(formattedTime)
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white)
+                    Circle()
+                        .trim(from: 0.0, to: CGFloat(progress))
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.70)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                        )
+                        .frame(width: 152, height: 152)
+                        .rotationEffect(.degrees(-90))
+                        .animation(.linear(duration: 1.0), value: progress)
 
-                    Text("remaining")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.5))
+                    VStack(spacing: 3) {
+                        Text(formattedTime)
+                            .font(.system(size: 40, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white)
+                            .monospacedDigit()
+                            .contentTransition(.numericText(countsDown: true))
+                            .animation(reduceMotion ? .none : .spring(response: 0.25, dampingFraction: 0.8), value: formattedTime)
+
+                        Text("remaining")
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.5))
+                    }
+                }
+
+                if settings.showBreathingGuide {
+                    BreathingCuePill()
                 }
             }
 
@@ -399,13 +433,59 @@ public struct BreakOverlayView: View {
                 }
             }
 
-            VStack {
+            let unlockedProps = stats.unlockedSanctuaryProps
+            VStack(spacing: 14) {
                 Spacer()
+
+                if !unlockedProps.isEmpty {
+                    sanctuaryDeskStrip(props: unlockedProps)
+                }
+
                 playfulActionControlsView
                     .padding(.bottom, 36)
             }
         }
         .frame(width: geo.size.width, height: geo.size.height)
+    }
+
+    private func sanctuaryDeskStrip(props: [SanctuaryProp]) -> some View {
+        HStack(spacing: 10) {
+            ForEach(props) { prop in
+                let isBounced = vm.bouncedPropID == prop.id
+                Button(action: {
+                    HapticFeedbackService.shared.buttonTap()
+                    AudioPlayerService.shared.playTactilePop()
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.48)) {
+                        vm.bouncedPropID = prop.id
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        if vm.bouncedPropID == prop.id {
+                            withAnimation(.spring(response: 0.30, dampingFraction: 0.75)) {
+                                vm.bouncedPropID = nil
+                            }
+                        }
+                    }
+                }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: prop.symbolName)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(prop.tintColor)
+                        Text(prop.title)
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.84))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(PlayfulColor.slateBase.opacity(0.82))
+                            .overlay(Capsule().stroke(prop.tintColor.opacity(0.32), lineWidth: 1))
+                    )
+                    .scaleEffect(isBounced ? 1.12 : 1.0)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var secondaryDisplayView: some View {
@@ -418,6 +498,9 @@ public struct BreakOverlayView: View {
             Text(formattedTime)
                 .font(.system(size: 64, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+                .animation(reduceMotion ? .none : .spring(response: 0.25, dampingFraction: 0.8), value: formattedTime)
 
             Text("Look 20 feet away into the distance")
                 .font(.system(size: 16, weight: .medium, design: .rounded))
@@ -482,35 +565,53 @@ public struct BreakOverlayView: View {
     }
 
     private var playfulCountdownRing: some View {
-        ZStack {
-            Circle()
-                .stroke(Color.white.opacity(0.12), lineWidth: 10)
-                .frame(width: 160, height: 160)
+        VStack(spacing: 12) {
+            ZStack {
+                if settings.showBreathingGuide {
+                    BreathingFocusHalo(
+                        ringSize: 164,
+                        primaryColor: PlayfulColor.mintGreen,
+                        secondaryColor: PlayfulColor.skyBlue,
+                        enabled: settings.showBreathingGuide
+                    )
+                }
 
-            Circle()
-                .trim(from: 0.0, to: CGFloat(progress))
-                .stroke(
-                    LinearGradient(
-                        colors: [PlayfulColor.mintGreen, PlayfulColor.skyBlue],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                )
-                .frame(width: 160, height: 160)
-                .rotationEffect(.degrees(-90))
-                .animation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+                Circle()
+                    .stroke(Color.white.opacity(0.12), lineWidth: 10)
+                    .frame(width: 160, height: 160)
 
-            VStack(spacing: 2) {
-                Text(formattedTime)
-                    .font(.system(size: 42, weight: .black, design: .rounded))
-                    .foregroundColor(.white)
-                    .scaleEffect(vm.punchScale)
+                Circle()
+                    .trim(from: 0.0, to: CGFloat(progress))
+                    .stroke(
+                        LinearGradient(
+                            colors: [PlayfulColor.mintGreen, PlayfulColor.skyBlue],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                    )
+                    .frame(width: 160, height: 160)
+                    .rotationEffect(.degrees(-90))
+                    .animation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
 
-                Text("REMAINING")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .tracking(2.0)
-                    .foregroundColor(.white.opacity(0.55))
+                VStack(spacing: 2) {
+                    Text(formattedTime)
+                        .font(.system(size: 42, weight: .black, design: .rounded))
+                        .foregroundColor(.white)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(reduceMotion ? .none : .spring(response: 0.25, dampingFraction: 0.8), value: formattedTime)
+                        .scaleEffect(vm.punchScale)
+
+                    Text("REMAINING")
+                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                        .tracking(2.0)
+                        .foregroundColor(.white.opacity(0.55))
+                }
+            }
+
+            if settings.showBreathingGuide {
+                BreathingCuePill()
             }
         }
         .onChange(of: timerManager.timeRemaining) { newRemaining in
@@ -609,5 +710,85 @@ public struct BreakOverlayView: View {
                 .allowsHitTesting(false)
             }
         }
+    }
+}
+
+// MARK: - Guided Breathing & Eye-Focus Halo Ring
+private func breakBreathingMetrics(at date: Date) -> (scale: CGFloat, opacity: Double, cue: String) {
+    let cycle = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12.0)
+    if cycle < 4.0 {
+        let p = cycle / 4.0
+        let eased = 0.5 - 0.5 * cos(p * .pi)
+        return (0.95 + CGFloat(eased) * 0.14, 0.16 + eased * 0.24, "Inhale · Soften gaze")
+    } else if cycle < 7.0 {
+        return (1.09, 0.40, "Hold · Look 20 ft away")
+    } else {
+        let p = (cycle - 7.0) / 5.0
+        let eased = 0.5 - 0.5 * cos(p * .pi)
+        return (1.09 - CGFloat(eased) * 0.14, 0.40 - eased * 0.24, "Exhale · Relax eyes")
+    }
+}
+
+private struct BreathingFocusHalo: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let ringSize: CGFloat
+    let primaryColor: Color
+    let secondaryColor: Color
+    let enabled: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || !enabled)) { timeline in
+            let metrics = reduceMotion
+                ? (scale: CGFloat(1.03), opacity: 0.24, cue: "Look 20 ft away")
+                : breakBreathingMetrics(at: timeline.date)
+
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [primaryColor.opacity(metrics.opacity * 0.55), secondaryColor.opacity(0.02), Color.clear],
+                            center: .center,
+                            startRadius: ringSize * 0.35,
+                            endRadius: ringSize * 0.64
+                        )
+                    )
+                    .frame(width: ringSize * 1.24, height: ringSize * 1.24)
+                    .scaleEffect(metrics.scale)
+
+                Circle()
+                    .stroke(
+                        LinearGradient(
+                            colors: [primaryColor.opacity(metrics.opacity), secondaryColor.opacity(metrics.opacity * 0.7)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.5
+                    )
+                    .frame(width: ringSize + 12, height: ringSize + 12)
+                    .scaleEffect(metrics.scale)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct BreathingCuePill: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.25, paused: reduceMotion)) { timeline in
+            let cue = reduceMotion ? "Look 20 ft away" : breakBreathingMetrics(at: timeline.date).cue
+            Text(cue)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.80))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.8))
+                )
+        }
+        .allowsHitTesting(false)
     }
 }
