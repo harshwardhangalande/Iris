@@ -58,6 +58,12 @@ public struct Pressable3DButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         let colors = variant.colors(for: colorScheme)
         let isPressed = configuration.isPressed
+        let isPrimaryHero: Bool
+        if case .primary = variant {
+            isPrimaryHero = true
+        } else {
+            isPrimaryHero = false
+        }
 
         return configuration.label
             .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -77,7 +83,17 @@ public struct Pressable3DButtonStyle: ButtonStyle {
                         .fill(colors.fill)
                         .overlay(
                             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1.0)
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(isPrimaryHero ? 0.36 : 0.16),
+                                            Color.white.opacity(isPrimaryHero ? 0.08 : 0.04)
+                                        ],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ),
+                                    lineWidth: 1.0
+                                )
                         )
                         .offset(y: (isPressed && !reduceMotion) ? depth : 0)
                 }

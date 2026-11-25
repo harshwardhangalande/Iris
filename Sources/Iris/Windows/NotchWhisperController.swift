@@ -716,9 +716,9 @@ struct NotchWhisperView: View {
                             .font(.system(size: 8.5, weight: .black, design: .rounded))
                             .tracking(0.8)
                             .foregroundColor(accentColor)
-                            .padding(.horizontal, 5)
+                            .padding(.horizontal, 5.5)
                             .padding(.vertical, 1.5)
-                            .background(Capsule().fill(accentColor.opacity(0.18)))
+                            .background(RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous).fill(accentColor.opacity(0.18)))
                     }
 
                     Text(controller.subtitle)
@@ -736,12 +736,12 @@ struct NotchWhisperView: View {
                         .font(.system(size: 9.5, weight: .bold))
                         .foregroundColor(Color.white.opacity(0.72))
                         .frame(width: 22, height: 22)
-                        .background(Circle().fill(Color.white.opacity(0.10)))
+                        .background(RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous).fill(Color.white.opacity(0.10)))
                 }
                 .buttonStyle(.plain)
             }
 
-            // Quick Whisper Action Row
+            // Quick Whisper Action Row (Hero Capsule CTA + Uniform Squircle Secondary)
             HStack(spacing: 8) {
                 if case .idleReturned = controller.whisperMode {
                     Button(action: {
@@ -772,7 +772,7 @@ struct NotchWhisperView: View {
                         .foregroundColor(.white.opacity(0.88))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
-                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .background(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).fill(Color.white.opacity(0.12)))
                     }
                     .buttonStyle(.plain)
                 } else {
@@ -805,7 +805,7 @@ struct NotchWhisperView: View {
                         .foregroundColor(.white.opacity(canSnooze ? 0.88 : 0.42))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
-                        .background(Capsule().fill(Color.white.opacity(canSnooze ? 0.12 : 0.06)))
+                        .background(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).fill(Color.white.opacity(canSnooze ? 0.12 : 0.06)))
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSnooze)

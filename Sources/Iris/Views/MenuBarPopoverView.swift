@@ -472,7 +472,7 @@ public struct MenuBarPopoverView: View {
     // MARK: - Top Navigation Bar
     private var topBar: some View {
         HStack {
-            // Left: Calendar jump button on Stats tab
+            // Left: Calendar jump icon tile on Stats tab (symmetric with Settings tile)
             ZStack(alignment: .leading) {
                 if vm.selectedTab == "Stats" {
                     Button(action: {
@@ -481,28 +481,36 @@ public struct MenuBarPopoverView: View {
                         }
                     }) {
                         Image(systemName: "calendar")
-                            .font(.system(size: 13, weight: .regular))
-                            .foregroundColor(vm.selectedDateOffset == 0 ? primaryText : secondaryText.opacity(0.7))
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(vm.selectedDateOffset == 0 ? PlayfulColor.primary : iconTint)
+                            .frame(width: 28, height: 28)
+                            .background(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
+                            )
                     }
                     .buttonStyle(.plain)
                     .help("Jump to Today")
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
                 }
             }
-            .frame(width: 112, height: 32, alignment: .leading)
+            .frame(width: 88, height: 30, alignment: .leading)
             .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
 
             Spacer()
 
-            // Center: Segmented Control [ Now | Stats ] with Sliding Pill Highlight
+            // Center: Segmented Control [ Now | Stats ] with Continuous Squircle Track
             ZStack(alignment: .leading) {
-                // Smooth Sliding Highlight Pill
-                Capsule()
-                    .fill(isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.12))
+                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.11))
                     .frame(width: 54, height: 23)
                     .overlay(
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                            .strokeBorder(Color.white.opacity(isDark ? 0.16 : 0.24), lineWidth: 0.5)
                     )
                     .offset(x: vm.selectedTab == "Now" ? 0 : 56)
                     .animation(
@@ -522,67 +530,38 @@ public struct MenuBarPopoverView: View {
             }
             .padding(3)
             .background(
-                Capsule()
-                    .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
             )
             .overlay(
-                Capsule()
-                    .strokeBorder(Color.white.opacity(0.15), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.08), lineWidth: 0.5)
             )
 
             Spacer()
 
-            // Right: Streak Flame + Rest Shield (Playful Now tab) + Settings Gear Icon
-            HStack(spacing: 5) {
-                if vm.selectedTab == "Now" && settings.uiStyle == .playful {
-                    HStack(spacing: 4) {
-                        HStack(spacing: 3) {
-                            Image(systemName: "flame.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(PlayfulColor.secondary)
-                                .shadow(color: stats.currentStreakDays > 0 ? PlayfulColor.secondary.opacity(0.45) : .clear, radius: 4)
-                            Text("\(stats.currentStreakDays)")
-                                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                                .foregroundColor(primaryText)
-                        }
-                        .padding(.horizontal, 5.5)
-                        .padding(.vertical, 2.5)
-                        .background(Capsule().fill(PlayfulColor.secondary.opacity(stats.currentStreakDays > 0 ? 0.22 : 0.14)))
-                        .overlay(Capsule().strokeBorder(PlayfulColor.secondary.opacity(stats.currentStreakDays > 0 ? 0.42 : 0.12), lineWidth: 0.8))
-                        .animation(reduceMotion ? .none : .spring(response: 0.35, dampingFraction: 0.65), value: stats.currentStreakDays)
-                        .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
-
-                        if stats.restShieldsCount > 0 {
-                            HStack(spacing: 2.5) {
-                                Image(systemName: "shield.lefthalf.filled")
-                                    .font(.system(size: 9.5, weight: .bold))
-                                    .foregroundColor(PlayfulColor.skyBlue)
-                                Text("\(stats.restShieldsCount)")
-                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                                    .foregroundColor(primaryText)
-                            }
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill(PlayfulColor.skyBlue.opacity(0.16)))
-                            .help("\(stats.restShieldsCount) Rest Shield\(stats.restShieldsCount == 1 ? "" : "s") ready — protects streak if you miss a day")
-                        }
-                    }
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
-                }
-
+            // Right: Clean Settings Gear Tile (symmetric with Calendar tile)
+            HStack {
                 Button(action: {
                     openGearMenu()
                 }) {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 14, weight: .regular))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(iconTint)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
+                        )
                 }
                 .buttonStyle(.plain)
+                .help("Settings & Quick Actions")
             }
-            .frame(width: 112, height: 32, alignment: .trailing)
-            .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
+            .frame(width: 88, height: 30, alignment: .trailing)
         }
     }
 
@@ -647,7 +626,7 @@ public struct MenuBarPopoverView: View {
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 16, verticalPadding: 10)
+                        .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5, horizontalPadding: 16, verticalPadding: 10)
                         .padding(.horizontal, 8)
 
                         // Feature badges shelf
@@ -735,8 +714,8 @@ public struct MenuBarPopoverView: View {
 
                                     Spacer(minLength: 4)
 
-                                    // Identity Rank Pill (Reflective Level)
-                                    VStack(alignment: .trailing, spacing: 2) {
+                                    // Identity Rank + Rest Shield Chips (Cohesive 6pt Squircles)
+                                    VStack(alignment: .trailing, spacing: 3) {
                                         HStack(spacing: 3) {
                                             Image(systemName: stats.currentIdentityRank.badgeIcon)
                                                 .font(.system(size: 8.5, weight: .bold))
@@ -745,9 +724,38 @@ public struct MenuBarPopoverView: View {
                                                 .lineLimit(1)
                                         }
                                         .foregroundColor(PlayfulColor.primary)
-                                        .padding(.horizontal, 6.5)
+                                        .padding(.horizontal, 7)
                                         .padding(.vertical, 2.5)
-                                        .background(Capsule().fill(PlayfulColor.primary.opacity(0.14)))
+                                        .background(
+                                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                .fill(PlayfulColor.primary.opacity(0.14))
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                .strokeBorder(PlayfulColor.primary.opacity(0.24), lineWidth: 0.6)
+                                        )
+
+                                        if stats.restShieldsCount > 0 {
+                                            HStack(spacing: 3) {
+                                                Image(systemName: "shield.lefthalf.filled")
+                                                    .font(.system(size: 8.5, weight: .bold))
+                                                    .foregroundColor(PlayfulColor.primary)
+                                                Text("\(stats.restShieldsCount) Shield\(stats.restShieldsCount == 1 ? "" : "s")")
+                                                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                                    .foregroundColor(secondaryText)
+                                            }
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.045))
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                    .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
+                                            )
+                                            .help("\(stats.restShieldsCount) Rest Shield\(stats.restShieldsCount == 1 ? "" : "s") ready — protects streak if you miss a day")
+                                        }
 
                                         if settings.isCrunchPauseEnabled {
                                             Text("Crunch Pause")
@@ -776,7 +784,7 @@ public struct MenuBarPopoverView: View {
                                             .lineLimit(1)
                                             .minimumScaleFactor(0.85)
                                     }
-                                    .foregroundColor(PlayfulColor.skyBlue)
+                                    .foregroundColor(PlayfulColor.primary)
                                 } else if timerManager.isGraceWaitingForTyping {
                                     HStack(spacing: 4) {
                                         Image(systemName: "keyboard.badge.ellipsis")
@@ -793,7 +801,7 @@ public struct MenuBarPopoverView: View {
 
                         Spacer(minLength: 6)
 
-                        // 2. Daily Goal & 4-Node Wellness Constellation Strip (Zeigarnik Closure)
+                        // 2. Daily Goal & 4-Node Wellness Constellation Strip (Cohesive Theme & Radii)
                         VStack(spacing: 5) {
                             HStack {
                                 HStack(spacing: 4) {
@@ -807,8 +815,8 @@ public struct MenuBarPopoverView: View {
 
                                 Spacer()
 
-                                // 4-Node Constellation Pills (Eyes · Water · Posture · Move)
-                                HStack(spacing: 5) {
+                                // 4-Node Constellation Chips (Eyes · Water · Posture · Move)
+                                HStack(spacing: 4) {
                                     ForEach(WellnessPillar.allCases) { pillar in
                                         let isDone = stats.completedPillarsToday.contains(pillar)
                                         Button(action: {
@@ -819,23 +827,24 @@ public struct MenuBarPopoverView: View {
                                             AudioPlayerService.shared.playTinyWinChime(step: chimeStep)
                                             stats.markPillarCompleted(pillar)
                                         }) {
-                                            HStack(spacing: 2.5) {
-                                                Circle()
-                                                    .fill(isDone ? pillar.accentColor : Color.clear)
+                                            HStack(spacing: 3) {
+                                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                                    .fill(isDone ? PlayfulColor.primary : Color.clear)
                                                     .overlay(
-                                                        Circle().stroke(isDone ? pillar.accentColor : secondaryText.opacity(0.45), lineWidth: 1.2)
+                                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                                            .stroke(isDone ? PlayfulColor.primary : secondaryText.opacity(0.40), lineWidth: 1.1)
                                                     )
-                                                    .frame(width: 6.5, height: 6.5)
+                                                    .frame(width: 6, height: 6)
 
                                                 Text(pillar.title)
                                                     .font(.system(size: 8.5, weight: isDone ? .heavy : .semibold, design: .rounded))
-                                                    .foregroundColor(isDone ? pillar.accentColor : secondaryText.opacity(0.75))
+                                                    .foregroundColor(isDone ? PlayfulColor.primary : secondaryText.opacity(0.75))
                                             }
-                                            .padding(.horizontal, 4.5)
-                                            .padding(.vertical, 2)
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 2.5)
                                             .background(
-                                                Capsule()
-                                                    .fill(isDone ? pillar.accentColor.opacity(0.14) : Color.clear)
+                                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                                    .fill(isDone ? PlayfulColor.primary.opacity(0.14) : Color.clear)
                                             )
                                         }
                                         .buttonStyle(.plain)
@@ -848,15 +857,15 @@ public struct MenuBarPopoverView: View {
                                 let ratio = min(1.0, max(0.0, CGFloat(stats.todayStats.breaksCompleted) / max(1.0, CGFloat(settings.dailyBreakGoal))))
                                 ZStack(alignment: .leading) {
                                     Capsule()
-                                        .fill(Color.white.opacity(0.10))
+                                        .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
                                         .frame(height: 4.5)
 
                                     Capsule()
                                         .fill(
                                             LinearGradient(
                                                 colors: stats.isDailyGoalAchieved
-                                                    ? [PlayfulColor.primary, PlayfulColor.skyBlue]
-                                                    : [PlayfulColor.secondary, PlayfulColor.primary],
+                                                    ? [PlayfulColor.primary, PlayfulColor.secondary]
+                                                    : [PlayfulColor.primary.opacity(0.78), PlayfulColor.primary],
                                                 startPoint: .leading,
                                                 endPoint: .trailing
                                             )
@@ -868,25 +877,25 @@ public struct MenuBarPopoverView: View {
                             .frame(height: 4.5)
                         }
                         .padding(.horizontal, 9)
-                        .padding(.vertical, 5.5)
+                        .padding(.vertical, 6)
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
                                 .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
                                 .strokeBorder(
                                     stats.completedPillarsToday.count >= WellnessPillar.allCases.count
-                                        ? AnyShapeStyle(LinearGradient(colors: [PlayfulColor.primary.opacity(0.55), PlayfulColor.skyBlue.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
-                                        : AnyShapeStyle(Color.white.opacity(0.08)),
+                                        ? AnyShapeStyle(LinearGradient(colors: [PlayfulColor.primary.opacity(0.55), PlayfulColor.secondary.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
+                                        : AnyShapeStyle(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)),
                                     lineWidth: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? 1.0 : 0.5
                                 )
                         )
-                        .shadow(color: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? PlayfulColor.primary.opacity(0.22) : .clear, radius: 6)
+                        .shadow(color: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? PlayfulColor.primary.opacity(0.18) : .clear, radius: 6)
 
                         Spacer(minLength: 6)
 
-                        // 3. Full-Width Symmetrical 3D Action Buttons
+                        // 3. Action Row: Hero Capsule Primary CTA + Consistent 11pt Squircle Secondary
                         HStack(spacing: 10) {
                             Button(action: {
                                 timerManager.triggerBreak(type: timerManager.nextBreakType)
@@ -899,7 +908,7 @@ public struct MenuBarPopoverView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
+                            .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
 
                             Button(action: {
                                 timerManager.snoozeBreak(seconds: 300)
@@ -919,12 +928,12 @@ public struct MenuBarPopoverView: View {
 
                         Spacer(minLength: 8)
 
-                        // 4. Quick Usability Shelf: 3 Mini Metric Badges (Harmonized 10pt radius)
+                        // 4. Quick Usability Shelf: 3 Mini Metric Squircles (8pt Radius, Cohesive Theme)
                         HStack(spacing: 8) {
                             HStack(spacing: 4) {
                                 Image(systemName: "hourglass")
-                                    .font(.system(size: 9.5))
-                                    .foregroundColor(PlayfulColor.skyBlue)
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(PlayfulColor.primary)
                                 Text(stats.todayStats.formattedWorkTime)
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundColor(primaryText)
@@ -932,18 +941,18 @@ public struct MenuBarPopoverView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                                     .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
                             )
 
                             HStack(spacing: 4) {
                                 Image(systemName: "flame.fill")
                                     .font(.system(size: 9.5, weight: .bold))
-                                    .foregroundColor(PlayfulColor.sunflower)
+                                    .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText.opacity(0.7))
                                 Text(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)d Streak" : "Start Streak")
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundColor(primaryText)
@@ -951,18 +960,18 @@ public struct MenuBarPopoverView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                                     .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
                             )
 
                             HStack(spacing: 4) {
                                 Image(systemName: "bell.badge")
-                                    .font(.system(size: 9.5))
-                                    .foregroundColor(PlayfulColor.grape)
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(PlayfulColor.primary)
                                 Text("\(stats.remainingSnoozesToday) snoozes")
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundColor(primaryText)
@@ -970,12 +979,12 @@ public struct MenuBarPopoverView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                                     .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
                             )
                         }
 
@@ -1052,11 +1061,11 @@ public struct MenuBarPopoverView: View {
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
                                     .background(
-                                        Capsule()
+                                        RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
                                             .fill(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
                                     )
                                     .overlay(
-                                        Capsule()
+                                        RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
                                             .strokeBorder(isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12), lineWidth: 0.5)
                                     )
                             }
@@ -1080,7 +1089,8 @@ public struct MenuBarPopoverView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4.5)
                             .background(
-                                Capsule().fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
 
                             HStack(spacing: 4) {
@@ -1093,7 +1103,8 @@ public struct MenuBarPopoverView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4.5)
                             .background(
-                                Capsule().fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                             )
                         }
 
@@ -1113,12 +1124,12 @@ public struct MenuBarPopoverView: View {
                             .padding(.horizontal, 12)
                             .padding(.vertical, 4.5)
                             .background(
-                                Capsule()
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                                     .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
                             )
                             .overlay(
-                                Capsule()
-                                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
                             )
                         }
                         .buttonStyle(.plain)
@@ -1219,12 +1230,12 @@ public struct MenuBarPopoverView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 3.5)
             .background(
-                Capsule()
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
             )
             .overlay(
-                Capsule()
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
             )
 
             // Iris Multi-Arc Rainbow Gauge Flanked with Space Layout Widgets
@@ -1249,7 +1260,7 @@ public struct MenuBarPopoverView: View {
                 )
             } else {
                 HStack(spacing: 6) {
-                    Circle()
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .fill(currentDisplayStats.indexLevel.accentColor)
                         .frame(width: 7, height: 7)
                     Text(currentDisplayStats.indexLevel.title)
@@ -1265,10 +1276,12 @@ public struct MenuBarPopoverView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 3.5)
                 .background(
-                    Capsule().fill(currentDisplayStats.indexLevel.accentColor.opacity(0.14))
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                        .fill(currentDisplayStats.indexLevel.accentColor.opacity(0.14))
                 )
                 .overlay(
-                    Capsule().strokeBorder(currentDisplayStats.indexLevel.accentColor.opacity(0.35), lineWidth: 0.8)
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                        .strokeBorder(currentDisplayStats.indexLevel.accentColor.opacity(0.35), lineWidth: 0.8)
                 )
             }
 
@@ -1293,7 +1306,7 @@ public struct MenuBarPopoverView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(PlayfulColor.sunflower)
+                            .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText.opacity(0.7))
                         Text(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak" : "Start Streak")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundColor(primaryText)
@@ -1305,7 +1318,7 @@ public struct MenuBarPopoverView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(PlayfulColor.mintGreen)
+                            .foregroundColor(PlayfulColor.primary)
                         Text("\(currentDisplayStats.breaksCompleted) of \(settings.dailyBreakGoal) breaks")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundColor(primaryText)
@@ -1313,14 +1326,14 @@ public struct MenuBarPopoverView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 3.5)
+                .padding(.vertical, 4)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                         .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                        .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
                 )
             }
 
@@ -1344,33 +1357,41 @@ public struct MenuBarPopoverView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 22)
 
-                    Button(action: {
-                        timerManager.startWorkMode()
-                        vm.selectedTab = "Now"
-                    }) {
-                        Text("Start Iris")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(primaryText)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 6)
-                            .background(
-                                Capsule()
-                                    .fill(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.08))
-                            )
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(isDark ? Color.white.opacity(0.28) : Color.black.opacity(0.14), lineWidth: 0.5)
-                            )
+                    if settings.uiStyle == .playful {
+                        Button(action: {
+                            timerManager.startWorkMode()
+                            vm.selectedTab = "Now"
+                        }) {
+                            Text("Start Iris")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                        }
+                        .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.0, horizontalPadding: 22, verticalPadding: 6.5)
+                        .padding(.top, 2)
+                    } else {
+                        Button(action: {
+                            timerManager.startWorkMode()
+                            vm.selectedTab = "Now"
+                        }) {
+                            Text("Start Iris")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundColor(primaryButtonFg)
+                                .padding(.horizontal, 22)
+                                .padding(.vertical, 6.5)
+                                .background(
+                                    Capsule()
+                                        .fill(primaryButtonBg)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .satisfyingPopOnHover()
+                        .padding(.top, 2)
                     }
-                    .buttonStyle(.plain)
-                    .satisfyingPopOnHover()
-                    .padding(.top, 2)
                 }
             } else {
                 // Active Stats Display: 4-Column Activity Grid with real points
                 HStack(spacing: 6) {
-                    statColumn(label: "Taken", value: "\(currentDisplayStats.breaksCompleted)", subtext: "+3 pts", icon: "checkmark.circle.fill", accent: PlayfulColor.mintGreen)
-                    statColumn(label: "Snoozed", value: "\(currentDisplayStats.breaksSnoozed)", subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts", icon: "moon.zzz.fill", accent: PlayfulColor.sunflower)
+                    statColumn(label: "Taken", value: "\(currentDisplayStats.breaksCompleted)", subtext: "+3 pts", icon: "checkmark.circle.fill", accent: PlayfulColor.primary)
+                    statColumn(label: "Snoozed", value: "\(currentDisplayStats.breaksSnoozed)", subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts", icon: "moon.zzz.fill", accent: PlayfulColor.secondary)
                     statColumn(
                         label: "Skipped",
                         value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
@@ -1378,7 +1399,7 @@ public struct MenuBarPopoverView: View {
                         icon: "forward.fill",
                         accent: PlayfulColor.coral
                     )
-                    statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "", icon: "hourglass", accent: PlayfulColor.skyBlue)
+                    statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "", icon: "hourglass", accent: PlayfulColor.primary)
                 }
             }
         }
@@ -1406,17 +1427,17 @@ public struct MenuBarPopoverView: View {
             if !subtext.isEmpty {
                 Text(subtext)
                     .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                    .foregroundColor(subtext.contains("+") ? PlayfulColor.mintGreen : (subtext.contains("-") ? PlayfulColor.coral : secondaryText.opacity(0.6)))
+                    .foregroundColor(subtext.contains("+") ? PlayfulColor.primary : (subtext.contains("-") ? PlayfulColor.coral : secondaryText.opacity(0.6)))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
                     .background(
-                        Capsule()
-                            .fill(subtext.contains("+") ? PlayfulColor.mintGreen.opacity(0.14) : (subtext.contains("-") ? PlayfulColor.coral.opacity(0.14) : Color.clear))
+                        RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                            .fill(subtext.contains("+") ? PlayfulColor.primary.opacity(0.14) : (subtext.contains("-") ? PlayfulColor.coral.opacity(0.14) : Color.clear))
                     )
             } else {
                 Text("focus")
                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                    .foregroundColor(PlayfulColor.skyBlue.opacity(0.8))
+                    .foregroundColor(PlayfulColor.primary.opacity(0.85))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
             }
@@ -1425,12 +1446,12 @@ public struct MenuBarPopoverView: View {
         .padding(.vertical, 4.5)
         .padding(.horizontal, 2)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                 .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
         )
     }
 

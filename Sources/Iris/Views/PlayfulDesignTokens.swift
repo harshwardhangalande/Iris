@@ -193,10 +193,12 @@ public enum PlayfulColor {
 }
 
 public enum PlayfulRadius {
-    public static let small: CGFloat = 12
-    public static let medium: CGFloat = 18
-    public static let large: CGFloat = 26
-    public static let card: CGFloat = 28
+    public static let tiny: CGFloat = 6
+    public static let icon: CGFloat = 8
+    public static let small: CGFloat = 8
+    public static let medium: CGFloat = 11
+    public static let large: CGFloat = 18
+    public static let card: CGFloat = 22
     public static let pill: CGFloat = 999
 }
 

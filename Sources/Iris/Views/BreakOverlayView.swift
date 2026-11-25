@@ -222,7 +222,7 @@ public struct BreakOverlayView: View {
         }
         .padding(.vertical, 32)
         .padding(.horizontal, 44)
-        .liquidGlassRounded(cornerRadius: 28)
+        .liquidGlassRounded(cornerRadius: PlayfulRadius.card)
         .shadow(color: .black.opacity(0.40), radius: 30, y: 15)
     }
 
@@ -477,9 +477,12 @@ public struct BreakOverlayView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
-                        Capsule()
+                        RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                             .fill(PlayfulColor.slateBase.opacity(0.82))
-                            .overlay(Capsule().stroke(prop.tintColor.opacity(0.32), lineWidth: 1))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .stroke(prop.tintColor.opacity(0.28), lineWidth: 1)
+                            )
                     )
                     .scaleEffect(isBounced ? 1.12 : 1.0)
                 }
@@ -508,7 +511,7 @@ public struct BreakOverlayView: View {
         }
         .padding(32)
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: PlayfulRadius.card, style: .continuous)
                 .fill(Color.black.opacity(0.40))
         )
     }
@@ -525,17 +528,17 @@ public struct BreakOverlayView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "eye.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(PlayfulColor.mintGreen)
+                        .foregroundColor(PlayfulColor.primary)
                     Text(breakType == .shortBreak ? "20-20-20 RULE" : breakType.subtitle.uppercased())
                         .font(.system(size: 11, weight: .black, design: .rounded))
                         .tracking(2.5)
-                        .foregroundColor(PlayfulColor.mintGreen)
+                        .foregroundColor(PlayfulColor.primary)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
                 .background(
-                    Capsule()
-                        .fill(PlayfulColor.mintGreen.opacity(0.15))
+                    RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                        .fill(PlayfulColor.primary.opacity(0.15))
                 )
 
                 Text(breakType == .shortBreak ? "Rest Your Eyes" : breakType.title)
@@ -548,7 +551,7 @@ public struct BreakOverlayView: View {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 12))
-                    .foregroundColor(PlayfulColor.sunflower)
+                    .foregroundColor(PlayfulColor.secondary)
                 Text(vm.guidanceMessage)
                     .font(.system(size: 14.5, weight: .medium, design: .rounded))
                     .foregroundColor(.white.opacity(0.92))
@@ -560,7 +563,7 @@ public struct BreakOverlayView: View {
         }
         .padding(.vertical, 32)
         .padding(.horizontal, 48)
-        .playfulCard(cornerRadius: 32, bevelDepth: 5)
+        .playfulCard(cornerRadius: PlayfulRadius.card, bevelDepth: 5)
         .shadow(color: .black.opacity(0.45), radius: 36, y: 18)
     }
 
@@ -570,8 +573,8 @@ public struct BreakOverlayView: View {
                 if settings.showBreathingGuide {
                     BreathingFocusHalo(
                         ringSize: 164,
-                        primaryColor: PlayfulColor.mintGreen,
-                        secondaryColor: PlayfulColor.skyBlue,
+                        primaryColor: PlayfulColor.primary,
+                        secondaryColor: PlayfulColor.secondary,
                         enabled: settings.showBreathingGuide
                     )
                 }
@@ -584,7 +587,7 @@ public struct BreakOverlayView: View {
                     .trim(from: 0.0, to: CGFloat(progress))
                     .stroke(
                         LinearGradient(
-                            colors: [PlayfulColor.mintGreen, PlayfulColor.skyBlue],
+                            colors: [PlayfulColor.primary, PlayfulColor.secondary],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
@@ -642,7 +645,7 @@ public struct BreakOverlayView: View {
                         Text("End Break")
                     }
                 }
-                .pressable3D(variant: .primary, cornerRadius: 16, depth: 3.5)
+                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5)
             }
 
             if stats.remainingSnoozesToday > 0 && settings.discipline != .strict {
@@ -655,7 +658,7 @@ public struct BreakOverlayView: View {
                         Text("Snooze 5m (\(stats.remainingSnoozesToday))")
                     }
                 }
-                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+                .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5)
             }
 
             switch settings.discipline {
@@ -670,7 +673,7 @@ public struct BreakOverlayView: View {
                         Text("Skip Break")
                     }
                 }
-                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+                .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5)
 
             case .firm:
                 Button(action: {
@@ -689,7 +692,7 @@ public struct BreakOverlayView: View {
                         }
                     }
                 }
-                .pressable3D(variant: .secondary, cornerRadius: 16, depth: 3.5)
+                .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5)
                 .disabled(vm.pauseRemaining > 0)
 
             case .strict:
@@ -703,9 +706,12 @@ public struct BreakOverlayView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                         .fill(PlayfulColor.slateBase.opacity(0.65))
-                        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                        )
                 )
                 .allowsHitTesting(false)
             }
@@ -784,9 +790,12 @@ private struct BreathingCuePill: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
                 .background(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                         .fill(Color.white.opacity(0.08))
-                        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                .stroke(Color.white.opacity(0.12), lineWidth: 0.8)
+                        )
                 )
         }
         .allowsHitTesting(false)

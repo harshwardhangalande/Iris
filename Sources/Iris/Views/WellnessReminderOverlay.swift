@@ -654,12 +654,12 @@ public struct WellnessReminderFloatingView: View {
 
         return ZStack {
             // 1. Bottom 3D Bevel Extrusion
-            Capsule()
+            RoundedRectangle(cornerRadius: PlayfulRadius.large, style: .continuous)
                 .fill(accessory.accentBevel)
                 .offset(y: depth)
 
-            // 2. Main Pill Face with Low-Halation Adaptive Background & Saturated Rim
-            Capsule()
+            // 2. Main Floating Card Face with Adaptive Background & Theme Rim
+            RoundedRectangle(cornerRadius: PlayfulRadius.large, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
@@ -671,11 +671,11 @@ public struct WellnessReminderFloatingView: View {
                     )
                 )
                 .overlay(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: PlayfulRadius.large, style: .continuous)
                         .fill(Color.black.opacity(backShadeOpacity))
                 )
                 .overlay(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: PlayfulRadius.large, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
                                 colors: [

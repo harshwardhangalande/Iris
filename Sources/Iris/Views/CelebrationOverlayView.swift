@@ -121,7 +121,8 @@ public struct CelebrationOverlayView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3.5)
                 .background(
-                    Capsule().fill(PlayfulColor.primary.opacity(0.15))
+                    RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                        .fill(PlayfulColor.primary.opacity(0.15))
                 )
 
                 // Joyful Companion with Cozy Sanctuary Aura
@@ -140,7 +141,7 @@ public struct CelebrationOverlayView: View {
                         .multilineTextAlignment(.center)
                 }
 
-                // Streak & Earned Rest Shield Pill (Duolingo-inspired Loss-Aversion Buffer)
+                // Streak & Earned Rest Shield Badge (Unified Squircle)
                 HStack(spacing: 10) {
                     if streakDays > 1 {
                         HStack(spacing: 5) {
@@ -170,7 +171,7 @@ public struct CelebrationOverlayView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "shield.lefthalf.filled")
                                 .font(.system(size: 11.5, weight: .bold))
-                                .foregroundColor(PlayfulColor.skyBlue)
+                                .foregroundColor(PlayfulColor.primary)
                             Text("\(stats.restShieldsCount)")
                                 .font(.system(size: 12, weight: .heavy, design: .rounded))
                                 .foregroundColor(PlayfulColor.primaryText(for: .dark))
@@ -180,14 +181,15 @@ public struct CelebrationOverlayView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
                 .background(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                         .fill(PlayfulColor.slateBase.opacity(0.92))
                         .overlay(
-                            Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1)
+                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                .stroke(Color.white.opacity(0.14), lineWidth: 1)
                         )
                 )
 
-                // 3D Pressable Dismiss Button
+                // Hero Capsule CTA Button
                 Button(action: {
                     vm.dismiss(reduceMotion: reduceMotion, onDismiss: onDismiss)
                 }) {
@@ -195,13 +197,13 @@ public struct CelebrationOverlayView: View {
                         .font(.system(size: 13, weight: .black, design: .rounded))
                         .tracking(1.0)
                 }
-                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 28, verticalPadding: 10)
+                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5, horizontalPadding: 28, verticalPadding: 10)
                 .padding(.top, 2)
             }
             .frame(width: 344)
             .padding(.horizontal, 24)
             .padding(.vertical, 24)
-            .playfulCard(cornerRadius: 32, bevelDepth: 6)
+            .playfulCard(cornerRadius: PlayfulRadius.card, bevelDepth: 6)
             .shadow(color: Color.black.opacity(0.4), radius: 32, y: 16)
             .scaleEffect(vm.scale)
             .opacity(vm.opacity)
