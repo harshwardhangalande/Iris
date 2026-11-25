@@ -206,7 +206,7 @@ public final class NotchWhisperController: ObservableObject {
         resumeTimer?.invalidate()
         whisperMode = .courtesyResume
         headline = "Iris resumed"
-        subtitle = "Next break countdown is quietly running"
+        subtitle = ContextualCopyEngine.shared.courtesyResumeSubtitle(character: AppSettings.shared.activeMascot)
         showWhisper()
 
         resumeTimer = Timer.scheduledTimer(withTimeInterval: 4.5, repeats: false) { [weak self] _ in

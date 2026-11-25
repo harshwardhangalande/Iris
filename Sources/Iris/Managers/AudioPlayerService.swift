@@ -173,4 +173,24 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
         playSound(named: "twinkle-end", volume: AppSettings.shared.soundVolume, force: true)
     }
+
+    public func playTactilePop() {
+        guard AppSettings.shared.tactileSoundDelightsEnabled && AppSettings.shared.soundEnabled else { return }
+        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
+        playSound(named: "reminder-custom-touch", volume: AppSettings.shared.soundVolume * 0.55, force: true)
+    }
+
+    public func playTinyWinChime() {
+        guard AppSettings.shared.tactileSoundDelightsEnabled && AppSettings.shared.soundEnabled else { return }
+        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
+        playSound(named: "reminder-custom-glow", volume: AppSettings.shared.soundVolume * 0.55, force: true)
+    }
+
+    public func playShieldSaved() {
+        guard AppSettings.shared.soundEnabled else { return }
+        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
+        playSound(named: "reminder-custom-chime", volume: AppSettings.shared.soundVolume * 0.65, force: true)
+    }
 }

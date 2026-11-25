@@ -16,8 +16,27 @@ public final class PopoverViewModel: ObservableObject {
     @Published public var appearanceScale: CGFloat = 1.0
     @Published public var appearanceOpacity: Double = 1.0
     @Published public var openCount: Int = 0
+    @Published public var petReactionText: String? = nil
+    @Published public var isPetCelebrating: Bool = false
+    private var petResetWorkItem: DispatchWorkItem?
 
     public init() {}
+
+    public func triggerPetReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
+        HapticFeedbackService.shared.buttonTap()
+        AudioPlayerService.shared.playTactilePop()
+        petReactionText = ContextualCopyEngine.shared.petReaction(character: character, eyeScore: eyeScore, streakDays: streakDays)
+        isPetCelebrating = true
+        petResetWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            withAnimation(.easeOut(duration: 0.25)) {
+                self?.isPetCelebrating = false
+                self?.petReactionText = nil
+            }
+        }
+        petResetWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: work)
+    }
 
     public func dateTitle(for offset: Int) -> String {
         if offset == 0 {
@@ -296,41 +315,41 @@ public struct AnimatedRainbowGaugeView: View {
                 .trim(from: 0, to: min(1.0, max(0.0, vm.outerProgress)))
                 .stroke(
                     LinearGradient(
-                        colors: [Color(red: 0.65, green: 0.35, blue: 0.95), Color(red: 0.50, green: 0.25, blue: 0.85)],
+                        colors: [PlayfulColor.grape, PlayfulColor.grapeBevel],
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
                     style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
                 )
                 .shadow(
-                    color: (settings.uiStyle == .playful && vm.outerProgress > 0.05) ? Color(red: 0.65, green: 0.35, blue: 0.95).opacity(isDark ? 0.35 : 0.20) : Color.clear,
+                    color: (settings.uiStyle == .playful && vm.outerProgress > 0.05) ? PlayfulColor.grape.opacity(isDark ? 0.35 : 0.20) : Color.clear,
                     radius: 4, x: 0, y: 0
                 )
                 .opacity((vm.outerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
-            // Middle Amber Arc (Break compliance trim)
+            // Middle Amber Arc (Break compliance trim - Option A Warm Hearth Amber)
             RainbowArc(radius: 52)
                 .trim(from: 0, to: min(1.0, max(0.0, vm.middleProgress)))
                 .stroke(
                     LinearGradient(
-                        colors: [Color(red: 0.98, green: 0.72, blue: 0.20), Color(red: 0.95, green: 0.55, blue: 0.15)],
+                        colors: [PlayfulColor.secondary, PlayfulColor.secondaryBevel],
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
                     style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
                 )
                 .shadow(
-                    color: (settings.uiStyle == .playful && vm.middleProgress > 0.05) ? Color(red: 0.98, green: 0.72, blue: 0.20).opacity(isDark ? 0.30 : 0.15) : Color.clear,
+                    color: (settings.uiStyle == .playful && vm.middleProgress > 0.05) ? PlayfulColor.secondary.opacity(isDark ? 0.30 : 0.15) : Color.clear,
                     radius: 3, x: 0, y: 0
                 )
                 .opacity((vm.middleProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
-            // Inner Teal Arc (Wellness micro-habits trim)
+            // Inner Sage Emerald Arc (Wellness micro-habits trim - Option A Biophilic Primary)
             RainbowArc(radius: 40)
                 .trim(from: 0, to: min(1.0, max(0.0, vm.innerProgress)))
                 .stroke(
                     LinearGradient(
-                        colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.65)],
+                        colors: [PlayfulColor.primary, PlayfulColor.skyBlue],
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
@@ -468,7 +487,7 @@ public struct MenuBarPopoverView: View {
     // MARK: - Top Navigation Bar
     private var topBar: some View {
         HStack {
-            // Left icon (Calendar on Stats tab, or Streak flame in Playful mode)
+            // Left icon (Calendar on Stats tab, or Streak Flame + Rest Shield in Playful mode)
             ZStack(alignment: .leading) {
                 if vm.selectedTab == "Stats" {
                     Button(action: {
@@ -484,25 +503,39 @@ public struct MenuBarPopoverView: View {
                     .help("Jump to Today")
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
                 } else if settings.uiStyle == .playful {
-                    HStack(spacing: 3) {
-                        Image(systemName: "flame.fill")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(PlayfulColor.sunflower)
-                        Text("\(stats.currentStreakDays)")
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .foregroundColor(primaryText)
+                    HStack(spacing: 5) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundColor(PlayfulColor.secondary)
+                            Text("\(stats.currentStreakDays)")
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                                .foregroundColor(primaryText)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(PlayfulColor.secondary.opacity(0.18)))
+                        .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
+
+                        if stats.restShieldsCount > 0 {
+                            HStack(spacing: 2.5) {
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(PlayfulColor.skyBlue)
+                                Text("\(stats.restShieldsCount)")
+                                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                    .foregroundColor(primaryText)
+                            }
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(PlayfulColor.skyBlue.opacity(0.16)))
+                            .help("\(stats.restShieldsCount) Rest Shield\(stats.restShieldsCount == 1 ? "" : "s") ready — protects streak if you miss a day")
+                        }
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(
-                        Capsule()
-                            .fill(PlayfulColor.sunflower.opacity(0.18))
-                    )
-                    .help(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak!" : "Complete a break today to start a streak!")
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
                 }
             }
-            .frame(width: 44, height: 32, alignment: .leading)
+            .frame(width: 82, height: 32, alignment: .leading)
             .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
 
             Spacer()
@@ -554,7 +587,7 @@ public struct MenuBarPopoverView: View {
                     .foregroundColor(iconTint)
             }
             .buttonStyle(.plain)
-            .frame(width: 44, height: 32, alignment: .trailing)
+            .frame(width: 82, height: 32, alignment: .trailing)
         }
     }
 
@@ -583,12 +616,21 @@ public struct MenuBarPopoverView: View {
                     VStack(spacing: 10) {
                         Spacer(minLength: 4)
 
-                        IrisMascotView(size: 52, mood: .idle)
+                        Button(action: {
+                            vm.triggerPetReaction(
+                                character: settings.activeMascot,
+                                eyeScore: stats.todayStats.eyeScore,
+                                streakDays: stats.currentStreakDays
+                            )
+                        }) {
+                            IrisMascotView(size: 52, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                        }
+                        .buttonStyle(.plain)
 
                         VStack(spacing: 3) {
-                            Text("Ready for your workday?")
+                            Text(vm.petReactionText ?? "Ready for your workday?")
                                 .font(.system(size: 14, weight: .black, design: .rounded))
-                                .foregroundColor(primaryText)
+                                .foregroundColor(vm.petReactionText != nil ? PlayfulColor.secondary : primaryText)
 
                             Text("Start Iris to keep your eyes rested with automated breaks, streaks, and posture check-ins.")
                                 .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -671,48 +713,130 @@ public struct MenuBarPopoverView: View {
                 if settings.uiStyle == .playful {
                     // Playful Running Active State: Symmetrically spaced with uniform padding
                     VStack(spacing: 0) {
-                        // 1. Companion + Live Countdown Timer
+                        // 1. Companion + Live Countdown Timer (Click mascot to pet!)
                         HStack(spacing: 12) {
-                            IrisMascotView(size: 46, mood: .idle)
+                            Button(action: {
+                                vm.triggerPetReaction(
+                                    character: settings.activeMascot,
+                                    eyeScore: stats.todayStats.eyeScore,
+                                    streakDays: stats.currentStreakDays
+                                )
+                            }) {
+                                IrisMascotView(size: 44, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Tap to pet \(settings.activeMascot.name)")
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(formattedRemainingTime)
-                                    .font(.system(size: 34, weight: .black, design: .rounded))
-                                    .foregroundColor(primaryText)
+                                HStack(alignment: .center, spacing: 6) {
+                                    Text(formattedRemainingTime)
+                                        .font(.system(size: 32, weight: .black, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundColor(primaryText)
 
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(PlayfulColor.mintGreen)
-                                        .frame(width: 6, height: 6)
-                                    Text("Until next \(timerManager.nextBreakType.title) (\(timerManager.nextBreakType == .shortBreak ? "20s" : "5m"))")
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                                        .foregroundColor(PlayfulColor.mintGreen)
+                                    Spacer(minLength: 4)
+
+                                    // Identity Rank Pill (Reflective Level)
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        HStack(spacing: 3) {
+                                            Image(systemName: stats.currentIdentityRank.badgeIcon)
+                                                .font(.system(size: 8.5, weight: .bold))
+                                            Text(stats.currentIdentityRank.rawValue)
+                                                .font(.system(size: 9, weight: .heavy, design: .rounded))
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundColor(PlayfulColor.primary)
+                                        .padding(.horizontal, 6.5)
+                                        .padding(.vertical, 2.5)
+                                        .background(Capsule().fill(PlayfulColor.primary.opacity(0.14)))
+
+                                        if settings.isCrunchPauseEnabled {
+                                            Text("Crunch Pause")
+                                                .font(.system(size: 8, weight: .bold, design: .rounded))
+                                                .foregroundColor(PlayfulColor.secondary)
+                                        }
+                                    }
+                                }
+
+                                if let quip = vm.petReactionText {
+                                    Text("💬 \(quip)")
+                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                        .foregroundColor(PlayfulColor.secondary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+                                } else if let shieldMsg = stats.lastShieldNotice {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "shield.lefthalf.filled")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                        Text(shieldMsg)
+                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
+                                    }
+                                    .foregroundColor(PlayfulColor.skyBlue)
+                                } else {
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(PlayfulColor.primary)
+                                            .frame(width: 6, height: 6)
+                                        Text("Until next \(timerManager.nextBreakType.title) (\(timerManager.nextBreakType == .shortBreak ? "20s" : "5m"))")
+                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                            .foregroundColor(PlayfulColor.primary)
+                                            .lineLimit(1)
+                                    }
                                 }
                             }
-
-                            Spacer()
                         }
                         .padding(.horizontal, 2)
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 6)
 
-                        // 2. Full-Width Daily Goal Progress Card
-                        VStack(spacing: 4) {
+                        // 2. Daily Goal & 4-Node Wellness Constellation Strip (Zeigarnik Closure)
+                        VStack(spacing: 5) {
                             HStack {
                                 HStack(spacing: 4) {
                                     Image(systemName: stats.isDailyGoalAchieved ? "checkmark.circle.fill" : "target")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(stats.isDailyGoalAchieved ? PlayfulColor.mintGreen : PlayfulColor.sunflower)
-                                    Text("Daily Goal: \(stats.todayStats.breaksCompleted) of \(settings.dailyBreakGoal) breaks")
-                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(primaryText.opacity(0.85))
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .foregroundColor(stats.isDailyGoalAchieved ? PlayfulColor.primary : PlayfulColor.secondary)
+                                    Text("Goal: \(stats.todayStats.breaksCompleted)/\(settings.dailyBreakGoal)")
+                                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                                        .foregroundColor(primaryText.opacity(0.88))
                                 }
 
                                 Spacer()
 
-                                Text("\(Int(min(1.0, Double(stats.todayStats.breaksCompleted) / max(1.0, Double(settings.dailyBreakGoal))) * 100))%")
-                                    .font(.system(size: 10.5, weight: .black, design: .rounded))
-                                    .foregroundColor(stats.isDailyGoalAchieved ? PlayfulColor.mintGreen : PlayfulColor.sunflower)
+                                // 4-Node Constellation Pills (Eyes · Water · Posture · Move)
+                                HStack(spacing: 5) {
+                                    ForEach(WellnessPillar.allCases) { pillar in
+                                        let isDone = stats.completedPillarsToday.contains(pillar)
+                                        Button(action: {
+                                            HapticFeedbackService.shared.buttonTap()
+                                            AudioPlayerService.shared.playTinyWinChime()
+                                            stats.markPillarCompleted(pillar)
+                                        }) {
+                                            HStack(spacing: 2.5) {
+                                                Circle()
+                                                    .fill(isDone ? pillar.accentColor : Color.clear)
+                                                    .overlay(
+                                                        Circle().stroke(isDone ? pillar.accentColor : secondaryText.opacity(0.45), lineWidth: 1.2)
+                                                    )
+                                                    .frame(width: 6.5, height: 6.5)
+
+                                                Text(pillar.title)
+                                                    .font(.system(size: 8.5, weight: isDone ? .heavy : .semibold, design: .rounded))
+                                                    .foregroundColor(isDone ? pillar.accentColor : secondaryText.opacity(0.75))
+                                            }
+                                            .padding(.horizontal, 4.5)
+                                            .padding(.vertical, 2)
+                                            .background(
+                                                Capsule()
+                                                    .fill(isDone ? pillar.accentColor.opacity(0.14) : Color.clear)
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help(isDone ? "\(pillar.title) logged today" : "Tap to log quick \(pillar.title) win")
+                                    }
+                                }
                             }
 
                             GeometryReader { barGeo in
@@ -720,25 +844,25 @@ public struct MenuBarPopoverView: View {
                                 ZStack(alignment: .leading) {
                                     Capsule()
                                         .fill(Color.white.opacity(0.10))
-                                        .frame(height: 5)
+                                        .frame(height: 4.5)
 
                                     Capsule()
                                         .fill(
                                             LinearGradient(
                                                 colors: stats.isDailyGoalAchieved
-                                                    ? [PlayfulColor.mintGreen, PlayfulColor.skyBlue]
-                                                    : [PlayfulColor.sunflower, PlayfulColor.mintGreen],
+                                                    ? [PlayfulColor.primary, PlayfulColor.skyBlue]
+                                                    : [PlayfulColor.secondary, PlayfulColor.primary],
                                                 startPoint: .leading,
                                                 endPoint: .trailing
                                             )
                                         )
-                                        .frame(width: max(5, barGeo.size.width * ratio), height: 5)
+                                        .frame(width: max(5, barGeo.size.width * ratio), height: 4.5)
                                 }
                             }
-                            .frame(height: 5)
+                            .frame(height: 4.5)
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5.5)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
@@ -748,7 +872,7 @@ public struct MenuBarPopoverView: View {
                                 .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
                         )
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 6)
 
                         // 3. Full-Width Symmetrical 3D Action Buttons
                         HStack(spacing: 10) {
@@ -1749,6 +1873,12 @@ public struct MenuBarPopoverView: View {
         notchWhisperItem.target = MenuBarManager.shared
         menu.addItem(notchWhisperItem)
 
+        // Crunch / Weekend Pause toggle item (Protects Streak)
+        let crunchPauseItem = NSMenuItem(title: "Crunch Pause (Protect Streak)", action: #selector(MenuBarManager.shared.toggleCrunchPauseFromMenu), keyEquivalent: "")
+        crunchPauseItem.state = AppSettings.shared.isCrunchPauseEnabled ? .on : .off
+        crunchPauseItem.target = MenuBarManager.shared
+        menu.addItem(crunchPauseItem)
+
         menu.addItem(NSMenuItem.separator())
 
         // 2. Links
@@ -1774,7 +1904,7 @@ public struct MenuBarPopoverView: View {
         menu.addItem(NSMenuItem.separator())
 
         // 4. Version info
-        let versionItem = NSMenuItem(title: "Version 2.0.0", action: nil, keyEquivalent: "")
+        let versionItem = NSMenuItem(title: "Version 3.0.0", action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
         menu.addItem(versionItem)
 

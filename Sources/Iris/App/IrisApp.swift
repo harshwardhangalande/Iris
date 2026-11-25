@@ -56,7 +56,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.previewNotchWhisper", #selector(handlePreviewNotchWhisper)),
             ("com.iris.previewNotchWhisperExpanded", #selector(handlePreviewNotchWhisperExpanded)),
             ("com.iris.dismissNotchWhisper", #selector(handleDismissNotchWhisper)),
-            ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper))
+            ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper)),
+            ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction))
         ]
 
         for (name, selector) in actions {
@@ -296,6 +297,16 @@ final class IPCReceiver: NSObject {
     @objc private func handleToggleNotchWhisper() {
         DispatchQueue.main.async {
             AppSettings.shared.notchWhisperEnabled.toggle()
+        }
+    }
+    @objc private func handleTriggerPetReaction() {
+        DispatchQueue.main.async {
+            PopoverViewModel.shared.triggerPetReaction(
+                character: AppSettings.shared.activeMascot,
+                eyeScore: StatsManager.shared.todayStats.eyeScore,
+                streakDays: StatsManager.shared.currentStreakDays
+            )
+            MenuBarManager.shared.showPopover(tab: "Now")
         }
     }
 }

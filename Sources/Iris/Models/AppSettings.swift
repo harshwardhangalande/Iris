@@ -188,6 +188,10 @@ public final class AppSettings: ObservableObject {
         static let showMenuBarTimer = "iris_showMenuBarTimer"
         static let notchWhisperEnabled = "iris_notchWhisperEnabled"
         static let notchWhisperLeadTime = "iris_notchWhisperLeadTime"
+        static let colorTheme = "iris_colorTheme"
+        static let isCrunchPauseEnabled = "iris_crunchPauseEnabled"
+        static let tactileSoundDelightsEnabled = "iris_tactileSoundDelightsEnabled"
+        static let contextualCopyEnabled = "iris_contextualCopyEnabled"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -411,6 +415,22 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(notchWhisperLeadTime, forKey: Keys.notchWhisperLeadTime) }
     }
 
+    @Published public var colorTheme: IrisColorTheme {
+        didSet { defaults.set(colorTheme.rawValue, forKey: Keys.colorTheme) }
+    }
+
+    @Published public var isCrunchPauseEnabled: Bool {
+        didSet { defaults.set(isCrunchPauseEnabled, forKey: Keys.isCrunchPauseEnabled) }
+    }
+
+    @Published public var tactileSoundDelightsEnabled: Bool {
+        didSet { defaults.set(tactileSoundDelightsEnabled, forKey: Keys.tactileSoundDelightsEnabled) }
+    }
+
+    @Published public var contextualCopyEnabled: Bool {
+        didSet { defaults.set(contextualCopyEnabled, forKey: Keys.contextualCopyEnabled) }
+    }
+
     public var isPlayful: Bool {
         uiStyle == .playful
     }
@@ -500,6 +520,15 @@ public final class AppSettings: ObservableObject {
         self.showMenuBarTimer = d.object(forKey: Keys.showMenuBarTimer) != nil ? d.bool(forKey: Keys.showMenuBarTimer) : true
         self.notchWhisperEnabled = d.object(forKey: Keys.notchWhisperEnabled) != nil ? d.bool(forKey: Keys.notchWhisperEnabled) : true
         self.notchWhisperLeadTime = d.object(forKey: Keys.notchWhisperLeadTime) != nil ? max(5, d.integer(forKey: Keys.notchWhisperLeadTime)) : 15
+
+        if let rawTheme = d.string(forKey: Keys.colorTheme), let parsedTheme = IrisColorTheme(rawValue: rawTheme) {
+            self.colorTheme = parsedTheme
+        } else {
+            self.colorTheme = .biophilicSage
+        }
+        self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
+        self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
+        self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

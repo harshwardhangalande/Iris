@@ -30,11 +30,11 @@ public enum SettingsSidebarSection: String, CaseIterable, Identifiable {
     public var badgeColor: Color {
         switch self {
         case .general, .screenBreaks, .plannedBreaks, .smartPause, .wellness, .stats:
-            return Color(red: 0.95, green: 0.35, blue: 0.65)
+            return PlayfulColor.primary
         case .lockScreen, .sounds:
-            return Color(red: 0.98, green: 0.55, blue: 0.25)
+            return PlayfulColor.secondary
         case .about:
-            return Color(red: 0.95, green: 0.80, blue: 0.20)
+            return PlayfulColor.skyBlue
         }
     }
 }
@@ -71,6 +71,25 @@ final class SettingsViewModel: ObservableObject {
     @Published var testMascotMood: MascotMood = .encouraging
     @Published var testEmoteKind: String? = "stretch"
     @Published var columnVisibility: NavigationSplitViewVisibility = .all
+    @Published var benchPetReaction: String? = nil
+    @Published var isBenchPetCelebrating: Bool = false
+    private var benchPetResetWork: DispatchWorkItem?
+
+    func triggerBenchPet(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
+        HapticFeedbackService.shared.buttonTap()
+        AudioPlayerService.shared.playTactilePop()
+        benchPetReaction = ContextualCopyEngine.shared.petReaction(character: character, eyeScore: eyeScore, streakDays: streakDays)
+        isBenchPetCelebrating = true
+        benchPetResetWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            withAnimation(.easeOut(duration: 0.25)) {
+                self?.isBenchPetCelebrating = false
+                self?.benchPetReaction = nil
+            }
+        }
+        benchPetResetWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: work)
+    }
 
     func startEditing(plannedBreak: PlannedBreak) {
         editingPlannedBreakId = plannedBreak.id
@@ -2897,6 +2916,70 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
                             .lineSpacing(2)
 
+                        Divider().opacity(0.35)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text("Eye-Ergonomic Color Theme")
+                                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                Text("OPTION A DEFAULT")
+                                    .font(.system(size: 8.5, weight: .black, design: .rounded))
+                                    .foregroundColor(PlayfulColor.primary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(PlayfulColor.primary.opacity(0.15)))
+                            }
+
+                            HStack(spacing: 8) {
+                                ForEach(IrisColorTheme.allCases) { theme in
+                                    let isSelected = settings.colorTheme == theme
+                                    Button(action: {
+                                        HapticFeedbackService.shared.buttonTap()
+                                        AudioPlayerService.shared.playTactilePop()
+                                        settings.colorTheme = theme
+                                    }) {
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            HStack(spacing: 5) {
+                                                Circle()
+                                                    .fill(theme.palette.primary)
+                                                    .frame(width: 14, height: 14)
+                                                    .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                                                Circle()
+                                                    .fill(theme.palette.secondary)
+                                                    .frame(width: 14, height: 14)
+                                                    .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                                                Spacer()
+                                                if isSelected {
+                                                    Image(systemName: "checkmark.circle.fill")
+                                                        .font(.system(size: 12))
+                                                        .foregroundColor(theme.palette.primary)
+                                                }
+                                            }
+                                            Text(theme.shortTitle)
+                                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                                .foregroundColor(.primary)
+                                                .lineLimit(1)
+                                        }
+                                        .padding(10)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(isSelected ? theme.palette.primary.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.55))
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(isSelected ? theme.palette.primary : Color.white.opacity(0.12), lineWidth: isSelected ? 1.8 : 1.0)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            Text(settings.colorTheme.description)
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+
                         if settings.isPlayful {
                             HStack(spacing: 12) {
                                 Button("Press Me! (3D Tap)") {
@@ -2934,19 +3017,24 @@ public struct SettingsView: View {
                             }
                             .padding(.vertical, 4)
 
-                            // Selected Character Live Testing Bench
+                            // Selected Character Sanctuary & Live Testing Bench
                             VStack(alignment: .leading, spacing: 12) {
-                                HStack(alignment: .center, spacing: 16) {
-                                    IrisMascotView(
-                                        size: 64,
-                                        mood: vm.testMascotMood,
-                                        character: settings.activeMascot,
-                                        actionKind: vm.testEmoteKind
-                                    )
-                                    .frame(width: 82, height: 82)
+                                HStack(alignment: .center, spacing: 14) {
+                                    CompanionSanctuaryHabitatView(
+                                        lifetimeActions: stats.lifetimeRestActionsCount,
+                                        mood: vm.isBenchPetCelebrating ? .celebrating : vm.testMascotMood,
+                                        actionKind: vm.isBenchPetCelebrating ? nil : vm.testEmoteKind,
+                                        mascotSize: 60
+                                    ) {
+                                        vm.triggerBenchPet(
+                                            character: settings.activeMascot,
+                                            eyeScore: stats.todayStats.eyeScore,
+                                            streakDays: stats.currentStreakDays
+                                        )
+                                    }
 
                                     VStack(alignment: .leading, spacing: 4) {
-                                        HStack(spacing: 8) {
+                                        HStack(spacing: 6) {
                                             Text(settings.activeMascot.title)
                                                 .font(.system(size: 14, weight: .bold, design: .rounded))
                                             Text("ACTIVE")
@@ -2955,14 +3043,32 @@ public struct SettingsView: View {
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 2)
                                                 .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
+
+                                            HStack(spacing: 3) {
+                                                Image(systemName: stats.currentIdentityRank.badgeIcon)
+                                                    .font(.system(size: 8.5, weight: .bold))
+                                                Text(stats.currentIdentityRank.rawValue)
+                                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                            }
+                                            .foregroundColor(PlayfulColor.secondary)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule().fill(PlayfulColor.secondary.opacity(0.16)))
                                         }
 
-                                        if let activeKind = vm.testEmoteKind {
+                                        if let petQuip = vm.benchPetReaction {
+                                            Text("💬 \"\(petQuip)\"")
+                                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                .foregroundColor(PlayfulColor.secondary)
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 3)
+                                                .background(Capsule().fill(PlayfulColor.secondary.opacity(0.14)))
+                                        } else if let activeKind = vm.testEmoteKind {
                                             let acc = MascotActionAccessory.forAction(kind: activeKind, character: settings.activeMascot)
                                             HStack(spacing: 5) {
                                                 Text(acc.emoji)
                                                     .font(.system(size: 10))
-                                                Text("Emote: \(acc.emoteTitle)")
+                                                Text("Emote: \(acc.emoteTitle) · Tap mascot to pet!")
                                                     .font(.system(size: 10, weight: .bold, design: .rounded))
                                                     .foregroundColor(acc.accentFill)
                                                     .lineLimit(1)
@@ -2989,6 +3095,46 @@ public struct SettingsView: View {
                                             moodFilterPill(title: "Sleepy", mood: .sleepy)
                                         }
                                         .padding(.top, 4)
+                                    }
+                                }
+
+                                // Sanctuary Collection Progress Strip (White-Hat Permanent Props)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text("Companion Sanctuary Props (\(stats.unlockedSanctuaryProps.count)/\(SanctuaryProp.allCases.count) Unlocked)")
+                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                            .foregroundColor(.secondary)
+                                        Spacer()
+                                        Text("\(stats.lifetimeRestActionsCount) total rests completed")
+                                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                            .foregroundColor(PlayfulColor.primary)
+                                    }
+
+                                    HStack(spacing: 6) {
+                                        ForEach(SanctuaryProp.allCases) { prop in
+                                            let unlocked = prop.isUnlocked(lifetimeActions: stats.lifetimeRestActionsCount)
+                                            VStack(spacing: 3) {
+                                                Image(systemName: unlocked ? prop.symbolName : "lock.fill")
+                                                    .font(.system(size: 11.5, weight: .bold))
+                                                    .foregroundColor(unlocked ? prop.tintColor : .secondary.opacity(0.6))
+                                                Text(unlocked ? prop.title : "\(prop.unlockThreshold) rests")
+                                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                                    .foregroundColor(unlocked ? .primary : .secondary.opacity(0.65))
+                                                    .lineLimit(1)
+                                                    .minimumScaleFactor(0.85)
+                                            }
+                                            .padding(.horizontal, 4)
+                                            .padding(.vertical, 6)
+                                            .frame(maxWidth: .infinity)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                    .fill(unlocked ? prop.tintColor.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.45))
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                    .stroke(unlocked ? prop.tintColor.opacity(0.42) : Color.white.opacity(0.08), lineWidth: 1)
+                                            )
+                                        }
                                     }
                                 }
 
@@ -3098,6 +3244,68 @@ public struct SettingsView: View {
                                     .stroke(Color.white.opacity(0.1), lineWidth: 1)
                             )
                         }
+                    }
+                }
+
+                settingsCard(title: "Habit Psychology, Rest Shields & Microcopy") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(PlayfulColor.skyBlue.opacity(0.18))
+                                    .frame(width: 24, height: 24)
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundColor(PlayfulColor.skyBlue)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Rest Shields (Streak Protection): \(stats.restShieldsCount) / \(stats.maxRestShields)")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text("Automatically protects your streak on busy crunch days; earn +1 every 5 completed days")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                        }
+
+                        Divider().opacity(0.35)
+
+                        Toggle(isOn: $settings.isCrunchPauseEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Crunch / Weekend Pause Mode")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Preserve your streak cleanly on scheduled off-days or heavy sprint weekends")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+
+                        Divider().opacity(0.35)
+
+                        Toggle(isOn: $settings.contextualCopyEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Witty contextual microcopy")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Rotate time-of-day, streak, and companion-voiced lines to avoid alert fatigue")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+
+                        Divider().opacity(0.35)
+
+                        Toggle(isOn: $settings.tactileSoundDelightsEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tactile micro-delight chimes")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Soft confirmation sounds on tiny wins, theme taps, and companion interactions")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
                     }
                 }
 
@@ -3333,7 +3541,7 @@ public struct SettingsView: View {
             Text("Iris")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
 
-            Text("Version 2.0.0 (Playful & Companion Edition)")
+            Text("Version 3.0.0 (Biophilic Sage Edition)")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
 

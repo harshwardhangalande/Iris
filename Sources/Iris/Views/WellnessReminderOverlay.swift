@@ -714,92 +714,127 @@ public struct WellnessReminderFloatingView: View {
         let accessory = MascotActionAccessory.forAction(kind: item.kind, character: character)
         let depth: CGFloat = (isFront && vm.isPlayfulPressed) ? 1.0 : 4.0
 
-        return Button(action: {
+        let triggerFullComplete = {
             AudioPlayerService.shared.playPlayfulCelebration()
             HapticFeedbackService.shared.buttonTap()
             vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
                 onComplete(item)
             }
-        }) {
-            ZStack {
-                // 1. Bottom 3D Bevel Extrusion
-                Capsule()
-                    .fill(accessory.accentBevel)
-                    .offset(y: depth)
+        }
 
-                // 2. Main Pill Face with Opaque Adaptive Background & Saturated Rim
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                isDark ? Color(red: 0.16, green: 0.17, blue: 0.22) : Color.white,
-                                isDark ? Color(red: 0.11, green: 0.12, blue: 0.15) : Color(red: 0.94, green: 0.96, blue: 0.98)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
+        return ZStack {
+            // 1. Bottom 3D Bevel Extrusion
+            Capsule()
+                .fill(accessory.accentBevel)
+                .offset(y: depth)
+
+            // 2. Main Pill Face with Low-Halation Adaptive Background & Saturated Rim
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            PlayfulColor.elevatedBackground(for: colorScheme),
+                            PlayfulColor.cardBackground(for: colorScheme)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    Capsule()
+                        .fill(Color.black.opacity(backShadeOpacity))
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    accessory.accentFill.opacity(0.92),
+                                    accessory.accentFill.opacity(0.32)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2.0
                         )
-                    )
-                    .overlay(
-                        Capsule()
-                            .fill(Color.black.opacity(backShadeOpacity))
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        accessory.accentFill.opacity(0.95),
-                                        accessory.accentFill.opacity(0.35)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 2.0
-                            )
-                    )
+                )
 
-                // 3. Content: Unobstructed Animated Mascot (no bottom-right emoji dot!) + Action Header + Checkmark
-                HStack(spacing: 12) {
-                    IrisMascotView(
-                        size: 34,
-                        mood: (isFront && vm.isPlayfulPressed) ? .celebrating : accessory.mascotMood,
-                        character: character,
-                        actionKind: (isFront && !vm.isPlayfulPressed) ? item.kind : nil
-                    )
-                    .frame(width: 46, height: 46)
-                    .padding(.leading, 6)
+            // 3. Content: Interactive Mascot + Copy (Left Button), 2s Tiny Habit (Middle Button), Checkmark (Right Button)
+            HStack(spacing: 10) {
+                Button(action: triggerFullComplete) {
+                    HStack(spacing: 11) {
+                        IrisMascotView(
+                            size: 34,
+                            mood: (isFront && vm.isPlayfulPressed) ? .celebrating : accessory.mascotMood,
+                            character: character,
+                            actionKind: (isFront && !vm.isPlayfulPressed) ? item.kind : nil
+                        )
+                        .frame(width: 44, height: 44)
+                        .padding(.leading, 6)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
-                            Text(accessory.emoji)
-                                .font(.system(size: 11))
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 5) {
+                                Text(accessory.emoji)
+                                    .font(.system(size: 11))
 
-                            Text(accessory.badgeTitle)
-                                .font(.system(size: 9.5, weight: .black, design: .rounded))
-                                .tracking(1.2)
-                                .foregroundColor(accessory.accentFill)
+                                Text(accessory.badgeTitle)
+                                    .font(.system(size: 9.5, weight: .black, design: .rounded))
+                                    .tracking(1.1)
+                                    .foregroundColor(accessory.accentFill)
 
-                            if let badge = deckBadge {
-                                Text(badge)
-                                    .font(.system(size: 8.5, weight: .black, design: .rounded))
-                                    .foregroundColor(.secondary)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(Color.secondary.opacity(0.16)))
+                                if let badge = deckBadge {
+                                    Text(badge)
+                                        .font(.system(size: 8.5, weight: .black, design: .rounded))
+                                        .foregroundColor(.secondary)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(Color.secondary.opacity(0.16)))
+                                }
                             }
+
+                            Text(item.title)
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .foregroundColor(PlayfulColor.primaryText(for: colorScheme))
+                                .lineLimit(1)
                         }
-
-                        Text(item.title)
-                            .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                            .foregroundColor(isDark ? .white : PlayfulColor.slateBase)
-                            .lineLimit(1)
                     }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
-                    if fixedWidth != nil {
-                        Spacer(minLength: 4)
+                if fixedWidth != nil {
+                    Spacer(minLength: 4)
+                }
+
+                // Sibling Button (No nested Buttons!): BJ Fogg "Tiny Habit" 2-Second Micro-Credit Action
+                Button(action: {
+                    vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
+                        WellnessManager.shared.completeTinyWin(item)
                     }
+                }) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 8.5, weight: .black))
+                        Text(ContextualCopyEngine.shared.tinyActionLabel(kind: item.kind))
+                            .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                    }
+                    .foregroundColor(accessory.accentFill)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(accessory.accentFill.opacity(isDark ? 0.16 : 0.12))
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(accessory.accentFill.opacity(0.38), lineWidth: 0.9)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Low-friction 2-second tiny habit credit")
 
-                    // 3D Tactile Checkmark Button
+                // 3D Tactile Checkmark Button
+                Button(action: triggerFullComplete) {
                     ZStack {
                         Circle()
                             .fill(accessory.accentBevel)
@@ -818,17 +853,17 @@ public struct WellnessReminderFloatingView: View {
                             .font(.system(size: 12, weight: .black))
                             .foregroundColor(.white)
                     }
-                    .padding(.trailing, 10)
                 }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 6)
+                .buttonStyle(.plain)
+                .padding(.trailing, 8)
             }
-            .frame(width: fixedWidth)
-            .fixedSize(horizontal: fixedWidth == nil, vertical: true)
-            .withPowBurst(isTriggered: isFront && vm.isCompletedTriggered)
-            .withPowRipple(isTriggered: isFront && vm.isCompletedTriggered)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
         }
-        .buttonStyle(.plain)
+        .frame(width: fixedWidth)
+        .fixedSize(horizontal: fixedWidth == nil, vertical: true)
+        .withPowBurst(isTriggered: isFront && vm.isCompletedTriggered)
+        .withPowRipple(isTriggered: isFront && vm.isCompletedTriggered)
         .shadow(
             color: accessory.accentFill.opacity(isFront && vm.isPlayfulHovered ? 0.30 : (isFront ? 0.16 : 0.08)),
             radius: isFront && vm.isPlayfulHovered ? 20 : 12,

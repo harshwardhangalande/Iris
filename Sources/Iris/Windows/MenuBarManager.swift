@@ -274,6 +274,10 @@ public final class MenuBarManager: NSObject {
         AppSettings.shared.notchWhisperEnabled.toggle()
     }
 
+    @objc public func toggleCrunchPauseFromMenu() {
+        AppSettings.shared.isCrunchPauseEnabled.toggle()
+    }
+
     @objc public func openRoadmap() {
         if let url = URL(string: "https://github.com/harshwardhangalande/Iris#roadmap") {
             NSWorkspace.shared.open(url)
@@ -299,7 +303,7 @@ public final class MenuBarManager: NSObject {
     @objc public func checkForUpdates() {
         let alert = NSAlert()
         alert.messageText = "Iris is up to date"
-        alert.informativeText = "You are currently running version 2.0.0."
+        alert.informativeText = "You are currently running version 3.0.0 (Sage Companion Edition)."
         alert.addButton(withTitle: "OK")
         alert.runModal()
     }

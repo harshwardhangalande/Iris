@@ -74,10 +74,25 @@ public struct CelebrationOverlayView: View {
         stats.todayStats.breaksCompleted
     }
 
+    private var finaleHeadline: String {
+        ContextualCopyEngine.shared.breakFinaleHeadline(
+            breaksToday: breakCountToday,
+            streakDays: streakDays,
+            shieldsCount: stats.restShieldsCount
+        )
+    }
+
+    private var finaleImpact: String {
+        ContextualCopyEngine.shared.breakFinaleImpactLine(
+            workSecondsToday: stats.todayStats.workTimeSeconds,
+            breaksToday: max(1, breakCountToday)
+        )
+    }
+
     public var body: some View {
         ZStack {
             // Click-through / Dismiss on outside tap
-            Color.black.opacity(0.18)
+            Color.black.opacity(0.22)
                 .ignoresSafeArea()
                 .onTapGesture {
                     vm.dismiss(reduceMotion: reduceMotion, onDismiss: onDismiss)
@@ -88,51 +103,84 @@ public struct CelebrationOverlayView: View {
                 confettiParticles
             }
 
-            // Central Playful Celebration Card
-            VStack(spacing: 16) {
-                // Joyful Mascot
-                IrisMascotView(size: 72, mood: .celebrating)
-                    .padding(.top, 4)
+            // Peak-End Restorative Finale Card
+            VStack(spacing: 14) {
+                // Reflective Identity Rank Tag (Don Norman Reflective Tier)
+                let rank = stats.currentIdentityRank
+                HStack(spacing: 5) {
+                    Image(systemName: rank.badgeIcon)
+                        .font(.system(size: 10, weight: .bold))
+                    Text(rank.rawValue.uppercased())
+                        .font(.system(size: 9.5, weight: .black, design: .rounded))
+                        .tracking(1.1)
+                }
+                .foregroundColor(PlayfulColor.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3.5)
+                .background(
+                    Capsule().fill(PlayfulColor.primary.opacity(0.15))
+                )
 
-                VStack(spacing: 6) {
-                    Text("Break Completed!")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
-                        .foregroundColor(Color.white)
+                // Joyful Companion with Cozy Sanctuary Aura
+                IrisMascotView(size: 70, mood: .celebrating)
+                    .padding(.top, 2)
 
-                    Text("Your eyes are rested and refreshed.")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(Color.white.opacity(0.85))
+                VStack(spacing: 5) {
+                    Text(finaleHeadline)
+                        .font(.system(size: 22, weight: .heavy, design: .rounded))
+                        .foregroundColor(PlayfulColor.primaryText(for: .dark))
+                        .multilineTextAlignment(.center)
+
+                    Text(finaleImpact)
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(PlayfulColor.primaryText(for: .dark).opacity(0.82))
+                        .multilineTextAlignment(.center)
                 }
 
-                // Streak or Milestone Pill
-                HStack(spacing: 8) {
+                // Streak & Earned Rest Shield Pill (Duolingo-inspired Loss-Aversion Buffer)
+                HStack(spacing: 10) {
                     if streakDays > 1 {
                         HStack(spacing: 5) {
                             Image(systemName: "flame.fill")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(PlayfulColor.sunflower)
-                            Text("\(streakDays)-Day Streak!")
-                                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .foregroundColor(.white)
+                                .font(.system(size: 12.5, weight: .bold))
+                                .foregroundColor(PlayfulColor.secondary)
+                            Text("\(streakDays)-Day Streak")
+                                .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                                .foregroundColor(PlayfulColor.primaryText(for: .dark))
                         }
                     } else {
                         HStack(spacing: 5) {
                             Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(PlayfulColor.mintGreen)
+                                .font(.system(size: 12.5, weight: .bold))
+                                .foregroundColor(PlayfulColor.primary)
                             Text("\(breakCountToday) / \(settings.dailyBreakGoal) Daily Goal")
-                                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .foregroundColor(.white)
+                                .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                                .foregroundColor(PlayfulColor.primaryText(for: .dark))
+                        }
+                    }
+
+                    if stats.restShieldsCount > 0 {
+                        Divider()
+                            .frame(height: 12)
+                            .opacity(0.35)
+
+                        HStack(spacing: 4) {
+                            Image(systemName: "shield.lefthalf.filled")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundColor(PlayfulColor.skyBlue)
+                            Text("\(stats.restShieldsCount)")
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                                .foregroundColor(PlayfulColor.primaryText(for: .dark))
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 7)
                 .background(
                     Capsule()
-                        .fill(PlayfulColor.slateBase.opacity(0.9))
+                        .fill(PlayfulColor.slateBase.opacity(0.92))
                         .overlay(
-                            Capsule().stroke(Color.white.opacity(0.2), lineWidth: 1)
+                            Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1)
                         )
                 )
 
@@ -145,17 +193,17 @@ public struct CelebrationOverlayView: View {
                         .tracking(1.0)
                 }
                 .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 28, verticalPadding: 10)
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
-            .frame(width: 320)
+            .frame(width: 344)
             .padding(.horizontal, 24)
-            .padding(.vertical, 28)
+            .padding(.vertical, 24)
             .playfulCard(cornerRadius: 32, bevelDepth: 6)
             .shadow(color: Color.black.opacity(0.4), radius: 32, y: 16)
             .scaleEffect(vm.scale)
             .opacity(vm.opacity)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Break completed! \(streakDays > 1 ? "\(streakDays) day streak" : "\(breakCountToday) breaks completed today"). Keep going button.")
+            .accessibilityLabel("\(finaleHeadline). \(finaleImpact). Keep going button.")
         }
         .onAppear {
             vm.startPresentation(reduceMotion: reduceMotion, onDismiss: onDismiss)

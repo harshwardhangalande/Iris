@@ -68,8 +68,8 @@ public struct BreakOverlayView: View {
             ZStack {
                 // 1. Background according to Break Style
                 if settings.breakStyle == "splitScreen" {
-                    // Dark charcoal backdrop across the whole screen
-                    Color(red: 0.16, green: 0.16, blue: 0.17)
+                    // Low-halation graphite slate backdrop (avoids harsh pure black/white contrast)
+                    PlayfulColor.slateBevel
                         .ignoresSafeArea()
 
                     // Horizontal Tactile Banner Splitting the Screen Horizontally (Perfect Vertical Center)
@@ -120,7 +120,13 @@ public struct BreakOverlayView: View {
             }
         }
         .onAppear {
-            vm.guidanceMessage = breakType.randomGuidanceMessage()
+            let contMins = Int(stats.todayStats.continuousWorkSeconds / 60.0)
+            vm.guidanceMessage = ContextualCopyEngine.shared.breakGuidance(
+                for: breakType,
+                character: settings.activeMascot,
+                continuousWorkMinutes: contMins,
+                streakDays: stats.currentStreakDays
+            )
             vm.startPauseCountdown()
         }
         .preferredColorScheme(.dark)

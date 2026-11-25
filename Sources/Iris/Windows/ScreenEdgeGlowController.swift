@@ -176,12 +176,12 @@ public struct ScreenEdgeGlowView: View {
     public var body: some View {
         GeometryReader { geo in
             ZStack {
-                // Top Edge Glow
+                // Top Edge Glow (Biophilic Option A Primary)
                 LinearGradient(
                     stops: [
-                        .init(color: Color.teal.opacity(vm.glowOpacity), location: 0.0),
-                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.45), location: 0.35),
-                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: PlayfulColor.primary.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: PlayfulColor.primary.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: PlayfulColor.primary.opacity(vm.glowOpacity * 0.10), location: 0.70),
                         .init(color: Color.clear, location: 1.0)
                     ],
                     startPoint: .top,
@@ -193,9 +193,9 @@ public struct ScreenEdgeGlowView: View {
                 // Bottom Edge Glow
                 LinearGradient(
                     stops: [
-                        .init(color: Color.teal.opacity(vm.glowOpacity), location: 0.0),
-                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.45), location: 0.35),
-                        .init(color: Color.teal.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: PlayfulColor.primary.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: PlayfulColor.primary.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: PlayfulColor.primary.opacity(vm.glowOpacity * 0.10), location: 0.70),
                         .init(color: Color.clear, location: 1.0)
                     ],
                     startPoint: .bottom,
@@ -207,9 +207,9 @@ public struct ScreenEdgeGlowView: View {
                 // Left Edge Glow
                 LinearGradient(
                     stops: [
-                        .init(color: Color.cyan.opacity(vm.glowOpacity), location: 0.0),
-                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.45), location: 0.35),
-                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: PlayfulColor.skyBlue.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: PlayfulColor.skyBlue.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: PlayfulColor.skyBlue.opacity(vm.glowOpacity * 0.10), location: 0.70),
                         .init(color: Color.clear, location: 1.0)
                     ],
                     startPoint: .leading,
@@ -221,9 +221,9 @@ public struct ScreenEdgeGlowView: View {
                 // Right Edge Glow
                 LinearGradient(
                     stops: [
-                        .init(color: Color.cyan.opacity(vm.glowOpacity), location: 0.0),
-                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.45), location: 0.35),
-                        .init(color: Color.cyan.opacity(vm.glowOpacity * 0.10), location: 0.70),
+                        .init(color: PlayfulColor.skyBlue.opacity(vm.glowOpacity), location: 0.0),
+                        .init(color: PlayfulColor.skyBlue.opacity(vm.glowOpacity * 0.45), location: 0.35),
+                        .init(color: PlayfulColor.skyBlue.opacity(vm.glowOpacity * 0.10), location: 0.70),
                         .init(color: Color.clear, location: 1.0)
                     ],
                     startPoint: .trailing,

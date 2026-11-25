@@ -117,15 +117,16 @@ public final class WellnessManager: ObservableObject {
             return
         }
         let targetChar = character ?? AppSettings.shared.activeMascot
+        let continuousMins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         isPreviewActive = true
         activeReminders.removeAll()
 
         let allItems: [WellnessReminderItem] = [
-            WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture", character: targetChar),
-            WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: targetChar),
-            WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink", character: targetChar),
-            WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch", character: targetChar),
-            WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath", character: targetChar)
+            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "posture", character: targetChar, continuousWorkMinutes: continuousMins), icon: "figure.walk", kind: "posture", character: targetChar),
+            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "water", character: targetChar, continuousWorkMinutes: continuousMins), icon: "drop.fill", kind: "water", character: targetChar),
+            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "blink", character: targetChar, continuousWorkMinutes: continuousMins), icon: "eye.fill", kind: "blink", character: targetChar),
+            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch", character: targetChar, continuousWorkMinutes: continuousMins), icon: "figure.stand", kind: "stretch", character: targetChar),
+            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "breath", character: targetChar, continuousWorkMinutes: continuousMins), icon: "wind", kind: "breath", character: targetChar)
         ]
 
         pendingQueue.removeAll()
@@ -161,31 +162,46 @@ public final class WellnessManager: ObservableObject {
 
     public func triggerBlinkReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         AudioPlayerService.shared.playBlinkReminder()
-        let item = WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink", character: character)
+        let ch = character ?? AppSettings.shared.activeMascot
+        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "blink", character: ch, continuousWorkMinutes: mins)
+        let item = WellnessReminderItem(title: headline, icon: "eye.fill", kind: "blink", character: character)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
     public func triggerPostureReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         AudioPlayerService.shared.playPostureReminder()
-        let item = WellnessReminderItem(title: "Check posture: relax shoulders", icon: "figure.walk", kind: "posture", character: character)
+        let ch = character ?? AppSettings.shared.activeMascot
+        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "posture", character: ch, continuousWorkMinutes: mins)
+        let item = WellnessReminderItem(title: headline, icon: "figure.walk", kind: "posture", character: character)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
     public func triggerWaterReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         AudioPlayerService.shared.playBreakStart(theme: "bell")
-        let item = WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: character)
+        let ch = character ?? AppSettings.shared.activeMascot
+        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "water", character: ch, continuousWorkMinutes: mins)
+        let item = WellnessReminderItem(title: headline, icon: "drop.fill", kind: "water", character: character)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
     public func triggerStretchReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         AudioPlayerService.shared.playPostureReminder()
-        let item = WellnessReminderItem(title: "Stand up and stretch", icon: "figure.stand", kind: "stretch", character: character)
+        let ch = character ?? AppSettings.shared.activeMascot
+        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch", character: ch, continuousWorkMinutes: mins)
+        let item = WellnessReminderItem(title: headline, icon: "figure.stand", kind: "stretch", character: character)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
     public func triggerDeepBreathReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
         AudioPlayerService.shared.playTick()
-        let item = WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath", character: character)
+        let ch = character ?? AppSettings.shared.activeMascot
+        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "breath", character: ch, continuousWorkMinutes: mins)
+        let item = WellnessReminderItem(title: headline, icon: "wind", kind: "breath", character: character)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -236,7 +252,27 @@ public final class WellnessManager: ObservableObject {
         }
         HapticFeedbackService.shared.buttonTap()
         if !isPreviewActive {
-            StatsManager.shared.recordWellnessCompleted()
+            StatsManager.shared.recordWellnessCompleted(kind: item.kind)
+        }
+        activeReminders.removeAll { $0.id == item.id }
+        if activeReminders.isEmpty {
+            finishCurrentAndAdvanceQueue()
+        } else {
+            showFloatingWindow()
+        }
+    }
+
+    public func completeTinyWin(_ item: WellnessReminderItem) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.completeTinyWin(item)
+            }
+            return
+        }
+        HapticFeedbackService.shared.buttonTap()
+        AudioPlayerService.shared.playTinyWinChime()
+        if !isPreviewActive {
+            StatsManager.shared.recordWellnessCompleted(kind: item.kind)
         }
         activeReminders.removeAll { $0.id == item.id }
         if activeReminders.isEmpty {
@@ -314,7 +350,7 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 450
+        let windowWidth: CGFloat = isOrb ? 260 : 520
         let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
@@ -358,7 +394,7 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 450
+        let windowWidth: CGFloat = isOrb ? 260 : 520
         let windowHeight: CGFloat = isOrb ? 240 : 190
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)

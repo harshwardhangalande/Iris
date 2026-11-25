@@ -32,13 +32,13 @@ public enum ScreenScoreIndex: String, Codable, CaseIterable {
         case .notEnoughData:
             return Color.secondary
         case .optimal:
-            return Color(red: 0.10, green: 0.85, blue: 0.80) // Vibrant Teal
+            return PlayfulColor.primary
         case .balanced:
-            return Color(red: 0.30, green: 0.70, blue: 0.98) // Sky Blue
+            return PlayfulColor.skyBlue
         case .moderate:
-            return Color(red: 0.98, green: 0.72, blue: 0.20) // Amber
+            return PlayfulColor.secondary
         case .fatigued:
-            return Color(red: 0.98, green: 0.35, blue: 0.35) // Coral Red
+            return PlayfulColor.softAlert
         }
     }
 
@@ -243,6 +243,53 @@ public struct MonthStatsReport: Identifiable, Equatable {
     }
 }
 
+// MARK: - 4-Node Daily Wellness Constellation Pillars (Zeigarnik Closure)
+public enum WellnessPillar: String, CaseIterable, Codable, Identifiable {
+    case eyes = "eyes"
+    case water = "water"
+    case posture = "posture"
+    case move = "move"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .eyes: return "Eyes"
+        case .water: return "Water"
+        case .posture: return "Posture"
+        case .move: return "Move"
+        }
+    }
+
+    public var iconName: String {
+        switch self {
+        case .eyes: return "eye.fill"
+        case .water: return "drop.fill"
+        case .posture: return "figure.seated.side"
+        case .move: return "wind"
+        }
+    }
+
+    public var accentColor: Color {
+        switch self {
+        case .eyes: return PlayfulColor.primary
+        case .water: return PlayfulColor.skyBlue
+        case .posture: return PlayfulColor.secondary
+        case .move: return PlayfulColor.grape
+        }
+    }
+
+    public static func from(reminderKind: String) -> WellnessPillar {
+        switch reminderKind {
+        case "water": return .water
+        case "posture": return .posture
+        case "blink": return .eyes
+        case "stretch", "breath": return .move
+        default: return .eyes
+        }
+    }
+}
+
 // MARK: - Stats Manager Service
 public final class StatsManager: ObservableObject {
     public static let shared = StatsManager()
@@ -250,10 +297,20 @@ public final class StatsManager: ObservableObject {
     @Published public private(set) var todayStats: DailyStats
     @Published public private(set) var snoozesUsedToday: Int = 0
     @Published public private(set) var recordedDates: [String] = []
+    @Published public private(set) var completedPillarsToday: Set<WellnessPillar> = []
+    @Published public private(set) var restShieldsCount: Int = 1
+    @Published public private(set) var shieldedDates: Set<String> = []
+    @Published public private(set) var lastShieldNotice: String? = nil
+
+    public let maxRestShields: Int = 2
 
     private let defaults = UserDefaults.standard
     private let statsKey = "iris_daily_stats_v2"
     private let allDatesKey = "iris_recorded_dates_v1"
+    private let pillarsKeyPrefix = "iris_daily_pillars_v1"
+    private let shieldsCountKey = "iris_restShieldsCount_v1"
+    private let shieldedDatesKey = "iris_shieldedDates_v1"
+    private let shieldMilestoneKey = "iris_lastShieldMilestone_v1"
     private var isDirty = false
     private var autoSaveTimer: AnyCancellable?
 
@@ -294,12 +351,28 @@ public final class StatsManager: ObservableObject {
         self.recordedDates = dateSet.sorted(by: >)
         defaults.set(self.recordedDates, forKey: allDatesKey)
 
+        // Load today's 4-node wellness constellation pillars
+        if let rawPillars = defaults.stringArray(forKey: "\(pillarsKeyPrefix)_\(key)") {
+            self.completedPillarsToday = Set(rawPillars.compactMap { WellnessPillar(rawValue: $0) })
+        }
+
+        // Load Rest Shields (Duolingo-inspired Streak Freeze, start with 1 free shield, max 2)
+        if defaults.object(forKey: shieldsCountKey) != nil {
+            self.restShieldsCount = max(0, min(maxRestShields, defaults.integer(forKey: shieldsCountKey)))
+        } else {
+            self.restShieldsCount = 1
+            defaults.set(1, forKey: shieldsCountKey)
+        }
+        self.shieldedDates = Set(defaults.stringArray(forKey: shieldedDatesKey) ?? [])
+
         // Periodically flush dirty stats to disk every 30 seconds
         autoSaveTimer = Timer.publish(every: 30.0, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
                 self?.flushIfDirty()
             }
+
+        evaluateRestShieldRecoveryIfNeeded()
     }
 
     public func stats(for offset: Int) -> DailyStats {
@@ -317,6 +390,9 @@ public final class StatsManager: ObservableObject {
         verifyDate()
         todayStats.breaksCompleted += 1
         todayStats.continuousWorkSeconds = 0 // Reset continuous work
+        completedPillarsToday.insert(.eyes)
+        saveTodayPillars()
+        evaluateEarnedShieldReward()
         saveImmediate()
     }
 
@@ -339,10 +415,77 @@ public final class StatsManager: ObservableObject {
         saveImmediate()
     }
 
-    public func recordWellnessCompleted() {
+    public func recordWellnessCompleted(kind: String? = nil) {
         verifyDate()
         todayStats.wellnessCompleted += 1
+        if let kind = kind {
+            completedPillarsToday.insert(WellnessPillar.from(reminderKind: kind))
+            saveTodayPillars()
+        }
         saveImmediate()
+    }
+
+    public func markPillarCompleted(_ pillar: WellnessPillar) {
+        verifyDate()
+        if !completedPillarsToday.contains(pillar) {
+            completedPillarsToday.insert(pillar)
+            todayStats.wellnessCompleted += 1
+            saveTodayPillars()
+            saveImmediate()
+        }
+    }
+
+    private func saveTodayPillars() {
+        defaults.set(completedPillarsToday.map(\.rawValue), forKey: "\(pillarsKeyPrefix)_\(todayStats.dateString)")
+    }
+
+    public func dismissShieldNotice() {
+        lastShieldNotice = nil
+    }
+
+    private func evaluateEarnedShieldReward() {
+        let activeDays = allRecordedStats().filter { $0.breaksCompleted > 0 }.count
+        let lastMilestone = defaults.integer(forKey: shieldMilestoneKey)
+        let earnedMilestone = (activeDays / 5) * 5
+        if earnedMilestone >= 5 && earnedMilestone > lastMilestone {
+            defaults.set(earnedMilestone, forKey: shieldMilestoneKey)
+            if restShieldsCount < maxRestShields {
+                restShieldsCount += 1
+                defaults.set(restShieldsCount, forKey: shieldsCountKey)
+                AudioPlayerService.shared.playShieldSaved()
+                lastShieldNotice = "Earned a Rest Shield! (\(restShieldsCount)/\(maxRestShields) ready)"
+            }
+        }
+    }
+
+    private func evaluateRestShieldRecoveryIfNeeded() {
+        let yesterdayDate = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+        let dayBeforeDate = Calendar.current.date(byAdding: .day, value: -2, to: Date()) ?? Date()
+        let yesterdayKey = Self.dateKey(for: yesterdayDate)
+        let yesterdayStats = stats(for: -1)
+        let dayBeforeStats = stats(for: -2)
+
+        guard todayStats.breaksCompleted == 0,
+              yesterdayStats.breaksCompleted == 0,
+              !shieldedDates.contains(yesterdayKey),
+              (dayBeforeStats.breaksCompleted > 0 || shieldedDates.contains(Self.dateKey(for: dayBeforeDate))) else {
+            return
+        }
+
+        if AppSettings.shared.isCrunchPauseEnabled {
+            shieldedDates.insert(yesterdayKey)
+            defaults.set(Array(shieldedDates), forKey: shieldedDatesKey)
+            lastShieldNotice = "Crunch Pause protected your streak"
+        } else if restShieldsCount > 0 {
+            restShieldsCount -= 1
+            defaults.set(restShieldsCount, forKey: shieldsCountKey)
+            shieldedDates.insert(yesterdayKey)
+            defaults.set(Array(shieldedDates), forKey: shieldedDatesKey)
+            let savedStreak = currentStreakDays
+            if savedStreak > 0 {
+                lastShieldNotice = "Rest Shield saved your \(savedStreak)-day streak!"
+            }
+        }
     }
 
     public func recordOvertimeInterval() {
@@ -372,10 +515,16 @@ public final class StatsManager: ObservableObject {
         max(0, AppSettings.shared.dailySnoozeLimit - snoozesUsedToday)
     }
 
-    // MARK: - Playful Gamification: Streaks & Daily Break Goals
+    // MARK: - Playful Gamification: Streaks, Rest Shields & Daily Goals
+    private func isDayProtected(offset: Int) -> Bool {
+        let targetDate = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let key = Self.dateKey(for: targetDate)
+        let st = stats(for: offset)
+        return st.breaksCompleted > 0 || shieldedDates.contains(key)
+    }
+
     public var currentStreakDays: Int {
         let today = stats(for: 0)
-        let yesterday = stats(for: -1)
 
         var streak = 0
         var startOffset = 0
@@ -383,8 +532,8 @@ public final class StatsManager: ObservableObject {
         if today.breaksCompleted > 0 {
             streak = 1
             startOffset = -1
-        } else if yesterday.breaksCompleted > 0 {
-            // Streak is preserved from yesterday until end of today
+        } else if isDayProtected(offset: -1) {
+            // Streak is preserved from yesterday/shielded day until end of today
             streak = 1
             startOffset = -2
         } else {
@@ -392,14 +541,27 @@ public final class StatsManager: ObservableObject {
         }
 
         for offset in stride(from: startOffset, through: -365, by: -1) {
-            let dayStats = stats(for: offset)
-            if dayStats.breaksCompleted > 0 {
+            if isDayProtected(offset: offset) {
                 streak += 1
             } else {
                 break
             }
         }
         return streak
+    }
+
+    public var lifetimeRestActionsCount: Int {
+        let all = allRecordedStats()
+        return all.reduce(0) { $0 + $1.breaksCompleted + $1.wellnessCompleted }
+    }
+
+    public var currentIdentityRank: IrisIdentityRank {
+        IrisIdentityRank.forLifetimeActions(lifetimeRestActionsCount)
+    }
+
+    public var unlockedSanctuaryProps: [SanctuaryProp] {
+        let total = lifetimeRestActionsCount
+        return SanctuaryProp.allCases.filter { $0.isUnlocked(lifetimeActions: total) }
     }
 
     public var dailyBreakGoalProgress: Double {
@@ -417,6 +579,8 @@ public final class StatsManager: ObservableObject {
             flushIfDirty()
             todayStats = DailyStats(dateString: key)
             snoozesUsedToday = 0
+            completedPillarsToday = []
+            evaluateRestShieldRecoveryIfNeeded()
             saveImmediate()
         }
     }
@@ -702,6 +866,8 @@ public final class StatsManager: ObservableObject {
     public func resetTodayStats() {
         todayStats = DailyStats(dateString: Self.todayKey())
         snoozesUsedToday = 0
+        completedPillarsToday = []
+        saveTodayPillars()
         saveImmediate()
         objectWillChange.send()
     }
@@ -709,9 +875,18 @@ public final class StatsManager: ObservableObject {
     public func resetAllStats() {
         for d in recordedDates {
             defaults.removeObject(forKey: "\(statsKey)_\(d)")
+            defaults.removeObject(forKey: "\(pillarsKeyPrefix)_\(d)")
         }
         let todayKey = Self.todayKey()
         defaults.removeObject(forKey: "\(statsKey)_\(todayKey)")
+        defaults.removeObject(forKey: "\(pillarsKeyPrefix)_\(todayKey)")
+        defaults.removeObject(forKey: shieldedDatesKey)
+        defaults.removeObject(forKey: shieldMilestoneKey)
+        restShieldsCount = 1
+        defaults.set(1, forKey: shieldsCountKey)
+        shieldedDates = []
+        lastShieldNotice = nil
+        completedPillarsToday = []
         recordedDates = [todayKey]
         defaults.set(recordedDates, forKey: allDatesKey)
         todayStats = DailyStats(dateString: todayKey)
