@@ -32,7 +32,6 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var entranceScale: CGFloat = 0.0
     @Published var morphProgress: CGFloat = 0.0 // 0.0 = circle, 1.0 = full pill
     @Published var contentOpacity: Double = 0.0
-    @Published var checkmarkScale: CGFloat = 0.0
     @Published var exitScale: CGFloat = 1.0
     @Published var exitOpacity: Double = 1.0
     @Published var isDismissing: Bool = false
@@ -71,7 +70,6 @@ final class WellnessReminderViewModel: ObservableObject {
         entranceScale = 0.0
         morphProgress = 0.0
         contentOpacity = 0.0
-        checkmarkScale = 0.0
         exitScale = 1.0
         exitOpacity = 1.0
         isDismissing = false
@@ -93,9 +91,6 @@ final class WellnessReminderViewModel: ObservableObject {
             }
             withAnimation(.easeOut(duration: 0.22).delay(0.08)) {
                 self.contentOpacity = 1.0
-            }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.62).delay(0.14)) {
-                self.checkmarkScale = 1.0
             }
         }
 
@@ -120,7 +115,6 @@ final class WellnessReminderViewModel: ObservableObject {
         // Contracts horizontally back to circle at exact center
         withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
             contentOpacity = 0.0
-            checkmarkScale = 0.0
             morphProgress = 0.0
         }
 
@@ -536,9 +530,9 @@ public struct WellnessReminderFloatingView: View {
     // MARK: - 1. Liquid Glass Pill (Physics Morph: Bouncy Circle -> Expands Symmetrically to Pill -> Disappears)
     private var liquidGlassPillStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
-        let circleSize: CGFloat = 52
+        let circleSize: CGFloat = 50
         let titleLength = CGFloat(item.title.count)
-        let targetPillWidth = max(200, min(300, titleLength * 8.5 + 64))
+        let targetPillWidth = max(180, min(260, titleLength * 7.8 + 58))
         let currentPillWidth = circleSize + (targetPillWidth - circleSize) * vm.morphProgress
 
         // Mathematically anchored offsets:
@@ -765,41 +759,41 @@ public struct WellnessReminderFloatingView: View {
                         )
                 )
 
-            // 3. Content: Interactive Mascot + Copy (Left Button), 2s Tiny Habit (Middle Button), Checkmark (Right Button)
-            HStack(spacing: 10) {
+            // 3. Compact Content: Interactive Mascot + Copy (Left Button) & 2s Tiny Habit Chip (Right Button, no tick)
+            HStack(spacing: 8) {
                 Button(action: triggerFullComplete) {
-                    HStack(spacing: 11) {
+                    HStack(spacing: 9) {
                         IrisMascotView(
-                            size: 34,
+                            size: 30,
                             mood: (isFront && vm.isPlayfulPressed) ? .celebrating : accessory.mascotMood,
                             character: character,
                             actionKind: (isFront && !vm.isPlayfulPressed) ? item.kind : nil
                         )
-                        .frame(width: 44, height: 44)
-                        .padding(.leading, 6)
+                        .frame(width: 36, height: 36)
+                        .padding(.leading, 4)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 5) {
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            HStack(spacing: 4) {
                                 Text(accessory.emoji)
-                                    .font(.system(size: 11))
+                                    .font(.system(size: 10))
 
                                 Text(accessory.badgeTitle)
-                                    .font(.system(size: 9.5, weight: .black, design: .rounded))
-                                    .tracking(1.1)
+                                    .font(.system(size: 9, weight: .black, design: .rounded))
+                                    .tracking(0.8)
                                     .foregroundColor(accessory.accentFill)
 
                                 if let badge = deckBadge {
                                     Text(badge)
                                         .font(.system(size: 8.5, weight: .black, design: .rounded))
                                         .foregroundColor(.secondary)
-                                        .padding(.horizontal, 5)
+                                        .padding(.horizontal, 4.5)
                                         .padding(.vertical, 1)
                                         .background(Capsule().fill(Color.secondary.opacity(0.16)))
                                 }
                             }
 
                             Text(item.title)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
                                 .foregroundColor(PlayfulColor.primaryText(for: colorScheme))
                                 .lineLimit(1)
                         }
@@ -812,7 +806,7 @@ public struct WellnessReminderFloatingView: View {
                     Spacer(minLength: 4)
                 }
 
-                // Sibling Button (No nested Buttons!): BJ Fogg "Tiny Habit" 2-Second Micro-Credit Action
+                // Sibling Button (No nested Buttons!): Compact 2-Second Tiny Habit Credit Action
                 Button(action: {
                     guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
                     vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
@@ -821,13 +815,13 @@ public struct WellnessReminderFloatingView: View {
                 }) {
                     HStack(spacing: 3) {
                         Image(systemName: "bolt.fill")
-                            .font(.system(size: 8.5, weight: .black))
+                            .font(.system(size: 8, weight: .black))
                         Text(ContextualCopyEngine.shared.tinyActionLabel(kind: item.kind))
-                            .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                            .font(.system(size: 9, weight: .heavy, design: .rounded))
                     }
                     .foregroundColor(accessory.accentFill)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4.5)
                     .background(
                         Capsule()
                             .fill(accessory.accentFill.opacity(isDark ? 0.16 : 0.12))
@@ -839,32 +833,9 @@ public struct WellnessReminderFloatingView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Low-friction 2-second tiny habit credit")
-
-                // 3D Tactile Checkmark Button
-                Button(action: triggerFullComplete) {
-                    ZStack {
-                        Circle()
-                            .fill(accessory.accentBevel)
-                            .frame(width: 28, height: 28)
-                            .offset(y: 1.5)
-
-                        Circle()
-                            .fill(accessory.accentFill)
-                            .frame(width: 28, height: 28)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1.2)
-                            )
-
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .black))
-                            .foregroundColor(.white)
-                    }
-                }
-                .buttonStyle(.plain)
                 .padding(.trailing, 8)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
             .padding(.horizontal, 6)
         }
         .frame(width: fixedWidth)
@@ -1047,7 +1018,7 @@ public struct WellnessReminderFloatingView: View {
                 .buttonStyle(.plain)
             }
         }
-        .frame(width: 300)
+        .frame(width: 260)
     }
 
     private func startHold(item: WellnessReminderItem) {

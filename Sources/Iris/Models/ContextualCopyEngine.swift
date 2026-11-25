@@ -52,60 +52,60 @@ public final class ContextualCopyEngine {
         switch kind {
         case "water":
             var pool: [String] = [
-                "\(character.name) votes for a sip of water",
-                "Hydration pit-stop for your eyes",
-                "Coffee doesn't count—grab a sip",
-                "Refill focus with cool water"
+                "\(character.name): sip water",
+                "Hydration pit-stop",
+                "Sip water > coffee",
+                "Cool water refill"
             ]
             if bucket == .earlyMorning {
-                pool.insert("First water sip beats second coffee", at: 0)
+                pool.insert("Water beats 2nd coffee", at: 0)
             } else if bucket == .lateNightOwl {
-                pool.insert("Late shift check: hydrate once", at: 0)
+                pool.insert("Late shift: sip water", at: 0)
             }
             return pickNonRepeating(key: "w_water_\(character.rawValue)", from: pool)
 
         case "blink":
             var pool: [String] = [
-                "Slow blink ×3 · soften your gaze",
-                "Staring contest over—blink slowly",
-                "20ft horizon check + gentle blink",
-                "\(character.name) says: refresh those lenses"
+                "Slow blink ×3 softly",
+                "Staring contest over",
+                "20ft check + soft blink",
+                "\(character.name): fresh eyes"
             ]
             if bucket == .lateNightOwl {
-                pool.insert("Night screen glare? Slow 3× blink", at: 0)
+                pool.insert("Night glare? Blink ×3", at: 0)
             }
             return pickNonRepeating(key: "w_blink_\(character.rawValue)", from: pool)
 
         case "posture":
             var pool: [String] = [
-                "Un-turtle those shoulders right now",
-                "Drop shoulders · unclench your jaw",
-                "Spine tall—skip the shrimp posture",
-                "\(character.name) caught you leaning in"
+                "Un-turtle your shoulders",
+                "Drop shoulders & jaw",
+                "Tall spine reset",
+                "\(character.name): sit tall"
             ]
             if continuousWorkMinutes >= 35 {
-                pool.insert("\(continuousWorkMinutes)m deep focus! Roll shoulders", at: 0)
+                pool.insert("\(continuousWorkMinutes)m flow! Un-slouch", at: 0)
             }
             return pickNonRepeating(key: "w_posture_\(character.rawValue)", from: pool)
 
         case "stretch":
             var pool: [String] = [
-                "Stand tall & reach for 10 seconds",
-                "Your chair deserves a 15s breakup",
-                "Shake out wrists & open your chest",
-                "\(character.name) is stretching with you"
+                "Stand & reach 10s",
+                "15s chair breakup",
+                "Roll wrists & chest",
+                "\(character.name) stretches"
             ]
             if bucket == .eveningWindDown {
-                pool.insert("Shake off today's desk stiffness", at: 0)
+                pool.insert("Shake off desk stiffness", at: 0)
             }
             return pickNonRepeating(key: "w_stretch_\(character.rawValue)", from: pool)
 
         case "breath":
             let pool: [String] = [
-                "Inhale 4s, exhale slow for 6s",
-                "Reset nervous system: 1 deep breath",
-                "Tiny exhale · drop screen tension",
-                "Match \(character.name)'s calm breath"
+                "Inhale 4s · exhale 6s",
+                "1 calm deep breath",
+                "Soft exhale · unclamp",
+                "Breathe with \(character.name)"
             ]
             return pickNonRepeating(key: "w_breath_\(character.rawValue)", from: pool)
 
@@ -117,9 +117,9 @@ public final class ContextualCopyEngine {
     public func defaultWellnessHeadline(kind: String) -> String {
         switch kind {
         case "water": return "Drink some water"
-        case "posture": return "Check posture: relax shoulders"
-        case "blink": return "Blink your eyes gently"
-        case "stretch": return "Stand up and stretch"
+        case "posture": return "Relax your shoulders"
+        case "blink": return "Blink your eyes"
+        case "stretch": return "Stand and stretch"
         case "breath": return "Take a deep breath"
         default: return "Mindful pause"
         }
@@ -130,10 +130,10 @@ public final class ContextualCopyEngine {
         switch kind {
         case "water": return "2s Sip"
         case "blink": return "3× Blink"
-        case "posture": return "Drop Shoulders"
-        case "stretch": return "Quick Reach"
-        case "breath": return "1 Exhale"
-        default: return "Tiny Win"
+        case "posture": return "Drop"
+        case "stretch": return "Reach"
+        case "breath": return "Exhale"
+        default: return "2s Win"
         }
     }
 

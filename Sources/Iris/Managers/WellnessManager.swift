@@ -478,8 +478,8 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 520
-        let windowHeight: CGFloat = isOrb ? 240 : 190
+        let windowWidth: CGFloat = isOrb ? 260 : 380
+        let windowHeight: CGFloat = isOrb ? 240 : 170
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         updateBaseOriginIfNeeded(targetFrame.origin)
@@ -523,8 +523,8 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 520
-        let windowHeight: CGFloat = isOrb ? 240 : 190
+        let windowWidth: CGFloat = isOrb ? 260 : 380
+        let windowHeight: CGFloat = isOrb ? 240 : 170
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         updateBaseOriginIfNeeded(targetFrame.origin)

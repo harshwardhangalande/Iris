@@ -538,7 +538,7 @@ struct NotchWhisperView: View {
             Spacer(minLength: 4)
 
             if controller.whisperMode == .courtesyResume {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: "sparkles")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(accentColor)
             } else {

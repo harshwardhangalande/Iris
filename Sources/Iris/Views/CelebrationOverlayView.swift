@@ -150,7 +150,7 @@ public struct CelebrationOverlayView: View {
                         }
                     } else {
                         HStack(spacing: 5) {
-                            Image(systemName: "checkmark.seal.fill")
+                            Image(systemName: "target")
                                 .font(.system(size: 12.5, weight: .bold))
                                 .foregroundColor(PlayfulColor.primary)
                             Text("\(breakCountToday) / \(settings.dailyBreakGoal) Daily Goal")
