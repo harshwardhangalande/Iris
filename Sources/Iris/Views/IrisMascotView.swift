@@ -10,23 +10,100 @@ public enum MascotMood: Equatable {
 
 public final class MascotViewModel: ObservableObject {
     @Published public var isBlinking: Bool = false
+    @Published public var isLeftEyeClosed: Bool = false
+    @Published public var isRightEyeClosed: Bool = false
     @Published public var bounceOffset: CGFloat = 0.0
     @Published public var pupilOffset: CGSize = .zero
     @Published public var wingAngle: Double = 0.0
     @Published public var sproutScale: CGFloat = 1.0
     @Published public var sproutBloom: Bool = false
 
+    // Articulated emote pose channels
+    @Published public var leftLimbAngle: Double = 0.0
+    @Published public var rightLimbAngle: Double = 0.0
+    @Published public var leftLimbOffsetY: CGFloat = 0.0
+    @Published public var rightLimbOffsetY: CGFloat = 0.0
+    @Published public var headTiltAngle: Double = 0.0
+    @Published public var headYawOffset: CGFloat = 0.0
+    @Published public var bodyTiltAngle: Double = 0.0
+    @Published public var bodyOffset: CGSize = .zero
+    @Published public var bodyScale: CGSize = CGSize(width: 1.0, height: 1.0)
+    @Published public var bellyPulseScale: CGFloat = 1.0
+    @Published public var eyeSquishY: CGFloat = 0.0
+
+    // Micro emote prop channels
+    @Published public var propWaterOpacity: Double = 0.0
+    @Published public var propWaterDropY: CGFloat = -0.35
+    @Published public var propWaterScale: CGFloat = 1.0
+    @Published public var propBreathOpacity: Double = 0.0
+    @Published public var propBreathScale: CGFloat = 0.65
+    @Published public var propSparkOpacity: Double = 0.0
+    @Published public var propSparkOffsetY: CGFloat = 0.0
+
     private var blinkTimer: Timer?
     private var lookTimer: Timer?
+    private var emoteLoopTimer: Timer?
+    private var pendingWorkItems: [DispatchWorkItem] = []
 
     deinit {
         stopAnimations()
     }
 
-    public func startAnimations(size: CGFloat, getMood: @escaping () -> MascotMood, reduceMotion: Bool) {
+    public func resetPose(animated: Bool = true) {
+        let updates = {
+            self.isLeftEyeClosed = false
+            self.isRightEyeClosed = false
+            self.bounceOffset = 0.0
+            self.pupilOffset = .zero
+            self.wingAngle = 0.0
+            self.leftLimbAngle = 0.0
+            self.rightLimbAngle = 0.0
+            self.leftLimbOffsetY = 0.0
+            self.rightLimbOffsetY = 0.0
+            self.headTiltAngle = 0.0
+            self.headYawOffset = 0.0
+            self.bodyTiltAngle = 0.0
+            self.bodyOffset = .zero
+            self.bodyScale = CGSize(width: 1.0, height: 1.0)
+            self.bellyPulseScale = 1.0
+            self.eyeSquishY = 0.0
+            self.propWaterOpacity = 0.0
+            self.propWaterDropY = -0.35
+            self.propWaterScale = 1.0
+            self.propBreathOpacity = 0.0
+            self.propBreathScale = 0.65
+            self.propSparkOpacity = 0.0
+            self.propSparkOffsetY = 0.0
+        }
+        if animated {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { updates() }
+        } else {
+            updates()
+        }
+    }
+
+    public func startAnimations(
+        size: CGFloat,
+        character: MascotCharacter,
+        actionKind: String?,
+        getMood: @escaping () -> MascotMood,
+        reduceMotion: Bool
+    ) {
+        stopAnimations()
+        resetPose(animated: false)
         guard !reduceMotion else { return }
 
-        stopAnimations()
+        if let kind = actionKind {
+            let sequence = MascotEmoteCatalog.sequence(character: character, kind: kind)
+            if !sequence.keyframes.isEmpty {
+                playEmoteSequence(sequence, size: size)
+                emoteLoopTimer = Timer.scheduledTimer(withTimeInterval: sequence.loopDuration, repeats: true) { [weak self] _ in
+                    self?.playEmoteSequence(sequence, size: size)
+                }
+                return
+            }
+        }
+
         scheduleNextBlink(getMood: getMood)
 
         lookTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
@@ -41,24 +118,52 @@ public final class MascotViewModel: ObservableObject {
             } else if currentMood == .celebrating {
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.48)) {
                     self.bounceOffset = -12
-                    self.wingAngle = -25.0
+                    self.leftLimbAngle = 30.0
+                    self.rightLimbAngle = -30.0
                     self.sproutBloom = true
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                self.scheduleWork(after: 0.24) { [weak self] in
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.65)) {
-                        self.bounceOffset = 0
-                        self.wingAngle = 0.0
+                        self?.bounceOffset = 0
+                        self?.leftLimbAngle = 0.0
+                        self?.rightLimbAngle = 0.0
                     }
                 }
             } else {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                     self.pupilOffset = .zero
                     self.bounceOffset = 0
-                    self.wingAngle = 0.0
+                    self.leftLimbAngle = 0.0
+                    self.rightLimbAngle = 0.0
                     self.sproutBloom = false
                 }
             }
         }
+    }
+
+    private func playEmoteSequence(_ sequence: EmoteSequence, size: CGFloat) {
+        cancelPendingWork()
+        for step in sequence.keyframes {
+            scheduleWork(after: step.delay) { [weak self] in
+                guard let self = self else { return }
+                withAnimation(.spring(response: step.duration, dampingFraction: step.damping)) {
+                    step.apply(self, size)
+                }
+            }
+        }
+    }
+
+    private func scheduleWork(after delay: TimeInterval, block: @escaping () -> Void) {
+        let item = DispatchWorkItem(block: block)
+        pendingWorkItems.append(item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    private func cancelPendingWork() {
+        for item in pendingWorkItems {
+            item.cancel()
+        }
+        pendingWorkItems.removeAll()
     }
 
     private func scheduleNextBlink(getMood: @escaping () -> MascotMood) {
@@ -73,7 +178,8 @@ public final class MascotViewModel: ObservableObject {
             withAnimation(.easeInOut(duration: 0.08)) {
                 self.isBlinking = true
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            self.scheduleWork(after: 0.12) { [weak self] in
+                guard let self = self else { return }
                 withAnimation(.easeInOut(duration: 0.08)) {
                     self.isBlinking = false
                 }
@@ -87,6 +193,9 @@ public final class MascotViewModel: ObservableObject {
         blinkTimer = nil
         lookTimer?.invalidate()
         lookTimer = nil
+        emoteLoopTimer?.invalidate()
+        emoteLoopTimer = nil
+        cancelPendingWork()
     }
 }
 
@@ -100,11 +209,13 @@ public struct IrisMascotView: View {
     let size: CGFloat
     var forcedMood: MascotMood?
     var forcedCharacter: MascotCharacter?
+    var actionKind: String?
 
-    public init(size: CGFloat = 88, mood: MascotMood? = nil, character: MascotCharacter? = nil) {
+    public init(size: CGFloat = 88, mood: MascotMood? = nil, character: MascotCharacter? = nil, actionKind: String? = nil) {
         self.size = size
         self.forcedMood = mood
         self.forcedCharacter = character
+        self.actionKind = actionKind
     }
 
     private var activeCharacter: MascotCharacter {
@@ -125,6 +236,10 @@ public struct IrisMascotView: View {
         colorScheme == .dark
     }
 
+    private var hasEmote: Bool {
+        actionKind != nil
+    }
+
     public var body: some View {
         ZStack {
             // Ambient Halo Glow
@@ -138,6 +253,22 @@ public struct IrisMascotView: View {
                     )
                 )
                 .frame(width: size * 1.3, height: size * 1.3)
+
+            // Calming Breath Aura Ring (when breathing emote runs)
+            if vm.propBreathOpacity > 0.01 {
+                Circle()
+                    .stroke(
+                        LinearGradient(
+                            colors: [PlayfulColor.grape.opacity(0.85), PlayfulColor.mintGreen.opacity(0.6)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: max(1.5, size * 0.035)
+                    )
+                    .frame(width: size * 1.05, height: size * 1.05)
+                    .scaleEffect(vm.propBreathScale)
+                    .opacity(vm.propBreathOpacity)
+            }
 
             // Dynamic Mascot Character Body
             Group {
@@ -154,26 +285,68 @@ public struct IrisMascotView: View {
                     finleyCharacterBody
                 }
             }
-            .offset(y: reduceMotion ? 0.0 : vm.bounceOffset)
+            .scaleEffect(x: reduceMotion ? 1.0 : vm.bodyScale.width, y: reduceMotion ? 1.0 : vm.bodyScale.height, anchor: .bottom)
+            .rotationEffect(.degrees(reduceMotion ? 0.0 : vm.bodyTiltAngle))
+            .offset(
+                x: reduceMotion ? 0.0 : vm.bodyOffset.width,
+                y: reduceMotion ? 0.0 : (vm.bounceOffset + vm.bodyOffset.height)
+            )
 
-            // State Overlays (Stars / Zzz)
-            if currentMood == .celebrating {
+            // Animated Emote Props (droplets / sparkles)
+            emotePropOverlay
+
+            // State Overlays (Stars / Zzz) when not playing custom action emote
+            if !hasEmote && currentMood == .celebrating {
                 celebrationDecorations
-            } else if currentMood == .sleepy {
+            } else if !hasEmote && currentMood == .sleepy {
                 sleepyDecorations
             }
         }
         .frame(width: size * 1.3, height: size * 1.3)
         .onAppear {
-            vm.startAnimations(size: size, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
         }
         .onDisappear {
             vm.stopAnimations()
         }
-        .onChange(of: currentMood) { newMood in
-            if newMood == .celebrating {
-                vm.startAnimations(size: size, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+        .onChange(of: activeCharacter) { _ in
+            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+        }
+        .onChange(of: actionKind) { _ in
+            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+        }
+        .onChange(of: currentMood) { _ in
+            if actionKind == nil {
+                vm.startAnimations(size: size, character: activeCharacter, actionKind: nil, getMood: { self.currentMood }, reduceMotion: reduceMotion)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var emotePropOverlay: some View {
+        if vm.propWaterOpacity > 0.01 {
+            Image(systemName: activeCharacter == .finley ? "bubbles.and.sparkles.fill" : "drop.fill")
+                .font(.system(size: max(8, size * 0.24), weight: .bold))
+                .foregroundColor(PlayfulColor.skyBlue)
+                .shadow(color: PlayfulColor.skyBlue.opacity(0.6), radius: 3)
+                .scaleEffect(vm.propWaterScale)
+                .offset(x: activeCharacter == .ollie ? size * 0.24 : 0, y: vm.propWaterDropY * size)
+                .opacity(vm.propWaterOpacity)
+        }
+
+        if vm.propSparkOpacity > 0.01 {
+            ZStack {
+                Image(systemName: "sparkle")
+                    .font(.system(size: max(7, size * 0.19), weight: .bold))
+                    .foregroundColor(actionKind == "posture" ? PlayfulColor.mintGreen : PlayfulColor.sunflower)
+                    .offset(x: -size * 0.44, y: (-0.36 + vm.propSparkOffsetY) * size)
+
+                Image(systemName: "sparkle")
+                    .font(.system(size: max(6, size * 0.16), weight: .bold))
+                    .foregroundColor(actionKind == "stretch" ? PlayfulColor.coral : PlayfulColor.skyBlue)
+                    .offset(x: size * 0.44, y: (-0.34 + vm.propSparkOffsetY) * size)
+            }
+            .opacity(vm.propSparkOpacity)
         }
     }
 
@@ -192,6 +365,17 @@ public struct IrisMascotView: View {
         }
     }
 
+    private func isEyeClosed(isLeft: Bool) -> Bool {
+        if vm.isBlinking { return true }
+        if isLeft && vm.isLeftEyeClosed { return true }
+        if !isLeft && vm.isRightEyeClosed { return true }
+        return !hasEmote && currentMood == .sleepy
+    }
+
+    private var shouldShowStarEyes: Bool {
+        !hasEmote && currentMood == .celebrating
+    }
+
     // =========================================================================
     // MARK: - 1. PIP: The Tree Frog (Moist Eyes, Hydration & Blinking)
     // =========================================================================
@@ -204,11 +388,13 @@ public struct IrisMascotView: View {
                     Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
                     Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
                 }
+                .rotationEffect(.degrees(reduceMotion ? 0 : vm.leftLimbAngle))
                 HStack(spacing: 3) {
                     Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
                     Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
                     Circle().fill(Color(red: 0.98, green: 0.78, blue: 0.22)).frame(width: size * 0.10, height: size * 0.10)
                 }
+                .rotationEffect(.degrees(reduceMotion ? 0 : vm.rightLimbAngle))
             }
             .offset(y: size * 0.38)
 
@@ -232,47 +418,50 @@ public struct IrisMascotView: View {
                 .frame(width: size * 1.02, height: size * 0.80)
                 .offset(y: size * 0.06)
 
-            // Pale Mint Belly Patch
+            // Pale Mint Belly / Vocal Sac Patch (inflates during breath emote)
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
                 .fill(Color(red: 0.88, green: 0.98, blue: 0.86))
                 .frame(width: size * 0.60, height: size * 0.36)
+                .scaleEffect(reduceMotion ? 1.0 : vm.bellyPulseScale)
                 .offset(y: size * 0.24)
 
-            // Raised Frog Eye Spheres (perched on top of head)
-            HStack(spacing: size * 0.22) {
-                pipEye
-                pipEye
-            }
-            .offset(y: -size * 0.24)
+            // Articulated Frog Head Cluster
+            ZStack {
+                HStack(spacing: size * 0.22) {
+                    pipEye(isLeft: true)
+                    pipEye(isLeft: false)
+                }
+                .offset(y: -size * 0.24 + (reduceMotion ? 0 : vm.eyeSquishY * size))
 
-            // Rosy Blushing Cheeks
-            HStack {
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.45, blue: 0.55).opacity(0.55))
-                    .frame(width: size * 0.18, height: size * 0.10)
-                Spacer()
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.45, blue: 0.55).opacity(0.55))
-                    .frame(width: size * 0.18, height: size * 0.10)
-            }
-            .padding(.horizontal, size * 0.12)
-            .offset(y: size * 0.08)
+                // Rosy Blushing Cheeks
+                HStack {
+                    Circle()
+                        .fill(Color(red: 1.0, green: 0.45, blue: 0.55).opacity(0.55))
+                        .frame(width: size * 0.18, height: size * 0.10)
+                    Spacer()
+                    Circle()
+                        .fill(Color(red: 1.0, green: 0.45, blue: 0.55).opacity(0.55))
+                        .frame(width: size * 0.18, height: size * 0.10)
+                }
+                .padding(.horizontal, size * 0.12)
+                .offset(y: size * 0.08)
 
-            // Wide Froggy Smile
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0))
-                path.addQuadCurve(
-                    to: CGPoint(x: size * 0.32, y: 0),
-                    control: CGPoint(x: size * 0.16, y: currentMood == .celebrating ? size * 0.16 : size * 0.10)
-                )
+                // Wide Froggy Smile
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addQuadCurve(
+                        to: CGPoint(x: size * 0.32, y: 0),
+                        control: CGPoint(x: size * 0.16, y: currentMood == .celebrating ? size * 0.16 : size * 0.10)
+                    )
+                }
+                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.038), lineCap: .round))
+                .frame(width: size * 0.32, height: size * 0.08)
+                .offset(y: size * 0.12)
             }
-            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.038), lineCap: .round))
-            .frame(width: size * 0.32, height: size * 0.08)
-            .offset(y: size * 0.12)
+            .rotationEffect(.degrees(reduceMotion ? 0 : vm.headTiltAngle))
+            .offset(x: reduceMotion ? 0 : vm.headYawOffset * size)
 
-            // Break / Celebration Accessory
-            if currentMood == .encouraging {
-                // Cooling dewdrop on head
+            if !hasEmote && currentMood == .encouraging {
                 Image(systemName: "drop.fill")
                     .font(.system(size: size * 0.16))
                     .foregroundColor(PlayfulColor.skyBlue)
@@ -282,9 +471,8 @@ public struct IrisMascotView: View {
         .frame(width: size * 1.06, height: size * 0.98)
     }
 
-    private var pipEye: some View {
+    private func pipEye(isLeft: Bool) -> some View {
         ZStack {
-            // Raised Frog Eye Socket (Green Backing)
             Circle()
                 .fill(
                     LinearGradient(
@@ -296,24 +484,22 @@ public struct IrisMascotView: View {
                 .frame(width: size * 0.40, height: size * 0.40)
                 .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: max(1.5, size * 0.03)))
 
-            // Golden Iris Background
             Circle()
                 .fill(Color(red: 1.0, green: 0.82, blue: 0.28))
                 .frame(width: size * 0.32, height: size * 0.32)
 
-            if vm.isBlinking || currentMood == .sleepy {
+            if isEyeClosed(isLeft: isLeft) {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
                     path.addQuadCurve(to: CGPoint(x: size * 0.22, y: 0), control: CGPoint(x: size * 0.11, y: size * 0.08))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.045), lineCap: .round))
                 .frame(width: size * 0.22, height: size * 0.06)
-            } else if currentMood == .celebrating {
+            } else if shouldShowStarEyes {
                 Image(systemName: "star.fill")
                     .font(.system(size: size * 0.18))
                     .foregroundColor(PlayfulColor.sunflower)
             } else {
-                // Horizontal Oval Frog Pupil with Shimmer
                 ZStack {
                     Capsule()
                         .fill(PlayfulColor.slateText)
@@ -334,23 +520,8 @@ public struct IrisMascotView: View {
     // =========================================================================
     private var ollieCharacterBody: some View {
         ZStack {
-            // Owl Body with Ear Horns
+            // Owl Torso & Independent Flappable Wings
             ZStack {
-                // Ear Horns
-                HStack {
-                    TriangleEarShape()
-                        .fill(Color(red: 0.78, green: 0.46, blue: 0.18))
-                        .frame(width: size * 0.22, height: size * 0.22)
-                        .rotationEffect(.degrees(-15))
-                    Spacer()
-                    TriangleEarShape()
-                        .fill(Color(red: 0.78, green: 0.46, blue: 0.18))
-                        .frame(width: size * 0.22, height: size * 0.22)
-                        .rotationEffect(.degrees(15))
-                }
-                .padding(.horizontal, size * 0.04)
-                .offset(y: -size * 0.36)
-
                 // Main Rounded Body
                 RoundedRectangle(cornerRadius: size * 0.44, style: .continuous)
                     .fill(
@@ -372,49 +543,75 @@ public struct IrisMascotView: View {
                 RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
                     .fill(Color(red: 0.98, green: 0.94, blue: 0.86))
                     .frame(width: size * 0.56, height: size * 0.42)
+                    .scaleEffect(reduceMotion ? 1.0 : vm.bellyPulseScale)
                     .offset(y: size * 0.24)
 
-                // Flappable Wings
+                // Independent Shoulder-Pivoted Wings (positive angle = left wing up; negative = right wing up)
                 HStack {
                     Capsule()
                         .fill(Color(red: 0.76, green: 0.44, blue: 0.16))
                         .frame(width: size * 0.18, height: size * 0.44)
-                        .rotationEffect(.degrees(vm.wingAngle - 10))
+                        .rotationEffect(
+                            .degrees(reduceMotion ? -10 : (vm.leftLimbAngle + vm.wingAngle - 10)),
+                            anchor: UnitPoint(x: 0.75, y: 0.18)
+                        )
+                        .offset(y: reduceMotion ? 0 : vm.leftLimbOffsetY * size)
                     Spacer()
                     Capsule()
                         .fill(Color(red: 0.76, green: 0.44, blue: 0.16))
                         .frame(width: size * 0.18, height: size * 0.44)
-                        .rotationEffect(.degrees(-vm.wingAngle + 10))
+                        .rotationEffect(
+                            .degrees(reduceMotion ? 10 : (vm.rightLimbAngle - vm.wingAngle + 10)),
+                            anchor: UnitPoint(x: 0.25, y: 0.18)
+                        )
+                        .offset(y: reduceMotion ? 0 : vm.rightLimbOffsetY * size)
                 }
                 .padding(.horizontal, -size * 0.06)
                 .offset(y: size * 0.12)
             }
             .frame(width: size * 0.96, height: size * 0.94)
 
-            // Giant Owl Eyes (Spectacle Rims)
-            HStack(spacing: size * 0.04) {
-                ollieEye
-                ollieEye
-            }
-            .offset(y: -size * 0.06)
+            // Articulated Owl Head Cluster (ear horns, spectacles, eyes, beak move together on neck turn)
+            ZStack {
+                HStack {
+                    TriangleEarShape()
+                        .fill(Color(red: 0.78, green: 0.46, blue: 0.18))
+                        .frame(width: size * 0.22, height: size * 0.22)
+                        .rotationEffect(.degrees(-15))
+                    Spacer()
+                    TriangleEarShape()
+                        .fill(Color(red: 0.78, green: 0.46, blue: 0.18))
+                        .frame(width: size * 0.22, height: size * 0.22)
+                        .rotationEffect(.degrees(15))
+                }
+                .padding(.horizontal, size * 0.04)
+                .offset(y: -size * 0.36)
 
-            // Cute Triangular Beak
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.07, y: 0))
-                path.addLine(to: CGPoint(x: size * 0.14, y: size * 0.10))
-                path.addLine(to: CGPoint(x: 0, y: size * 0.10))
-                path.closeSubpath()
+                HStack(spacing: size * 0.04) {
+                    ollieEye(isLeft: true)
+                    ollieEye(isLeft: false)
+                }
+                .offset(y: -size * 0.06)
+
+                Path { path in
+                    path.move(to: CGPoint(x: size * 0.07, y: 0))
+                    path.addLine(to: CGPoint(x: size * 0.14, y: size * 0.10))
+                    path.addLine(to: CGPoint(x: 0, y: size * 0.10))
+                    path.closeSubpath()
+                }
+                .fill(PlayfulColor.sunflower)
+                .frame(width: size * 0.14, height: size * 0.10)
+                .rotationEffect(.degrees(180))
+                .offset(y: size * 0.08)
             }
-            .fill(PlayfulColor.sunflower)
-            .frame(width: size * 0.14, height: size * 0.10)
-            .rotationEffect(.degrees(180))
-            .offset(y: size * 0.08)
+            .frame(width: size * 0.96, height: size * 0.94)
+            .rotationEffect(.degrees(reduceMotion ? 0 : vm.headTiltAngle))
+            .offset(x: reduceMotion ? 0 : vm.headYawOffset * size)
         }
     }
 
-    private var ollieEye: some View {
+    private func ollieEye(isLeft: Bool) -> some View {
         ZStack {
-            // Amber Eye Frame
             Circle()
                 .fill(PlayfulColor.sunflower.opacity(0.35))
                 .frame(width: size * 0.38, height: size * 0.38)
@@ -422,19 +619,18 @@ public struct IrisMascotView: View {
                 .stroke(PlayfulColor.sunflower, lineWidth: max(2.5, size * 0.04))
                 .frame(width: size * 0.38, height: size * 0.38)
 
-            // Eye White
             Circle()
                 .fill(Color.white)
                 .frame(width: size * 0.32, height: size * 0.32)
 
-            if vm.isBlinking || currentMood == .sleepy {
+            if isEyeClosed(isLeft: isLeft) {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
                     path.addQuadCurve(to: CGPoint(x: size * 0.22, y: 0), control: CGPoint(x: size * 0.11, y: size * 0.08))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.045), lineCap: .round))
                 .frame(width: size * 0.22, height: size * 0.06)
-            } else if currentMood == .celebrating {
+            } else if shouldShowStarEyes {
                 Image(systemName: "star.fill")
                     .font(.system(size: size * 0.18))
                     .foregroundColor(PlayfulColor.sunflower)
@@ -458,7 +654,7 @@ public struct IrisMascotView: View {
     // =========================================================================
     private var koaCharacterBody: some View {
         ZStack {
-            // Big Fluffy Koala Ears
+            // Big Fluffy Koala Ears (independent articulation)
             HStack {
                 ZStack {
                     Circle()
@@ -468,7 +664,8 @@ public struct IrisMascotView: View {
                         .fill(Color(red: 0.94, green: 0.82, blue: 0.86))
                         .frame(width: size * 0.24, height: size * 0.24)
                 }
-                .rotationEffect(.degrees(vm.wingAngle - 8))
+                .rotationEffect(.degrees(reduceMotion ? -8 : (vm.leftLimbAngle + vm.wingAngle - 8)), anchor: .bottomTrailing)
+                .offset(y: reduceMotion ? 0 : vm.leftLimbOffsetY * size)
 
                 Spacer()
 
@@ -480,7 +677,8 @@ public struct IrisMascotView: View {
                         .fill(Color(red: 0.94, green: 0.82, blue: 0.86))
                         .frame(width: size * 0.24, height: size * 0.24)
                 }
-                .rotationEffect(.degrees(-vm.wingAngle + 8))
+                .rotationEffect(.degrees(reduceMotion ? 8 : (vm.rightLimbAngle - vm.wingAngle + 8)), anchor: .bottomLeading)
+                .offset(y: reduceMotion ? 0 : vm.rightLimbOffsetY * size)
             }
             .padding(.horizontal, -size * 0.04)
             .offset(y: -size * 0.26)
@@ -508,70 +706,71 @@ public struct IrisMascotView: View {
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
                 .fill(Color(red: 0.96, green: 0.96, blue: 0.98))
                 .frame(width: size * 0.52, height: size * 0.32)
+                .scaleEffect(reduceMotion ? 1.0 : vm.bellyPulseScale)
                 .offset(y: size * 0.26)
 
-            // Koala Eyes
-            HStack(spacing: size * 0.26) {
-                koaEye
-                koaEye
-            }
-            .offset(y: -size * 0.08)
-
-            // Prominent Koala Oval Black Nose
-            Capsule()
-                .fill(Color(red: 0.16, green: 0.18, blue: 0.22))
-                .frame(width: size * 0.28, height: size * 0.36)
-                .overlay(
-                    // Soft highlight shine on nose
-                    Ellipse()
-                        .fill(Color.white.opacity(0.35))
-                        .frame(width: size * 0.10, height: size * 0.06)
-                        .offset(x: -size * 0.04, y: -size * 0.08)
-                )
-                .offset(y: size * 0.04)
-
-            // Eucalyptus Leaf in Mouth
-            HStack {
-                Spacer()
-                ZStack {
-                    Capsule()
-                        .fill(Color(red: 0.28, green: 0.78, blue: 0.44))
-                        .frame(width: size * 0.24, height: size * 0.10)
-                        .rotationEffect(.degrees(-25))
-                        .overlay(
-                            Path { path in
-                                path.move(to: CGPoint(x: 2, y: size * 0.05))
-                                path.addLine(to: CGPoint(x: size * 0.22, y: size * 0.05))
-                            }
-                            .stroke(Color.white.opacity(0.4), lineWidth: 1)
-                        )
+            // Articulated Koala Facial Cluster
+            ZStack {
+                HStack(spacing: size * 0.26) {
+                    koaEye(isLeft: true)
+                    koaEye(isLeft: false)
                 }
-            }
-            .padding(.trailing, size * 0.08)
-            .offset(y: size * 0.16)
+                .offset(y: -size * 0.08)
 
-            // Gentle Pink Blush Cheeks
-            HStack {
-                Circle().fill(Color(red: 1.0, green: 0.60, blue: 0.70).opacity(0.45)).frame(width: size * 0.14, height: size * 0.08)
-                Spacer()
-                Circle().fill(Color(red: 1.0, green: 0.60, blue: 0.70).opacity(0.45)).frame(width: size * 0.14, height: size * 0.08)
+                Capsule()
+                    .fill(Color(red: 0.16, green: 0.18, blue: 0.22))
+                    .frame(width: size * 0.28, height: size * 0.36)
+                    .overlay(
+                        Ellipse()
+                            .fill(Color.white.opacity(0.35))
+                            .frame(width: size * 0.10, height: size * 0.06)
+                            .offset(x: -size * 0.04, y: -size * 0.08)
+                    )
+                    .offset(y: size * 0.04)
+
+                HStack {
+                    Spacer()
+                    ZStack {
+                        Capsule()
+                            .fill(Color(red: 0.28, green: 0.78, blue: 0.44))
+                            .frame(width: size * 0.24, height: size * 0.10)
+                            .rotationEffect(.degrees(-25))
+                            .overlay(
+                                Path { path in
+                                    path.move(to: CGPoint(x: 2, y: size * 0.05))
+                                    path.addLine(to: CGPoint(x: size * 0.22, y: size * 0.05))
+                                }
+                                .stroke(Color.white.opacity(0.4), lineWidth: 1)
+                            )
+                    }
+                }
+                .padding(.trailing, size * 0.08)
+                .offset(y: size * 0.16)
+
+                HStack {
+                    Circle().fill(Color(red: 1.0, green: 0.60, blue: 0.70).opacity(0.45)).frame(width: size * 0.14, height: size * 0.08)
+                    Spacer()
+                    Circle().fill(Color(red: 1.0, green: 0.60, blue: 0.70).opacity(0.45)).frame(width: size * 0.14, height: size * 0.08)
+                }
+                .padding(.horizontal, size * 0.10)
+                .offset(y: size * 0.06)
             }
-            .padding(.horizontal, size * 0.10)
-            .offset(y: size * 0.06)
+            .rotationEffect(.degrees(reduceMotion ? 0 : vm.headTiltAngle))
+            .offset(x: reduceMotion ? 0 : vm.headYawOffset * size)
         }
         .frame(width: size * 1.08, height: size * 0.98)
     }
 
-    private var koaEye: some View {
+    private func koaEye(isLeft: Bool) -> some View {
         ZStack {
-            if vm.isBlinking || currentMood == .sleepy {
+            if isEyeClosed(isLeft: isLeft) {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
                     path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.06))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
                 .frame(width: size * 0.14, height: size * 0.04)
-            } else if currentMood == .celebrating {
+            } else if shouldShowStarEyes {
                 Image(systemName: "star.fill")
                     .font(.system(size: size * 0.16))
                     .foregroundColor(PlayfulColor.sunflower)
@@ -595,9 +794,8 @@ public struct IrisMascotView: View {
     // =========================================================================
     private var barnabyCharacterBody: some View {
         ZStack {
-            // Tall Bunny Ears with Inner Rose Shading
+            // Tall Bunny Ears with Independent Base-Pivoted Articulation
             HStack(spacing: size * 0.12) {
-                // Left Ear (slightly tilted)
                 ZStack {
                     Capsule()
                         .fill(Color(red: 0.96, green: 0.92, blue: 0.88))
@@ -607,9 +805,9 @@ public struct IrisMascotView: View {
                         .fill(Color(red: 0.98, green: 0.72, blue: 0.78))
                         .frame(width: size * 0.10, height: size * 0.36)
                 }
-                .rotationEffect(.degrees(-10 + vm.wingAngle * 0.3))
+                .rotationEffect(.degrees(reduceMotion ? -10 : (-10 + vm.leftLimbAngle + vm.wingAngle * 0.3)), anchor: .bottom)
+                .offset(y: reduceMotion ? 0 : vm.leftLimbOffsetY * size)
 
-                // Right Ear (tilted opposite)
                 ZStack {
                     Capsule()
                         .fill(Color(red: 0.96, green: 0.92, blue: 0.88))
@@ -619,7 +817,8 @@ public struct IrisMascotView: View {
                         .fill(Color(red: 0.98, green: 0.72, blue: 0.78))
                         .frame(width: size * 0.10, height: size * 0.36)
                 }
-                .rotationEffect(.degrees(12 - vm.wingAngle * 0.3))
+                .rotationEffect(.degrees(reduceMotion ? 12 : (12 + vm.rightLimbAngle - vm.wingAngle * 0.3)), anchor: .bottom)
+                .offset(y: reduceMotion ? 0 : vm.rightLimbOffsetY * size)
             }
             .offset(y: -size * 0.44)
 
@@ -643,71 +842,71 @@ public struct IrisMascotView: View {
                 .frame(width: size * 0.96, height: size * 0.86)
                 .offset(y: size * 0.06)
 
-            // Pink Cheeks
-            HStack {
-                Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55)).frame(width: size * 0.16, height: size * 0.10)
-                Spacer()
-                Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55)).frame(width: size * 0.16, height: size * 0.10)
-            }
-            .padding(.horizontal, size * 0.12)
-            .offset(y: size * 0.12)
-
-            // Big Bunny Eyes looking upward into the distance (20 ft away!)
-            HStack(spacing: size * 0.22) {
-                barnabyEye
-                barnabyEye
-            }
-            .offset(y: -size * 0.02)
-
-            // Tiny Pink Heart Nose
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.06, y: size * 0.08))
-                path.addLine(to: CGPoint(x: 0, y: 0))
-                path.addLine(to: CGPoint(x: size * 0.12, y: 0))
-                path.closeSubpath()
-            }
-            .fill(Color(red: 0.98, green: 0.50, blue: 0.62))
-            .frame(width: size * 0.12, height: size * 0.08)
-            .offset(y: size * 0.12)
-
-            // Cheerful Bunny Mouth (w curve)
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0))
-                path.addQuadCurve(to: CGPoint(x: size * 0.08, y: 0), control: CGPoint(x: size * 0.04, y: size * 0.06))
-                path.addQuadCurve(to: CGPoint(x: size * 0.16, y: 0), control: CGPoint(x: size * 0.12, y: size * 0.06))
-            }
-            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(1.8, size * 0.03), lineCap: .round))
-            .frame(width: size * 0.16, height: size * 0.06)
-            .offset(y: size * 0.20)
-
-            // Whiskers
-            HStack {
-                VStack(spacing: 3) {
-                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(-8))
-                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(8))
+            // Articulated Bunny Facial Cluster
+            ZStack {
+                HStack {
+                    Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55)).frame(width: size * 0.16, height: size * 0.10)
+                    Spacer()
+                    Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.65).opacity(0.55)).frame(width: size * 0.16, height: size * 0.10)
                 }
-                Spacer()
-                VStack(spacing: 3) {
-                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(8))
-                    Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(-8))
+                .padding(.horizontal, size * 0.12)
+                .offset(y: size * 0.12)
+
+                HStack(spacing: size * 0.22) {
+                    barnabyEye(isLeft: true)
+                    barnabyEye(isLeft: false)
                 }
+                .offset(y: -size * 0.02)
+
+                Path { path in
+                    path.move(to: CGPoint(x: size * 0.06, y: size * 0.08))
+                    path.addLine(to: CGPoint(x: 0, y: 0))
+                    path.addLine(to: CGPoint(x: size * 0.12, y: 0))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 0.98, green: 0.50, blue: 0.62))
+                .frame(width: size * 0.12, height: size * 0.08)
+                .offset(y: size * 0.12)
+
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.08, y: 0), control: CGPoint(x: size * 0.04, y: size * 0.06))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.16, y: 0), control: CGPoint(x: size * 0.12, y: size * 0.06))
+                }
+                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(1.8, size * 0.03), lineCap: .round))
+                .frame(width: size * 0.16, height: size * 0.06)
+                .offset(y: size * 0.20)
+
+                HStack {
+                    VStack(spacing: 3) {
+                        Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(-8))
+                        Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(8))
+                    }
+                    Spacer()
+                    VStack(spacing: 3) {
+                        Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(8))
+                        Capsule().fill(PlayfulColor.slateText.opacity(0.4)).frame(width: size * 0.12, height: 1.2).rotationEffect(.degrees(-8))
+                    }
+                }
+                .padding(.horizontal, size * 0.06)
+                .offset(y: size * 0.14)
             }
-            .padding(.horizontal, size * 0.06)
-            .offset(y: size * 0.14)
+            .rotationEffect(.degrees(reduceMotion ? 0 : vm.headTiltAngle))
+            .offset(x: reduceMotion ? 0 : vm.headYawOffset * size)
         }
         .frame(width: size * 0.98, height: size * 1.08)
     }
 
-    private var barnabyEye: some View {
+    private func barnabyEye(isLeft: Bool) -> some View {
         ZStack {
-            if vm.isBlinking || currentMood == .sleepy {
+            if isEyeClosed(isLeft: isLeft) {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
                     path.addQuadCurve(to: CGPoint(x: size * 0.15, y: 0), control: CGPoint(x: size * 0.075, y: size * 0.06))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
                 .frame(width: size * 0.15, height: size * 0.04)
-            } else if currentMood == .celebrating {
+            } else if shouldShowStarEyes {
                 Image(systemName: "star.fill")
                     .font(.system(size: size * 0.18))
                     .foregroundColor(PlayfulColor.coral)
@@ -763,43 +962,43 @@ public struct IrisMascotView: View {
                 .shadow(color: Color.black.opacity(0.12), radius: size * 0.08, x: 0, y: size * 0.05)
                 .frame(width: size * 0.98, height: size * 0.92)
 
-            // Cream Muzzle Patch
-            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                .fill(Color(red: 0.96, green: 0.90, blue: 0.82))
-                .frame(width: size * 0.62, height: size * 0.42)
-                .offset(y: size * 0.14)
-
-            // Otter Eyes
-            HStack(spacing: size * 0.26) {
-                finleyEye
-                finleyEye
-            }
-            .offset(y: -size * 0.08)
-
-            // Heart / Triangle Black Nose
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.07, y: size * 0.07))
-                path.addLine(to: CGPoint(x: 0, y: 0))
-                path.addLine(to: CGPoint(x: size * 0.14, y: 0))
-                path.closeSubpath()
-            }
-            .fill(Color(red: 0.14, green: 0.12, blue: 0.16))
-            .frame(width: size * 0.14, height: size * 0.07)
-            .offset(y: size * 0.06)
-
-            // Smiling Mouth & Whiskers
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0))
-                path.addQuadCurve(to: CGPoint(x: size * 0.09, y: 0), control: CGPoint(x: size * 0.045, y: size * 0.06))
-                path.addQuadCurve(to: CGPoint(x: size * 0.18, y: 0), control: CGPoint(x: size * 0.135, y: size * 0.06))
-            }
-            .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(1.8, size * 0.03), lineCap: .round))
-            .frame(width: size * 0.18, height: size * 0.06)
-            .offset(y: size * 0.16)
-
-            // Playful Paws folded on chest holding a smooth pebble or clapping
+            // Articulated Otter Face & Whiskers Cluster
             ZStack {
-                // Smooth river stone held in paws
+                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                    .fill(Color(red: 0.96, green: 0.90, blue: 0.82))
+                    .frame(width: size * 0.62, height: size * 0.42)
+                    .offset(y: size * 0.14)
+
+                HStack(spacing: size * 0.26) {
+                    finleyEye(isLeft: true)
+                    finleyEye(isLeft: false)
+                }
+                .offset(y: -size * 0.08)
+
+                Path { path in
+                    path.move(to: CGPoint(x: size * 0.07, y: size * 0.07))
+                    path.addLine(to: CGPoint(x: 0, y: 0))
+                    path.addLine(to: CGPoint(x: size * 0.14, y: 0))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 0.14, green: 0.12, blue: 0.16))
+                .frame(width: size * 0.14, height: size * 0.07)
+                .offset(y: size * 0.06)
+
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.09, y: 0), control: CGPoint(x: size * 0.045, y: size * 0.06))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.18, y: 0), control: CGPoint(x: size * 0.135, y: size * 0.06))
+                }
+                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(1.8, size * 0.03), lineCap: .round))
+                .frame(width: size * 0.18, height: size * 0.06)
+                .offset(y: size * 0.16)
+            }
+            .rotationEffect(.degrees(reduceMotion ? 0 : vm.headTiltAngle))
+            .offset(x: reduceMotion ? 0 : vm.headYawOffset * size)
+
+            // Playful Articulated Paws (raise overhead in stretch or rub face/cheeks in blink!)
+            ZStack {
                 Capsule()
                     .fill(Color(red: 0.70, green: 0.76, blue: 0.82))
                     .frame(width: size * 0.24, height: size * 0.14)
@@ -810,13 +1009,15 @@ public struct IrisMascotView: View {
                         .fill(Color(red: 0.50, green: 0.32, blue: 0.20))
                         .frame(width: size * 0.18, height: size * 0.18)
                         .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 1))
-                        .rotationEffect(.degrees(currentMood == .celebrating ? -20 : 0))
+                        .rotationEffect(.degrees(reduceMotion ? 0 : vm.leftLimbAngle + (shouldShowStarEyes ? -20 : 0)))
+                        .offset(y: reduceMotion ? 0 : vm.leftLimbOffsetY * size)
 
                     Circle()
                         .fill(Color(red: 0.50, green: 0.32, blue: 0.20))
                         .frame(width: size * 0.18, height: size * 0.18)
                         .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 1))
-                        .rotationEffect(.degrees(currentMood == .celebrating ? 20 : 0))
+                        .rotationEffect(.degrees(reduceMotion ? 0 : vm.rightLimbAngle + (shouldShowStarEyes ? 20 : 0)))
+                        .offset(y: reduceMotion ? 0 : vm.rightLimbOffsetY * size)
                 }
             }
             .offset(y: size * 0.30)
@@ -824,16 +1025,16 @@ public struct IrisMascotView: View {
         .frame(width: size * 1.02, height: size * 0.96)
     }
 
-    private var finleyEye: some View {
+    private func finleyEye(isLeft: Bool) -> some View {
         ZStack {
-            if vm.isBlinking || currentMood == .sleepy {
+            if isEyeClosed(isLeft: isLeft) {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 0))
                     path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.05))
                 }
                 .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
                 .frame(width: size * 0.14, height: size * 0.04)
-            } else if currentMood == .celebrating {
+            } else if shouldShowStarEyes {
                 Image(systemName: "star.fill")
                     .font(.system(size: size * 0.16))
                     .foregroundColor(PlayfulColor.skyBlue)

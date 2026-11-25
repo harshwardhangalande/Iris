@@ -185,6 +185,7 @@ public final class AppSettings: ObservableObject {
         static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
         static let dailyBreakGoal = "iris_dailyBreakGoal"
         static let statsFlankStyle = "iris_statsFlankStyle"
+        static let showMenuBarTimer = "iris_showMenuBarTimer"
     }
 
     @Published public var shortBreakInterval: TimeInterval {
@@ -396,6 +397,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(statsFlankStyle.rawValue, forKey: Keys.statsFlankStyle) }
     }
 
+    @Published public var showMenuBarTimer: Bool {
+        didSet { defaults.set(showMenuBarTimer, forKey: Keys.showMenuBarTimer) }
+    }
+
     public var isPlayful: Bool {
         uiStyle == .playful
     }
@@ -482,6 +487,7 @@ public final class AppSettings: ObservableObject {
         } else {
             self.statsFlankStyle = .breakdown
         }
+        self.showMenuBarTimer = d.object(forKey: Keys.showMenuBarTimer) != nil ? d.bool(forKey: Keys.showMenuBarTimer) : true
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

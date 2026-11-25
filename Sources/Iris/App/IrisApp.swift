@@ -50,7 +50,9 @@ final class IPCReceiver: NSObject {
             ("com.iris.previewGlow", #selector(handlePreviewGlow)),
             ("com.iris.cancelGlow", #selector(handleCancelGlow)),
             ("com.iris.triggerCelebration", #selector(handleTriggerCelebration)),
-            ("com.iris.triggerAllPopups", #selector(handleTriggerAllPopups))
+            ("com.iris.triggerAllPopups", #selector(handleTriggerAllPopups)),
+            ("com.iris.dismissReminders", #selector(handleDismissReminders)),
+            ("com.iris.toggleMenuBarTimer", #selector(handleToggleMenuBarTimer))
         ]
 
         for (name, selector) in actions {
@@ -260,6 +262,16 @@ final class IPCReceiver: NSObject {
     @objc private func handleTriggerCelebration() {
         DispatchQueue.main.async {
             CelebrationOverlayController.shared.presentCelebration()
+        }
+    }
+    @objc private func handleDismissReminders() {
+        DispatchQueue.main.async {
+            WellnessManager.shared.dismissAll()
+        }
+    }
+    @objc private func handleToggleMenuBarTimer() {
+        DispatchQueue.main.async {
+            AppSettings.shared.showMenuBarTimer.toggle()
         }
     }
 }

@@ -5,25 +5,32 @@ import Combine
 public final class MenuBarManager: NSObject {
     public static let shared = MenuBarManager()
 
+    private enum StatusIconKind: Equatable {
+        case appIcon
+        case systemSymbol(String)
+    }
+
     private var statusItem: NSStatusItem!
     var statusPanel: MenuBarStatusPanel?
     private var cancellables = Set<AnyCancellable>()
     private var settingsWindow: NSWindow?
     private var lastStatusTitle: String = ""
-    private var lastStatusImageName: String = ""
+    private var lastStatusIconKind: StatusIconKind?
+    private lazy var menuBarAppIcon: NSImage = Self.buildMenuBarTemplateIcon(widthPt: 19, heightPt: 18)
 
     override private init() {
         super.init()
         setupStatusItem()
         setupStatusPanel()
         observeTimer()
+        updateStatusTitle()
     }
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "eye.circle", accessibilityDescription: "Iris")
-            button.imagePosition = .imageLeading
+            applyStatusIcon(.appIcon, accessibilityDescription: "Iris", to: button)
+            button.imagePosition = .imageOnly
             button.target = self
             button.action = #selector(togglePanel)
         }
@@ -59,50 +66,160 @@ public final class MenuBarManager: NSObject {
                 self?.updateStatusTitle()
             }
             .store(in: &cancellables)
+
+        AppSettings.shared.$showMenuBarTimer
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateStatusTitle()
+            }
+            .store(in: &cancellables)
     }
 
     private func updateStatusTitle() {
         guard let button = statusItem.button else { return }
         let timer = TimerManager.shared
+        let showTimer = AppSettings.shared.showMenuBarTimer
 
-        let newTitle: String
-        let newImageName: String
+        let rawTitle: String
+        let newIconKind: StatusIconKind
         let accessibilityDesc: String
 
         if !timer.isWorkModeActive {
-            newTitle = ""
-            newImageName = "eye.circle"
+            rawTitle = ""
+            newIconKind = .appIcon
             accessibilityDesc = "Iris (Stopped)"
         } else {
             switch timer.state {
             case .working:
                 let minutes = max(1, Int(ceil(timer.timeRemaining / 60.0)))
-                newTitle = " \(minutes)m"
-                newImageName = "eye.fill"
-                accessibilityDesc = "Iris (Active)"
+                rawTitle = " \(minutes)m"
+                newIconKind = .appIcon
+                accessibilityDesc = "Iris (\(minutes)m until break)"
             case .inBreak:
                 let seconds = Int(timer.timeRemaining)
-                newTitle = " \(seconds)s"
-                newImageName = "leaf.circle.fill"
-                accessibilityDesc = "Break Active"
+                rawTitle = " \(seconds)s"
+                newIconKind = .systemSymbol("leaf.circle.fill")
+                accessibilityDesc = "Break Active (\(seconds)s)"
             case .paused:
-                newTitle = " Paused"
-                newImageName = "pause.circle"
-                accessibilityDesc = "Paused"
+                rawTitle = " Paused"
+                newIconKind = .systemSymbol("pause.circle")
+                accessibilityDesc = "Iris (Paused)"
             case .idle:
-                newTitle = " Idle"
-                newImageName = "moon.fill"
-                accessibilityDesc = "Idle"
+                rawTitle = " Idle"
+                newIconKind = .systemSymbol("moon.fill")
+                accessibilityDesc = "Iris (Idle)"
             }
         }
+
+        let newTitle = showTimer ? rawTitle : ""
 
         if button.title != newTitle {
             button.title = newTitle
         }
-        if lastStatusImageName != newImageName {
-            lastStatusImageName = newImageName
-            button.image = NSImage(systemSymbolName: newImageName, accessibilityDescription: accessibilityDesc)
+        let targetImagePosition: NSControl.ImagePosition = newTitle.isEmpty ? .imageOnly : .imageLeading
+        if button.imagePosition != targetImagePosition {
+            button.imagePosition = targetImagePosition
         }
+        if button.toolTip != accessibilityDesc {
+            button.toolTip = accessibilityDesc
+        }
+        if lastStatusIconKind != newIconKind {
+            applyStatusIcon(newIconKind, accessibilityDescription: accessibilityDesc, to: button)
+        } else {
+            button.image?.accessibilityDescription = accessibilityDesc
+        }
+    }
+
+    private func applyStatusIcon(_ kind: StatusIconKind, accessibilityDescription: String, to button: NSStatusBarButton) {
+        lastStatusIconKind = kind
+        switch kind {
+        case .appIcon:
+            let icon = menuBarAppIcon
+            icon.accessibilityDescription = accessibilityDescription
+            button.image = icon
+        case .systemSymbol(let symbolName):
+            button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: accessibilityDescription)
+        }
+    }
+
+    /// Renders the signature Iris emblem (upper arch, nested lower crescent, and horizon bar) as a crisp 1x/2x monochrome template glyph.
+    private static func buildMenuBarTemplateIcon(widthPt: CGFloat, heightPt: CGFloat) -> NSImage {
+        let result = NSImage(size: NSSize(width: widthPt, height: heightPt))
+        result.isTemplate = true
+
+        for scale in [1, 2] {
+            let pxW = Int(ceil(widthPt)) * scale
+            let pxH = Int(ceil(heightPt)) * scale
+            guard let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: pxW,
+                pixelsHigh: pxH,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            ) else { continue }
+
+            rep.size = NSSize(width: widthPt, height: heightPt)
+            NSGraphicsContext.saveGraphicsState()
+            if let ctx = NSGraphicsContext(bitmapImageRep: rep) {
+                NSGraphicsContext.current = ctx
+                let padX: CGFloat = 0.5
+                let emblemW = widthPt - padX * 2
+                let emblemH = emblemW * 0.72
+                let drawRect = NSRect(x: padX, y: (heightPt - emblemH) / 2.0, width: emblemW, height: emblemH)
+                drawIrisEmblem(in: drawRect)
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            result.addRepresentation(rep)
+        }
+
+        return result
+    }
+
+    private static func drawIrisEmblem(in rect: NSRect) {
+        let w = rect.width
+        let h = rect.height
+        func pt(_ nx: CGFloat, _ nyTop: CGFloat) -> NSPoint {
+            NSPoint(x: rect.minX + nx * w, y: rect.minY + (1.0 - nyTop) * h)
+        }
+
+        NSColor.black.setFill()
+
+        // 1. Upper half-moon arch
+        let upper = NSBezierPath()
+        upper.move(to: pt(0.01, 0.70))
+        upper.curve(to: pt(0.50, 0.01), controlPoint1: pt(0.03, 0.28), controlPoint2: pt(0.24, 0.01))
+        upper.curve(to: pt(0.99, 0.70), controlPoint1: pt(0.76, 0.01), controlPoint2: pt(0.97, 0.28))
+        upper.curve(to: pt(0.50, 0.27), controlPoint1: pt(0.84, 0.43), controlPoint2: pt(0.68, 0.27))
+        upper.curve(to: pt(0.01, 0.70), controlPoint1: pt(0.32, 0.27), controlPoint2: pt(0.16, 0.43))
+        upper.close()
+        upper.fill()
+
+        // 2. Inner lower half-moon crescent
+        let lower = NSBezierPath()
+        lower.move(to: pt(0.195, 0.43))
+        lower.curve(to: pt(0.50, 0.95), controlPoint1: pt(0.165, 0.73), controlPoint2: pt(0.30, 0.95))
+        lower.curve(to: pt(0.815, 0.55), controlPoint1: pt(0.67, 0.95), controlPoint2: pt(0.78, 0.77))
+        lower.curve(to: pt(0.53, 0.78), controlPoint1: pt(0.74, 0.68), controlPoint2: pt(0.64, 0.78))
+        lower.curve(to: pt(0.195, 0.43), controlPoint1: pt(0.36, 0.78), controlPoint2: pt(0.24, 0.63))
+        lower.close()
+        lower.fill()
+
+        // 3. Horizon base bar
+        let barYTop: CGFloat = 0.92
+        let barHeight: CGFloat = 0.070
+        let barRect = NSRect(
+            x: rect.minX + 0.01 * w,
+            y: rect.minY + (1.0 - (barYTop + barHeight)) * h,
+            width: 0.98 * w,
+            height: barHeight * h
+        )
+        let bar = NSBezierPath(roundedRect: barRect, xRadius: (barHeight * h) / 2.0, yRadius: (barHeight * h) / 2.0)
+        bar.fill()
     }
 
     @objc public func togglePanel() {
@@ -147,6 +264,10 @@ public final class MenuBarManager: NSObject {
 
     @objc public func toggleStartAtLogin() {
         LaunchAtLoginManager.shared.toggle()
+    }
+
+    @objc public func toggleMenuBarTimerFromMenu() {
+        AppSettings.shared.showMenuBarTimer.toggle()
     }
 
     @objc public func openRoadmap() {

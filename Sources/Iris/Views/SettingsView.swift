@@ -69,6 +69,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
     @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
     @Published var testMascotMood: MascotMood = .encouraging
+    @Published var testEmoteKind: String? = "stretch"
     @Published var columnVisibility: NavigationSplitViewVisibility = .all
 
     func startEditing(plannedBreak: PlannedBreak) {
@@ -2929,8 +2930,13 @@ public struct SettingsView: View {
                             // Selected Character Live Testing Bench
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack(alignment: .center, spacing: 16) {
-                                    IrisMascotView(size: 64, mood: vm.testMascotMood, character: settings.activeMascot)
-                                        .frame(width: 80, height: 80)
+                                    IrisMascotView(
+                                        size: 64,
+                                        mood: vm.testMascotMood,
+                                        character: settings.activeMascot,
+                                        actionKind: vm.testEmoteKind
+                                    )
+                                    .frame(width: 82, height: 82)
 
                                     VStack(alignment: .leading, spacing: 4) {
                                         HStack(spacing: 8) {
@@ -2942,6 +2948,21 @@ public struct SettingsView: View {
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 2)
                                                 .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
+                                        }
+
+                                        if let activeKind = vm.testEmoteKind {
+                                            let acc = MascotActionAccessory.forAction(kind: activeKind, character: settings.activeMascot)
+                                            HStack(spacing: 5) {
+                                                Text(acc.emoji)
+                                                    .font(.system(size: 10))
+                                                Text("Emote: \(acc.emoteTitle)")
+                                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                                    .foregroundColor(acc.accentFill)
+                                                    .lineLimit(1)
+                                            }
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2.5)
+                                            .background(Capsule().fill(acc.accentFill.opacity(0.14)))
                                         }
 
                                         Text(settings.activeMascot.description)
@@ -2966,7 +2987,7 @@ public struct SettingsView: View {
 
                                 Divider().opacity(0.35)
 
-                                // Unified All 5 Popups Showcase for Active Mascot
+                                // Interactive All 5 Unique Popups & Emotes Showcase
                                 let waterAcc = MascotActionAccessory.forAction(kind: "water", character: settings.activeMascot)
                                 let postureAcc = MascotActionAccessory.forAction(kind: "posture", character: settings.activeMascot)
                                 let blinkAcc = MascotActionAccessory.forAction(kind: "blink", character: settings.activeMascot)
@@ -2979,14 +3000,16 @@ public struct SettingsView: View {
                                             .font(.system(size: 12))
                                             .foregroundColor(PlayfulColor.sunflower)
 
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text("All 5 Popups for \(settings.activeMascot.name)")
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("All 5 Popups & Unique Emotes")
                                                 .font(.system(size: 12.5, weight: .bold, design: .rounded))
                                                 .foregroundColor(.primary)
+                                                .lineLimit(1)
 
-                                            Text("Selecting any mascot displays posture, water, blink, stretch, and breath together.")
+                                            Text("Tap a card to preview on bench, or play all one by one on screen.")
                                                 .font(.system(size: 10.5))
                                                 .foregroundColor(.secondary)
+                                                .lineLimit(1)
                                         }
 
                                         Spacer()
@@ -3004,7 +3027,7 @@ public struct SettingsView: View {
                                         .pressable3D(variant: .primary, cornerRadius: 10, depth: 2)
                                     }
 
-                                    // Unified 5-Popup Gallery Row
+                                    // Unified Interactive 5-Popup Gallery Row
                                     HStack(spacing: 6) {
                                         let items: [(kind: String, title: String, acc: MascotActionAccessory)] = [
                                             ("posture", "Posture", postureAcc),
@@ -3015,37 +3038,45 @@ public struct SettingsView: View {
                                         ]
 
                                         ForEach(items, id: \.kind) { item in
-                                            VStack(spacing: 4) {
-                                                ZStack {
-                                                    Circle()
-                                                        .fill(item.acc.accentFill.opacity(0.18))
-                                                        .frame(width: 30, height: 30)
-                                                    Text(item.acc.emoji)
-                                                        .font(.system(size: 15))
+                                            let isEmoteSelected = vm.testEmoteKind == item.kind
+                                            Button(action: {
+                                                HapticFeedbackService.shared.buttonTap()
+                                                vm.testEmoteKind = item.kind
+                                                vm.testMascotMood = item.acc.mascotMood
+                                            }) {
+                                                VStack(spacing: 4) {
+                                                    IrisMascotView(
+                                                        size: 26,
+                                                        mood: item.acc.mascotMood,
+                                                        character: settings.activeMascot,
+                                                        actionKind: item.kind
+                                                    )
+                                                    .frame(width: 34, height: 34)
+
+                                                    Text(item.title)
+                                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                        .foregroundColor(.primary)
+
+                                                    Text(item.acc.emoteTitle)
+                                                        .font(.system(size: 7.5, weight: .bold, design: .rounded))
+                                                        .foregroundColor(item.acc.accentFill)
+                                                        .lineLimit(2)
+                                                        .multilineTextAlignment(.center)
+                                                        .fixedSize(horizontal: false, vertical: true)
                                                 }
-
-                                                Text(item.title)
-                                                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                                                    .foregroundColor(.primary)
-
-                                                Text(item.acc.badgeTitle)
-                                                    .font(.system(size: 8, weight: .heavy, design: .rounded))
-                                                    .tracking(0.3)
-                                                    .foregroundColor(item.acc.accentFill)
-                                                    .lineLimit(1)
-                                                    .minimumScaleFactor(0.7)
+                                                .padding(.horizontal, 4)
+                                                .padding(.vertical, 8)
+                                                .frame(maxWidth: .infinity, minHeight: 82)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                        .fill(isEmoteSelected ? item.acc.accentFill.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.6))
+                                                )
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                        .stroke(item.acc.accentFill.opacity(isEmoteSelected ? 0.9 : 0.35), lineWidth: isEmoteSelected ? 2.0 : 1.0)
+                                                )
                                             }
-                                            .padding(.horizontal, 4)
-                                            .padding(.vertical, 8)
-                                            .frame(maxWidth: .infinity)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.6))
-                                            )
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .stroke(item.acc.accentFill.opacity(0.35), lineWidth: 1)
-                                            )
+                                            .buttonStyle(.plain)
                                         }
                                     }
                                 }
@@ -3063,8 +3094,24 @@ public struct SettingsView: View {
                     }
                 }
 
-                settingsCard(title: "Startup & System") {
+                settingsCard(title: "Menu Bar & Startup") {
                     VStack(alignment: .leading, spacing: 10) {
+                        Toggle(isOn: Binding(
+                            get: { !settings.showMenuBarTimer },
+                            set: { settings.showMenuBarTimer = !$0 }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Hide timer next to menu bar icon")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Show only the Iris icon in your macOS menu bar (hover icon to peek at remaining time)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+
+                        Divider().opacity(0.35)
+
                         Toggle(isOn: Binding(
                             get: { launchManager.isEnabled },
                             set: { launchManager.setStartAtLogin($0) }
@@ -3225,9 +3272,10 @@ public struct SettingsView: View {
     }
 
     private func moodFilterPill(title: String, mood: MascotMood) -> some View {
-        let isSelected = vm.testMascotMood == mood
+        let isSelected = vm.testEmoteKind == nil && vm.testMascotMood == mood
         return Button(action: {
             HapticFeedbackService.shared.buttonTap()
+            vm.testEmoteKind = nil
             vm.testMascotMood = mood
         }) {
             Text(title)

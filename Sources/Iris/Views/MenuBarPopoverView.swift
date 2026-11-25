@@ -1737,6 +1737,12 @@ public struct MenuBarPopoverView: View {
         startAtLoginItem.target = MenuBarManager.shared
         menu.addItem(startAtLoginItem)
 
+        // Show Timer in Menu Bar toggle item
+        let showTimerItem = NSMenuItem(title: "Show Timer in Menu Bar", action: #selector(MenuBarManager.shared.toggleMenuBarTimerFromMenu), keyEquivalent: "")
+        showTimerItem.state = AppSettings.shared.showMenuBarTimer ? .on : .off
+        showTimerItem.target = MenuBarManager.shared
+        menu.addItem(showTimerItem)
+
         menu.addItem(NSMenuItem.separator())
 
         // 2. Links
