@@ -91,26 +91,26 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
 
     public var subtitle: String {
         switch self {
-        case .breakdown: return "Compliance & Habit rings"
+        case .breakdown: return "Compliance & Habit counts"
         case .companion: return "Reactive mascot & next rest"
-        case .sparkline: return "7-day trend bar graph"
-        case .legend: return "Color-coded metric strip"
-        case .minimal: return "Centered gauge only"
+        case .sparkline: return "7-day bars & weekly peak"
+        case .legend: return "Shape & color ring key"
+        case .minimal: return "Centered Living Iris only"
         }
     }
 
     public var description: String {
         switch self {
         case .breakdown:
-            return "Flanks gauge with mini circular rings for Break Compliance (%) and Daily Wellness Habits."
+            return "Flanks the Living Iris with large Break Compliance (%) and Micro-Habit counter cards."
         case .companion:
-            return "Flanks gauge with your reactive mascot companion and a live next rest countdown / rest action."
+            return "Flanks the Living Iris with your reactive mascot companion and a live next rest countdown / Rest Now action."
         case .sparkline:
-            return "Flanks gauge with a 7-day mini trend sparkline and weekly score summary."
+            return "Flanks the Living Iris with a 7-day trend bar chart and your weekly peak score & active-day summary."
         case .legend:
-            return "Flanks gauge with an elegant 4-metric color-coded activity legend strip."
+            return "Flanks the Living Iris with a color- and shape-coded metric key beside the gauge."
         case .minimal:
-            return "Displays only the circular rainbow gauge with clean open breathing room."
+            return "Displays only the centered Living Iris eye gauge with open Liquid Glass breathing room."
         }
     }
 

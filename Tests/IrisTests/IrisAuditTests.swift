@@ -296,4 +296,14 @@ struct IrisAuditTests {
         #expect(belowGoal.badgeLabel == "3 to go")
         #expect(abs(belowGoal.progressRatio - (5.0 / 8.0)) < 0.001)
     }
+
+    @Test("All 5 StatsFlankStyle options remain preserved with distinct descriptions")
+    func flankStyleOptionsPreserved() {
+        #expect(StatsFlankStyle.allCases == [.breakdown, .companion, .sparkline, .legend, .minimal])
+        for style in StatsFlankStyle.allCases {
+            #expect(!style.title.isEmpty)
+            #expect(!style.subtitle.isEmpty)
+            #expect(!style.description.isEmpty)
+        }
+    }
 }

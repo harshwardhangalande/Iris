@@ -74,6 +74,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var benchPetReaction: String? = nil
     @Published var isBenchPetCelebrating: Bool = false
     @Published var showingRankChart: Bool = false
+    @Published var showSettingsIrisKey: Bool = false
     @Published var isWindowOpen: Bool = false
     private var benchPetResetWork: DispatchWorkItem?
 
@@ -2085,8 +2086,6 @@ public struct SettingsView: View {
                     .frame(width: 320)
                 }
 
-                statsGaugeSpaceLayoutCard
-
                 switch vm.selectedStatsSubTab {
                 case .today:
                     todayStatsSection
@@ -2102,65 +2101,35 @@ public struct SettingsView: View {
 
     // MARK: - Today Stats Sub-Section
     private var todayStatsSection: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        let todayMood = LivingIrisMood.from(stats: stats.todayStats)
+        let goalInfo = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
+        let isDark = colorScheme == .dark
+
+        return VStack(alignment: .leading, spacing: 20) {
             settingsCard(title: "Today's Eye Health Score") {
-                HStack(spacing: 24) {
-                    ZStack {
-                        // Ring 1 Background (Outer: Screen Score)
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
-                            .frame(width: 86, height: 86)
-
-                        // Ring 1 Trim (Violet: Screen Score)
-                        Circle()
-                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.eyeScore) / 100.0 : 0.0)
-                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .frame(width: 86, height: 86)
-                            .rotationEffect(.degrees(-90))
-
-                        // Ring 2 Background (Middle: Break Compliance)
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
-                            .frame(width: 68, height: 68)
-
-                        // Ring 2 Trim (Amber: Break Compliance)
-                        Circle()
-                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.breakComplianceRatio) : 0.0)
-                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                            .frame(width: 68, height: 68)
-                            .rotationEffect(.degrees(-90))
-
-                        // Ring 3 Background (Inner: Wellness Habits)
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
-                            .frame(width: 52, height: 52)
-
-                        // Ring 3 Trim (Teal: Wellness Habits)
-                        Circle()
-                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.wellnessRatio) : 0.0)
-                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                            .frame(width: 52, height: 52)
-                            .rotationEffect(.degrees(-90))
-
-                        if stats.todayStats.hasEnoughScreenTime {
-                            Text("\(stats.todayStats.eyeScore)%")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                        } else {
-                            Text("--")
-                                .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundColor(.secondary)
+                HStack(spacing: 20) {
+                    LivingIrisGaugeView(
+                        displayStats: stats.todayStats,
+                        isDark: isDark,
+                        openCount: 1,
+                        isPanelOpen: vm.isWindowOpen,
+                        breakCompletionToken: 0,
+                        lastBreakCompletedAt: nil
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            vm.showSettingsIrisKey.toggle()
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 6) {
-                            Image(systemName: stats.todayStats.indexLevel.iconName)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                            Image(systemName: todayMood.iconName)
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundColor(todayMood.accentColor)
 
-                            Text(stats.todayStats.indexLevel.title)
+                            Text(todayMood.title)
                                 .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                                .foregroundColor(todayMood.accentColor)
                         }
 
                         Text(stats.todayStats.indexLevel.description)
@@ -2168,13 +2137,67 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
                             .lineSpacing(2)
 
+                        HStack(spacing: 10) {
+                            HStack(spacing: 5) {
+                                AnimatedStreakFlameView(
+                                    streakDays: stats.currentStreakDays,
+                                    isAnimating: vm.isWindowOpen,
+                                    isDark: isDark
+                                )
+                                .scaleEffect(0.78)
+                                .frame(width: 18, height: 18)
+
+                                Text("\(stats.currentStreakDays)-Day Streak")
+                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill(PlayfulColor.secondary.opacity(0.12))
+                            )
+
+                            HStack(spacing: 5) {
+                                Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                                Text(goalInfo.primaryLabel)
+                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                Text(goalInfo.badgeLabel)
+                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                    .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill((goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary).opacity(0.12))
+                            )
+                        }
+
                         if !stats.todayStats.hasEnoughScreenTime {
                             Text("Requires 15m screen time or 1 break to benchmark.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundColor(.orange)
-                                .padding(.top, 2)
                         }
                     }
+                }
+
+                if vm.showSettingsIrisKey {
+                    LivingIrisRingKeyView(
+                        displayStats: stats.todayStats,
+                        isDark: isDark,
+                        primaryText: .primary,
+                        secondaryText: .secondary
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            vm.showSettingsIrisKey = false
+                        }
+                    }
+                    .padding(.top, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
 
@@ -2733,66 +2756,23 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Popover Gauge Space Layout Card
+    // MARK: - Popover Gauge Space Layout Card (Shown in General > Appearance, 2x2 + Full-Width Minimal)
     private var statsGaugeSpaceLayoutCard: some View {
-        settingsCard(icon: "rectangle.3.group", title: "Popover Gauge Space Layout") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Select what information flanks the circular rainbow gauge in the menu bar popover to make full use of card space:")
+        let gridStyles: [StatsFlankStyle] = [.breakdown, .companion, .sparkline, .legend]
+
+        return settingsCard(icon: "rectangle.3.group", title: "Popover Living Iris Flank Layout") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Select what information flanks the centered Living Iris eye gauge in the menu bar popover:")
                     .font(.system(size: 11.5))
                     .foregroundColor(.secondary)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(StatsFlankStyle.allCases) { style in
-                        let isSelected = settings.statsFlankStyle == style
-                        Button(action: {
-                            HapticFeedbackService.shared.buttonTap()
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                                settings.statsFlankStyle = style
-                            }
-                        }) {
-                            HStack(spacing: 10) {
-                                ZStack {
-                                    Circle()
-                                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10))
-                                        .frame(width: 32, height: 32)
-                                    Image(systemName: style.icon)
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 4) {
-                                        Text(style.title)
-                                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                            .foregroundColor(.primary)
-                                        if isSelected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 10))
-                                                .foregroundColor(.accentColor)
-                                        }
-                                    }
-
-                                    Text(style.subtitle)
-                                        .font(.system(size: 9.5))
-                                        .foregroundColor(.secondary)
-                                        .lineLimit(1)
-                                }
-
-                                Spacer(minLength: 0)
-                            }
-                            .padding(9)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
-                            )
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(gridStyles) { style in
+                        flankStyleTile(for: style)
                     }
                 }
+
+                flankStyleTile(for: .minimal)
 
                 HStack(spacing: 6) {
                     Image(systemName: "info.circle")
@@ -2805,6 +2785,59 @@ public struct SettingsView: View {
                 .padding(.top, 4)
             }
         }
+    }
+
+    private func flankStyleTile(for style: StatsFlankStyle) -> some View {
+        let isSelected = settings.statsFlankStyle == style
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                settings.statsFlankStyle = style
+            }
+        }) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10))
+                        .frame(width: 32, height: 32)
+                    Image(systemName: style.icon)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(style.title)
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundColor(.primary)
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+
+                    Text(style.subtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Reusable Score Calculation Rules Card
@@ -2987,6 +3020,8 @@ public struct SettingsView: View {
                         }
                     }
                 }
+
+                statsGaugeSpaceLayoutCard
 
                 if settings.isPlayful {
                     // Mascot Character Showcase Card
