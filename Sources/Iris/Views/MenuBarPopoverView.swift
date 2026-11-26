@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 public final class PopoverViewModel: ObservableObject {
     public static let shared = PopoverViewModel()
@@ -22,9 +23,12 @@ public final class PopoverViewModel: ObservableObject {
     @Published public var selectedCalendarMonthDate: Date = Date()
     @Published public var isPanelOpen: Bool = false
     @Published public var openCount: Int = 0
+    @Published public var breakCompletionBlinkToken: Int = 0
+    @Published public var lastBreakCompletedAt: Date? = nil
     @Published public var petReactionText: String? = nil
     @Published public var isPetCelebrating: Bool = false
     private var petResetWorkItem: DispatchWorkItem?
+    private var cancellables = Set<AnyCancellable>()
 
     private static let monthDayFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -34,7 +38,15 @@ public final class PopoverViewModel: ObservableObject {
         return f
     }()
 
-    public init() {}
+    public init() {
+        NotificationCenter.default.publisher(for: .irisBreakCompleted)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.lastBreakCompletedAt = Date()
+                self?.breakCompletionBlinkToken &+= 1
+            }
+            .store(in: &cancellables)
+    }
 
     public func triggerPetReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
         HapticFeedbackService.shared.buttonTap()
@@ -1311,8 +1323,19 @@ private struct MenuBarPopoverContentView: View {
     private var statsTabView: some View {
         ZStack(alignment: .top) {
             if vm.showScreenScoreExplainer {
-                screenScoreExplainerView
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                LivingIrisRingKeyView(
+                    displayStats: stats.stats(for: vm.selectedDateOffset),
+                    isDark: isDark,
+                    primaryText: primaryText,
+                    secondaryText: secondaryText
+                ) {
+                    withAnimation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.82)) {
+                        vm.showScreenScoreExplainer = false
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 4)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .center)))
             } else if vm.showMonthCalendarView {
                 monthCalendarView
                     .transition(
@@ -1650,66 +1673,27 @@ private struct MenuBarPopoverContentView: View {
             )
             .zIndex(2)
 
-            // Iris Multi-Arc Rainbow Gauge Flanked with Space Layout Widgets
+            // Living Iris Centerpiece Gauge Flanked with Space Layout Widgets
             gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
-                .padding(.top, 2)
 
-            // Speech Bubble Notch Pill / Health Index Badge (Single score inside gauge; clean space above Optimal)
-            Group {
-                if !currentDisplayStats.hasEnoughScreenTime {
-                    HStack(spacing: 5) {
-                        Text(vm.selectedDateOffset < 0 ? "No screen time recorded for this day" : "Not enough screen time to calculate the score")
-                            .font(.system(size: 10.5, weight: .regular, design: .rounded))
-                            .foregroundColor(secondaryText)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 3.5)
-                    .background(
-                        SpeechBubbleNotchShape()
-                            .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
-                    )
-                    .overlay(
-                        SpeechBubbleNotchShape()
-                            .stroke(isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.10), lineWidth: 0.5)
-                    )
-                } else {
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                            .fill(currentDisplayStats.indexLevel.accentColor)
-                            .frame(width: 7, height: 7)
-                        Text(currentDisplayStats.indexLevel.title)
-                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                            .foregroundColor(currentDisplayStats.indexLevel.accentColor)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 3.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                            .fill(currentDisplayStats.indexLevel.accentColor.opacity(0.14))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                            .strokeBorder(currentDisplayStats.indexLevel.accentColor.opacity(0.35), lineWidth: 0.8)
-                    )
-                }
+            // Living Iris Mood & Short Status Line (Replaces status pill + mid-flow "What is screen score?" link)
+            let irisMood = LivingIrisMood.from(stats: currentDisplayStats)
+            HStack(spacing: 5) {
+                Image(systemName: irisMood.iconName)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(irisMood.accentColor)
+                Text(irisMood.title)
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundColor(irisMood.accentColor)
+                Text("•")
+                    .font(.system(size: 8))
+                    .foregroundColor(mutedText.opacity(0.5))
+                Text(irisMood.statusLine)
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
             }
-            .padding(.top, 4)
-
-            // What is screen score button
-            Button(action: {
-                withAnimation(reduceMotion ? .none : .spring(response: 0.30, dampingFraction: 0.82)) {
-                    vm.showScreenScoreExplainer = true
-                }
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 9.5))
-                    Text("What is screen score?")
-                        .font(.system(size: 10, weight: .regular, design: .rounded))
-                }
-                .foregroundColor(mutedText)
-            }
-            .buttonStyle(.plain)
+            .padding(.top, 1)
 
             if settings.uiStyle == .playful && currentDisplayStats.hasEnoughScreenTime {
                 HStack(spacing: 8) {
@@ -1865,37 +1849,39 @@ private struct MenuBarPopoverContentView: View {
         )
     }
 
-    // MARK: - Flanked Rainbow Gauge Section
+    // MARK: - Flanked Living Iris Gauge Section
     @ViewBuilder
     private func gaugeSectionWithFlanks(currentDisplayStats: DailyStats) -> some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            // Left Flank (Aligned flush with left card edge, resting smoothly along lower gauge baseline)
+        HStack(alignment: .center, spacing: 0) {
             if settings.statsFlankStyle != .minimal {
                 leftFlankView(currentDisplayStats: currentDisplayStats)
-                    .frame(width: 96, height: 64, alignment: .bottomLeading)
+                    .frame(width: 96, height: 96, alignment: .bottomLeading)
             } else {
-                Spacer().frame(width: 96, height: 64)
+                Spacer().frame(width: 96, height: 96)
             }
 
             Spacer(minLength: 4)
 
-            // Centered Circular Rainbow Gauge
-            AnimatedRainbowGaugeView(
-                currentDisplayStats: currentDisplayStats,
+            LivingIrisGaugeView(
+                displayStats: currentDisplayStats,
                 isDark: isDark,
-                primaryText: primaryText,
                 openCount: vm.openCount,
-                dateOffset: vm.selectedDateOffset
-            )
+                isPanelOpen: vm.isPanelOpen,
+                breakCompletionToken: vm.breakCompletionBlinkToken,
+                lastBreakCompletedAt: vm.lastBreakCompletedAt
+            ) {
+                withAnimation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.82)) {
+                    vm.showScreenScoreExplainer = true
+                }
+            }
 
             Spacer(minLength: 4)
 
-            // Right Flank (Aligned flush with right card edge, resting symmetrically along lower gauge baseline)
             if settings.statsFlankStyle != .minimal {
                 rightFlankView(currentDisplayStats: currentDisplayStats)
-                    .frame(width: 96, height: 64, alignment: .bottomTrailing)
+                    .frame(width: 96, height: 96, alignment: .bottomTrailing)
             } else {
-                Spacer().frame(width: 96, height: 64)
+                Spacer().frame(width: 96, height: 96)
             }
         }
         .frame(maxWidth: .infinity)

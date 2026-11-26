@@ -540,34 +540,18 @@ public struct IrisMascotView: View {
                 .frame(width: size * 0.40, height: size * 0.40)
                 .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: max(1.5, size * 0.03)))
 
-            Circle()
-                .fill(Color(red: 1.0, green: 0.82, blue: 0.28))
-                .frame(width: size * 0.32, height: size * 0.32)
-
-            if isEyeClosed(isLeft: isLeft) {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.22, y: 0), control: CGPoint(x: size * 0.11, y: size * 0.08))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.045), lineCap: .round))
-                .frame(width: size * 0.22, height: size * 0.06)
-            } else if shouldShowStarEyes {
-                Image(systemName: "star.fill")
-                    .font(.system(size: size * 0.18))
-                    .foregroundColor(PlayfulColor.sunflower)
-            } else {
-                ZStack {
-                    Capsule()
-                        .fill(PlayfulColor.slateText)
-                        .frame(width: size * 0.20, height: size * 0.14)
-
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: size * 0.07, height: size * 0.07)
-                        .offset(x: size * 0.04, y: -size * 0.03)
-                }
-                .offset(vm.pupilOffset)
-            }
+            LivingEyeAperture(
+                apertureSize: size * 0.32,
+                pupilSize: size * 0.20,
+                pupilColor: PlayfulColor.slateText,
+                scleraColor: Color(red: 1.0, green: 0.82, blue: 0.28),
+                pupilOffset: vm.pupilOffset,
+                isClosed: isEyeClosed(isLeft: isLeft),
+                isCelebratingStars: shouldShowStarEyes,
+                starColor: PlayfulColor.sunflower,
+                lidStrokeColor: PlayfulColor.slateText,
+                isCapsulePupil: true
+            )
         }
     }
 
@@ -675,33 +659,17 @@ public struct IrisMascotView: View {
                 .stroke(PlayfulColor.sunflower, lineWidth: max(2.5, size * 0.04))
                 .frame(width: size * 0.38, height: size * 0.38)
 
-            Circle()
-                .fill(Color.white)
-                .frame(width: size * 0.32, height: size * 0.32)
-
-            if isEyeClosed(isLeft: isLeft) {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.22, y: 0), control: CGPoint(x: size * 0.11, y: size * 0.08))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.5, size * 0.045), lineCap: .round))
-                .frame(width: size * 0.22, height: size * 0.06)
-            } else if shouldShowStarEyes {
-                Image(systemName: "star.fill")
-                    .font(.system(size: size * 0.18))
-                    .foregroundColor(PlayfulColor.sunflower)
-            } else {
-                Circle()
-                    .fill(PlayfulColor.slateText)
-                    .frame(width: size * 0.20, height: size * 0.20)
-                    .overlay(
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: size * 0.08, height: size * 0.08)
-                            .offset(x: size * 0.04, y: -size * 0.04)
-                    )
-                    .offset(vm.pupilOffset)
-            }
+            LivingEyeAperture(
+                apertureSize: size * 0.32,
+                pupilSize: size * 0.20,
+                pupilColor: PlayfulColor.slateText,
+                scleraColor: .white,
+                pupilOffset: vm.pupilOffset,
+                isClosed: isEyeClosed(isLeft: isLeft),
+                isCelebratingStars: shouldShowStarEyes,
+                starColor: PlayfulColor.sunflower,
+                lidStrokeColor: PlayfulColor.slateText
+            )
         }
     }
 
@@ -818,31 +786,16 @@ public struct IrisMascotView: View {
     }
 
     private func koaEye(isLeft: Bool) -> some View {
-        ZStack {
-            if isEyeClosed(isLeft: isLeft) {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.06))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
-                .frame(width: size * 0.14, height: size * 0.04)
-            } else if shouldShowStarEyes {
-                Image(systemName: "star.fill")
-                    .font(.system(size: size * 0.16))
-                    .foregroundColor(PlayfulColor.sunflower)
-            } else {
-                Circle()
-                    .fill(PlayfulColor.slateText)
-                    .frame(width: size * 0.16, height: size * 0.16)
-                    .overlay(
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: size * 0.06, height: size * 0.06)
-                            .offset(x: size * 0.03, y: -size * 0.03)
-                    )
-                    .offset(vm.pupilOffset)
-            }
-        }
+        LivingEyeAperture(
+            apertureSize: size * 0.20,
+            pupilSize: size * 0.16,
+            pupilColor: PlayfulColor.slateText,
+            pupilOffset: vm.pupilOffset,
+            isClosed: isEyeClosed(isLeft: isLeft),
+            isCelebratingStars: shouldShowStarEyes,
+            starColor: PlayfulColor.sunflower,
+            lidStrokeColor: PlayfulColor.slateText
+        )
     }
 
     // =========================================================================
@@ -954,31 +907,17 @@ public struct IrisMascotView: View {
     }
 
     private func barnabyEye(isLeft: Bool) -> some View {
-        ZStack {
-            if isEyeClosed(isLeft: isLeft) {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.15, y: 0), control: CGPoint(x: size * 0.075, y: size * 0.06))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
-                .frame(width: size * 0.15, height: size * 0.04)
-            } else if shouldShowStarEyes {
-                Image(systemName: "star.fill")
-                    .font(.system(size: size * 0.18))
-                    .foregroundColor(PlayfulColor.coral)
-            } else {
-                Circle()
-                    .fill(Color(red: 0.22, green: 0.16, blue: 0.24))
-                    .frame(width: size * 0.18, height: size * 0.18)
-                    .overlay(
-                        ZStack {
-                            Circle().fill(Color.white).frame(width: size * 0.08, height: size * 0.08).offset(x: size * 0.04, y: -size * 0.04)
-                            Circle().fill(Color.white.opacity(0.75)).frame(width: size * 0.04, height: size * 0.04).offset(x: -size * 0.03, y: size * 0.03)
-                        }
-                    )
-                    .offset(vm.pupilOffset)
-            }
-        }
+        LivingEyeAperture(
+            apertureSize: size * 0.22,
+            pupilSize: size * 0.18,
+            pupilColor: Color(red: 0.22, green: 0.16, blue: 0.24),
+            pupilOffset: vm.pupilOffset,
+            isClosed: isEyeClosed(isLeft: isLeft),
+            isCelebratingStars: shouldShowStarEyes,
+            starColor: PlayfulColor.coral,
+            lidStrokeColor: PlayfulColor.slateText,
+            secondaryCatchlight: true
+        )
     }
 
     // =========================================================================
@@ -1082,31 +1021,16 @@ public struct IrisMascotView: View {
     }
 
     private func finleyEye(isLeft: Bool) -> some View {
-        ZStack {
-            if isEyeClosed(isLeft: isLeft) {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addQuadCurve(to: CGPoint(x: size * 0.14, y: 0), control: CGPoint(x: size * 0.07, y: size * 0.05))
-                }
-                .stroke(PlayfulColor.slateText, style: StrokeStyle(lineWidth: max(2.2, size * 0.04), lineCap: .round))
-                .frame(width: size * 0.14, height: size * 0.04)
-            } else if shouldShowStarEyes {
-                Image(systemName: "star.fill")
-                    .font(.system(size: size * 0.16))
-                    .foregroundColor(PlayfulColor.skyBlue)
-            } else {
-                Circle()
-                    .fill(Color(red: 0.18, green: 0.14, blue: 0.16))
-                    .frame(width: size * 0.16, height: size * 0.16)
-                    .overlay(
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: size * 0.06, height: size * 0.06)
-                            .offset(x: size * 0.03, y: -size * 0.03)
-                    )
-                    .offset(vm.pupilOffset)
-            }
-        }
+        LivingEyeAperture(
+            apertureSize: size * 0.20,
+            pupilSize: size * 0.16,
+            pupilColor: Color(red: 0.18, green: 0.14, blue: 0.16),
+            pupilOffset: vm.pupilOffset,
+            isClosed: isEyeClosed(isLeft: isLeft),
+            isCelebratingStars: shouldShowStarEyes,
+            starColor: PlayfulColor.skyBlue,
+            lidStrokeColor: PlayfulColor.slateText
+        )
     }
 
     // =========================================================================

@@ -244,4 +244,36 @@ struct IrisAuditTests {
         vm.isPanelOpen = false
         #expect(vm.isPanelOpen == false)
     }
+
+    @Test("LivingIrisMood reflects score thresholds safely and clamps eyelid openness inside aperture")
+    @MainActor
+    func livingIrisMoodsAndApertureBounds() {
+        var warmUp = DailyStats(dateString: "2026-11-26")
+        warmUp.workTimeSeconds = 300 // < 15m
+        let warmMood = LivingIrisMood.from(stats: warmUp)
+        #expect(warmMood.title == "Warming Up")
+        #expect(warmMood.eyelidOpenness > 0.4 && warmMood.eyelidOpenness < 1.0)
+
+        var optimal = DailyStats(dateString: "2026-11-26")
+        optimal.workTimeSeconds = 1800
+        optimal.breaksCompleted = 4
+        let optMood = LivingIrisMood.from(stats: optimal)
+        #expect(optMood.title == "Bright-eyed · Optimal")
+        #expect(optMood.eyelidOpenness == 1.0)
+        #expect(optMood.pupilScale == 1.0)
+
+        var sleepy = DailyStats(dateString: "2026-11-26")
+        sleepy.workTimeSeconds = 1800
+        sleepy.breaksSkipped = 10 // eyeScore < 60
+        let sleepyMood = LivingIrisMood.from(stats: sleepy)
+        #expect(sleepyMood.title == "Cozy & Sleepy · Heavy Eyes")
+        #expect(sleepyMood.eyelidOpenness < optMood.eyelidOpenness)
+        #expect(sleepyMood.eyelidOpenness >= 0.45)
+
+        let gaugeVM = LivingIrisGaugeViewModel()
+        gaugeVM.triggerBreakCompletionReactionIfNeeded(token: 1, lastCompletedAt: Date(), isPanelOpen: false, reduceMotion: false)
+        #expect(gaugeVM.isSparkleBurstActive == false)
+        gaugeVM.triggerBreakCompletionReactionIfNeeded(token: 1, lastCompletedAt: Date(), isPanelOpen: true, reduceMotion: true)
+        #expect(gaugeVM.isSparkleBurstActive == true)
+    }
 }
