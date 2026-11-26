@@ -224,4 +224,13 @@ struct IrisAuditTests {
         vm.stepDayBackward()
         #expect(vm.selectedDateOffset == -1)
     }
+
+    @Test("IrisSupportLinks exposes canonical HTTPS support and website URLs")
+    func supportLinksAreCanonicalHTTPS() {
+        #expect(IrisSupportLinks.buyMeACoffeeURL.scheme == "https")
+        #expect(IrisSupportLinks.buyMeACoffeeURL.absoluteString == "https://buymeacoffee.com/harshwardhangalande")
+        #expect(IrisSupportLinks.websiteURL.scheme == "https")
+        #expect(IrisSupportLinks.websiteURL.absoluteString == "https://harshwardhangalande.github.io/Iris/")
+        #expect(IrisSupportLinks.githubURL.absoluteString == "https://github.com/harshwardhangalande/Iris")
+    }
 }

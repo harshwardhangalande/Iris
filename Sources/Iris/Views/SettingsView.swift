@@ -148,6 +148,7 @@ final class SettingsViewModel: ObservableObject {
 }
 
 public struct SettingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
@@ -200,6 +201,16 @@ public struct SettingsView: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Divider()
+                    .opacity(0.35)
+                BuyMeACoffeeButton(style: .sidebarCompact)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+            }
+            .background(.ultraThinMaterial)
+        }
     }
 
     private func sidebarRow(for section: SettingsSidebarSection) -> some View {
@@ -3514,40 +3525,95 @@ public struct SettingsView: View {
 
     // MARK: - 9. About Detail
     private var aboutDetail: some View {
-        VStack(spacing: 16) {
-            Spacer()
+        let isDark = colorScheme == .dark
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
+        return VStack(spacing: 18) {
+            Spacer(minLength: 10)
 
-            if let appIcon = NSImage(named: NSImage.applicationIconName) {
-                Image(nsImage: appIcon)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 80, height: 80)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
-            } else {
-                Image(systemName: "eye.circle.fill")
-                    .font(.system(size: 64))
-                    .foregroundColor(.teal)
+            VStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [PlayfulColor.primary.opacity(0.28), Color.clear],
+                                center: .center,
+                                startRadius: 6,
+                                endRadius: 56
+                            )
+                        )
+                        .frame(width: 104, height: 104)
+
+                    if let appIcon = NSImage(named: NSImage.applicationIconName) {
+                        Image(nsImage: appIcon)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+                    } else {
+                        Image(systemName: "eye.circle.fill")
+                            .font(.system(size: 58))
+                            .foregroundColor(PlayfulColor.primary)
+                    }
+                }
+
+                Text("Iris")
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+
+                Text("Version \(appVersion) (Biophilic Sage Edition)")
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .foregroundColor(.secondary)
+
+                Text("Crafted for healthy screen habits and mindful eye wellness.")
+                    .font(.system(size: 12.5, design: .rounded))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 36)
             }
 
-            Text("Iris")
-                .font(.system(size: 26, weight: .bold, design: .rounded))
+            BuyMeACoffeeButton(style: .heroCard)
+                .padding(.horizontal, 20)
 
-            let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.0"
-            Text("Version \(appVersion) (Biophilic Sage Edition)")
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
+            HStack(spacing: 10) {
+                aboutCommunityLink(title: "Website", icon: "safari.fill") {
+                    IrisSupportLinks.openWebsite()
+                }
+                aboutCommunityLink(title: "GitHub", icon: "chevron.left.forwardslash.chevron.right") {
+                    IrisSupportLinks.openGitHub()
+                }
+                aboutCommunityLink(title: "Discussions", icon: "bubble.left.and.bubble.right.fill") {
+                    MenuBarManager.shared.openDiscord()
+                }
+            }
+            .foregroundColor(isDark ? .white.opacity(0.85) : .primary.opacity(0.8))
 
-            Text("Crafted for healthy screen habits and mindful eye wellness.")
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-
-            Spacer()
+            Spacer(minLength: 10)
         }
         .frame(maxWidth: .infinity)
         .padding(24)
+    }
+
+    private func aboutCommunityLink(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.7)
+            )
+        }
+        .buttonStyle(.plain)
+        .satisfyingPopOnHover()
     }
 
     private func mascotChoiceCard(character: MascotCharacter) -> some View {

@@ -296,13 +296,21 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         }
     }
 
+    @MainActor @objc public func openBuyMeACoffee() {
+        IrisSupportLinks.openBuyMeACoffee()
+    }
+
+    @MainActor @objc public func openWebsite() {
+        IrisSupportLinks.openWebsite()
+    }
+
     @objc public func openAbout() {
         NSApp.orderFrontStandardAboutPanel(nil)
     }
 
     @objc public func checkForUpdates() {
         NSApp.activate(ignoringOtherApps: true)
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.0"
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
         let alert = NSAlert()
         alert.messageText = "Iris is up to date"
         alert.informativeText = "You are currently running version \(appVersion) (Biophilic Sage Edition)."

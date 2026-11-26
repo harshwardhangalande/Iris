@@ -583,6 +583,9 @@ public struct MenuBarPopoverView: View {
                     .help(vm.showMonthCalendarView ? "Close Monthly Calendar" : "View Monthly Insights Calendar")
                     .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.72), value: vm.showMonthCalendarView)
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
+                } else {
+                    BuyMeACoffeeButton(style: .popoverTile)
+                        .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
                 }
             }
             .frame(width: 88, height: 30, alignment: .leading)
@@ -2357,6 +2360,14 @@ public struct MenuBarPopoverView: View {
         discordItem.target = MenuBarManager.shared
         menu.addItem(discordItem)
 
+        let coffeeItem = NSMenuItem(title: "Buy Me a Coffee ☕", action: #selector(MenuBarManager.shared.openBuyMeACoffee), keyEquivalent: "")
+        if let cupImage = NSImage(systemSymbolName: "cup.and.saucer.fill", accessibilityDescription: "Buy Me a Coffee") {
+            let tinted = cupImage.withSymbolConfiguration(.init(paletteColors: [NSColor(red: 1.0, green: 0.78, blue: 0.12, alpha: 1.0)]))
+            coffeeItem.image = tinted ?? cupImage
+        }
+        coffeeItem.target = MenuBarManager.shared
+        menu.addItem(coffeeItem)
+
         menu.addItem(NSMenuItem.separator())
 
         // 3. Pro / License status
@@ -2367,7 +2378,7 @@ public struct MenuBarPopoverView: View {
         menu.addItem(NSMenuItem.separator())
 
         // 4. Version info
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.0"
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
         let versionItem = NSMenuItem(title: "Version \(appVersion)", action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
         menu.addItem(versionItem)
