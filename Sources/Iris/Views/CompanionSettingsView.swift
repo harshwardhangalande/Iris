@@ -263,7 +263,7 @@ public struct CompanionSettingsView: View {
                         HStack(spacing: 5) {
                             Text(acc.emoji)
                                 .font(.system(size: 10))
-                            Text("Emote: \(acc.emoteTitle) · Tap mascot or Test line")
+                            Text("Emote: \(acc.emoteTitle)")
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
                                 .foregroundColor(acc.accentFill)
                                 .lineLimit(1)
@@ -278,36 +278,37 @@ public struct CompanionSettingsView: View {
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 5) {
                         Text("Test mood:")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(.secondary)
+                            .fixedSize(horizontal: true, vertical: false)
 
                         moodFilterPill(title: "Idle", mood: .idle)
                         moodFilterPill(title: "Break", mood: .encouraging)
                         moodFilterPill(title: "Celebrate", mood: .celebrating)
                         moodFilterPill(title: "Sleepy", mood: .sleepy)
 
-                        Spacer(minLength: 4)
-
                         Button(action: {
                             vm.triggerTestLine(character: settings.activeMascot)
                         }) {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 3.5) {
                                 Image(systemName: "text.bubble.fill")
-                                    .font(.system(size: 9.5, weight: .bold))
+                                    .font(.system(size: 9, weight: .bold))
                                 Text("Test line")
-                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                    .lineLimit(1)
                             }
                             .foregroundColor(PlayfulColor.secondary)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3.5)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
                             .background(
                                 Capsule()
-                                    .fill(PlayfulColor.secondary.opacity(0.16))
+                                    .fill(PlayfulColor.secondary.opacity(0.18))
                             )
                         }
                         .buttonStyle(.plain)
+                        .fixedSize(horizontal: true, vertical: false)
                         .help("Sample a line and optional signature cue in \(settings.activeMascot.name)'s voice")
                     }
                     .padding(.top, 3)
@@ -375,7 +376,7 @@ public struct CompanionSettingsView: View {
                             .foregroundColor(.primary)
                             .lineLimit(1)
 
-                        Text("Tap card to preview emote, or preview all 5 live pills on screen.")
+                        Text("Tap a card to preview or run all 5:")
                             .font(.system(size: 10.5))
                             .foregroundColor(.secondary)
                             .lineLimit(1)
@@ -525,9 +526,10 @@ public struct CompanionSettingsView: View {
             vm.testMascotMood = mood
         }) {
             Text(title)
-                .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
+                .font(.system(size: 10.5, weight: isSelected ? .bold : .medium, design: .rounded))
+                .lineLimit(1)
                 .foregroundColor(isSelected ? .white : .secondary)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(
                     Capsule()
@@ -535,6 +537,7 @@ public struct CompanionSettingsView: View {
                 )
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func companionCard<Content: View>(
