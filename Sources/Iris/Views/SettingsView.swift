@@ -74,6 +74,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var benchPetReaction: String? = nil
     @Published var isBenchPetCelebrating: Bool = false
     @Published var showingRankChart: Bool = false
+    @Published var isWindowOpen: Bool = false
     private var benchPetResetWork: DispatchWorkItem?
 
     func triggerBenchPet(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
@@ -205,7 +206,7 @@ public struct SettingsView: View {
             VStack(spacing: 0) {
                 Divider()
                     .opacity(0.35)
-                BuyMeACoffeeButton(style: .sidebarCompact)
+                BuyMeACoffeeButton(style: .sidebarCompact, isAnimating: vm.isWindowOpen)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 10)
             }
@@ -3571,7 +3572,7 @@ public struct SettingsView: View {
                     .padding(.horizontal, 36)
             }
 
-            BuyMeACoffeeButton(style: .heroCard)
+            BuyMeACoffeeButton(style: .heroCard, isAnimating: vm.isWindowOpen)
                 .padding(.horizontal, 20)
 
             HStack(spacing: 10) {

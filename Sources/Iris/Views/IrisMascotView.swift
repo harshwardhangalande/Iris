@@ -243,12 +243,20 @@ public struct IrisMascotView: View {
     var forcedMood: MascotMood?
     var forcedCharacter: MascotCharacter?
     var actionKind: String?
+    var isAnimationActive: Bool
 
-    public init(size: CGFloat = 88, mood: MascotMood? = nil, character: MascotCharacter? = nil, actionKind: String? = nil) {
+    public init(
+        size: CGFloat = 88,
+        mood: MascotMood? = nil,
+        character: MascotCharacter? = nil,
+        actionKind: String? = nil,
+        isAnimationActive: Bool = true
+    ) {
         self.size = size
         self.forcedMood = mood
         self.forcedCharacter = character
         self.actionKind = actionKind
+        self.isAnimationActive = isAnimationActive
     }
 
     private var activeCharacter: MascotCharacter {
@@ -331,6 +339,7 @@ public struct IrisMascotView: View {
         }
         .frame(width: size * 1.3, height: size * 1.3)
         .onContinuousHover(coordinateSpace: .local) { phase in
+            guard isAnimationActive else { return }
             switch phase {
             case .active(let location):
                 vm.updatePointerGaze(location: location, size: size, allowBodyTilt: !hasEmote, reduceMotion: reduceMotion)
@@ -339,21 +348,33 @@ public struct IrisMascotView: View {
             }
         }
         .onAppear {
-            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+            syncAnimationLifecycle()
         }
         .onDisappear {
             vm.stopAnimations()
         }
+        .onChange(of: isAnimationActive) { _ in
+            syncAnimationLifecycle()
+        }
         .onChange(of: activeCharacter) { _ in
-            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+            syncAnimationLifecycle()
         }
         .onChange(of: actionKind) { _ in
-            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+            syncAnimationLifecycle()
         }
         .onChange(of: currentMood) { _ in
             if actionKind == nil {
-                vm.startAnimations(size: size, character: activeCharacter, actionKind: nil, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+                syncAnimationLifecycle()
             }
+        }
+    }
+
+    private func syncAnimationLifecycle() {
+        if isAnimationActive {
+            vm.startAnimations(size: size, character: activeCharacter, actionKind: actionKind, getMood: { self.currentMood }, reduceMotion: reduceMotion)
+        } else {
+            vm.stopAnimations()
+            vm.resetPose(animated: false)
         }
     }
 

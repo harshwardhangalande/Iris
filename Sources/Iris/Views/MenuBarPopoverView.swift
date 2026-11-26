@@ -20,6 +20,7 @@ public final class PopoverViewModel: ObservableObject {
     @Published public var showIdentityRankChart: Bool = false
     @Published public var showMonthCalendarView: Bool = false
     @Published public var selectedCalendarMonthDate: Date = Date()
+    @Published public var isPanelOpen: Bool = false
     @Published public var openCount: Int = 0
     @Published public var petReactionText: String? = nil
     @Published public var isPetCelebrating: Bool = false
@@ -440,6 +441,26 @@ public struct AnimatedRainbowGaugeView: View {
 }
 
 public struct MenuBarPopoverView: View {
+    @ObservedObject var vm: PopoverViewModel
+
+    public init(vm: PopoverViewModel = .shared) {
+        self.vm = vm
+    }
+
+    public var body: some View {
+        Group {
+            if vm.isPanelOpen {
+                MenuBarPopoverContentView(vm: vm)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: 384, height: 296, alignment: .top)
+        .background(Color.clear)
+    }
+}
+
+private struct MenuBarPopoverContentView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var settings = AppSettings.shared
@@ -448,7 +469,13 @@ public struct MenuBarPopoverView: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(vm: PopoverViewModel = .shared) {
+    private static let dayLetterFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEEE"
+        return formatter
+    }()
+
+    init(vm: PopoverViewModel) {
         self.vm = vm
     }
 
@@ -584,7 +611,7 @@ public struct MenuBarPopoverView: View {
                     .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.72), value: vm.showMonthCalendarView)
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
                 } else {
-                    BuyMeACoffeeButton(style: .popoverTile)
+                    BuyMeACoffeeButton(style: .popoverTile, isAnimating: vm.isPanelOpen)
                         .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
                 }
             }
@@ -687,7 +714,7 @@ public struct MenuBarPopoverView: View {
                                 streakDays: stats.currentStreakDays
                             )
                         }) {
-                            IrisMascotView(size: 64, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                            IrisMascotView(size: 64, mood: vm.isPetCelebrating ? .celebrating : .idle, isAnimationActive: vm.isPanelOpen)
                         }
                         .buttonStyle(.plain)
 
@@ -788,7 +815,7 @@ public struct MenuBarPopoverView: View {
                                     streakDays: stats.currentStreakDays
                                 )
                             }) {
-                                IrisMascotView(size: 58, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                                IrisMascotView(size: 58, mood: vm.isPetCelebrating ? .celebrating : .idle, isAnimationActive: vm.isPanelOpen)
                             }
                             .buttonStyle(.plain)
                             .help("Tap to pet \(settings.activeMascot.name)")
@@ -1920,7 +1947,7 @@ public struct MenuBarPopoverView: View {
                     if currentDisplayStats.eyeScore >= 60 { return .encouraging }
                     return .sleepy
                 }()
-                IrisMascotView(size: 36, mood: mood, character: settings.activeMascot)
+                IrisMascotView(size: 36, mood: mood, character: settings.activeMascot, isAnimationActive: vm.isPanelOpen)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(settings.activeMascot.name)
@@ -2167,9 +2194,7 @@ public struct MenuBarPopoverView: View {
 
     private func dayLetter(for offset: Int) -> String {
         let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEEE"
-        return formatter.string(from: date)
+        return Self.dayLetterFormatter.string(from: date)
     }
 
     // MARK: - Screen Score Explainer Card

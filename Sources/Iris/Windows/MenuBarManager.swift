@@ -322,6 +322,7 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         statusPanel?.closePanel()
 
         if let win = settingsWindow {
+            SettingsViewModel.shared.isWindowOpen = true
             win.level = .floating
             win.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -341,12 +342,14 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         window.delegate = self
 
         self.settingsWindow = window
+        SettingsViewModel.shared.isWindowOpen = true
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
     public func windowWillClose(_ notification: Notification) {
         if let closedWindow = notification.object as? NSWindow, closedWindow === settingsWindow {
+            SettingsViewModel.shared.isWindowOpen = false
             settingsWindow = nil
         }
     }
@@ -444,13 +447,17 @@ final class MenuBarStatusPanel: NSPanel {
 
         // Opens directly in place and slightly expands from top menu bar anchor with spring physics
         viewModel.selectedDateOffset = 0
+        viewModel.isPanelOpen = true
         viewModel.triggerOpenAnimation()
 
         startMonitoring(for: button)
     }
 
     func closePanel() {
-        guard isVisible else { return }
+        guard isVisible else {
+            viewModel.isPanelOpen = false
+            return
+        }
         closeGeneration += 1
         let gen = closeGeneration
         lastDismissTime = Date()
@@ -462,6 +469,7 @@ final class MenuBarStatusPanel: NSPanel {
             self.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             guard let self = self, self.closeGeneration == gen else { return }
+            self.viewModel.isPanelOpen = false
             self.orderOut(nil)
         })
     }

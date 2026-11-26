@@ -233,4 +233,15 @@ struct IrisAuditTests {
         #expect(IrisSupportLinks.websiteURL.absoluteString == "https://harshwardhangalande.github.io/Iris/")
         #expect(IrisSupportLinks.githubURL.absoluteString == "https://github.com/harshwardhangalande/Iris")
     }
+
+    @Test("PopoverViewModel panel visibility gate defaults closed and toggles cleanly")
+    func popoverPanelVisibilityGate() {
+        let vm = PopoverViewModel()
+        #expect(vm.isPanelOpen == false)
+        vm.isPanelOpen = true
+        vm.triggerOpenAnimation()
+        #expect(vm.isPanelOpen == true)
+        vm.isPanelOpen = false
+        #expect(vm.isPanelOpen == false)
+    }
 }
