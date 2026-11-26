@@ -479,7 +479,19 @@ public struct LivingIrisGaugeView: View {
                                 )
                         )
 
-                    // Shared eye aperture layer (specular highlights, gaze shift, soft sleepy lid, or happy blink)
+                    // Subtle corneal highlight tucked along upper-right pupil rim (never overlapping center numerals)
+                    if !(eyeMotion.isBlinking || vm.isCelebrateBlinking) {
+                        Circle()
+                            .fill(Color.white.opacity(0.45))
+                            .frame(width: 4.5, height: 4.5)
+                            .offset(
+                                x: 14.5 + clampedGaze.width * 0.5,
+                                y: -14.5 + clampedGaze.height * 0.5
+                            )
+                            .allowsHitTesting(false)
+                    }
+
+                    // Shared eye aperture layer (gaze shift, soft sleepy lid, or happy blink)
                     LivingEyeAperture(
                         apertureSize: apertureDiameter,
                         pupilSize: apertureDiameter * 0.78 * mood.pupilScale,
@@ -491,8 +503,9 @@ public struct LivingIrisGaugeView: View {
                         isCelebratingStars: false,
                         lidStrokeColor: Color.white.opacity(0.88),
                         lidFillColor: Color(red: 0.17, green: 0.20, blue: 0.28),
-                        secondaryCatchlight: true
+                        secondaryCatchlight: false
                     )
+                    .opacity(eyeMotion.isBlinking || vm.isCelebrateBlinking ? 1.0 : (mood.eyelidOpenness < 0.96 ? 0.95 : 0.0))
 
                     // Center Score Numerals (always crisp & centered inside pupil; hides only during brief 0.14s blink arc)
                     if !(eyeMotion.isBlinking || vm.isCelebrateBlinking) {

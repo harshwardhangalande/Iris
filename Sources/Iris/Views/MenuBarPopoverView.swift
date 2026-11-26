@@ -595,8 +595,8 @@ private struct MenuBarPopoverContentView: View {
                     isAnimating: vm.isPanelOpen,
                     isDark: isDark
                 )
-                .scaleEffect(0.76)
-                .frame(width: 16, height: 16)
+                .scaleEffect(0.74)
+                .frame(width: 20, height: 20)
 
                 Text(hasStreak ? "\(stats.currentStreakDays)d Streak" : "Start")
                     .font(.system(size: 11.5, weight: .black, design: .rounded))
@@ -1138,25 +1138,25 @@ private struct MenuBarPopoverContentView: View {
 
         Spacer(minLength: 6)
 
-        // Goal Progress & 4-Node Wellness Constellation Strip (Uses IrisGoalPresentation)
-        VStack(spacing: 5) {
-            HStack(spacing: 5) {
+        // Goal Progress & 4-Node Wellness Constellation Strip (Two spacious rows so zero labels clip)
+        VStack(spacing: 4.5) {
+            HStack(spacing: 6) {
                 HStack(spacing: 4) {
                     Image(systemName: nowGoal.isGoalHit ? "checkmark.seal.fill" : "target")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(nowGoal.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
                     Text(nowGoal.primaryLabel)
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundColor(primaryText.opacity(0.9))
+                        .foregroundColor(primaryText.opacity(0.92))
                         .lineLimit(1)
                     if nowGoal.extraBreaksCount > 0 {
                         Text(nowGoal.badgeLabel)
                             .font(.system(size: 8.5, weight: .heavy, design: .rounded))
                             .foregroundColor(PlayfulColor.primary)
-                            .padding(.horizontal, 4.5)
+                            .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(PlayfulColor.primary.opacity(0.15)))
+                            .background(Capsule().fill(PlayfulColor.primary.opacity(0.16)))
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -1164,41 +1164,45 @@ private struct MenuBarPopoverContentView: View {
 
                 Spacer(minLength: 4)
 
-                // 4-Node Constellation Chips (Eyes · Water · Posture · Move)
-                HStack(spacing: 4) {
-                    ForEach(WellnessPillar.allCases) { pillar in
-                        let isDone = stats.completedPillarsToday.contains(pillar)
-                        Button(action: {
-                            HapticFeedbackService.shared.buttonTap()
-                            let chimeStep = isDone
-                                ? max(1, stats.completedPillarsToday.count)
-                                : min(WellnessPillar.allCases.count, stats.completedPillarsToday.count + 1)
-                            AudioPlayerService.shared.playTinyWinChime(step: chimeStep)
-                            stats.markPillarCompleted(pillar)
-                        }) {
-                            HStack(spacing: 3) {
-                                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                    .fill(isDone ? PlayfulColor.primary : Color.clear)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                            .stroke(isDone ? PlayfulColor.primary : secondaryText.opacity(0.40), lineWidth: 1.1)
-                                    )
-                                    .frame(width: 6, height: 6)
+                Text("\(stats.completedPillarsToday.count)/\(WellnessPillar.allCases.count) habits")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .foregroundColor(stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? PlayfulColor.primary : secondaryText)
+            }
 
-                                Text(pillar.title)
-                                    .font(.system(size: 8.5, weight: isDone ? .heavy : .semibold, design: .rounded))
-                                    .foregroundColor(isDone ? PlayfulColor.primary : secondaryText.opacity(0.75))
-                            }
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                    .fill(isDone ? PlayfulColor.primary.opacity(0.14) : Color.clear)
-                            )
+            HStack(spacing: 5) {
+                ForEach(WellnessPillar.allCases) { pillar in
+                    let isDone = stats.completedPillarsToday.contains(pillar)
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        let chimeStep = isDone
+                            ? max(1, stats.completedPillarsToday.count)
+                            : min(WellnessPillar.allCases.count, stats.completedPillarsToday.count + 1)
+                        AudioPlayerService.shared.playTinyWinChime(step: chimeStep)
+                        stats.markPillarCompleted(pillar)
+                    }) {
+                        HStack(spacing: 3.5) {
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(isDone ? PlayfulColor.primary : Color.clear)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        .stroke(isDone ? PlayfulColor.primary : secondaryText.opacity(0.40), lineWidth: 1.1)
+                                )
+                                .frame(width: 6.5, height: 6.5)
+
+                            Text(pillar.title)
+                                .font(.system(size: 9, weight: isDone ? .heavy : .semibold, design: .rounded))
+                                .foregroundColor(isDone ? PlayfulColor.primary : secondaryText.opacity(0.84))
+                                .lineLimit(1)
                         }
-                        .buttonStyle(.plain)
-                        .help(isDone ? "\(pillar.title) logged today" : "Tap to log quick \(pillar.title) win")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                .fill(isDone ? PlayfulColor.primary.opacity(0.14) : Color.clear)
+                        )
                     }
+                    .buttonStyle(.plain)
+                    .help(isDone ? "\(pillar.title) logged today" : "Tap to log quick \(pillar.title) win")
                 }
             }
 
@@ -1812,7 +1816,7 @@ private struct MenuBarPopoverContentView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
+                .frame(width: 124)
                 .background(
                     RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
                         .fill(
@@ -1835,21 +1839,24 @@ private struct MenuBarPopoverContentView: View {
 
                 // Daily Goal Card ("Goal hit · 11/8" + "+3 extra", distinct from "+pts")
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
-                            .font(.system(size: 12.5, weight: .bold))
+                            .font(.system(size: 11.5, weight: .bold))
                             .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
 
                         Text(goalInfo.primaryLabel)
-                            .font(.system(size: 11.5, weight: .black, design: .rounded))
+                            .font(.system(size: 11, weight: .black, design: .rounded))
                             .monospacedDigit()
                             .foregroundColor(primaryText)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .layoutPriority(1)
 
                         Spacer(minLength: 2)
 
                         Text(goalInfo.badgeLabel)
-                            .font(.system(size: 9, weight: .heavy, design: .rounded))
+                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                            .lineLimit(1)
                             .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
                             .padding(.horizontal, 5.5)
                             .padding(.vertical, 1.5)
