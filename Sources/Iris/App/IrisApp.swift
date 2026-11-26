@@ -22,6 +22,7 @@ final class IPCReceiver: NSObject {
             ("com.iris.openWellness", #selector(handleOpenWellness)),
             ("com.iris.openStats", #selector(handleOpenStats)),
             ("com.iris.openGeneral", #selector(handleOpenGeneral)),
+            ("com.iris.openCompanion", #selector(handleOpenCompanion)),
             ("com.iris.openSounds", #selector(handleOpenSounds)),
             ("com.iris.openPlannedBreaks", #selector(handleOpenPlannedBreaks)),
             ("com.iris.editFirstPlannedBreak", #selector(handleEditFirstPlannedBreak)),
@@ -162,6 +163,11 @@ final class IPCReceiver: NSObject {
     @objc private func handleOpenGeneral() {
         DispatchQueue.main.async {
             MenuBarManager.shared.openSettingsTab(section: .general)
+        }
+    }
+    @objc private func handleOpenCompanion() {
+        DispatchQueue.main.async {
+            MenuBarManager.shared.openSettingsTab(section: .companion)
         }
     }
     @objc private func handleOpenSounds() {

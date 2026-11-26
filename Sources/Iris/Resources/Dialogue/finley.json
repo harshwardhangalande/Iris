@@ -1,0 +1,1431 @@
+{
+  "character": "finley",
+  "version": 1,
+  "sampleCardLineKey": "finley.sample_card.01",
+  "lines": [
+    {
+      "id": "finley.sample_card.01",
+      "situation": "sample_card",
+      "text": "twenty seconds of looking far away. i brought my good river pebble.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_start.01",
+      "situation": "break_start",
+      "text": "twenty seconds of looking far away. floating on your back is optional.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_start.02",
+      "situation": "break_start",
+      "text": "eyes off the screen for twenty seconds. pick a distant wall and judge it calmly.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_start.03",
+      "situation": "break_start",
+      "text": "20-20-20 pause. look twenty feet off. no need to solve your inbox meanwhile.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_start.04",
+      "situation": "break_start",
+      "text": "mandatory twenty-second stare into nothing. my personal favorite skill.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_start.05",
+      "situation": "break_start",
+      "text": "close work tightens eye focus. distant window fixes it. reasonably good deal.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_start.06",
+      "situation": "break_start",
+      "text": "your shoulders can drop an inch too. just a suggestion.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_start.07",
+      "situation": "break_start",
+      "text": "morning screen glare hits harder than coffee. glance across the room.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "timeBuckets": ["early_morning"] }
+    },
+    {
+      "id": "finley.break_start.08",
+      "situation": "break_start",
+      "text": "late evening pixels. rest your eyes somewhere dimly lit and far away.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "timeBuckets": ["late_night_owl"] }
+    },
+    {
+      "id": "finley.break_start.09",
+      "situation": "break_start",
+      "text": "{continuousMins} minutes without moving much. the distant horizon misses you.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": { "minContinuousMinutes": 35, "minRelationshipLevel": 2 }
+    },
+    {
+      "id": "finley.break_start.10",
+      "situation": "break_start",
+      "text": "my river pebble votes for twenty quiet seconds away from keyboards.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+
+    {
+      "id": "finley.break_complete.01",
+      "situation": "break_complete",
+      "text": "rest complete. adequate work.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_complete.02",
+      "situation": "break_complete",
+      "text": "twenty seconds survived without touching email. rare discipline.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_complete.03",
+      "situation": "break_complete",
+      "text": "{breaksToday} breaks banked. your retinas send mild gratitude.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_complete.04",
+      "situation": "break_complete",
+      "text": "smooth waters ahead. proceed.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_complete.05",
+      "situation": "break_complete",
+      "text": "focus refreshed. try keeping it intact for the next twenty minutes.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_complete.06",
+      "situation": "break_complete",
+      "text": "good break. i clap quietly with wet otter paws.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_complete.07",
+      "situation": "break_complete",
+      "text": "yesterday had skips. today has rests. measurable improvement.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": { "skippedYesterday": true, "minRelationshipLevel": 2 }
+    },
+    {
+      "id": "finley.break_complete.08",
+      "situation": "break_complete",
+      "text": "done. neither of us panicked.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_complete.09",
+      "situation": "break_complete",
+      "text": "{totalRests} lifetime rests logged. my pebble is mildly impressed.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+    {
+      "id": "finley.break_complete.10",
+      "situation": "break_complete",
+      "text": "friday rest completed cleanly. weekend prospects rising.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "weekdays": [6] }
+    },
+
+    {
+      "id": "finley.break_skipped.01",
+      "situation": "break_skipped",
+      "text": "skipped. fine. i will just keep floating here.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_skipped.02",
+      "situation": "break_skipped",
+      "text": "understood. do at least three slow blinks between tabs.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_skipped.03",
+      "situation": "break_skipped",
+      "text": "very decisive click. see you in twenty whether you like it or not.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": { "requiresStrictOff": true }
+    },
+    {
+      "id": "finley.break_skipped.04",
+      "situation": "break_skipped",
+      "text": "no lecture prepared. look across the desk on your own.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_skipped.05",
+      "situation": "break_skipped",
+      "text": "bold strategy skipping rest. let us observe the next twenty minutes.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_skipped.06",
+      "situation": "break_skipped",
+      "text": "busy hour. fair enough. blink anyway.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_skipped.07",
+      "situation": "break_skipped",
+      "text": "marked as postponed indefinitely by the otter.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_skipped.08",
+      "situation": "break_skipped",
+      "text": "deadline wins this round. next bell still rings cleanly.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_skipped.09",
+      "situation": "break_skipped",
+      "text": "i sighed silently into the river. zero pressure.",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_skipped.10",
+      "situation": "break_skipped",
+      "text": "passing cleanly. rest at the next gap.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.break_snoozed.01",
+      "situation": "break_snoozed",
+      "text": "five minutes. try wrapping that sentence before i return.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_snoozed.02",
+      "situation": "break_snoozed",
+      "text": "snoozed for five. i will float patiently near your taskbar.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_snoozed.03",
+      "situation": "break_snoozed",
+      "text": "delay noted. sipping water during those five minutes helps.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_snoozed.04",
+      "situation": "break_snoozed",
+      "text": "five more minutes added to your tab. see you shortly.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_snoozed.05",
+      "situation": "break_snoozed",
+      "text": "paused timer. jaw tension does not need to wait five minutes though.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_snoozed.06",
+      "situation": "break_snoozed",
+      "text": "snooze accepted with mild skepticism. five minutes.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_snoozed.07",
+      "situation": "break_snoozed",
+      "text": "delaying the inevitable by three hundred seconds. reasonable.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.break_snoozed.08",
+      "situation": "break_snoozed",
+      "text": "holding for five minutes. keep your eyes hydrated while finishing.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.break_snoozed.09",
+      "situation": "break_snoozed",
+      "text": "pebble audit paused until the five-minute mark.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+    {
+      "id": "finley.break_snoozed.10",
+      "situation": "break_snoozed",
+      "text": "five-minute grace given. wrap up smoothly.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.first_break_of_day.01",
+      "situation": "first_break_of_day",
+      "text": "first break done. good proof you still look away from desks.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.first_break_of_day.02",
+      "situation": "first_break_of_day",
+      "text": "break one logged out of {goal}. a modest beginning.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.first_break_of_day.03",
+      "situation": "first_break_of_day",
+      "text": "first morning pause on record. better than skipping until noon.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "timeBuckets": ["early_morning"] }
+    },
+    {
+      "id": "finley.first_break_of_day.04",
+      "situation": "first_break_of_day",
+      "text": "one down. you survived twenty seconds away from notifications.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.first_break_of_day.05",
+      "situation": "first_break_of_day",
+      "text": "starting the board cleanly. keep pacing calm.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.first_break_of_day.06",
+      "situation": "first_break_of_day",
+      "text": "day {streak} stays alive cleanly with this first break.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "minStreak": 2 }
+    },
+    {
+      "id": "finley.first_break_of_day.07",
+      "situation": "first_break_of_day",
+      "text": "monday starting with an actual rest. slightly suspicious, mostly good.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "weekdays": [2] }
+    },
+    {
+      "id": "finley.first_break_of_day.08",
+      "situation": "first_break_of_day",
+      "text": "initial break logged. river status calm.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.first_break_of_day.09",
+      "situation": "first_break_of_day",
+      "text": "opening break complete. i give it a solid nod.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.first_break_of_day.10",
+      "situation": "first_break_of_day",
+      "text": "zero rests to one rest. infinity percent gain. math checks out.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 2 }
+    },
+
+    {
+      "id": "finley.long_continuous_work.01",
+      "situation": "long_continuous_work",
+      "text": "{continuousMins} unbroken minutes. even otters climb onto banks occasionally.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.long_continuous_work.02",
+      "situation": "long_continuous_work",
+      "text": "you have been staring straight ahead for {continuousMins} minutes. mild concern.",
+      "rarity": "common",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.long_continuous_work.03",
+      "situation": "long_continuous_work",
+      "text": "long focus streak. release your jaw and shift your distance soon.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.long_continuous_work.04",
+      "situation": "long_continuous_work",
+      "text": "{continuousMins} minutes nonstop. your chair probably misses sunlight too.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.long_continuous_work.05",
+      "situation": "long_continuous_work",
+      "text": "heavy stretch of screen work. look out twenty feet next chance you get.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.long_continuous_work.06",
+      "situation": "long_continuous_work",
+      "text": "respect the concentration. still voting for a brief rest.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.long_continuous_work.07",
+      "situation": "long_continuous_work",
+      "text": "approaching statuesque stillness after {continuousMins} minutes. move paws.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.long_continuous_work.08",
+      "situation": "long_continuous_work",
+      "text": "deep focus detected. keep blinking deliberately.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.long_continuous_work.09",
+      "situation": "long_continuous_work",
+      "text": "my pebble rolled twice waiting for you to stand up.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+    {
+      "id": "finley.long_continuous_work.10",
+      "situation": "long_continuous_work",
+      "text": "{continuousMins} minutes steady. pause when your next save completes.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.late_night.01",
+      "situation": "late_night",
+      "text": "late hours. blink more, squint less.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.02",
+      "situation": "late_night",
+      "text": "night shift. lower your screen brightness a notch for free comfort.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.03",
+      "situation": "late_night",
+      "text": "still awake. honestly, i admire the commitment. please hydrate.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.late_night.04",
+      "situation": "late_night",
+      "text": "dark room plus bright display tires eyes quickly. look across the room.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.05",
+      "situation": "late_night",
+      "text": "midnight typing sounds dramatic. sleep probably solves half of it.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.late_night.06",
+      "situation": "late_night",
+      "text": "river is calm tonight. take short breaks until you log off.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.07",
+      "situation": "late_night",
+      "text": "dry night air makes blinking count double. gently now.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.08",
+      "situation": "late_night",
+      "text": "if you yawn, i automatically yawn. let us wrap cleanly soon.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.09",
+      "situation": "late_night",
+      "text": "late night audit: shoulders high, coffee gone, eyes deserving rest.",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.late_night.10",
+      "situation": "late_night",
+      "text": "keeping watch alongside you until the laptop closes.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 2 }
+    },
+
+    {
+      "id": "finley.return_after_absence.01",
+      "situation": "return_after_absence",
+      "text": "you returned. i only drifted downriver briefly while waiting.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.02",
+      "situation": "return_after_absence",
+      "text": "{daysAway} days offline. zero grudges kept here.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.03",
+      "situation": "return_after_absence",
+      "text": "oh, hello again. i saved your spot by the pebble.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.04",
+      "situation": "return_after_absence",
+      "text": "gone for {daysAway} days. i noticed. purely professionally, of course.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.return_after_absence.05",
+      "situation": "return_after_absence",
+      "text": "back at it. one normal break restarts everything smoothly.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.06",
+      "situation": "return_after_absence",
+      "text": "welcome back. shoulders down, cursor calm.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.07",
+      "situation": "return_after_absence",
+      "text": "took {daysAway} days off screen. smart move. ease back in.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.08",
+      "situation": "return_after_absence",
+      "text": "missed {daysAway} days. no lecture attached. glad you showed up.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.return_after_absence.09",
+      "situation": "return_after_absence",
+      "text": "almost packed my pebble for vacation, then you clicked open.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+    {
+      "id": "finley.return_after_absence.10",
+      "situation": "return_after_absence",
+      "text": "fresh day, clean slate. ready when your timer starts.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.goal_hit.01",
+      "situation": "goal_hit",
+      "text": "{breaksToday} breaks hit today. goal satisfied. genuinely decent job.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.goal_hit.02",
+      "situation": "goal_hit",
+      "text": "daily goal complete. i would cheer loudly, but it ruins my vibe.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.goal_hit.03",
+      "situation": "goal_hit",
+      "text": "{breaksToday} of {goal} complete. eyes officially well-treated today.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.goal_hit.04",
+      "situation": "goal_hit",
+      "text": "target reached. consider this my quiet standing ovation.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.goal_hit.05",
+      "situation": "goal_hit",
+      "text": "you cleared {goal} breaks without making a fuss. respectful nod.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.goal_hit.06",
+      "situation": "goal_hit",
+      "text": "numbers look solid. {breaksToday} rests done.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.goal_hit.07",
+      "situation": "goal_hit",
+      "text": "goal hit. i brought one slightly shinier pebble to mark it.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.goal_hit.08",
+      "situation": "goal_hit",
+      "text": "all {goal} pauses cleared. the rest is pleasant bonus territory.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.goal_hit.09",
+      "situation": "goal_hit",
+      "text": "goal complete. honestly, pretty proud under the deadpan face.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+    {
+      "id": "finley.goal_hit.10",
+      "situation": "goal_hit",
+      "text": "{breaksToday} rests sealed. smooth work.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.streak_milestone.01",
+      "situation": "streak_milestone",
+      "text": "{streak} days. not saying i care, just brought my good pebble.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.streak_milestone.02",
+      "situation": "streak_milestone",
+      "text": "{streak}-day streak. statistically rare discipline.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.streak_milestone.03",
+      "situation": "streak_milestone",
+      "text": "{streak} consecutive days of pausing on purpose. quietly impressive.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.streak_milestone.04",
+      "situation": "streak_milestone",
+      "text": "reached {streak} days. please accept two crisp otter claps.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.streak_milestone.05",
+      "situation": "streak_milestone",
+      "text": "{streak} straight days. my sarcasm runs low when consistency gets this good.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 2 }
+    },
+    {
+      "id": "finley.streak_milestone.06",
+      "situation": "streak_milestone",
+      "text": "streak at {streak}. keeping your eyesight boring and comfortable.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.streak_milestone.07",
+      "situation": "streak_milestone",
+      "text": "{streak} days and {totalRests} lifetime rests. we work well together.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+    {
+      "id": "finley.streak_milestone.08",
+      "situation": "streak_milestone",
+      "text": "{streak} days unbroken. keep it understated.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.streak_milestone.09",
+      "situation": "streak_milestone",
+      "text": "double digits look tidy on you at {streak} days.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minStreak": 10 }
+    },
+    {
+      "id": "finley.streak_milestone.10",
+      "situation": "streak_milestone",
+      "text": "still floating at day {streak}. zero regrets.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.rest_shield_used.01",
+      "situation": "rest_shield_used",
+      "text": "rest shield absorbed yesterday. {streak}-day streak still breathing.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.rest_shield_used.02",
+      "situation": "rest_shield_used",
+      "text": "streak preserved at {streak} days via emergency shield logic.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.rest_shield_used.03",
+      "situation": "rest_shield_used",
+      "text": "busy yesterday. shield handled the paperwork. streak safe at {streak}.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.rest_shield_used.04",
+      "situation": "rest_shield_used",
+      "text": "spent one shield so {streak} days stay intact. fair trade.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.rest_shield_used.05",
+      "situation": "rest_shield_used",
+      "text": "{streak} days rescued cleanly. shields exist for real life.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.rest_shield_used.06",
+      "situation": "rest_shield_used",
+      "text": "shield deployed seamlessly. nobody saw you miss yesterday.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.rest_shield_used.07",
+      "situation": "rest_shield_used",
+      "text": "protected {streak} days. next five active days earn another buffer.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.rest_shield_used.08",
+      "situation": "rest_shield_used",
+      "text": "disaster averted quietly. streak remains {streak} days.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.rest_shield_used.09",
+      "situation": "rest_shield_used",
+      "text": "insurance worked. {streak}-day count untouched.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.rest_shield_used.10",
+      "situation": "rest_shield_used",
+      "text": "kept the river steady across an off day. {streak} days intact.",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.meeting_ended.01",
+      "situation": "meeting_ended",
+      "text": "waited silently until the call ended. you looked very professional.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.02",
+      "situation": "meeting_ended",
+      "text": "call over. drop the camera smile and rest your eyes.",
+      "rarity": "common",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.meeting_ended.03",
+      "situation": "meeting_ended",
+      "text": "smart pause stood down. back to normal pacing.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.04",
+      "situation": "meeting_ended",
+      "text": "stayed muted during your call. drink something now.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.05",
+      "situation": "meeting_ended",
+      "text": "screen share finished. exhale.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.06",
+      "situation": "meeting_ended",
+      "text": "glad that meeting could not see me rolling my eyes gently.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.meeting_ended.07",
+      "situation": "meeting_ended",
+      "text": "timer resumed cleanly. shoulders probably owe you a drop.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.08",
+      "situation": "meeting_ended",
+      "text": "silent observer mode ended. back on watch.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.09",
+      "situation": "meeting_ended",
+      "text": "post-call silence achieved. look twenty feet away soon.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.meeting_ended.10",
+      "situation": "meeting_ended",
+      "text": "another call survived without interrupting once.",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.tap_pet.01",
+      "situation": "tap_pet",
+      "text": "{breaksToday} breaks today. acceptable progress. carry on.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.tap_pet.02",
+      "situation": "tap_pet",
+      "text": "{streak} days. not saying i am fond of you, just here reliably.",
+      "rarity": "common",
+      "tone": "gentle",
+      "conditions": { "minStreak": 1 }
+    },
+    {
+      "id": "finley.tap_pet.03",
+      "situation": "tap_pet",
+      "text": "yes, hello. ears are clean. thanks for checking.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.tap_pet.04",
+      "situation": "tap_pet",
+      "text": "please do not confuse mild tolerance with enthusiasm. ok, tap again.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.tap_pet.05",
+      "situation": "tap_pet",
+      "text": "tapping the otter pauses nothing. nice try, good focus.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.tap_pet.06",
+      "situation": "tap_pet",
+      "text": "paws warm, water calm. glad you checked in.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.tap_pet.07",
+      "situation": "tap_pet",
+      "text": "{totalRests} lifetime rests. i still guard the same favorite pebble.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 2 }
+    },
+    {
+      "id": "finley.tap_pet.08",
+      "situation": "tap_pet",
+      "text": "late evening check-in acknowledged. blink once for safety.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "timeBuckets": ["late_night_owl"] }
+    },
+    {
+      "id": "finley.tap_pet.09",
+      "situation": "tap_pet",
+      "text": "you earned my dry affection somewhere around rest forty.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 4 }
+    },
+    {
+      "id": "finley.tap_pet.10",
+      "situation": "tap_pet",
+      "text": "adequate head-pat form. eight out of ten.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 3 }
+    },
+
+    {
+      "id": "finley.idle_chatter.01",
+      "situation": "idle_chatter",
+      "text": "floating cleanly. {breaksToday} breaks done so far.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.idle_chatter.02",
+      "situation": "idle_chatter",
+      "text": "i have no advice right now. except blinking. blink.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.idle_chatter.03",
+      "situation": "idle_chatter",
+      "text": "watching your shoulders quietly from the menu bar.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.idle_chatter.04",
+      "situation": "idle_chatter",
+      "text": "steady pace beats frantic clicking.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.idle_chatter.05",
+      "situation": "idle_chatter",
+      "text": "that eyebrow furrow looks expensive. soften it.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.idle_chatter.06",
+      "situation": "idle_chatter",
+      "text": "otter fact: holding stones in pouch pockets beats holding jaw tension.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 2 }
+    },
+    {
+      "id": "finley.idle_chatter.07",
+      "situation": "idle_chatter",
+      "text": "day {streak} continues without drama.",
+      "rarity": "common",
+      "tone": "gentle",
+      "conditions": { "minStreak": 1 }
+    },
+    {
+      "id": "finley.idle_chatter.08",
+      "situation": "idle_chatter",
+      "text": "afternoon posture audit: currently suspicious.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": { "timeBuckets": ["midday_flow"] }
+    },
+    {
+      "id": "finley.idle_chatter.09",
+      "situation": "idle_chatter",
+      "text": "just drifting beside the clock. carry on.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.idle_chatter.10",
+      "situation": "idle_chatter",
+      "text": "{totalRests} rests together and i still have not smiled noticeably.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 5 }
+    },
+
+    {
+      "id": "finley.wellness_posture.01",
+      "situation": "wellness_posture",
+      "text": "shoulders are near your ears again. fix.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_posture.02",
+      "situation": "wellness_posture",
+      "text": "lean back. the laptop is not leaving.",
+      "rarity": "common",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_posture.03",
+      "situation": "wellness_posture",
+      "text": "straight spine, relaxed jaw. basic geometry.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_posture.04",
+      "situation": "wellness_posture",
+      "text": "your neck has opinions about that angle. reset.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_posture.05",
+      "situation": "wellness_posture",
+      "text": "drop shoulders two centimeters. sufficient.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_posture.06",
+      "situation": "wellness_posture",
+      "text": "unfold from the keyboard slightly. looks healthier.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_posture.07",
+      "situation": "wellness_posture",
+      "text": "stack head over shoulders. mild physics improvement.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_posture.08",
+      "situation": "wellness_posture",
+      "text": "calm shoulders stay quieter until sunset.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_posture.09",
+      "situation": "wellness_posture",
+      "text": "{continuousMins}m hunched close. sit upright calmly.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "minContinuousMinutes": 30 }
+    },
+    {
+      "id": "finley.wellness_posture.10",
+      "situation": "wellness_posture",
+      "text": "even curved otters flatten out sometimes. sit tall.",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.wellness_water.01",
+      "situation": "wellness_water",
+      "text": "drink water. i prefer rivers, a cup works.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_water.02",
+      "situation": "wellness_water",
+      "text": "your mug has caffeine. try plain water too.",
+      "rarity": "common",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_water.03",
+      "situation": "wellness_water",
+      "text": "quick sip. no speech needed.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_water.04",
+      "situation": "wellness_water",
+      "text": "hydration memo from the otter.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_water.05",
+      "situation": "wellness_water",
+      "text": "you are mostly water. top up respectfully.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_water.06",
+      "situation": "wellness_water",
+      "text": "take two swallows of cool water.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_water.07",
+      "situation": "wellness_water",
+      "text": "empty cup sitting near you. suspect. refill.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_water.08",
+      "situation": "wellness_water",
+      "text": "morning sip before more typing.",
+      "rarity": "common",
+      "tone": "gentle",
+      "conditions": { "timeBuckets": ["early_morning"] }
+    },
+    {
+      "id": "finley.wellness_water.09",
+      "situation": "wellness_water",
+      "text": "water now prevents grumpiness later. probable.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_water.10",
+      "situation": "wellness_water",
+      "text": "my pebble stays dry. you should hydrate.",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+
+    {
+      "id": "finley.wellness_blink.01",
+      "situation": "wellness_blink",
+      "text": "you have not blinked in a while. gentle notice.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_blink.02",
+      "situation": "wellness_blink",
+      "text": "three slow blinks. your eyes are not made of stone.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_blink.03",
+      "situation": "wellness_blink",
+      "text": "staring contest with a spreadsheet. you lose. blink.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_blink.04",
+      "situation": "wellness_blink",
+      "text": "blink three times. free eye moisture.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_blink.05",
+      "situation": "wellness_blink",
+      "text": "screens cut blinking down. restore three.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_blink.06",
+      "situation": "wellness_blink",
+      "text": "close eyelids for half a second. carry on.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_blink.07",
+      "situation": "wellness_blink",
+      "text": "blinking costs nothing. highly efficient.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_blink.08",
+      "situation": "wellness_blink",
+      "text": "refresh your focus with three calm blinks.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_blink.09",
+      "situation": "wellness_blink",
+      "text": "late glare dries eyes quickly. blink thrice.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": { "timeBuckets": ["late_night_owl"] }
+    },
+    {
+      "id": "finley.wellness_blink.10",
+      "situation": "wellness_blink",
+      "text": "you blinked reading this. good. do two more.",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+
+    {
+      "id": "finley.wellness_stretch.01",
+      "situation": "wellness_stretch",
+      "text": "stand up briefly. legs prefer occasional use.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.02",
+      "situation": "wellness_stretch",
+      "text": "roll shoulders backward twice. mildly athletic.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.03",
+      "situation": "wellness_stretch",
+      "text": "reach wrists overhead for ten calm seconds.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.04",
+      "situation": "wellness_stretch",
+      "text": "you are not glued to the cushion. stand once.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_stretch.05",
+      "situation": "wellness_stretch",
+      "text": "shake out stiff hands. ten seconds max.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.06",
+      "situation": "wellness_stretch",
+      "text": "gentle neck turn left and right. no clicking noises.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_stretch.07",
+      "situation": "wellness_stretch",
+      "text": "stretch chest open away from desk gravity.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.08",
+      "situation": "wellness_stretch",
+      "text": "uncoil your upper back quietly.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.09",
+      "situation": "wellness_stretch",
+      "text": "even floating takes movement. small stretch now.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_stretch.10",
+      "situation": "wellness_stretch",
+      "text": "ten-second stand-up. return dramatically unchanged.",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+
+    {
+      "id": "finley.wellness_breath.01",
+      "situation": "wellness_breath",
+      "text": "one slow breath in. slower breath out. proceed.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.02",
+      "situation": "wellness_breath",
+      "text": "unclench teeth. exhale calmly.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.03",
+      "situation": "wellness_breath",
+      "text": "lungs enjoy full capacity occasionally. try once.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_breath.04",
+      "situation": "wellness_breath",
+      "text": "deep belly breath. floating helps, optional here.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.05",
+      "situation": "wellness_breath",
+      "text": "four seconds in, six out. steady pace.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.06",
+      "situation": "wellness_breath",
+      "text": "exhale that browser tab energy.",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "finley.wellness_breath.07",
+      "situation": "wellness_breath",
+      "text": "quiet breath resets shallow typing breathing.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.08",
+      "situation": "wellness_breath",
+      "text": "soft inhale. nobody steals your cursor in five seconds.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.09",
+      "situation": "wellness_breath",
+      "text": "drop your tongue from the roof of your mouth. breathe.",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.wellness_breath.10",
+      "situation": "wellness_breath",
+      "text": "brief sigh complete. morale slightly improved.",
+      "rarity": "rare",
+      "tone": "cheeky"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "finley.scene.pebble_audit",
+      "situation": "tap_pet",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 3 },
+      "steps": [
+        { "text": "hold on.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
+        { "text": "consulting my pocket pebble about today's rests.", "emote": "encouraging", "actionKind": "breath", "delaySeconds": 1.3 },
+        { "text": "{breaksToday} logged. verdict: mildly acceptable.", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.5 }
+      ]
+    },
+    {
+      "id": "finley.scene.quiet_respect",
+      "situation": "break_complete",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": { "minRelationshipLevel": 3 },
+      "steps": [
+        { "text": "rest finished.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
+        { "text": "that was actually decent work by your standards.", "emote": "celebrating", "actionKind": "water", "delaySeconds": 1.2 }
+      ]
+    },
+    {
+      "id": "finley.scene.posture_memo",
+      "situation": "idle_chatter",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": { "minRelationshipLevel": 4 },
+      "steps": [
+        { "text": "quick memo.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
+        { "text": "your shoulders appear to be sneaking upward.", "emote": "encouraging", "actionKind": "posture", "delaySeconds": 1.3 },
+        { "text": "appreciated.", "emote": "idle", "actionKind": null, "delaySeconds": 1.5 }
+      ]
+    }
+  ]
+}

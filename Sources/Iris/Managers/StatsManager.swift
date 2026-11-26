@@ -515,7 +515,10 @@ public final class StatsManager: ObservableObject {
             invalidateHistoricalCache()
             let savedStreak = currentStreakDays
             if savedStreak > 0 {
-                lastShieldNotice = "Rest Shield saved your \(savedStreak)-day streak!"
+                lastShieldNotice = ContextualCopyEngine.shared.restShieldNotice(
+                    character: AppSettings.shared.activeMascot,
+                    streakDays: savedStreak
+                )
             }
         }
     }
@@ -590,6 +593,33 @@ public final class StatsManager: ObservableObject {
     public var unlockedSanctuaryProps: [SanctuaryProp] {
         let total = lifetimeRestActionsCount
         return SanctuaryProp.allCases.filter { $0.isUnlocked(lifetimeActions: total) }
+    }
+
+    public var todayContinuousWorkMinutes: Int {
+        Int(todayStats.continuousWorkSeconds / 60.0)
+    }
+
+    public var didSkipBreakYesterday: Bool {
+        stats(for: -1).breaksSkipped > 0
+    }
+
+    /// Number of calendar days since the most recent active recorded day prior to today (0 if active yesterday or no history).
+    public var daysSinceLastActiveDay: Int {
+        let calendar = POSIXDateFormatters.gregorianCalendar
+        let todayStart = calendar.startOfDay(for: Date())
+        let todayStr = todayStats.dateString
+        for dateStr in recordedDates where dateStr != todayStr {
+            let dayStats = decodedStats(forKey: dateStr)
+            guard dayStats.workTimeSeconds > 0 || dayStats.breaksCompleted > 0 || dayStats.wellnessCompleted > 0 else {
+                continue
+            }
+            if let parsed = POSIXDateFormatters.yyyyMMdd.date(from: dateStr) {
+                let pastStart = calendar.startOfDay(for: parsed)
+                let diff = calendar.dateComponents([.day], from: pastStart, to: todayStart).day ?? 0
+                return max(0, diff - 1)
+            }
+        }
+        return 0
     }
 
     public var dailyBreakGoalProgress: Double {

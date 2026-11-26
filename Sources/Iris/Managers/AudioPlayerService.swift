@@ -65,6 +65,16 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
             }
         }
 
+        // 2. Check SPM Bundle.module (active during `swift test` and `swift run`)
+        for ext in ["m4a", "mp3"] {
+            if let url = Bundle.module.url(forResource: safeName, withExtension: ext, subdirectory: "Resources/Sounds") {
+                return url
+            }
+            if let url = Bundle.module.url(forResource: safeName, withExtension: ext, subdirectory: "Sounds") {
+                return url
+            }
+        }
+
         #if DEBUG
         // 2. Relative paths only in Debug / 'swift run' development builds
         let relativeCandidates = [
@@ -205,5 +215,33 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         guard AppSettings.shared.soundEnabled else { return }
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
         playSound(named: "reminder-custom-chime", volume: AppSettings.shared.soundVolume * 0.65, force: true)
+    }
+
+    /// Plays a bundled optional audio cue quietly without falling back to `NSSound.beep()`.
+    public func playOptionalSound(named name: String, volume: Double = 0.5, playbackRate: Float = 1.0) {
+        guard !AudioHALHelper.getSystemOutputMute() else { return }
+        guard let url = findSoundURL(named: name) else { return }
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.delegate = self
+            player.volume = Float(max(0.0, min(1.0, volume)))
+            if abs(playbackRate - 1.0) > 0.01 {
+                player.enableRate = true
+                player.rate = max(0.5, min(2.0, playbackRate))
+            }
+            player.prepareToPlay()
+
+            playerLock.lock()
+            activePlayers.append(player)
+            playerLock.unlock()
+
+            if !player.play() {
+                playerLock.lock()
+                activePlayers.removeAll(where: { $0 === player })
+                playerLock.unlock()
+            }
+        } catch {
+            // Do not beep or interrupt the user if an optional cue fails to decode
+        }
     }
 }

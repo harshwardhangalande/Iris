@@ -1,42 +1,29 @@
 import Foundation
 
-/// Contextual variable microcopy engine inspired by Zomato's Cocktail Party & Pratfall effects,
-/// Nir Eyal's Hooked variable rewards, and Don Norman's Reflective identity design.
+/// Facade connecting Iris UI surfaces and notifications to the data-driven `DialogueEngine`.
+/// Preserves existing method signatures while delegating all personality copy to offline JSON banks.
 public final class ContextualCopyEngine {
     public static let shared = ContextualCopyEngine()
 
     public enum TimeBucket {
-        case earlyMorning   // 05:00 - 10:59
-        case middayFlow     // 11:00 - 16:59
+        case earlyMorning    // 05:00 - 10:59
+        case middayFlow      // 11:00 - 16:59
         case eveningWindDown // 17:00 - 21:59
-        case lateNightOwl   // 22:00 - 04:59
+        case lateNightOwl    // 22:00 - 04:59
 
         public static func current(date: Date = Date()) -> TimeBucket {
-            let hour = Calendar.current.component(.hour, from: date)
-            switch hour {
-            case 5...10: return .earlyMorning
-            case 11...16: return .middayFlow
-            case 17...21: return .eveningWindDown
-            default: return .lateNightOwl
+            switch DialogueTimeBucket.current(date: date, calendar: POSIXDateFormatters.gregorianCalendar) {
+            case .earlyMorning: return .earlyMorning
+            case .middayFlow: return .middayFlow
+            case .eveningWindDown: return .eveningWindDown
+            case .lateNightOwl: return .lateNightOwl
             }
         }
     }
 
-    private var lastPickedIndex: [String: Int] = [:]
-
     private init() {}
 
-    private func pickNonRepeating(key: String, from options: [String]) -> String {
-        guard !options.isEmpty else { return "" }
-        if options.count == 1 { return options[0] }
-        let lastIdx = lastPickedIndex[key]
-        let candidates = options.indices.filter { $0 != lastIdx }
-        let chosen = candidates.randomElement() ?? 0
-        lastPickedIndex[key] = chosen
-        return options[chosen]
-    }
-
-    // MARK: - 1. Wellness Popup Contextual Microcopy (Compact, Punchy, Zero Truncation)
+    // MARK: - 1. Wellness Popup Contextual Microcopy (< ~70 chars)
     public func wellnessHeadline(
         kind: String,
         character: MascotCharacter,
@@ -46,72 +33,35 @@ public final class ContextualCopyEngine {
         guard AppSettings.shared.contextualCopyEnabled else {
             return defaultWellnessHeadline(kind: kind)
         }
-
-        let bucket = TimeBucket.current(date: date)
-
-        switch kind {
-        case "water":
-            var pool: [String] = [
-                "\(character.name): sip water",
-                "Hydration pit-stop",
-                "Sip water > coffee",
-                "Cool water refill"
-            ]
-            if bucket == .earlyMorning {
-                pool.insert("Water beats 2nd coffee", at: 0)
-            } else if bucket == .lateNightOwl {
-                pool.insert("Late shift: sip water", at: 0)
-            }
-            return pickNonRepeating(key: "w_water_\(character.rawValue)", from: pool)
-
-        case "blink":
-            var pool: [String] = [
-                "Slow blink ×3 softly",
-                "Staring contest over",
-                "20ft check + soft blink",
-                "\(character.name): fresh eyes"
-            ]
-            if bucket == .lateNightOwl {
-                pool.insert("Night glare? Blink ×3", at: 0)
-            }
-            return pickNonRepeating(key: "w_blink_\(character.rawValue)", from: pool)
-
-        case "posture":
-            var pool: [String] = [
-                "Un-turtle your shoulders",
-                "Drop shoulders & jaw",
-                "Tall spine reset",
-                "\(character.name): sit tall"
-            ]
-            if continuousWorkMinutes >= 35 {
-                pool.insert("\(continuousWorkMinutes)m flow! Un-slouch", at: 0)
-            }
-            return pickNonRepeating(key: "w_posture_\(character.rawValue)", from: pool)
-
-        case "stretch":
-            var pool: [String] = [
-                "Stand & reach 10s",
-                "15s chair breakup",
-                "Roll wrists & chest",
-                "\(character.name) stretches"
-            ]
-            if bucket == .eveningWindDown {
-                pool.insert("Shake off desk stiffness", at: 0)
-            }
-            return pickNonRepeating(key: "w_stretch_\(character.rawValue)", from: pool)
-
-        case "breath":
-            let pool: [String] = [
-                "Inhale 4s · exhale 6s",
-                "1 calm deep breath",
-                "Soft exhale · unclamp",
-                "Breathe with \(character.name)"
-            ]
-            return pickNonRepeating(key: "w_breath_\(character.rawValue)", from: pool)
-
-        default:
+        guard let situation = DialogueSituation.wellnessSituation(for: kind) else {
             return defaultWellnessHeadline(kind: kind)
         }
+        var ctx = DialogueContext.live(character: character, date: date)
+        if continuousWorkMinutes > 0 && continuousWorkMinutes != ctx.continuousWorkMinutes {
+            ctx = DialogueContext(
+                character: character,
+                date: date,
+                calendar: POSIXDateFormatters.gregorianCalendar,
+                streakDays: ctx.streakDays,
+                breaksToday: ctx.breaksToday,
+                dailyGoal: ctx.dailyGoal,
+                totalRests: ctx.totalRests,
+                continuousWorkMinutes: continuousWorkMinutes,
+                skippedYesterday: ctx.skippedYesterday,
+                daysSinceLastOpen: ctx.daysSinceLastOpen,
+                eyeScore: ctx.eyeScore,
+                isStrictMode: ctx.isStrictMode,
+                isSmartPauseActive: false, // Previews or scheduled popups already respect WellnessManager guards
+                tone: ctx.tone,
+                chattiness: ctx.chattiness,
+                contextualCopyEnabled: ctx.contextualCopyEnabled
+            )
+        }
+
+        if let text = DialogueEngine.shared.deliverLine(situation: situation, context: ctx, forceSpeak: true) {
+            return text
+        }
+        return defaultWellnessHeadline(kind: kind)
     }
 
     public func defaultWellnessHeadline(kind: String) -> String {
@@ -125,7 +75,7 @@ public final class ContextualCopyEngine {
         }
     }
 
-    // MARK: - 2. Frictionless "2-Second Tiny Win" Micro-Action Labels (BJ Fogg B = MAP)
+    // MARK: - 2. Frictionless "2-Second Tiny Win" Micro-Action Labels
     public func tinyActionLabel(kind: String) -> String {
         switch kind {
         case "water": return "2s Sip"
@@ -137,7 +87,7 @@ public final class ContextualCopyEngine {
         }
     }
 
-    // MARK: - 3. Full Break Overlay Guidance (Contextual + 20-20-20 Science)
+    // MARK: - 3. Full Break Overlay Guidance (<= 2 Lines)
     public func breakGuidance(
         for breakType: BreakType,
         character: MascotCharacter,
@@ -149,51 +99,100 @@ public final class ContextualCopyEngine {
             return breakType.randomGuidanceMessage()
         }
 
-        let bucket = TimeBucket.current(date: date)
+        let stats = StatsManager.shared
+        let settings = AppSettings.shared
+        let ctx = DialogueContext(
+            character: character,
+            date: date,
+            calendar: POSIXDateFormatters.gregorianCalendar,
+            streakDays: streakDays,
+            breaksToday: stats.todayStats.breaksCompleted,
+            dailyGoal: settings.dailyBreakGoal,
+            totalRests: stats.lifetimeRestActionsCount,
+            continuousWorkMinutes: continuousWorkMinutes,
+            skippedYesterday: stats.didSkipBreakYesterday,
+            daysSinceLastOpen: stats.daysSinceLastActiveDay,
+            eyeScore: stats.todayStats.eyeScore,
+            isStrictMode: settings.discipline == .strict,
+            isSmartPauseActive: false,
+            tone: settings.companionTone,
+            chattiness: settings.companionChattiness,
+            contextualCopyEnabled: settings.contextualCopyEnabled
+        )
 
-        switch breakType {
-        case .shortBreak:
-            var options = breakType.guidanceMessages
-            if bucket == .lateNightOwl {
-                options.append("Late-night screen sprint: let \(character.name) guard your eyes while you look 20ft away.")
-            } else if bucket == .earlyMorning {
-                options.append("Fresh morning pacing beats afternoon burnout—soften your gaze toward a far corner.")
-            }
-            if continuousWorkMinutes >= 40 {
-                options.append("\(continuousWorkMinutes) minutes of uninterrupted flow! Let ciliary eye muscles completely release.")
-            }
-            if streakDays >= 3 {
-                options.append("\(streakDays)-day streak alive! Twenty quiet seconds keeps your clarity sharp all evening.")
-            }
-            return pickNonRepeating(key: "brk_short_\(character.rawValue)", from: options)
-
-        case .longBreak:
-            var options = breakType.guidanceMessages
-            options.append("\(character.name) earned a tea break—walk away from every glowing rectangle for a few minutes.")
-            return pickNonRepeating(key: "brk_long_\(character.rawValue)", from: options)
-
-        case .custom(_, let title):
-            return "\(title): step back gently and give your eyes real open-space rest."
+        if case .custom(_, let title) = breakType {
+            return "\(title): step back gently and give your eyes open-space rest."
         }
+
+        // Elevate contextual situations when warranted while always falling back cleanly to break_start
+        if ctx.continuousWorkMinutes >= 40,
+           let longLine = DialogueEngine.shared.deliverLine(situation: .longContinuousWork, context: ctx, forceSpeak: false) {
+            return longLine
+        }
+        if ctx.timeBucket == .lateNightOwl,
+           let nightLine = DialogueEngine.shared.deliverLine(situation: .lateNight, context: ctx, forceSpeak: false) {
+            return nightLine
+        }
+
+        if let text = DialogueEngine.shared.deliverLine(situation: .breakStart, context: ctx, forceSpeak: true) {
+            return text
+        }
+        return breakType.randomGuidanceMessage()
     }
 
-    // MARK: - 4. Peak-End Rule Restorative Finale Messages
-    public func breakFinaleHeadline(breaksToday: Int, streakDays: Int, shieldsCount: Int) -> String {
-        if streakDays >= 7 {
-            return "Clarified & Unstoppable!"
-        } else if breaksToday >= AppSettings.shared.dailyBreakGoal {
-            return "Daily Goal Sealed!"
-        } else if shieldsCount > 0 && streakDays >= 3 {
-            return "Smooth Focus Protected!"
-        }
-        return pickNonRepeating(
-            key: "finale_head",
-            from: [
-                "Eyes Rested & Refreshed",
-                "Ciliary Muscles Reset!",
-                "Sharp Vision Preserved"
-            ]
+    // MARK: - 4. Peak-End Restorative Finale Messages
+    public func breakFinaleHeadline(
+        breaksToday: Int,
+        streakDays: Int,
+        shieldsCount: Int,
+        character: MascotCharacter = AppSettings.shared.activeMascot
+    ) -> String {
+        let settings = AppSettings.shared
+        let stats = StatsManager.shared
+        let ctx = DialogueContext(
+            character: character,
+            date: Date(),
+            calendar: POSIXDateFormatters.gregorianCalendar,
+            streakDays: streakDays,
+            breaksToday: breaksToday,
+            dailyGoal: settings.dailyBreakGoal,
+            totalRests: stats.lifetimeRestActionsCount,
+            continuousWorkMinutes: 0,
+            skippedYesterday: stats.didSkipBreakYesterday,
+            daysSinceLastOpen: stats.daysSinceLastActiveDay,
+            eyeScore: stats.todayStats.eyeScore,
+            isStrictMode: settings.discipline == .strict,
+            isSmartPauseActive: false,
+            tone: settings.companionTone,
+            chattiness: settings.companionChattiness,
+            contextualCopyEnabled: settings.contextualCopyEnabled
         )
+
+        let situation = finaleSituation(breaksToday: breaksToday, dailyGoal: settings.dailyBreakGoal, streakDays: streakDays)
+        if let line = DialogueEngine.shared.deliverLine(situation: situation, context: ctx, forceSpeak: true) {
+            return line
+        }
+
+        if streakDays >= 7 { return "Clarified & Unstoppable!" }
+        if breaksToday >= settings.dailyBreakGoal { return "Daily Goal Sealed!" }
+        if shieldsCount > 0 && streakDays >= 3 { return "Smooth Focus Protected!" }
+        return "Eyes Rested & Refreshed"
+    }
+
+    public func finaleSituation(breaksToday: Int, dailyGoal: Int, streakDays: Int) -> DialogueSituation {
+        if breaksToday == 1 {
+            return .firstBreakOfDay
+        }
+        if breaksToday == dailyGoal {
+            return .goalHit
+        }
+        if [3, 7, 14, 21, 30, 50, 100].contains(streakDays) && breaksToday == 1 {
+            return .streakMilestone
+        }
+        if [3, 7, 14, 21, 30, 50, 100].contains(streakDays) && breaksToday <= 2 {
+            return .streakMilestone
+        }
+        return .breakComplete
     }
 
     public func breakFinaleImpactLine(workSecondsToday: TimeInterval, breaksToday: Int) -> String {
@@ -204,55 +203,80 @@ public final class ContextualCopyEngine {
         return "20s rest complete · \(focusSpan) eye comfort banked today"
     }
 
-    // MARK: - 5. Interactive Pet / Tap Reaction Quips
+    // MARK: - 5. Interactive Pet / Event Dialogue
     public func petReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) -> String {
-        let bucket = TimeBucket.current()
-        var lines: [String] = []
-
-        switch character {
-        case .ollie:
-            lines = [
-                "Hoo-hoo! Goggles calibrated at 20/20.",
-                "Blink check? My owl eyes approve.",
-                streakDays >= 2 ? "Wing-five on your \(streakDays)-day rhythm!" : "Ready when you are, night guardian."
-            ]
-            if bucket == .lateNightOwl {
-                lines.append("Two night owls shipping clean code together.")
-            }
-        case .pip:
-            lines = [
-                "Ribbit! Don't forget H2O soon.",
-                "Golden eyes spotted zero slouching!",
-                "Boing! Tiny habits beat heroics."
-            ]
-        case .koa:
-            lines = [
-                "Soft shoulders, calm eucalyptus breeze.",
-                "Notice one unclenched breath right now.",
-                "Slow is smooth, smooth is sharp focus."
-            ]
-        case .barnaby:
-            lines = [
-                "*ear twitch* Look across the room once!",
-                "Ears up—zero tension allowed here.",
-                "Nose wiggle says you're doing great!"
-            ]
-        case .finley:
-            lines = [
-                "Floating calm! Need a quick splash?",
-                "Cozy paws cheering your eye streak.",
-                "Smooth waters ahead for your next sprint."
-            ]
-        }
-
-        if eyeScore >= 92 {
-            lines.append("Score \(eyeScore)%—elite digital ergonomics!")
-        }
-        return pickNonRepeating(key: "pet_\(character.rawValue)", from: lines)
+        deliverPetReaction(character: character, eyeScore: eyeScore, streakDays: streakDays).primaryText
     }
 
-    // MARK: - 6. Courtesy Meeting Resume Whisper
+    public func deliverPetReaction(
+        character: MascotCharacter,
+        eyeScore: Int,
+        streakDays: Int
+    ) -> DialogueDelivery {
+        let stats = StatsManager.shared
+        let settings = AppSettings.shared
+        let ctx = DialogueContext(
+            character: character,
+            date: Date(),
+            calendar: POSIXDateFormatters.gregorianCalendar,
+            streakDays: streakDays,
+            breaksToday: stats.todayStats.breaksCompleted,
+            dailyGoal: settings.dailyBreakGoal,
+            totalRests: stats.lifetimeRestActionsCount,
+            continuousWorkMinutes: stats.todayContinuousWorkMinutes,
+            skippedYesterday: stats.didSkipBreakYesterday,
+            daysSinceLastOpen: stats.daysSinceLastActiveDay,
+            eyeScore: eyeScore,
+            isStrictMode: settings.discipline == .strict,
+            isSmartPauseActive: false,
+            tone: settings.companionTone,
+            chattiness: settings.companionChattiness,
+            contextualCopyEnabled: settings.contextualCopyEnabled
+        )
+        return DialogueEngine.shared.deliver(situation: .tapPet, context: ctx, forceSpeak: true)
+            ?? .line(id: "fallback.tap_pet", text: "\(stats.todayStats.breaksCompleted) of \(settings.dailyBreakGoal) breaks completed today.", rarity: .common)
+    }
+
+    public func deliverEvent(
+        situation: DialogueSituation,
+        character: MascotCharacter = AppSettings.shared.activeMascot,
+        forceSpeak: Bool = false
+    ) -> DialogueDelivery? {
+        let ctx = DialogueContext.live(character: character)
+        return DialogueEngine.shared.deliver(situation: situation, context: ctx, forceSpeak: forceSpeak)
+    }
+
+    // MARK: - 6. Courtesy Meeting Resume Whisper & Shield Notice
     public func courtesyResumeSubtitle(character: MascotCharacter) -> String {
-        "\(character.name) waited quietly until your call ended"
+        let ctx = DialogueContext.live(character: character)
+        if let text = DialogueEngine.shared.deliverLine(situation: .meetingEnded, context: ctx, forceSpeak: false) {
+            return text
+        }
+        return "\(character.name) waited quietly until your call ended"
+    }
+
+    public func restShieldNotice(character: MascotCharacter, streakDays: Int) -> String {
+        let ctx = DialogueContext(
+            character: character,
+            date: Date(),
+            calendar: POSIXDateFormatters.gregorianCalendar,
+            streakDays: streakDays,
+            breaksToday: StatsManager.shared.todayStats.breaksCompleted,
+            dailyGoal: AppSettings.shared.dailyBreakGoal,
+            totalRests: StatsManager.shared.lifetimeRestActionsCount,
+            continuousWorkMinutes: StatsManager.shared.todayContinuousWorkMinutes,
+            skippedYesterday: StatsManager.shared.didSkipBreakYesterday,
+            daysSinceLastOpen: StatsManager.shared.daysSinceLastActiveDay,
+            eyeScore: StatsManager.shared.todayStats.eyeScore,
+            isStrictMode: AppSettings.shared.discipline == .strict,
+            isSmartPauseActive: MeetingDetector.shared.isMeetingOrRecordingActive,
+            tone: AppSettings.shared.companionTone,
+            chattiness: AppSettings.shared.companionChattiness,
+            contextualCopyEnabled: AppSettings.shared.contextualCopyEnabled
+        )
+        if let text = DialogueEngine.shared.deliverLine(situation: .restShieldUsed, context: ctx, forceSpeak: true) {
+            return text
+        }
+        return "Rest Shield saved your \(streakDays)-day streak!"
     }
 }

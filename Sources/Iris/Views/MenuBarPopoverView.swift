@@ -23,7 +23,11 @@ public final class PopoverViewModel: ObservableObject {
     @Published public var openCount: Int = 0
     @Published public var petReactionText: String? = nil
     @Published public var isPetCelebrating: Bool = false
+    @Published public var petSceneMood: MascotMood? = nil
+    @Published public var petSceneActionKind: String? = nil
     private var petResetWorkItem: DispatchWorkItem?
+    private var sceneWorkItems: [DispatchWorkItem] = []
+    private var hasShownSessionArrivalSpeech: Bool = false
 
     private static let monthDayFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -38,17 +42,103 @@ public final class PopoverViewModel: ObservableObject {
     public func triggerPetReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
         HapticFeedbackService.shared.buttonTap()
         AudioPlayerService.shared.playTactilePop()
-        petReactionText = ContextualCopyEngine.shared.petReaction(character: character, eyeScore: eyeScore, streakDays: streakDays)
-        isPetCelebrating = true
-        petResetWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            withAnimation(.easeOut(duration: 0.25)) {
-                self?.isPetCelebrating = false
-                self?.petReactionText = nil
-            }
+        MascotAudioCuePlayer.shared.playIfAllowed(event: .tapPet, character: character)
+        let delivery = ContextualCopyEngine.shared.deliverPetReaction(
+            character: character,
+            eyeScore: eyeScore,
+            streakDays: streakDays
+        )
+        presentSpeechDelivery(delivery, character: character, celebrateOnSingleLine: true)
+    }
+
+    public func triggerArrivalSpeechIfNeeded(character: MascotCharacter, isWorkModeActive: Bool) {
+        guard petReactionText == nil else { return }
+        guard StatsManager.shared.lastShieldNotice == nil else { return }
+        guard !hasShownSessionArrivalSpeech else { return }
+        hasShownSessionArrivalSpeech = true
+
+        let stats = StatsManager.shared
+        let situation: DialogueSituation
+        if stats.daysSinceLastActiveDay >= 2 {
+            situation = .returnAfterAbsence
+        } else if stats.todayContinuousWorkMinutes >= 40 && isWorkModeActive {
+            situation = .longContinuousWork
+        } else if DialogueTimeBucket.current() == .lateNightOwl && isWorkModeActive {
+            situation = .lateNight
+        } else {
+            situation = .idleChatter
         }
-        petResetWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: work)
+
+        if let delivery = ContextualCopyEngine.shared.deliverEvent(situation: situation, character: character, forceSpeak: false) {
+            presentSpeechDelivery(delivery, character: character, celebrateOnSingleLine: false)
+        }
+    }
+
+    public func handleBreakLifecycleSpeech(situation: DialogueSituation, character: MascotCharacter) {
+        if let delivery = ContextualCopyEngine.shared.deliverEvent(situation: situation, character: character, forceSpeak: false) {
+            presentSpeechDelivery(delivery, character: character, celebrateOnSingleLine: false)
+        }
+    }
+
+    public func clearTransientSpeech() {
+        petResetWorkItem?.cancel()
+        petResetWorkItem = nil
+        for item in sceneWorkItems { item.cancel() }
+        sceneWorkItems.removeAll()
+        isPetCelebrating = false
+        petReactionText = nil
+        petSceneMood = nil
+        petSceneActionKind = nil
+        hasShownSessionArrivalSpeech = false
+    }
+
+    private func presentSpeechDelivery(_ delivery: DialogueDelivery, character: MascotCharacter, celebrateOnSingleLine: Bool) {
+        petResetWorkItem?.cancel()
+        for item in sceneWorkItems { item.cancel() }
+        sceneWorkItems.removeAll()
+
+        let style = CompanionVoiceStyle.forCharacter(character)
+
+        switch delivery {
+        case .line(_, let text, _):
+            petSceneMood = nil
+            petSceneActionKind = nil
+            petReactionText = text
+            isPetCelebrating = celebrateOnSingleLine
+            let work = DispatchWorkItem { [weak self] in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self?.isPetCelebrating = false
+                    self?.petReactionText = nil
+                }
+            }
+            petResetWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + style.displayDuration, execute: work)
+
+        case .scene(_, let steps):
+            isPetCelebrating = false
+            var elapsed: TimeInterval = 0
+            for (index, step) in steps.enumerated() {
+                elapsed += (index == 0 ? 0 : max(0.8, step.delaySeconds))
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    self.petReactionText = step.text
+                    self.petSceneMood = CompanionVoiceStyle.mood(for: step.emote)
+                    self.petSceneActionKind = step.actionKind
+                }
+                sceneWorkItems.append(item)
+                DispatchQueue.main.asyncAfter(deadline: .now() + elapsed, execute: item)
+            }
+            let clearWork = DispatchWorkItem { [weak self] in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self?.isPetCelebrating = false
+                    self?.petReactionText = nil
+                    self?.petSceneMood = nil
+                    self?.petSceneActionKind = nil
+                }
+            }
+            petResetWorkItem = clearWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + elapsed + style.displayDuration, execute: clearWork)
+        }
     }
 
     public func dateTitle(for offset: Int) -> String {
@@ -536,6 +626,31 @@ public struct MenuBarPopoverView: View {
         }
         .frame(width: 384, height: 296, alignment: .top)
         .background(Color.clear)
+        .onAppear {
+            if vm.selectedTab == "Now" {
+                vm.triggerArrivalSpeechIfNeeded(
+                    character: settings.activeMascot,
+                    isWorkModeActive: timerManager.isWorkModeActive
+                )
+            }
+        }
+        .onChange(of: vm.openCount) { _ in
+            if vm.selectedTab == "Now" {
+                vm.triggerArrivalSpeechIfNeeded(
+                    character: settings.activeMascot,
+                    isWorkModeActive: timerManager.isWorkModeActive
+                )
+            }
+        }
+        .onDisappear {
+            vm.clearTransientSpeech()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .irisBreakSkipped)) { _ in
+            vm.handleBreakLifecycleSpeech(situation: .breakSkipped, character: settings.activeMascot)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .irisBreakSnoozed)) { _ in
+            vm.handleBreakLifecycleSpeech(situation: .breakSnoozed, character: settings.activeMascot)
+        }
     }
 
     // MARK: - Top Navigation Bar
@@ -687,14 +802,26 @@ public struct MenuBarPopoverView: View {
                                 streakDays: stats.currentStreakDays
                             )
                         }) {
-                            IrisMascotView(size: 64, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                            IrisMascotView(
+                                size: 64,
+                                mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
+                                actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind
+                            )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
 
                         VStack(spacing: 3) {
+                            let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
                             Text(vm.petReactionText ?? "Ready for your workday?")
-                                .font(.system(size: 14, weight: .black, design: .rounded))
+                                .font(.system(size: vm.petReactionText != nil ? 12.5 : 14, weight: .black, design: .rounded))
                                 .foregroundColor(vm.petReactionText != nil ? PlayfulColor.secondary : primaryText)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .padding(.horizontal, 16)
+                                .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
+                                .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: vm.petReactionText)
+                                .accessibilityLabel(vm.petReactionText.map { "\(settings.activeMascot.name) says: \($0)" } ?? "Ready for your workday?")
 
                             Text("Start Iris to keep your eyes rested with automated breaks, streaks, and posture check-ins.")
                                 .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -788,10 +915,15 @@ public struct MenuBarPopoverView: View {
                                     streakDays: stats.currentStreakDays
                                 )
                             }) {
-                                IrisMascotView(size: 58, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                                IrisMascotView(
+                                    size: 58,
+                                    mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
+                                    actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind
+                                )
                             }
                             .buttonStyle(.plain)
                             .help("Tap to pet \(settings.activeMascot.name)")
+                            .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
 
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(alignment: .center, spacing: 6) {
@@ -869,15 +1001,20 @@ public struct MenuBarPopoverView: View {
                                 }
 
                                 if let quip = vm.petReactionText {
+                                    let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
                                     HStack(spacing: 4) {
                                         Image(systemName: "bubble.left.fill")
                                             .font(.system(size: 9, weight: .bold))
                                         Text(quip)
                                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                            .lineLimit(1)
+                                            .lineLimit(2)
                                             .minimumScaleFactor(0.85)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                     .foregroundColor(PlayfulColor.secondary)
+                                    .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
+                                    .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: quip)
+                                    .accessibilityLabel("\(settings.activeMascot.name) says: \(quip)")
                                 } else if let shieldMsg = stats.lastShieldNotice {
                                     HStack(spacing: 4) {
                                         Image(systemName: "shield.lefthalf.filled")

@@ -723,12 +723,14 @@ public struct WellnessReminderFloatingView: View {
                             Text(item.title)
                                 .font(.system(size: 12.5, weight: .bold, design: .rounded))
                                 .foregroundColor(PlayfulColor.primaryText(for: colorScheme))
-                                .lineLimit(1)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(character.name) says: \(item.title)")
 
                 if fixedWidth != nil {
                     Spacer(minLength: 4)
