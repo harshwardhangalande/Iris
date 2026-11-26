@@ -276,4 +276,24 @@ struct IrisAuditTests {
         gaugeVM.triggerBreakCompletionReactionIfNeeded(token: 1, lastCompletedAt: Date(), isPanelOpen: true, reduceMotion: true)
         #expect(gaugeVM.isSparkleBurstActive == true)
     }
+
+    @Test("IrisGoalPresentation distinguishes over-goal extra breaks from recovery points")
+    func goalPresentationFormatting() {
+        let overGoal = IrisGoalPresentation.format(completed: 11, goal: 8)
+        #expect(overGoal.isGoalHit == true)
+        #expect(overGoal.primaryLabel == "Goal hit · 11/8")
+        #expect(overGoal.badgeLabel == "+3 extra")
+        #expect(!overGoal.badgeLabel.contains("pts"))
+
+        let exactGoal = IrisGoalPresentation.format(completed: 8, goal: 8)
+        #expect(exactGoal.isGoalHit == true)
+        #expect(exactGoal.primaryLabel == "Goal hit · 8/8")
+        #expect(exactGoal.badgeLabel == "Complete")
+
+        let belowGoal = IrisGoalPresentation.format(completed: 5, goal: 8)
+        #expect(belowGoal.isGoalHit == false)
+        #expect(belowGoal.primaryLabel == "5/8 breaks")
+        #expect(belowGoal.badgeLabel == "3 to go")
+        #expect(abs(belowGoal.progressRatio - (5.0 / 8.0)) < 0.001)
+    }
 }

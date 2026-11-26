@@ -75,6 +75,17 @@ public final class PopoverViewModel: ObservableObject {
         }
     }
 
+    public func shortDateTitle(for offset: Int) -> String {
+        if offset == 0 {
+            return "Today"
+        } else if offset == -1 {
+            return "Yesterday"
+        } else {
+            let targetDate = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+            return Self.monthDayFormatter.string(from: targetDate)
+        }
+    }
+
     public static func dayOffsetFromToday(year: Int, month: Int, day: Int, referenceDate: Date = Date()) -> Int? {
         let cal = POSIXDateFormatters.gregorianCalendar
         let todayStart = cal.startOfDay(for: referenceDate)
@@ -467,7 +478,7 @@ public struct MenuBarPopoverView: View {
                 Color.clear
             }
         }
-        .frame(width: 384, height: 296, alignment: .top)
+        .frame(width: 384, height: 316, alignment: .top)
         .background(Color.clear)
     }
 }
@@ -573,7 +584,7 @@ private struct MenuBarPopoverContentView: View {
             .mask(Rectangle().padding(.top, -22))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(width: 384, height: 296, alignment: .top)
+        .frame(width: 384, height: 316, alignment: .top)
         .background(Color.clear)
     }
 
@@ -1619,173 +1630,265 @@ private struct MenuBarPopoverContentView: View {
 
     private var normalStatsView: some View {
         let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
+        let irisMood = LivingIrisMood.from(stats: currentDisplayStats)
+        let goalInfo = IrisGoalPresentation.format(completed: currentDisplayStats.breaksCompleted, goal: settings.dailyBreakGoal)
 
-        return VStack(spacing: 4) {
-            // Date Switcher: < Today's Screen Score > (Generous 26x22 hit targets for reliable switching)
-            HStack(spacing: 4) {
-                Button(action: {
-                    HapticFeedbackService.shared.dateStep()
-                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
-                        vm.stepDayBackward()
+        return VStack(spacing: 6) {
+            // LEVEL 1 (Hero): Centered Iris Sanctuary Card with Embedded < Today > Date Chip
+            VStack(spacing: 4) {
+                HStack(spacing: 2) {
+                    Button(action: {
+                        HapticFeedbackService.shared.dateStep()
+                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
+                            vm.stepDayBackward()
+                        }
+                    }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundColor(secondaryText.opacity(0.85))
+                            .frame(width: 22, height: 18)
+                            .contentShape(Rectangle())
                     }
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(secondaryText.opacity(0.85))
-                        .frame(width: 26, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Previous Day")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Previous day")
+                    .help("Previous Day")
 
-                Text(vm.dateTitle(for: vm.selectedDateOffset))
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundColor(primaryText.opacity(0.9))
-                    .frame(minWidth: 140)
-                    .multilineTextAlignment(.center)
+                    Text(vm.shortDateTitle(for: vm.selectedDateOffset))
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText.opacity(0.92))
+                        .frame(minWidth: 68)
+                        .multilineTextAlignment(.center)
 
-                Button(action: {
-                    guard vm.canStepDayForward else { return }
-                    HapticFeedbackService.shared.dateStep()
-                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
-                        vm.stepDayForward()
+                    Button(action: {
+                        guard vm.canStepDayForward else { return }
+                        HapticFeedbackService.shared.dateStep()
+                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
+                            vm.stepDayForward()
+                        }
+                    }) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundColor(vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22))
+                            .frame(width: 22, height: 18)
+                            .contentShape(Rectangle())
                     }
-                }) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22))
-                        .frame(width: 26, height: 22)
-                        .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .allowsHitTesting(vm.canStepDayForward)
+                    .accessibilityLabel("Next day")
+                    .help("Next Day")
                 }
-                .buttonStyle(.plain)
-                .allowsHitTesting(vm.canStepDayForward)
-                .help("Next Day")
+                .padding(.horizontal, 4)
+                .padding(.vertical, 1)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
+                )
+
+                gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
+
+                HStack(spacing: 5) {
+                    Image(systemName: irisMood.iconName)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(irisMood.accentColor)
+                    Text(irisMood.title)
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .foregroundColor(irisMood.accentColor)
+                    Text("•")
+                        .font(.system(size: 8))
+                        .foregroundColor(mutedText.opacity(0.55))
+                    Text(irisMood.statusLine)
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .foregroundColor(secondaryText)
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07), lineWidth: 0.6)
             )
-            .zIndex(2)
 
-            // Living Iris Centerpiece Gauge Flanked with Space Layout Widgets
-            gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
+            // LEVEL 2: Prominent Animated Streak Flame & Clear Daily Goal Card
+            HStack(spacing: 8) {
+                // Streak Flame Tile
+                HStack(spacing: 7) {
+                    AnimatedStreakFlameView(
+                        streakDays: stats.currentStreakDays,
+                        isAnimating: vm.isPanelOpen,
+                        isDark: isDark
+                    )
 
-            // Living Iris Mood & Short Status Line (Replaces status pill + mid-flow "What is screen score?" link)
-            let irisMood = LivingIrisMood.from(stats: currentDisplayStats)
-            HStack(spacing: 5) {
-                Image(systemName: irisMood.iconName)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(irisMood.accentColor)
-                Text(irisMood.title)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundColor(irisMood.accentColor)
-                Text("•")
-                    .font(.system(size: 8))
-                    .foregroundColor(mutedText.opacity(0.5))
-                Text(irisMood.statusLine)
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-            }
-            .padding(.top, 1)
-
-            if settings.uiStyle == .playful && currentDisplayStats.hasEnoughScreenTime {
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "flame.fill")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText.opacity(0.7))
-                        Text(stats.currentStreakDays > 0 ? "\(stats.currentStreakDays)-Day Streak" : "Start Streak")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(primaryText)
+                    VStack(alignment: .leading, spacing: 0.5) {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(stats.currentStreakDays)")
+                                .font(.system(size: 15, weight: .black, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundColor(primaryText)
+                            Text(stats.currentStreakDays == 1 ? "day" : "days")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText)
+                        }
+                        Text(stats.currentStreakDays > 0 ? "Daily Streak" : "Start Streak")
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .foregroundColor(secondaryText)
                     }
-
-                    Text("•")
-                        .foregroundColor(secondaryText.opacity(0.4))
-
-                    HStack(spacing: 4) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(PlayfulColor.primary)
-                        Text("\(currentDisplayStats.breaksCompleted) of \(settings.dailyBreakGoal) breaks")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(primaryText)
-                    }
+                    Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                        .fill(
+                            stats.currentStreakDays > 0
+                                ? PlayfulColor.secondary.opacity(isDark ? 0.12 : 0.10)
+                                : (isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                        .strokeBorder(
+                            stats.currentStreakDays > 0
+                                ? PlayfulColor.secondary.opacity(0.32)
+                                : (isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)),
+                            lineWidth: 0.8
+                        )
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Streak: \(stats.currentStreakDays) days")
+
+                // Daily Goal Card ("Goal hit · 11/8" + "+3 extra", distinct from "+pts")
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+
+                        Text(goalInfo.primaryLabel)
+                            .font(.system(size: 11.5, weight: .black, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(primaryText)
+                            .lineLimit(1)
+
+                        Spacer(minLength: 2)
+
+                        Text(goalInfo.badgeLabel)
+                            .font(.system(size: 9, weight: .heavy, design: .rounded))
+                            .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill((goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary).opacity(0.16))
+                            )
+                    }
+
+                    GeometryReader { barGeo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: goalInfo.isGoalHit
+                                            ? [PlayfulColor.primary, PlayfulColor.skyBlue]
+                                            : [PlayfulColor.secondary, PlayfulColor.primary],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: max(6, barGeo.size.width * goalInfo.progressRatio))
+                        }
+                    }
+                    .frame(height: 3.5)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                        .fill(
+                            goalInfo.isGoalHit
+                                ? PlayfulColor.primary.opacity(isDark ? 0.11 : 0.08)
+                                : (isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                        .strokeBorder(
+                            goalInfo.isGoalHit
+                                ? PlayfulColor.primary.opacity(0.30)
+                                : (isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)),
+                            lineWidth: 0.8
+                        )
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Daily break goal: \(goalInfo.primaryLabel), \(goalInfo.badgeLabel)")
+            }
+
+            // LEVEL 3: Quiet Detail Metrics (or Frozen Prompt when stopped today)
+            if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
+                HStack(spacing: 10) {
+                    Image(systemName: "snowflake")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(iconTint)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Stats paused while stopped")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundColor(primaryText)
+                        Text("Start Iris to track today's eye rhythm.")
+                            .font(.system(size: 9.5, design: .rounded))
+                            .foregroundColor(secondaryText)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        timerManager.startWorkMode()
+                        vm.selectedTab = "Now"
+                    }) {
+                        Text("Start Iris")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                    }
+                    .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 2.5, horizontalPadding: 14, verticalPadding: 5.5)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                        .fill(isDark ? Color.white.opacity(0.045) : Color.black.opacity(0.03))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
+                        .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
                 )
-            }
-
-            if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
-                // Today's stats are frozen card
-                VStack(spacing: 6) {
-                    Image(systemName: "snowflake")
-                        .font(.system(size: 22, weight: .light))
-                        .foregroundColor(iconTint)
-                        .padding(.top, 4)
-
-                    Text("Today's stats are frozen")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundColor(primaryText)
-
-                    Text("Iris is currently stopped, so no activity is being\ntracked. Start Iris to resume recording.")
-                        .font(.system(size: 11, weight: .regular, design: .rounded))
-                        .foregroundColor(secondaryText)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 22)
-
-                    if settings.uiStyle == .playful {
-                        Button(action: {
-                            timerManager.startWorkMode()
-                            vm.selectedTab = "Now"
-                        }) {
-                            Text("Start Iris")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                        }
-                        .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.0, horizontalPadding: 22, verticalPadding: 6.5)
-                        .padding(.top, 2)
-                    } else {
-                        Button(action: {
-                            timerManager.startWorkMode()
-                            vm.selectedTab = "Now"
-                        }) {
-                            Text("Start Iris")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundColor(primaryButtonFg)
-                                .padding(.horizontal, 22)
-                                .padding(.vertical, 6.5)
-                                .background(
-                                    Capsule()
-                                        .fill(primaryButtonBg)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .satisfyingPopOnHover()
-                        .padding(.top, 2)
-                    }
-                }
             } else {
-                // Active Stats Display: 4-Column Activity Grid with real points
                 HStack(spacing: 6) {
-                    statColumn(label: "Taken", value: "\(currentDisplayStats.breaksCompleted)", subtext: "+3 pts", icon: "checkmark.circle.fill", accent: PlayfulColor.primary)
-                    statColumn(label: "Snoozed", value: "\(currentDisplayStats.breaksSnoozed)", subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts", icon: "moon.zzz.fill", accent: PlayfulColor.secondary)
+                    statColumn(
+                        label: "Taken",
+                        value: "\(currentDisplayStats.breaksCompleted)",
+                        subtext: "+3 pts",
+                        icon: "checkmark.circle.fill",
+                        accent: PlayfulColor.primary
+                    )
+                    statColumn(
+                        label: "Snoozed",
+                        value: "\(currentDisplayStats.breaksSnoozed)",
+                        subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts",
+                        icon: "moon.zzz.fill",
+                        accent: PlayfulColor.secondary
+                    )
                     statColumn(
                         label: "Skipped",
                         value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
@@ -1793,13 +1896,19 @@ private struct MenuBarPopoverContentView: View {
                         icon: "forward.fill",
                         accent: PlayfulColor.coral
                     )
-                    statColumn(label: "Screen Time", value: currentDisplayStats.formattedWorkTime, subtext: "", icon: "hourglass", accent: PlayfulColor.primary)
+                    statColumn(
+                        label: "Focus",
+                        value: currentDisplayStats.formattedWorkTime,
+                        subtext: "screen",
+                        icon: "hourglass",
+                        accent: PlayfulColor.primary
+                    )
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.top, 2)
-        .padding(.bottom, 16)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -1810,43 +1919,46 @@ private struct MenuBarPopoverContentView: View {
                     .font(.system(size: 8.5, weight: .bold))
                     .foregroundColor(accent)
                 Text(label)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                     .foregroundColor(secondaryText)
             }
 
             Text(value)
-                .font(.system(size: 14.5, weight: .black, design: .rounded))
-                .foregroundColor(primaryText)
+                .font(.system(size: 14, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(primaryText.opacity(0.92))
 
-            if !subtext.isEmpty {
-                Text(subtext)
-                    .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                    .foregroundColor(subtext.contains("+") ? PlayfulColor.primary : (subtext.contains("-") ? PlayfulColor.coral : secondaryText.opacity(0.6)))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(
-                        RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                            .fill(subtext.contains("+") ? PlayfulColor.primary.opacity(0.14) : (subtext.contains("-") ? PlayfulColor.coral.opacity(0.14) : Color.clear))
-                    )
-            } else {
-                Text("focus")
-                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                    .foregroundColor(PlayfulColor.primary.opacity(0.85))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-            }
+            Text(subtext)
+                .font(.system(size: 8, weight: .bold, design: .rounded))
+                .foregroundColor(
+                    subtext.contains("+")
+                        ? PlayfulColor.primary
+                        : (subtext.contains("-") ? PlayfulColor.coral : secondaryText.opacity(0.68))
+                )
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(
+                    RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                        .fill(
+                            subtext.contains("+")
+                                ? PlayfulColor.primary.opacity(0.12)
+                                : (subtext.contains("-") ? PlayfulColor.coral.opacity(0.12) : Color.clear)
+                        )
+                )
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 4.5)
+        .padding(.vertical, 4)
         .padding(.horizontal, 2)
         .background(
             RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                .fill(isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.028))
         )
         .overlay(
             RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
+                .strokeBorder(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.055), lineWidth: 0.5)
         )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(value), \(subtext)")
     }
 
     // MARK: - Flanked Living Iris Gauge Section
@@ -1891,92 +2003,29 @@ private struct MenuBarPopoverContentView: View {
     private func leftFlankView(currentDisplayStats: DailyStats) -> some View {
         switch settings.statsFlankStyle {
         case .breakdown:
-            // 1. Ring Breakdown: Compliance Ring
-            HStack(spacing: 6) {
-                ZStack {
-                    Circle()
-                        .stroke(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 3.5)
-                        .frame(width: 30, height: 30)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(currentDisplayStats.breakComplianceRatio))
-                        .stroke(
-                            LinearGradient(colors: [PlayfulColor.sunflower, Color.orange], startPoint: .topLeading, endPoint: .bottomTrailing),
-                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
-                        )
-                        .frame(width: 30, height: 30)
-                        .rotationEffect(.degrees(-90))
-                    Text("\(Int(currentDisplayStats.breakComplianceRatio * 100))%")
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
-                        .foregroundColor(primaryText)
-                }
-
-                VStack(alignment: .leading, spacing: 1) {
+            // 1. Ring Breakdown: Clear Larger Compliance Metric
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Image(systemName: "triangle.fill")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundColor(PlayfulColor.secondary)
                     Text("Compliance")
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(primaryText.opacity(0.9))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text("\(currentDisplayStats.breaksCompleted)/\(max(1, currentDisplayStats.totalBreaksScheduled)) taken")
-                        .font(.system(size: 8.5, weight: .medium, design: .rounded))
-                        .foregroundColor(secondaryText.opacity(0.8))
-                        .lineLimit(1)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(secondaryText)
                 }
+
+                Text("\(Int((currentDisplayStats.breakComplianceRatio * 100.0).rounded()))%")
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(primaryText)
+
+                Text("\(currentDisplayStats.breaksCompleted)/\(max(1, currentDisplayStats.totalBreaksScheduled)) rests")
+                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText.opacity(0.88))
             }
-            .padding(.bottom, 2)
-
-        case .companion:
-            // 2. Active Mascot Reaction
-            HStack(spacing: 5) {
-                let mood: MascotMood = {
-                    if currentDisplayStats.eyeScore >= 90 { return .celebrating }
-                    if currentDisplayStats.eyeScore >= 75 { return .idle }
-                    if currentDisplayStats.eyeScore >= 60 { return .encouraging }
-                    return .sleepy
-                }()
-                IrisMascotView(size: 36, mood: mood, character: settings.activeMascot, isAnimationActive: vm.isPanelOpen)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(settings.activeMascot.name)
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundColor(primaryText)
-                    Text(currentDisplayStats.indexLevel.title)
-                        .font(.system(size: 8.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(currentDisplayStats.indexLevel.accentColor)
-                        .lineLimit(1)
-                }
-            }
-            .padding(.bottom, 2)
-
-        case .sparkline:
-            // 3. 7-Day Trend Sparkline (Lowered & symmetrically framed to match Week Avg)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("7-Day Trend")
-                    .font(.system(size: 8.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText.opacity(0.85))
-                    .lineLimit(1)
-
-                HStack(alignment: .bottom, spacing: 3.5) {
-                    ForEach(-6...0, id: \.self) { offset in
-                        let dayStat = stats.stats(for: offset)
-                        let score = dayStat.hasEnoughScreenTime ? dayStat.eyeScore : 0
-                        let barHeight = max(3.5, CGFloat(score) / 100.0 * 16.0)
-                        let isToday = (offset == 0)
-
-                        VStack(spacing: 1.5) {
-                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                                .fill(isToday ? currentDisplayStats.indexLevel.accentColor : (isDark ? Color.white.opacity(score > 0 ? 0.35 : 0.14) : Color.black.opacity(score > 0 ? 0.35 : 0.14)))
-                                .frame(width: 5, height: barHeight)
-
-                            Text(dayLetter(for: offset))
-                                .font(.system(size: 6.5, weight: isToday ? .bold : .regular, design: .rounded))
-                                .foregroundColor(isToday ? primaryText : secondaryText.opacity(0.62))
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .frame(width: 92, height: 48, alignment: .center)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .frame(width: 96, height: 64, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
@@ -1985,32 +2034,113 @@ private struct MenuBarPopoverContentView: View {
                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
             )
+            .accessibilityElement(children: .combine)
+
+        case .companion:
+            // 2. Active Mascot Companion
+            HStack(spacing: 6) {
+                let mood: MascotMood = {
+                    if currentDisplayStats.eyeScore >= 90 { return .celebrating }
+                    if currentDisplayStats.eyeScore >= 75 { return .idle }
+                    if currentDisplayStats.eyeScore >= 60 { return .encouraging }
+                    return .sleepy
+                }()
+                IrisMascotView(size: 38, mood: mood, character: settings.activeMascot, isAnimationActive: vm.isPanelOpen)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(settings.activeMascot.name)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                    Text(currentDisplayStats.indexLevel.title)
+                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(currentDisplayStats.indexLevel.accentColor)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 96, height: 64, alignment: .leading)
+
+        case .sparkline:
+            // 3. 7-Day Rhythm Bars (Larger readable numerals & bars)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("7-Day Trend")
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(-6...0, id: \.self) { offset in
+                        let dayStat = stats.stats(for: offset)
+                        let score = dayStat.hasEnoughScreenTime ? dayStat.eyeScore : 0
+                        let barHeight = max(4.0, CGFloat(score) / 100.0 * 22.0)
+                        let isToday = (offset == 0)
+
+                        VStack(spacing: 2) {
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(isToday ? currentDisplayStats.indexLevel.accentColor : (isDark ? Color.white.opacity(score > 0 ? 0.38 : 0.14) : Color.black.opacity(score > 0 ? 0.38 : 0.14)))
+                                .frame(width: 6.5, height: barHeight)
+
+                            Text(dayLetter(for: offset))
+                                .font(.system(size: 8, weight: isToday ? .bold : .medium, design: .rounded))
+                                .foregroundColor(isToday ? primaryText : secondaryText.opacity(0.75))
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(width: 96, height: 64, alignment: .center)
+            .background(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("7-day score trend")
 
         case .legend:
-            // 4. Activity Ring Legend (Left: Score & Taken)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 4.5) {
-                    Circle().fill(PlayfulColor.grape).frame(width: 6, height: 6)
+            // 4. Color+Shape Key (Left: Score & Breaks)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: "circle.fill")
+                        .font(.system(size: 7.5))
+                        .foregroundColor(PlayfulColor.grape)
                     Text("Score")
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundColor(secondaryText)
                     Spacer()
-                    Text("\(currentDisplayStats.eyeScore)%")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    Text(currentDisplayStats.hasEnoughScreenTime ? "\(currentDisplayStats.eyeScore)%" : "--")
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(primaryText)
                 }
-                HStack(spacing: 4.5) {
-                    Circle().fill(PlayfulColor.secondary).frame(width: 6, height: 6)
+                HStack(spacing: 5) {
+                    Image(systemName: "triangle.fill")
+                        .font(.system(size: 7.5))
+                        .foregroundColor(PlayfulColor.secondary)
                     Text("Taken")
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundColor(secondaryText)
                     Spacer()
                     Text("\(currentDisplayStats.breaksCompleted)")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(primaryText)
                 }
             }
-            .padding(.bottom, 4)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+            .frame(width: 96, height: 64)
+            .background(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
+            )
 
         case .minimal:
             EmptyView()
@@ -2021,122 +2151,29 @@ private struct MenuBarPopoverContentView: View {
     private func rightFlankView(currentDisplayStats: DailyStats) -> some View {
         switch settings.statsFlankStyle {
         case .breakdown:
-            // 1. Ring Breakdown: Wellness Habits Ring
-            HStack(spacing: 6) {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text("Micro-Habits")
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(primaryText.opacity(0.9))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text("\(min(8, currentDisplayStats.wellnessCompleted))/8 daily")
-                        .font(.system(size: 8.5, weight: .medium, design: .rounded))
-                        .foregroundColor(secondaryText.opacity(0.8))
-                        .lineLimit(1)
+            // 1. Ring Breakdown: Clear Larger Micro-Habits Metric
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text("Habits")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(secondaryText)
+                    Image(systemName: "diamond.fill")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundColor(PlayfulColor.primary)
                 }
 
-                ZStack {
-                    Circle()
-                        .stroke(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 3.5)
-                        .frame(width: 30, height: 30)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(currentDisplayStats.wellnessRatio))
-                        .stroke(
-                            LinearGradient(
-                                colors: [Color(red: 0.10, green: 0.85, blue: 0.80), Color(red: 0.20, green: 0.95, blue: 0.65)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
-                        )
-                        .frame(width: 30, height: 30)
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(Color(red: 0.10, green: 0.85, blue: 0.80))
-                }
-            }
-            .padding(.bottom, 2)
-
-        case .companion:
-            // 2. Active Mascot Reaction: Live Next Rest / Rest Action
-            VStack(alignment: .trailing, spacing: 3) {
-                if timerManager.isWorkModeActive {
-                    HStack(spacing: 3) {
-                        Image(systemName: "timer")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(PlayfulColor.mintGreen)
-                        Text(formattedRemainingTime)
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(primaryText)
-                    }
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        timerManager.triggerBreak(type: timerManager.nextBreakType)
-                    }) {
-                        Text("REST NOW")
-                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.teal))
-                    }
-                    .buttonStyle(.plain)
-                    .satisfyingPopOnHover()
-                } else {
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        timerManager.startWorkMode()
-                    }) {
-                        HStack(spacing: 3) {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 8, weight: .black))
-                            Text("START")
-                                .font(.system(size: 8.5, weight: .black, design: .rounded))
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3.5)
-                        .background(Capsule().fill(Color.accentColor))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.bottom, 2)
-
-        case .sparkline:
-            // 3. 7-Day Sparkline: Summary (Matched 92x48 bottom card mirroring 7-Day Trend)
-            VStack(alignment: .trailing, spacing: 1.5) {
-                Text("Week Avg")
-                    .font(.system(size: 8.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText.opacity(0.85))
-                    .lineLimit(1)
-
-                let scores = (-6...0).compactMap { offset -> Int? in
-                    let st = stats.stats(for: offset)
-                    return st.hasEnoughScreenTime ? st.eyeScore : nil
-                }
-                let avg = scores.isEmpty ? 0 : (scores.reduce(0, +) / scores.count)
-                let best = scores.max() ?? 0
-
-                Text("\(avg)%")
-                    .font(.system(size: 13.5, weight: .black, design: .rounded))
+                Text("\(min(8, currentDisplayStats.wellnessCompleted))/8")
+                    .font(.system(size: 16, weight: .black, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(primaryText)
 
-                HStack(spacing: 2.5) {
-                    Text("Best:")
-                        .font(.system(size: 7.5, weight: .medium, design: .rounded))
-                        .foregroundColor(mutedText)
-                    Text("\(best)%")
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(PlayfulColor.primary)
-                }
+                Text("+\(min(8, currentDisplayStats.wellnessCompleted)) pts today")
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(PlayfulColor.primary)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .frame(width: 92, height: 48, alignment: .trailing)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .frame(width: 96, height: 64, alignment: .trailing)
             .background(
                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
@@ -2145,33 +2182,134 @@ private struct MenuBarPopoverContentView: View {
                 RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
                     .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
             )
+            .accessibilityElement(children: .combine)
+
+        case .companion:
+            // 2. Active Mascot Reaction: Live Next Rest / Quick Start
+            VStack(alignment: .trailing, spacing: 5) {
+                if timerManager.isWorkModeActive {
+                    HStack(spacing: 4) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(PlayfulColor.mintGreen)
+                        Text(formattedRemainingTime)
+                            .font(.system(size: 13.5, weight: .black, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(primaryText)
+                    }
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        timerManager.triggerBreak(type: timerManager.nextBreakType)
+                    }) {
+                        Text("Rest Now")
+                            .font(.system(size: 10, weight: .heavy, design: .rounded))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(PlayfulColor.primary))
+                    }
+                    .buttonStyle(.plain)
+                    .satisfyingPopOnHover()
+                } else {
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        timerManager.startWorkMode()
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 9, weight: .black))
+                            Text("Start")
+                                .font(.system(size: 10, weight: .black, design: .rounded))
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(PlayfulColor.primary))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(width: 96, height: 64, alignment: .trailing)
+
+        case .sparkline:
+            // 3. Weekly Rhythm: Distinct 7-Day Peak & Active Days (Replaces redundant Week Avg!)
+            let activeStats = (-6...0).map { stats.stats(for: $0) }
+            let scoredDays = activeStats.filter { $0.hasEnoughScreenTime }
+            let peak = scoredDays.map(\.eyeScore).max() ?? 0
+            let totalRests = activeStats.reduce(0) { $0 + $1.breaksCompleted }
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("7-Day Best")
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+
+                Text(scoredDays.isEmpty ? "--" : "\(peak)%")
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(primaryText)
+
+                Text("\(totalRests) rests • \(scoredDays.count)/7d")
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(PlayfulColor.primary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(width: 96, height: 64, alignment: .trailing)
+            .background(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("7-day peak score \(peak) percent across \(scoredDays.count) active days and \(totalRests) rests")
 
         case .legend:
-            // 4. Activity Ring Legend (Right: Habits & Overtime)
-            VStack(alignment: .trailing, spacing: 6) {
-                HStack(spacing: 4.5) {
+            // 4. Color+Shape Key (Right: Habits & Overtime)
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 5) {
                     Text("\(min(8, currentDisplayStats.wellnessCompleted))/8")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(primaryText)
                     Spacer()
                     Text("Habits")
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundColor(secondaryText)
-                    Circle().fill(Color(red: 0.10, green: 0.85, blue: 0.80)).frame(width: 6, height: 6)
+                    Image(systemName: "diamond.fill")
+                        .font(.system(size: 7.5))
+                        .foregroundColor(PlayfulColor.primary)
                 }
-                HStack(spacing: 4.5) {
+                HStack(spacing: 5) {
                     Text("\(currentDisplayStats.overtimeIntervalsCount)×")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(primaryText)
                     Spacer()
                     Text("Overtime")
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundColor(secondaryText)
-                    Circle().fill(Color(red: 0.95, green: 0.40, blue: 0.35)).frame(width: 6, height: 6)
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 8))
+                        .foregroundColor(PlayfulColor.softAlert)
                 }
             }
-            .padding(.trailing, 2)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+            .frame(width: 96, height: 64)
+            .background(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
+            )
 
         case .minimal:
             EmptyView()

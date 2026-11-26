@@ -883,3 +883,131 @@ public struct LivingIrisRingKeyView: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+// MARK: - Goal Presentation Formatter (Unambiguous Goal & Over-Goal Copy)
+public struct IrisGoalPresentation: Equatable {
+    public let primaryLabel: String
+    public let badgeLabel: String
+    public let isGoalHit: Bool
+    public let extraBreaksCount: Int
+    public let progressRatio: CGFloat
+
+    public static func format(completed: Int, goal: Int) -> IrisGoalPresentation {
+        let safeCompleted = max(0, completed)
+        let safeGoal = max(1, goal)
+        let ratio = min(1.0, CGFloat(safeCompleted) / CGFloat(safeGoal))
+
+        if safeCompleted >= safeGoal {
+            let extra = safeCompleted - safeGoal
+            return IrisGoalPresentation(
+                primaryLabel: "Goal hit · \(safeCompleted)/\(safeGoal)",
+                badgeLabel: extra > 0 ? "+\(extra) extra" : "Complete",
+                isGoalHit: true,
+                extraBreaksCount: extra,
+                progressRatio: 1.0
+            )
+        } else {
+            let remaining = safeGoal - safeCompleted
+            return IrisGoalPresentation(
+                primaryLabel: "\(safeCompleted)/\(safeGoal) breaks",
+                badgeLabel: "\(remaining) to go",
+                isGoalHit: false,
+                extraBreaksCount: 0,
+                progressRatio: ratio
+            )
+        }
+    }
+}
+
+// MARK: - Level 2 Animated Streak Flame View (Zero CPU When Panel Closed)
+public struct AnimatedStreakFlameView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let streakDays: Int
+    let isAnimating: Bool
+    let isDark: Bool
+
+    @StateObject private var flameState = FlamePulseState()
+
+    public init(streakDays: Int, isAnimating: Bool, isDark: Bool) {
+        self.streakDays = max(0, streakDays)
+        self.isAnimating = isAnimating
+        self.isDark = isDark
+    }
+
+    private var hasActiveStreak: Bool {
+        streakDays > 0
+    }
+
+    public var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            (hasActiveStreak ? PlayfulColor.secondary : Color.secondary).opacity(flameState.isGlowing ? 0.36 : 0.16),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: 17
+                    )
+                )
+                .frame(width: 30, height: 30)
+
+            flameIcon
+        }
+        .frame(width: 26, height: 26)
+        .onAppear {
+            syncAnimation()
+        }
+        .onDisappear {
+            flameState.isGlowing = false
+        }
+        .onChange(of: isAnimating) { _ in
+            syncAnimation()
+        }
+        .onChange(of: streakDays) { _ in
+            syncAnimation()
+        }
+    }
+
+    @ViewBuilder
+    private var flameIcon: some View {
+        let base = Image(systemName: "flame.fill")
+            .font(.system(size: 15.5, weight: .bold))
+            .foregroundStyle(
+                LinearGradient(
+                    colors: hasActiveStreak
+                        ? [Color(red: 1.0, green: 0.86, blue: 0.25), PlayfulColor.secondary, PlayfulColor.softAlert]
+                        : [Color.secondary.opacity(0.65), Color.secondary.opacity(0.45)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+
+        if #available(macOS 14.0, *) {
+            base
+                .symbolEffect(.pulse, options: .repeating, isActive: isAnimating && !reduceMotion && hasActiveStreak)
+                .scaleEffect(flameState.isGlowing && !reduceMotion && hasActiveStreak ? 1.08 : 1.0)
+        } else {
+            base
+                .scaleEffect(flameState.isGlowing && !reduceMotion && hasActiveStreak ? 1.10 : 1.0)
+        }
+    }
+
+    private func syncAnimation() {
+        if isAnimating && !reduceMotion && hasActiveStreak {
+            withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) {
+                flameState.isGlowing = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.12)) {
+                flameState.isGlowing = false
+            }
+        }
+    }
+}
+
+private final class FlamePulseState: ObservableObject {
+    @Published var isGlowing: Bool = false
+}
