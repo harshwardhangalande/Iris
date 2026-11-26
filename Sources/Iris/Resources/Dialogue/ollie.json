@@ -1,7 +1,137 @@
 {
   "character": "ollie",
-  "version": 1,
+  "version": 2,
   "sampleCardLineKey": "ollie.sample_card.01",
+  "specialty": "eye_care",
+  "specialtyBadgeTitle": "Eye Care Specialist",
+  "specialtyTips": [
+    {
+      "id": "ollie.tip.01",
+      "category": "20-20-20 Focus",
+      "text": "Every 20 minutes, rest your gaze roughly 20 feet away for 20 seconds so focusing muscles loosen.",
+      "factKey": "20_20_20_focus",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.02",
+      "category": "Blink Rhythm",
+      "text": "Reading dense text lowers natural blink frequency; three full blinks spread moisture comfortably.",
+      "factKey": "blink_rate_drop",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.03",
+      "category": "Viewing Distance",
+      "text": "Keeping your display around an arm's length away reduces continuous close-focus effort.",
+      "factKey": "comfortable_arm_distance",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.04",
+      "category": "Monitor Height",
+      "text": "Slightly lower screen height lets upper lids drape softly so eyes dry out less rapidly.",
+      "factKey": "top_edge_eye_level",
+      "tone": "cheeky",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.05",
+      "category": "Room Brightness",
+      "text": "Matching display brightness to surrounding room light keeps glare contrast mild.",
+      "factKey": "match_room_light",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.06",
+      "category": "Optional Palming",
+      "text": "If comfortable, cup clean warm palms lightly in front of closed eyelids with zero pressure.",
+      "factKey": "optional_palming",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.07",
+      "category": "Window Glare",
+      "text": "Positioning displays perpendicular to bright windows cuts stray glass reflections.",
+      "factKey": "matte_window_angle",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.08",
+      "category": "Text Scale",
+      "text": "Stepping font scale up by one notch stops sneaky leaning-in before your neck notices!",
+      "factKey": "text_zoom_comfort",
+      "tone": "cheeky",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.09",
+      "category": "Optional Trace",
+      "text": "Purely optional: trace one slow, comfortable infinity shape along a distant wall.",
+      "factKey": "optional_figure_eight",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.10",
+      "category": "Clean Optics",
+      "text": "Smudged glasses or hazy monitors scatter ambient light; a quick wipe helps clarity.",
+      "factKey": "clean_glass_glare",
+      "tone": "cheeky",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.11",
+      "category": "Airflow Check",
+      "text": "Aiming desk fans slightly away from eye level helps your tear film linger comfortably.",
+      "factKey": "humid_airflow",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.12",
+      "category": "Peripheral Pause",
+      "text": "During short pauses, notice wide corners of the room rather than one fixed dot.",
+      "factKey": "peripheral_soften",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.13",
+      "category": "Dusk Brightness",
+      "text": "Stepping down harsh blue-white luminance toward dusk softens evening eye fatigue.",
+      "factKey": "warm_evening_tint",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "ollie.tip.14",
+      "category": "Gentle Shift",
+      "text": "When eyes feel restless, alternate focus softly between your thumb and a far tree.",
+      "factKey": "gentle_near_far",
+      "tone": "cheeky",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    }
+  ],
   "lines": [
     {
       "id": "ollie.sample_card.01",
@@ -37,7 +167,11 @@
       "text": "Splendid hour for nocturnal owls, taxing hour for dry eyes. Rest upon a far window.",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "ollie.break_start.05",
@@ -45,7 +179,11 @@
       "text": "Morning field note: early pacing keeps evening focus remarkably crisp. Look twenty feet out.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "ollie.break_start.06",
@@ -67,7 +205,10 @@
       "text": "{continuousMins} minutes of close reading observed. Grant your lens distance relief now.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minContinuousMinutes": 35, "minRelationshipLevel": 2 }
+      "conditions": {
+        "minContinuousMinutes": 35,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "ollie.break_start.09",
@@ -75,7 +216,9 @@
       "text": "Hypothetically, could the inbox survive twenty seconds untouched? Field test says yes.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "ollie.break_start.10",
@@ -84,7 +227,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.break_complete.01",
       "situation": "break_complete",
@@ -126,7 +268,10 @@
       "text": "Yesterday showed skips; today shows calm restitution. Sound methodology.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "skippedYesterday": true, "minRelationshipLevel": 2 }
+      "conditions": {
+        "skippedYesterday": true,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "ollie.break_complete.07",
@@ -141,7 +286,9 @@
       "text": "Twenty seconds verified. My brass magnifying glass salutes {totalRests} lifetime rests.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
     {
       "id": "ollie.break_complete.09",
@@ -149,7 +296,11 @@
       "text": "Friday scholarly review: crisp breaks today keep weekend reading effortless.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "weekdays": [6] }
+      "conditions": {
+        "weekdays": [
+          6
+        ]
+      }
     },
     {
       "id": "ollie.break_complete.10",
@@ -158,7 +309,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.break_skipped.01",
       "situation": "break_skipped",
@@ -172,7 +322,9 @@
       "text": "Skipped! Shall I record that under urgent scholarly breakthroughs?",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "requiresStrictOff": true }
+      "conditions": {
+        "requiresStrictOff": true
+      }
     },
     {
       "id": "ollie.break_skipped.03",
@@ -230,7 +382,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.break_snoozed.01",
       "situation": "break_snoozed",
@@ -286,7 +437,9 @@
       "text": "Five more minutes, though spectacles do notice prolonged squinting.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "ollie.break_snoozed.09",
@@ -302,7 +455,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.first_break_of_day.01",
       "situation": "first_break_of_day",
@@ -323,7 +475,11 @@
       "text": "Good morning! First rest taken before eye strain takes root.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "ollie.first_break_of_day.04",
@@ -345,7 +501,9 @@
       "text": "Keeping day {streak} on record cleanly with this opening rest.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minStreak": 2 }
+      "conditions": {
+        "minStreak": 2
+      }
     },
     {
       "id": "ollie.first_break_of_day.07",
@@ -353,7 +511,11 @@
       "text": "Monday's first break taken responsibly! Optics approve strongly.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "weekdays": [2] }
+      "conditions": {
+        "weekdays": [
+          2
+        ]
+      }
     },
     {
       "id": "ollie.first_break_of_day.08",
@@ -375,9 +537,10 @@
       "text": "First morning calibration complete; my spectacles gleam with satisfaction.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "ollie.long_continuous_work.01",
       "situation": "long_continuous_work",
@@ -440,7 +603,9 @@
       "text": "My spectacles fog just counting {continuousMins} continuous minutes.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "ollie.long_continuous_work.10",
@@ -449,7 +614,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.late_night.01",
       "situation": "late_night",
@@ -512,7 +676,9 @@
       "text": "Checking my brass night-lamp: wrap cleanly before eyelids protest.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "ollie.late_night.10",
@@ -521,7 +687,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.return_after_absence.01",
       "situation": "return_after_absence",
@@ -584,7 +749,9 @@
       "text": "Kept your chair warm and your 20-20-20 notes indexed for you.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "ollie.return_after_absence.10",
@@ -593,7 +760,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.goal_hit.01",
       "situation": "goal_hit",
@@ -656,7 +822,9 @@
       "text": "Publishing today's results in the Annals of Calm Focus: A+.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "ollie.goal_hit.10",
@@ -665,7 +833,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.streak_milestone.01",
       "situation": "streak_milestone",
@@ -707,7 +874,9 @@
       "text": "{streak} days unbroken and {totalRests} lifetime rests. Most illustrious!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "ollie.streak_milestone.07",
@@ -729,7 +898,9 @@
       "text": "Double-digit merit! {streak} days protected cleanly.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minStreak": 10 }
+      "conditions": {
+        "minStreak": 10
+      }
     },
     {
       "id": "ollie.streak_milestone.10",
@@ -738,7 +909,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.rest_shield_used.01",
       "situation": "rest_shield_used",
@@ -809,7 +979,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "ollie.meeting_ended.01",
       "situation": "meeting_ended",
@@ -880,7 +1049,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.tap_pet.01",
       "situation": "tap_pet",
@@ -894,7 +1062,9 @@
       "text": "A {streak}-day streak! My golden spectacles practically beam with approval.",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "minStreak": 1 }
+      "conditions": {
+        "minStreak": 1
+      }
     },
     {
       "id": "ollie.tap_pet.03",
@@ -916,7 +1086,11 @@
       "text": "Still working the night watch? Splendid thing owls see sharply in dim light.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "ollie.tap_pet.06",
@@ -931,7 +1105,9 @@
       "text": "{totalRests} lifetime rests observed together. Exceptional dedication!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "ollie.tap_pet.08",
@@ -939,7 +1115,11 @@
       "text": "Early daylight suits focused research! Keep shoulders tall.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "ollie.tap_pet.09",
@@ -947,7 +1127,9 @@
       "text": "I must admit, our 20-20-20 collaboration ranks quite high in my ledger.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
     {
       "id": "ollie.tap_pet.10",
@@ -955,9 +1137,10 @@
       "text": "Hmm, a polite greeting tap! Grading your break diligence: splendid.",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "ollie.idle_chatter.01",
       "situation": "idle_chatter",
@@ -999,7 +1182,11 @@
       "text": "Midday glare alert: ensure window light does not mirror harshly off glass.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["midday_flow"] }
+      "conditions": {
+        "timeBuckets": [
+          "midday_flow"
+        ]
+      }
     },
     {
       "id": "ollie.idle_chatter.07",
@@ -1014,7 +1201,9 @@
       "text": "Owls turn necks far to scan; humans merely need gentle side glances.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "ollie.idle_chatter.09",
@@ -1029,9 +1218,10 @@
       "text": "{totalRests} entries archived! You practically qualify as visiting optics fellow.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 5 }
+      "conditions": {
+        "minRelationshipLevel": 5
+      }
     },
-
     {
       "id": "ollie.wellness_posture.01",
       "situation": "wellness_posture",
@@ -1094,7 +1284,9 @@
       "text": "{continuousMins}m folded forward! Reset spinal poise gently.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minContinuousMinutes": 30 }
+      "conditions": {
+        "minContinuousMinutes": 30
+      }
     },
     {
       "id": "ollie.wellness_posture.10",
@@ -1103,7 +1295,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "ollie.wellness_water.01",
       "situation": "wellness_water",
@@ -1152,7 +1343,11 @@
       "text": "Morning study benefits cleanly from plain water first.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "ollie.wellness_water.08",
@@ -1160,7 +1355,11 @@
       "text": "Night owls hydrate! Take two dignified sips now.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "ollie.wellness_water.09",
@@ -1176,7 +1375,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "ollie.wellness_blink.01",
       "situation": "wellness_blink",
@@ -1232,7 +1430,11 @@
       "text": "Midnight glare noted: three soft blinks immediately.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "ollie.wellness_blink.09",
@@ -1248,7 +1450,6 @@
       "rarity": "common",
       "tone": "cheeky"
     },
-
     {
       "id": "ollie.wellness_stretch.01",
       "situation": "wellness_stretch",
@@ -1304,7 +1505,11 @@
       "text": "Evening dismissal of stiffness: stretch shoulders wide!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["evening_wind_down"] }
+      "conditions": {
+        "timeBuckets": [
+          "evening_wind_down"
+        ]
+      }
     },
     {
       "id": "ollie.wellness_stretch.09",
@@ -1320,7 +1525,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "ollie.wellness_breath.01",
       "situation": "wellness_breath",
@@ -1390,6 +1594,154 @@
       "text": "Poise restored through one deliberate, unhurried breath.",
       "rarity": "rare",
       "tone": "gentle"
+    },
+    {
+      "id": "ollie.wellness_blink.11",
+      "situation": "wellness_blink",
+      "text": "Brief flutter across upper lids; keep tear film smooth.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "ollie.wellness_blink.12",
+      "situation": "wellness_blink",
+      "text": "Soft gaze out a far window, then two calm blinks.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "ollie.wellness_blink.13",
+      "situation": "wellness_blink",
+      "text": "Notice ambient room glare and give tired lids three blinks.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "ollie.wellness_blink.14",
+      "situation": "wellness_blink",
+      "text": "Check screen brightness against your wall light, then blink!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "ollie.wellness_blink.15",
+      "situation": "wellness_blink",
+      "text": "Optics Steward protocol: soften your stare and blink twice.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "ollie.wellness_blink.16",
+      "situation": "wellness_blink",
+      "text": "Warm palms hovered lightly near closed lids feels lovely.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "ollie.wellness_blink.17",
+      "situation": "wellness_blink",
+      "text": "Arm's length check! Lean back an inch and blink steadily.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "ollie.wellness_blink.18",
+      "situation": "wellness_blink",
+      "text": "20-20-20 Warden check: corner of room first, blink second.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "ollie.wellness_blink.19",
+      "situation": "wellness_blink",
+      "text": "Vision Mentor inside note: lenses stay crispest un-squinted.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "ollie.wellness_blink.20",
+      "situation": "wellness_blink",
+      "text": "Even nocturnal scholars close both lids cleanly every few seconds.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "ollie.break_start.11",
+      "situation": "break_start",
+      "text": "Arm's length check: lean back comfortably and trace a distant bookshelf or tree.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "ollie.break_start.12",
+      "situation": "break_start",
+      "text": "Optional eye comfort exercise: glance smoothly toward the horizon left to right, no strain.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "ollie.break_start.13",
+      "situation": "break_start",
+      "text": "Compare screen brightness with the desk behind it while resting at twenty feet!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "ollie.break_start.14",
+      "situation": "break_start",
+      "text": "Vision Mentor seminar: soft distance focus and unhurried blinking for twenty seconds.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "ollie.tap_pet.11",
+      "situation": "tap_pet",
+      "text": "Optics lab status: crisp! You have kept a thoughtful blink rhythm today.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "ollie.tap_pet.12",
+      "situation": "tap_pet",
+      "text": "Confession between friends: my spectacles contain zero prescription, merely academic authority.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
     }
   ],
   "scenes": [
@@ -1398,11 +1750,28 @@
       "situation": "tap_pet",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "One moment! Polishing my 20/20 spectacles...", "emote": "idle", "actionKind": "blink", "delaySeconds": 0.0 },
-        { "text": "Ah yes, inspecting today's folio: {breaksToday} rests logged.", "emote": "encouraging", "actionKind": null, "delaySeconds": 1.3 },
-        { "text": "Peer-reviewed excellence! Carry on cleanly.", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.4 }
+        {
+          "text": "One moment! Polishing my 20/20 spectacles...",
+          "emote": "idle",
+          "actionKind": "blink",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Ah yes, inspecting today's folio: {breaksToday} rests logged.",
+          "emote": "encouraging",
+          "actionKind": null,
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "Peer-reviewed excellence! Carry on cleanly.",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
       ]
     },
     {
@@ -1410,10 +1779,22 @@
       "situation": "break_complete",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "Rest period concluded cleanly.", "emote": "encouraging", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "With {breaksToday} breaks banked, your optics earn top honors!", "emote": "celebrating", "actionKind": "stretch", "delaySeconds": 1.3 }
+        {
+          "text": "Rest period concluded cleanly.",
+          "emote": "encouraging",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "With {breaksToday} breaks banked, your optics earn top honors!",
+          "emote": "celebrating",
+          "actionKind": "stretch",
+          "delaySeconds": 1.3
+        }
       ]
     },
     {
@@ -1421,11 +1802,58 @@
       "situation": "idle_chatter",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 4 },
+      "conditions": {
+        "minRelationshipLevel": 4
+      },
       "steps": [
-        { "text": "Clearing throat academically.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "Observation: spinal angle drifting forward.", "emote": "encouraging", "actionKind": "posture", "delaySeconds": 1.2 },
-        { "text": "Splendid correction! Resume dignified posture.", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.4 }
+        {
+          "text": "Clearing throat academically.",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Observation: spinal angle drifting forward.",
+          "emote": "encouraging",
+          "actionKind": "posture",
+          "delaySeconds": 1.2
+        },
+        {
+          "text": "Splendid correction! Resume dignified posture.",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
+      ]
+    },
+    {
+      "id": "ollie.scene.squad_barnaby_briefing",
+      "situation": "tap_pet",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 2,
+        "requiresSquadMode": true
+      },
+      "steps": [
+        {
+          "text": "Barnaby stopped by claiming spectacles alone cannot hydrate an owl.",
+          "emote": "idle",
+          "actionKind": "specialty_ollie",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "A fair point, though smooth blinking clearly deserves top honors!",
+          "emote": "encouraging",
+          "actionKind": "blink",
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "We compromised: distance gaze now, water pitcher shortly.",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
       ]
     }
   ]

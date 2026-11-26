@@ -335,6 +335,7 @@ public final class TimerManager: ObservableObject {
         AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
         HapticFeedbackService.shared.breakCompleted()
         StatsManager.shared.recordBreakCompleted()
+        SpecialtyMasteryStore.shared.recordBreakCompletion(type: type)
 
         let breaksToday = StatsManager.shared.todayStats.breaksCompleted
         let streakDays = StatsManager.shared.currentStreakDays

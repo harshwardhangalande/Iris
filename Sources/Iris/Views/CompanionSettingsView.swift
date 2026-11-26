@@ -6,6 +6,7 @@ public struct CompanionSettingsView: View {
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var wellness = WellnessManager.shared
     @ObservedObject var meetingDetector = MeetingDetector.shared
+    @ObservedObject var mastery = SpecialtyMasteryStore.shared
     @ObservedObject var vm: SettingsViewModel
 
     init(vm: SettingsViewModel = .shared) {
@@ -89,6 +90,19 @@ public struct CompanionSettingsView: View {
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }
+
+                            Divider().opacity(0.35)
+
+                            Toggle(isOn: $settings.squadModeEnabled) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Squad mode (guest specialists)")
+                                        .font(.system(size: 13, weight: .medium))
+                                    Text("Matching wellness popups invite each specialist (Ollie for Blink, Barnaby for Water, Pip for Stretch, Koa for Posture/Breath, Finley late night) while \(settings.activeMascot.name) stays home. Respects Chattiness & Smart Pause.")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            .toggleStyle(.checkbox)
                         }
                     }
                 }
@@ -205,42 +219,62 @@ public struct CompanionSettingsView: View {
                 .accessibilityLabel("\(settings.activeMascot.name). Tap to pet.")
 
                 VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
+                    let specialty = settings.activeMascot.specialty
+                    let masteryCount = mastery.count(for: specialty)
+                    let masteryTier = SpecialtyMasteryStore.tier(forCount: masteryCount)
+                    let nextTarget = SpecialtyMasteryStore.nextTarget(forCount: masteryCount)
+
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(settings.activeMascot.title)
                             .font(.system(size: 14, weight: .bold, design: .rounded))
-                        Text("ACTIVE")
-                            .font(.system(size: 9, weight: .black, design: .rounded))
-                            .foregroundColor(PlayfulColor.mintGreen)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
 
-                        Button(action: {
-                            HapticFeedbackService.shared.buttonTap()
-                            vm.showingRankChart.toggle()
-                        }) {
-                            HStack(spacing: 3) {
-                                Image(systemName: stats.currentIdentityRank.badgeIcon)
-                                    .font(.system(size: 8.5, weight: .bold))
-                                Text("Lv.\(relationshipLevel) · \(stats.currentIdentityRank.rawValue)")
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                        HStack(spacing: 5) {
+                            Text("ACTIVE")
+                                .font(.system(size: 9, weight: .black, design: .rounded))
+                                .foregroundColor(PlayfulColor.mintGreen)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
+
+                            Button(action: {
+                                HapticFeedbackService.shared.buttonTap()
+                                vm.showingRankChart.toggle()
+                            }) {
+                                HStack(spacing: 3) {
+                                    Image(systemName: stats.currentIdentityRank.badgeIcon)
+                                        .font(.system(size: 8.5, weight: .bold))
+                                    Text("Lv.\(relationshipLevel) · \(stats.currentIdentityRank.rawValue)")
+                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                                }
+                                .foregroundColor(PlayfulColor.secondary)
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(PlayfulColor.secondary.opacity(0.16)))
                             }
-                            .foregroundColor(PlayfulColor.secondary)
+                            .buttonStyle(.plain)
+                            .help("Relationship tier unlocks extra lore & mini-scenes as you complete rests")
+                            .popover(isPresented: $vm.showingRankChart, arrowEdge: .bottom) {
+                                IdentityRankChartView(
+                                    lifetimeActions: stats.lifetimeRestActionsCount,
+                                    compact: false
+                                ) {
+                                    vm.showingRankChart = false
+                                }
+                                .frame(width: 310)
+                                .padding(8)
+                            }
+
+                            HStack(spacing: 3) {
+                                Image(systemName: specialty.iconName)
+                                    .font(.system(size: 8.5, weight: .bold))
+                                Text(specialty.badgeTitle(forTier: masteryTier))
+                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(PlayfulColor.primary)
                             .padding(.horizontal, 6.5)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(PlayfulColor.secondary.opacity(0.16)))
-                        }
-                        .buttonStyle(.plain)
-                        .help("Relationship tier unlocks extra lore & mini-scenes as you complete rests")
-                        .popover(isPresented: $vm.showingRankChart, arrowEdge: .bottom) {
-                            IdentityRankChartView(
-                                lifetimeActions: stats.lifetimeRestActionsCount,
-                                compact: false
-                            ) {
-                                vm.showingRankChart = false
-                            }
-                            .frame(width: 310)
-                            .padding(8)
+                            .background(Capsule().fill(PlayfulColor.primary.opacity(0.14)))
                         }
                     }
 
@@ -277,6 +311,86 @@ public struct CompanionSettingsView: View {
                         .font(.system(size: 11.5))
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    // Specialty Mastery Progress + Tip of the Day
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Image(systemName: specialty.iconName)
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(PlayfulColor.primary)
+                            Text("\(specialty.title) Mastery · Tier \(masteryTier)/4")
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .foregroundColor(.primary)
+
+                            Spacer()
+
+                            Text(nextTarget.map { "\(masteryCount)/\($0) completed" } ?? "\(masteryCount) completed (Max)")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundColor(.secondary)
+
+                            Button(action: {
+                                vm.triggerSpecialtyEmote(character: settings.activeMascot)
+                            }) {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "sparkles")
+                                        .font(.system(size: 8.5, weight: .bold))
+                                    Text("Specialty emote")
+                                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                        .lineLimit(1)
+                                }
+                                .foregroundColor(PlayfulColor.primary)
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 2.5)
+                                .background(Capsule().fill(PlayfulColor.primary.opacity(0.14)))
+                            }
+                            .buttonStyle(.plain)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .help("Preview \(settings.activeMascot.name)'s signature \(specialty.title) emote and today's tip (skips never subtract progress)")
+                        }
+
+                        let tierFloor = SpecialtyMasteryStore.tierThresholds[max(0, min(SpecialtyMasteryStore.tierThresholds.count - 1, masteryTier - 1))]
+                        let spanDenominator = max(1, (nextTarget ?? max(tierFloor + 1, masteryCount)) - tierFloor)
+                        let fraction = nextTarget == nil
+                            ? 1.0
+                            : max(0.0, min(1.0, Double(masteryCount - tierFloor) / Double(spanDenominator)))
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.1))
+                                Capsule()
+                                    .fill(PlayfulColor.primary)
+                                    .frame(width: max(fraction > 0 ? 6 : 0, geo.size.width * CGFloat(fraction)))
+                            }
+                        }
+                        .frame(height: 5)
+
+                        if let dailyTip = DialogueEngine.shared.tipOfTheDay(
+                            for: settings.activeMascot,
+                            context: DialogueContext.live(character: settings.activeMascot)
+                        ) {
+                            HStack(alignment: .top, spacing: 5) {
+                                Text("Tip of the day:")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundColor(PlayfulColor.primary)
+                                Text(dailyTip.text)
+                                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.top, 1)
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color(nsColor: .windowBackgroundColor).opacity(0.45))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
 
                     HStack(spacing: 5) {
                         Text("Test mood:")
@@ -479,6 +593,14 @@ public struct CompanionSettingsView: View {
                     .font(.system(size: 11, weight: isSelected ? .heavy : .semibold, design: .rounded))
                     .foregroundColor(isSelected ? .primary : .secondary)
                     .lineLimit(1)
+
+                Text(character.specialty.shortLabel)
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundColor(PlayfulColor.primary.opacity(isSelected ? 1.0 : 0.85))
+                    .lineLimit(1)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(PlayfulColor.primary.opacity(isSelected ? 0.16 : 0.09)))
 
                 if let quote = sampleQuote {
                     Text("“\(quote)”")

@@ -1,7 +1,137 @@
 {
   "character": "koa",
-  "version": 1,
+  "version": 2,
   "sampleCardLineKey": "koa.sample_card.01",
+  "specialty": "posture_calm",
+  "specialtyBadgeTitle": "Posture Specialist",
+  "specialtyTips": [
+    {
+      "id": "koa.tip.01",
+      "category": "Neck Alignment",
+      "text": "balancing your head neutrally above relaxed shoulders lowers heavy upper-back effort...",
+      "factKey": "neutral_head_stack",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.02",
+      "category": "Longer Exhale",
+      "text": "extending an easy exhale longer than the inhale gently tells your nervous system to soften...",
+      "factKey": "longer_exhale_calm",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.03",
+      "category": "Shoulder Drop",
+      "text": "shoulders slowly creep toward ears under concentration... letting them fall takes two seconds...",
+      "factKey": "shoulder_drop_habit",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.04",
+      "category": "Chair Depth",
+      "text": "sitting back into chair lumbar support feels slightly weird at first and deeply cozy at hour five...",
+      "factKey": "backrest_support",
+      "tone": "cheeky",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.05",
+      "category": "Eye-Height Screen",
+      "text": "raising a laptop on a book or stand keeps your chin from dipping forward toward the desk...",
+      "factKey": "laptop_elevation",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.06",
+      "category": "Jaw Unclench",
+      "text": "leaving tiny daylight between back teeth stops subtle afternoon jaw tightness...",
+      "factKey": "jaw_release",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.07",
+      "category": "Feet Grounded",
+      "text": "planting both feet flat on floor or footrest takes sneaky twist out of your lower back...",
+      "factKey": "grounded_feet",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.08",
+      "category": "Zero Rigid Rules",
+      "text": "your next comfortable posture is always healthier than any frozen statue pose...",
+      "factKey": "posture_variety_calm",
+      "tone": "cheeky",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.09",
+      "category": "Elbow Angle",
+      "text": "keeping elbows softly near ninety degrees lets forearms rest without hiking shoulders...",
+      "factKey": "relaxed_elbows",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.10",
+      "category": "Gentle Chin Glide",
+      "text": "a feather-light backward chin glide lengthens the back of the neck comfortably...",
+      "factKey": "chin_glide",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.11",
+      "category": "Typing Pressure",
+      "text": "tapping keys with half the usual force saves forearm stiffness over long afternoons...",
+      "factKey": "soft_keystrokes",
+      "tone": "cheeky",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.12",
+      "category": "Belly Breath",
+      "text": "letting your lower ribs widen quietly keeps breathing soft instead of shallow neck breaths...",
+      "factKey": "diaphragm_breath",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.13",
+      "category": "Brow Soften",
+      "text": "unfurrowing the space between your eyebrows resets focus faster than pushing harder...",
+      "factKey": "brow_release",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "koa.tip.14",
+      "category": "Branch Philosophy",
+      "text": "koalas nap twenty hours and never sprint to deadlines... poise beats speed every week...",
+      "factKey": "unhurried_rhythm",
+      "tone": "cheeky",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    }
+  ],
   "lines": [
     {
       "id": "koa.sample_card.01",
@@ -58,7 +188,11 @@
       "text": "morning light waits outside... float your focus across the whole room...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "koa.break_start.08",
@@ -66,7 +200,11 @@
       "text": "night is getting cozy... dim the pace and look away for twenty seconds...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "koa.break_start.09",
@@ -74,7 +212,10 @@
       "text": "{continuousMins} minutes tucked in... uncross your focus and gaze far out...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minContinuousMinutes": 35, "minRelationshipLevel": 2 }
+      "conditions": {
+        "minContinuousMinutes": 35,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "koa.break_start.10",
@@ -82,9 +223,10 @@
       "text": "matcha cools slower than screens blur... step back and rest your eyes...",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
-
     {
       "id": "koa.break_complete.01",
       "situation": "break_complete",
@@ -140,7 +282,10 @@
       "text": "yesterday had a skip, today feels steadier... proud of you...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "skippedYesterday": true, "minRelationshipLevel": 2 }
+      "conditions": {
+        "skippedYesterday": true,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "koa.break_complete.09",
@@ -148,7 +293,9 @@
       "text": "my fuzzy ears perked up for that one... {totalRests} lifetime rests...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "koa.break_complete.10",
@@ -156,9 +303,12 @@
       "text": "friday exhale... finish light and keep your shoulders low...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "weekdays": [6] }
+      "conditions": {
+        "weekdays": [
+          6
+        ]
+      }
     },
-
     {
       "id": "koa.break_skipped.01",
       "situation": "break_skipped",
@@ -193,7 +343,9 @@
       "text": "you zoomed right past me... very speedy...",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "requiresStrictOff": true }
+      "conditions": {
+        "requiresStrictOff": true
+      }
     },
     {
       "id": "koa.break_skipped.06",
@@ -230,7 +382,6 @@
       "rarity": "uncommon",
       "tone": "gentle"
     },
-
     {
       "id": "koa.break_snoozed.01",
       "situation": "break_snoozed",
@@ -293,7 +444,9 @@
       "text": "honestly, five extra minutes of stillness suits me too...",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "koa.break_snoozed.10",
@@ -302,7 +455,6 @@
       "rarity": "uncommon",
       "tone": "gentle"
     },
-
     {
       "id": "koa.first_break_of_day.01",
       "situation": "first_break_of_day",
@@ -323,7 +475,11 @@
       "text": "one quiet break in the morning light sets the tone...",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "koa.first_break_of_day.04",
@@ -359,7 +515,11 @@
       "text": "monday mornings feel kinder after a soft pause...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "weekdays": [2] }
+      "conditions": {
+        "weekdays": [
+          2
+        ]
+      }
     },
     {
       "id": "koa.first_break_of_day.09",
@@ -367,7 +527,9 @@
       "text": "{streak} days unbroken once we begin cleanly like this...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minStreak": 2 }
+      "conditions": {
+        "minStreak": 2
+      }
     },
     {
       "id": "koa.first_break_of_day.10",
@@ -376,7 +538,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "koa.long_continuous_work.01",
       "situation": "long_continuous_work",
@@ -439,7 +600,9 @@
       "text": "the zen cushion is glaring softly from your desk...",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
     {
       "id": "koa.long_continuous_work.10",
@@ -448,7 +611,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "koa.late_night.01",
       "situation": "late_night",
@@ -511,7 +673,9 @@
       "text": "amber lamp mood... soft shoulders, soft gaze...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "koa.late_night.10",
@@ -520,7 +684,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "koa.return_after_absence.01",
       "situation": "return_after_absence",
@@ -583,7 +746,9 @@
       "text": "kept the teacup warm across {daysAway} days... sip slow...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "koa.return_after_absence.10",
@@ -592,7 +757,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "koa.goal_hit.01",
       "situation": "goal_hit",
@@ -662,9 +826,10 @@
       "text": "even my sage fern leaned closer for {breaksToday} today...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "koa.streak_milestone.01",
       "situation": "streak_milestone",
@@ -720,7 +885,10 @@
       "text": "{streak} days and {totalRests} lifetime rests... deeply restful...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minStreak": 7, "minRelationshipLevel": 3 }
+      "conditions": {
+        "minStreak": 7,
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "koa.streak_milestone.09",
@@ -736,7 +904,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "koa.rest_shield_used.01",
       "situation": "rest_shield_used",
@@ -807,7 +974,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "koa.meeting_ended.01",
       "situation": "meeting_ended",
@@ -878,7 +1044,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "koa.tap_pet.01",
       "situation": "tap_pet",
@@ -892,7 +1057,9 @@
       "text": "{streak} gentle days side by side... grateful you paused...",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "minStreak": 1 }
+      "conditions": {
+        "minStreak": 1
+      }
     },
     {
       "id": "koa.tap_pet.03",
@@ -928,7 +1095,9 @@
       "text": "{totalRests} lifetime rests together... slow magic adds up...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "koa.tap_pet.08",
@@ -936,7 +1105,11 @@
       "text": "morning sun hits the ears nicely... thank you...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "koa.tap_pet.09",
@@ -944,7 +1117,9 @@
       "text": "i keep the matcha mug warm between breaks for us...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
     {
       "id": "koa.tap_pet.10",
@@ -952,9 +1127,10 @@
       "text": "you tap softly... i respect the unhurried technique...",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "koa.idle_chatter.01",
       "situation": "idle_chatter",
@@ -1010,7 +1186,11 @@
       "text": "my afternoon leaf snack recommends one calm blink...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["midday_flow"] }
+      "conditions": {
+        "timeBuckets": [
+          "midday_flow"
+        ]
+      }
     },
     {
       "id": "koa.idle_chatter.09",
@@ -1018,7 +1198,11 @@
       "text": "watching the evening soften... easy does it...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["evening_wind_down"] }
+      "conditions": {
+        "timeBuckets": [
+          "evening_wind_down"
+        ]
+      }
     },
     {
       "id": "koa.idle_chatter.10",
@@ -1026,9 +1210,10 @@
       "text": "ancient koala wisdom: pause before you feel tired...",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
-
     {
       "id": "koa.wellness_posture.01",
       "situation": "wellness_posture",
@@ -1091,7 +1276,9 @@
       "text": "{continuousMins}m curled close... unfold gently now...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minContinuousMinutes": 30 }
+      "conditions": {
+        "minContinuousMinutes": 30
+      }
     },
     {
       "id": "koa.wellness_posture.10",
@@ -1100,7 +1287,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "koa.wellness_water.01",
       "situation": "wellness_water",
@@ -1163,7 +1349,11 @@
       "text": "evening cup check... rinse away afternoon fog...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["evening_wind_down"] }
+      "conditions": {
+        "timeBuckets": [
+          "evening_wind_down"
+        ]
+      }
     },
     {
       "id": "koa.wellness_water.10",
@@ -1172,7 +1362,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "koa.wellness_blink.01",
       "situation": "wellness_blink",
@@ -1235,7 +1424,11 @@
       "text": "night glow drying eyes out... blink slow and calm...",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "koa.wellness_blink.10",
@@ -1244,7 +1437,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "koa.wellness_stretch.01",
       "situation": "wellness_stretch",
@@ -1315,7 +1507,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "koa.wellness_breath.01",
       "situation": "wellness_breath",
@@ -1385,6 +1576,154 @@
       "text": "ten percent slower pulse feels so much nicer...",
       "rarity": "rare",
       "tone": "gentle"
+    },
+    {
+      "id": "koa.wellness_posture.11",
+      "situation": "wellness_posture",
+      "text": "unclench back teeth... let shoulders settle below your ears...",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "koa.wellness_posture.12",
+      "situation": "wellness_posture",
+      "text": "slide hips back in your seat... head floats calmly over neck...",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "koa.wellness_posture.13",
+      "situation": "wellness_posture",
+      "text": "plant both feet softly flat... let eyes meet top screen edge...",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "koa.wellness_posture.14",
+      "situation": "wellness_posture",
+      "text": "gently drifting out of shrimp shape... tall bamboo energy...",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "koa.wellness_posture.15",
+      "situation": "wellness_posture",
+      "text": "stillness steward pause... soften elbows close to ribs...",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "koa.wellness_posture.16",
+      "situation": "wellness_posture",
+      "text": "ear-to-shoulder tilt... whisper soft relief along the neck...",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "koa.wellness_posture.17",
+      "situation": "wellness_posture",
+      "text": "posture keeper note... chin tucks lightly back from pixels...",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "koa.wellness_posture.18",
+      "situation": "wellness_posture",
+      "text": "let collarbones widen gently... easy breath stays unblocked...",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "koa.wellness_posture.19",
+      "situation": "wellness_posture",
+      "text": "master of calm secret... even sleepy koalas align mid-nap...",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "koa.wellness_posture.20",
+      "situation": "wellness_posture",
+      "text": "slow shoulder drop... posture settles evenly through the chair...",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "koa.wellness_breath.11",
+      "situation": "wellness_breath",
+      "text": "four easy counts in... six softer counts out... soft neck...",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "koa.wellness_breath.12",
+      "situation": "wellness_breath",
+      "text": "drop tongue gently from palate... forehead creases fade away...",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "koa.wellness_breath.13",
+      "situation": "wellness_breath",
+      "text": "unhurried exhale outlasts inhale... body notices stillness...",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "koa.wellness_breath.14",
+      "situation": "wellness_breath",
+      "text": "quiet tea-steam breath... let hurried thoughts drift down...",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "koa.tap_pet.11",
+      "situation": "tap_pet",
+      "text": "stillness steward check... forehead smooth, jaw loose, zero rush today...",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "koa.idle_chatter.11",
+      "situation": "idle_chatter",
+      "text": "eucalyptus wisdom... relaxed muscles work longer with half the ache...",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
     }
   ],
   "scenes": [
@@ -1393,11 +1732,28 @@
       "situation": "tap_pet",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "mm... hello...", "emote": "sleepy", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "i almost dozed off waiting between breaks...", "emote": "idle", "actionKind": "breath", "delaySeconds": 1.4 },
-        { "text": "still counted all {breaksToday} of yours though...", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.6 }
+        {
+          "text": "mm... hello...",
+          "emote": "sleepy",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "i almost dozed off waiting between breaks...",
+          "emote": "idle",
+          "actionKind": "breath",
+          "delaySeconds": 1.4
+        },
+        {
+          "text": "still counted all {breaksToday} of yours though...",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.6
+        }
       ]
     },
     {
@@ -1405,10 +1761,22 @@
       "situation": "break_complete",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 },
+      "conditions": {
+        "minRelationshipLevel": 4
+      },
       "steps": [
-        { "text": "pause complete...", "emote": "sleepy", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "raising my tiny matcha mug to your {breaksToday} rests...", "emote": "celebrating", "actionKind": "water", "delaySeconds": 1.3 }
+        {
+          "text": "pause complete...",
+          "emote": "sleepy",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "raising my tiny matcha mug to your {breaksToday} rests...",
+          "emote": "celebrating",
+          "actionKind": "water",
+          "delaySeconds": 1.3
+        }
       ]
     },
     {
@@ -1416,11 +1784,58 @@
       "situation": "idle_chatter",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "checking in softly...", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "your shoulders crept up a notch...", "emote": "encouraging", "actionKind": "posture", "delaySeconds": 1.3 },
-        { "text": "there... much cozier now...", "emote": "sleepy", "actionKind": null, "delaySeconds": 1.5 }
+        {
+          "text": "checking in softly...",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "your shoulders crept up a notch...",
+          "emote": "encouraging",
+          "actionKind": "posture",
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "there... much cozier now...",
+          "emote": "sleepy",
+          "actionKind": null,
+          "delaySeconds": 1.5
+        }
+      ]
+    },
+    {
+      "id": "koa.scene.squad_finley_stillness",
+      "situation": "break_complete",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2,
+        "requiresSquadMode": true
+      },
+      "steps": [
+        {
+          "text": "finley floated over to inspect shoulder symmetry...",
+          "emote": "idle",
+          "actionKind": "specialty_koa",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "two quiet breaths... collarbone wide... leaf tea approved...",
+          "emote": "sleepy",
+          "actionKind": "breath",
+          "delaySeconds": 1.4
+        },
+        {
+          "text": "calmness officially co-signed by otter and koala...",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.5
+        }
       ]
     }
   ]

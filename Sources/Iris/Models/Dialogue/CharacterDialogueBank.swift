@@ -10,15 +10,15 @@ public final class DialogueBankLoader: DialogueBankProviding {
     public static let shared = DialogueBankLoader()
 
     private let lock = NSLock()
-    private var cachedCharacter: MascotCharacter?
-    private var cachedBank: CharacterDialogueBank?
+    // Lazily populated per accessed companion: Solo keeps 1 bank in RAM; Squad keeps only used specialists (~250 KB total max).
+    private var cachedBanks: [MascotCharacter: CharacterDialogueBank] = [:]
     private var sampleQuoteCache: [MascotCharacter: String] = [:]
 
     public init() {}
 
     public func bank(for character: MascotCharacter) -> CharacterDialogueBank? {
         lock.lock()
-        if cachedCharacter == character, let existing = cachedBank {
+        if let existing = cachedBanks[character] {
             lock.unlock()
             return existing
         }
@@ -29,9 +29,7 @@ public final class DialogueBankLoader: DialogueBankProviding {
         }
 
         lock.lock()
-        // Keep only the active character's full table cached in RAM
-        cachedCharacter = character
-        cachedBank = loaded
+        cachedBanks[character] = loaded
         if let cardLine = loaded.lines.first(where: { $0.id == loaded.sampleCardLineKey })
             ?? loaded.lines.first(where: { $0.situation == .sampleCard }) {
             sampleQuoteCache[character] = cardLine.text
@@ -46,7 +44,7 @@ public final class DialogueBankLoader: DialogueBankProviding {
             lock.unlock()
             return quote
         }
-        if cachedCharacter == character, let current = cachedBank {
+        if let current = cachedBanks[character] {
             let found = current.lines.first(where: { $0.id == current.sampleCardLineKey })
                 ?? current.lines.first(where: { $0.situation == .sampleCard })
             if let text = found?.text {
@@ -73,8 +71,7 @@ public final class DialogueBankLoader: DialogueBankProviding {
 
     public func evictCache() {
         lock.lock()
-        cachedCharacter = nil
-        cachedBank = nil
+        cachedBanks.removeAll()
         sampleQuoteCache.removeAll()
         lock.unlock()
     }

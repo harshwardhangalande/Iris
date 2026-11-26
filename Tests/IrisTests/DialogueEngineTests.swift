@@ -331,22 +331,48 @@ struct DialogueEngineTests {
             "glowing rectangle", "un-turtle", "digital ergonomics",
             "stay hydrated", "quick reminder", "friendly reminder",
             "treat yourself", "make it count", "here's to", "unleash",
-            "—"
+            "—", "calorie", "calories", "weight loss", "fasting",
+            "dieting", "diagnose", "diagnosis", "glaucoma", "myopia",
+            "medical advice", "curative", "prevent disease"
         ]
+        let bannedWordsPattern = try? NSRegularExpression(pattern: "\\b(cure|cures|cured|diet|weight|restrict|restrictive)\\b", options: [.caseInsensitive])
         let requiredSituations = Set(DialogueSituation.allCases)
         let allowedTokens: Set<String> = [
             "{streak}", "{breaksToday}", "{goal}", "{totalRests}",
             "{continuousMins}", "{daysAway}", "{mascot}"
         ]
 
-        // Koa and Finley must always be present from Pilot onward
+        // All 5 companions must be present with full specialties and tips
         var validatedCount = 0
         for character in MascotCharacter.allCases {
             guard let bank = loader.bank(for: character) else { continue }
             validatedCount += 1
 
             #expect(bank.character == character.rawValue)
+            #expect(bank.specialty == character.specialty)
+            #expect(!(bank.specialtyBadgeTitle ?? "").isEmpty)
             #expect(!bank.sampleCardLineKey.isEmpty)
+
+            let tips = bank.specialtyTips ?? []
+            #expect(tips.count >= 12, "Expected >=12 specialty tips for \(character.rawValue), got \(tips.count)")
+            let tipTiers = Set(tips.map(\.minMasteryTier))
+            #expect(tipTiers.isSuperset(of: [1, 2, 3, 4]), "Expected specialty tips across tiers 1-4 for \(character.rawValue)")
+            let tipIDs = tips.map(\.id)
+            #expect(Set(tipIDs).count == tipIDs.count, "Duplicate tip IDs in \(character.rawValue)")
+
+            for tip in tips {
+                let lower = tip.text.lowercased()
+                for banned in bannedSubstrings {
+                    #expect(!lower.contains(banned), "Banned phrase '\(banned)' found in tip \(tip.id): \(tip.text)")
+                }
+                if let regex = bannedWordsPattern {
+                    let range = NSRange(location: 0, length: tip.text.utf16.count)
+                    #expect(regex.firstMatch(in: tip.text, range: range) == nil, "Banned word found in tip \(tip.id): \(tip.text)")
+                }
+                if character == .finley || character == .koa {
+                    #expect(!tip.text.contains("!"), "Unexpected exclamation mark in tip \(tip.id)")
+                }
+            }
 
             let ids = bank.lines.map(\.id)
             #expect(Set(ids).count == ids.count, "Duplicate line IDs in \(character.rawValue)")
@@ -364,6 +390,10 @@ struct DialogueEngineTests {
                 let lower = line.text.lowercased()
                 for banned in bannedSubstrings {
                     #expect(!lower.contains(banned), "Banned phrase '\(banned)' found in \(line.id): \(line.text)")
+                }
+                if let regex = bannedWordsPattern {
+                    let range = NSRange(location: 0, length: line.text.utf16.count)
+                    #expect(regex.firstMatch(in: line.text, range: range) == nil, "Banned word found in \(line.id): \(line.text)")
                 }
                 if line.situation.rawValue.hasPrefix("wellness_") {
                     #expect(line.text.count < 70, "Popup line >=70 chars in \(line.id): \(line.text.count)")
@@ -385,6 +415,7 @@ struct DialogueEngineTests {
             }
 
             #expect(bank.scenes.count >= 2, "Expected >=2 mini-scenes for \(character.rawValue)")
+            #expect(bank.scenes.contains(where: { $0.conditions?.requiresSquadMode == true }), "Expected Squad cross-mascot banter scene for \(character.rawValue)")
             loader.evictCache()
         }
 
@@ -392,5 +423,111 @@ struct DialogueEngineTests {
 
         let samples = Set(MascotCharacter.allCases.compactMap { loader.sampleLine(for: $0) })
         #expect(samples.count == MascotCharacter.allCases.count, "Each mascot should have a distinct sample card quote")
+    }
+
+    @Test("SpecialtyMasteryStore tracks per-domain completions, tiers, and PlannedBreak categories")
+    func specialtyMasteryTrackingAndTiers() {
+        let store = SpecialtyMasteryStore(defaults: makeIsolatedDefaults())
+        #expect(SpecialtyMasteryStore.tier(forCount: 0) == 1)
+        #expect(SpecialtyMasteryStore.tier(forCount: 4) == 1)
+        #expect(SpecialtyMasteryStore.tier(forCount: 5) == 2)
+        #expect(SpecialtyMasteryStore.tier(forCount: 19) == 2)
+        #expect(SpecialtyMasteryStore.tier(forCount: 20) == 3)
+        #expect(SpecialtyMasteryStore.tier(forCount: 50) == 4)
+
+        let midday = makeDate(hour: 13)
+        store.recordWellnessCompletion(kind: "blink", date: midday)
+        store.recordBreakCompletion(type: .shortBreak, date: midday)
+        #expect(store.count(for: .eyeCare) == 2)
+
+        store.recordBreakCompletion(type: .custom(duration: 1800, title: "Lunch Break"), date: midday)
+        store.recordBreakCompletion(type: .custom(duration: 1800, title: "Dinner Break"), date: midday)
+        store.recordWellnessCompletion(kind: "water", date: midday)
+        #expect(store.count(for: .hydrationFuel) == 3)
+
+        store.recordBreakCompletion(type: .custom(duration: 2700, title: "Gym"), date: midday)
+        store.recordWellnessCompletion(kind: "stretch", date: midday)
+        #expect(store.count(for: .movement) == 2)
+
+        let lateNight = makeDate(hour: 23)
+        store.recordWellnessCompletion(kind: "breath", date: lateNight)
+        store.recordBreakCompletion(type: .custom(duration: 900, title: "Wind Down"), date: lateNight)
+        #expect(store.count(for: .restReset) == 2)
+    }
+
+    @Test("Tip of the day is deterministic per day and gates by Tone, Mastery, and Microcopy")
+    func tipOfTheDayGatingAndDeterminism() {
+        let provider = MockBankProvider()
+        provider.banks[.ollie] = CharacterDialogueBank(
+            character: "ollie",
+            version: 2,
+            sampleCardLineKey: "o.sample",
+            specialty: .eyeCare,
+            specialtyBadgeTitle: "Eye Care Specialist",
+            specialtyTips: [
+                SpecialtyTip(id: "t1", category: "A", text: "Gentle Tier 1", factKey: "f1", tone: .gentle, minMasteryTier: 1),
+                SpecialtyTip(id: "t2", category: "B", text: "Cheeky Tier 3", factKey: "f2", tone: .cheeky, minMasteryTier: 3)
+            ],
+            lines: [DialogueLine(id: "o.sample", situation: .sampleCard, text: "Field note", rarity: .common, tone: .gentle)],
+            scenes: []
+        )
+
+        let engine = DialogueEngine(defaults: makeIsolatedDefaults(), bankProvider: provider)
+        let day = makeDate(hour: 15)
+
+        let offCtx = DialogueContext(character: .ollie, date: day, contextualCopyEnabled: false)
+        #expect(engine.tipOfTheDay(for: .ollie, context: offCtx) == nil)
+
+        let tier1Ctx = DialogueContext(character: .ollie, date: day, tone: .cheeky, masteryCounts: [.eyeCare: 2])
+        let pickA = engine.tipOfTheDay(for: .ollie, context: tier1Ctx)
+        let pickB = engine.tipOfTheDay(for: .ollie, context: tier1Ctx)
+        #expect(pickA?.id == "t1")
+        #expect(pickA == pickB)
+
+        let tier3Gentle = DialogueContext(character: .ollie, date: day, tone: .gentle, masteryCounts: [.eyeCare: 25])
+        #expect(engine.tipOfTheDay(for: .ollie, context: tier3Gentle)?.id == "t1")
+    }
+
+    @Test("Squad mode routes specialists for popups and PlannedBreaks while keeping home mascot when OFF")
+    func squadModeRouting() {
+        let engine = DialogueEngine(defaults: makeIsolatedDefaults(), bankProvider: MockBankProvider())
+        let midday = makeDate(hour: 14)
+        let midnight = makeDate(hour: 23)
+
+        #expect(engine.resolvedPopupCharacter(forKind: "blink", homeCharacter: .koa, squadEnabled: false, date: midday) == .koa)
+        #expect(engine.resolvedPopupCharacter(forKind: "blink", homeCharacter: .koa, squadEnabled: true, date: midday) == .ollie)
+        #expect(engine.resolvedPopupCharacter(forKind: "water", homeCharacter: .ollie, squadEnabled: true, date: midday) == .barnaby)
+        #expect(engine.resolvedPopupCharacter(forKind: "stretch", homeCharacter: .koa, squadEnabled: true, date: midday) == .pip)
+        #expect(engine.resolvedPopupCharacter(forKind: "posture", homeCharacter: .pip, squadEnabled: true, date: midday) == .koa)
+        #expect(engine.resolvedPopupCharacter(forKind: "breath", homeCharacter: .pip, squadEnabled: true, date: midday) == .koa)
+        #expect(engine.resolvedPopupCharacter(forKind: "breath", homeCharacter: .pip, squadEnabled: true, date: midnight) == .finley)
+
+        #expect(engine.resolvedCustomBreakCharacter(breakTitle: "Lunch Break", homeCharacter: .ollie, squadEnabled: false) == .ollie)
+        #expect(engine.resolvedCustomBreakCharacter(breakTitle: "Lunch Break", homeCharacter: .ollie, squadEnabled: true) == .barnaby)
+        #expect(engine.resolvedCustomBreakCharacter(breakTitle: "Dinner Break", homeCharacter: .ollie, squadEnabled: true) == .barnaby)
+        #expect(engine.resolvedCustomBreakCharacter(breakTitle: "Gym", homeCharacter: .ollie, squadEnabled: true) == .pip)
+        #expect(engine.resolvedCustomBreakCharacter(breakTitle: "Wind Down", homeCharacter: .ollie, squadEnabled: true) == .finley)
+    }
+
+    @Test("Wellness floating window frame stays strictly inside visible display bounds at edge positions")
+    func wellnessWindowFrameClampsWithinVisibleBounds() {
+        let screenRect = NSRect(x: 0, y: 0, width: 1440, height: 875)
+        let safe = screenRect.insetBy(dx: 8, dy: 8)
+
+        for horizontal in [0.0, 0.05, 0.5, 0.95, 1.0] {
+            for vertical in [0.0, 0.04, 0.5, 1.0] {
+                let frame = WellnessManager.computeWindowFrame(
+                    visibleFrame: screenRect,
+                    windowWidth: 456,
+                    height: 220,
+                    horizontalPosition: horizontal,
+                    verticalPosition: vertical
+                )
+                #expect(frame.minX >= safe.minX)
+                #expect(frame.maxX <= safe.maxX)
+                #expect(frame.minY >= safe.minY)
+                #expect(frame.maxY <= safe.maxY)
+            }
+        }
     }
 }

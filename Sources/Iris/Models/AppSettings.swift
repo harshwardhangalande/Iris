@@ -195,6 +195,7 @@ public final class AppSettings: ObservableObject {
         static let companionChattiness = "iris_companionChattiness_v1"
         static let companionTone = "iris_companionTone_v1"
         static let mascotSoundsEnabled = "iris_mascotSoundsEnabled_v1"
+        static let squadModeEnabled = "iris_squadModeEnabled_v1"
     }
 
     public static func clamp(_ value: Double, min minVal: Double, max maxVal: Double, fallback: Double) -> Double {
@@ -527,6 +528,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(mascotSoundsEnabled, forKey: Keys.mascotSoundsEnabled) }
     }
 
+    @Published public var squadModeEnabled: Bool {
+        didSet { defaults.set(squadModeEnabled, forKey: Keys.squadModeEnabled) }
+    }
+
     public var isPlayful: Bool {
         uiStyle == .playful
     }
@@ -636,6 +641,7 @@ public final class AppSettings: ObservableObject {
             self.companionTone = .gentle
         }
         self.mascotSoundsEnabled = d.object(forKey: Keys.mascotSoundsEnabled) != nil ? d.bool(forKey: Keys.mascotSoundsEnabled) : true
+        self.squadModeEnabled = d.object(forKey: Keys.squadModeEnabled) != nil ? d.bool(forKey: Keys.squadModeEnabled) : false
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

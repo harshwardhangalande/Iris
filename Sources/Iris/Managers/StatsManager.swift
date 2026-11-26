@@ -451,6 +451,7 @@ public final class StatsManager: ObservableObject {
         if let kind = kind {
             completedPillarsToday.insert(WellnessPillar.from(reminderKind: kind))
             saveTodayPillars()
+            SpecialtyMasteryStore.shared.recordWellnessCompletion(kind: kind)
         }
         saveImmediate()
     }

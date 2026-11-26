@@ -111,6 +111,29 @@ final class SettingsViewModel: ObservableObject {
         }
     }
 
+    func triggerSpecialtyEmote(character: MascotCharacter) {
+        HapticFeedbackService.shared.buttonTap()
+        MascotAudioCuePlayer.shared.playIfAllowed(event: .settingsPreview, character: character)
+        testEmoteKind = character.specialty.specialEmoteKind
+        testMascotMood = .celebrating
+        benchSceneMood = nil
+        benchSceneActionKind = nil
+        let ctx = DialogueContext.live(character: character)
+        if let tip = DialogueEngine.shared.tipOfTheDay(for: character, context: ctx) {
+            benchPetResetWork?.cancel()
+            for item in benchSceneWorkItems { item.cancel() }
+            benchSceneWorkItems.removeAll()
+            benchPetReaction = tip.text
+            let work = DispatchWorkItem { [weak self] in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self?.benchPetReaction = nil
+                }
+            }
+            benchPetResetWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.6, execute: work)
+        }
+    }
+
     func clearBenchSpeech() {
         benchPetResetWork?.cancel()
         benchPetResetWork = nil
@@ -3376,6 +3399,12 @@ public struct SettingsView: View {
                 Text("Crafted for healthy screen habits and mindful eye wellness.")
                     .font(.system(size: 12.5, design: .rounded))
                     .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 36)
+
+                Text("Provides general screen wellness tips, not medical advice.")
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundColor(.secondary.opacity(0.8))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 36)
             }

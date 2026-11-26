@@ -121,6 +121,36 @@ public final class ContextualCopyEngine {
         )
 
         if case .custom(_, let title) = breakType {
+            let effectiveChar = DialogueEngine.shared.resolvedCustomBreakCharacter(
+                breakTitle: title,
+                homeCharacter: character,
+                squadEnabled: settings.squadModeEnabled
+            )
+            let customCtx = DialogueContext(
+                character: effectiveChar,
+                date: date,
+                calendar: POSIXDateFormatters.gregorianCalendar,
+                streakDays: streakDays,
+                breaksToday: stats.todayStats.breaksCompleted,
+                dailyGoal: settings.dailyBreakGoal,
+                totalRests: stats.lifetimeRestActionsCount,
+                continuousWorkMinutes: continuousWorkMinutes,
+                skippedYesterday: stats.didSkipBreakYesterday,
+                daysSinceLastOpen: stats.daysSinceLastActiveDay,
+                eyeScore: stats.todayStats.eyeScore,
+                isStrictMode: settings.discipline == .strict,
+                isSmartPauseActive: false,
+                tone: settings.companionTone,
+                chattiness: settings.companionChattiness,
+                contextualCopyEnabled: settings.contextualCopyEnabled,
+                squadModeEnabled: settings.squadModeEnabled,
+                masteryCounts: SpecialtyMasteryStore.shared.snapshotRawCounts()
+            )
+            if let domain = PlannedBreakSpecialtyMatcher.domain(forPlannedBreakTitle: title),
+               effectiveChar.specialty == domain,
+               let domainLine = DialogueEngine.shared.deliverLine(situation: .breakStart, context: customCtx, forceSpeak: true) {
+                return "\(title): \(domainLine)"
+            }
             return "\(title): step back gently and give your eyes open-space rest."
         }
 

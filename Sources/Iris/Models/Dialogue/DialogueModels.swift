@@ -183,6 +183,8 @@ public struct DialogueCondition: Codable, Equatable, Sendable {
     public var minAbsenceDays: Int?
     public var skippedYesterday: Bool?
     public var minRelationshipLevel: Int?
+    public var minMasteryTier: Int?
+    public var requiresSquadMode: Bool?
     public var requiresStrictOff: Bool?
 
     public init(
@@ -195,6 +197,8 @@ public struct DialogueCondition: Codable, Equatable, Sendable {
         minAbsenceDays: Int? = nil,
         skippedYesterday: Bool? = nil,
         minRelationshipLevel: Int? = nil,
+        minMasteryTier: Int? = nil,
+        requiresSquadMode: Bool? = nil,
         requiresStrictOff: Bool? = nil
     ) {
         self.timeBuckets = timeBuckets
@@ -206,6 +210,8 @@ public struct DialogueCondition: Codable, Equatable, Sendable {
         self.minAbsenceDays = minAbsenceDays
         self.skippedYesterday = skippedYesterday
         self.minRelationshipLevel = minRelationshipLevel
+        self.minMasteryTier = minMasteryTier
+        self.requiresSquadMode = requiresSquadMode
         self.requiresStrictOff = requiresStrictOff
     }
 
@@ -235,6 +241,12 @@ public struct DialogueCondition: Codable, Equatable, Sendable {
             return false
         }
         if let minRelationshipLevel, context.relationshipLevel < minRelationshipLevel {
+            return false
+        }
+        if let minMasteryTier, context.masteryTier(for: context.character.specialty) < minMasteryTier {
+            return false
+        }
+        if requiresSquadMode == true && !context.squadModeEnabled {
             return false
         }
         if requiresStrictOff == true && context.isStrictMode {
@@ -319,8 +331,31 @@ public struct CharacterDialogueBank: Codable, Equatable, Sendable {
     public let character: String
     public let version: Int
     public let sampleCardLineKey: String
+    public let specialty: SpecialtyDomain?
+    public let specialtyBadgeTitle: String?
+    public let specialtyTips: [SpecialtyTip]?
     public let lines: [DialogueLine]
     public let scenes: [DialogueScene]
+
+    public init(
+        character: String,
+        version: Int,
+        sampleCardLineKey: String,
+        specialty: SpecialtyDomain? = nil,
+        specialtyBadgeTitle: String? = nil,
+        specialtyTips: [SpecialtyTip]? = nil,
+        lines: [DialogueLine],
+        scenes: [DialogueScene]
+    ) {
+        self.character = character
+        self.version = version
+        self.sampleCardLineKey = sampleCardLineKey
+        self.specialty = specialty
+        self.specialtyBadgeTitle = specialtyBadgeTitle
+        self.specialtyTips = specialtyTips
+        self.lines = lines
+        self.scenes = scenes
+    }
 }
 
 // MARK: - Context & Delivery Models
@@ -342,6 +377,12 @@ public struct DialogueContext: Sendable {
     public let tone: DialogueTone
     public let chattiness: CompanionChattiness
     public let contextualCopyEnabled: Bool
+    public let squadModeEnabled: Bool
+    public let masteryCounts: [SpecialtyDomain: Int]
+
+    public func masteryTier(for domain: SpecialtyDomain) -> Int {
+        SpecialtyMasteryStore.tier(forCount: masteryCounts[domain] ?? 0)
+    }
 
     /// Ties companion relationship unlocks directly to existing Identity Ranks (zero extra tracking).
     public var relationshipLevel: Int {
@@ -370,7 +411,9 @@ public struct DialogueContext: Sendable {
         isSmartPauseActive: Bool = false,
         tone: DialogueTone = .gentle,
         chattiness: CompanionChattiness = .balanced,
-        contextualCopyEnabled: Bool = true
+        contextualCopyEnabled: Bool = true,
+        squadModeEnabled: Bool = false,
+        masteryCounts: [SpecialtyDomain: Int] = [:]
     ) {
         self.character = character
         self.date = date
@@ -389,6 +432,8 @@ public struct DialogueContext: Sendable {
         self.tone = tone
         self.chattiness = chattiness
         self.contextualCopyEnabled = contextualCopyEnabled
+        self.squadModeEnabled = squadModeEnabled
+        self.masteryCounts = masteryCounts
     }
 
     public static func live(
@@ -413,7 +458,9 @@ public struct DialogueContext: Sendable {
             isSmartPauseActive: MeetingDetector.shared.isMeetingOrRecordingActive,
             tone: settings.companionTone,
             chattiness: settings.companionChattiness,
-            contextualCopyEnabled: settings.contextualCopyEnabled
+            contextualCopyEnabled: settings.contextualCopyEnabled,
+            squadModeEnabled: settings.squadModeEnabled,
+            masteryCounts: SpecialtyMasteryStore.shared.snapshotRawCounts()
         )
     }
 }

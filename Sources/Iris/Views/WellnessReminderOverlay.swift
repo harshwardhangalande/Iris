@@ -281,6 +281,7 @@ public struct WellnessReminderFloatingView: View {
     }
 
     public var body: some View {
+        let isOrbStyle = (settings.reminderAnimation == "orb")
         ZStack {
             switch settings.reminderAnimation {
             case "orb":
@@ -301,6 +302,9 @@ public struct WellnessReminderFloatingView: View {
                 }
             }
         }
+        // Generous transparent inset so outer glow/shadows fade smoothly without hitting window bounds
+        .padding(.horizontal, isOrbStyle ? 34 : 44)
+        .padding(.vertical, isOrbStyle ? 28 : 34)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .offset(x: vm.swipeDragOffsetX)
         .opacity(max(0.20, 1.0 - max(0.0, Double(vm.swipeDragOffsetX)) / 185.0))
@@ -460,9 +464,9 @@ public struct WellnessReminderFloatingView: View {
     // MARK: - 1. Liquid Glass Pill (Physics Morph: Bouncy Circle -> Expands Symmetrically to Pill -> Disappears)
     private var liquidGlassPillStyle: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
-        let circleSize: CGFloat = 50
+        let circleSize: CGFloat = 52
         let titleLength = CGFloat(item.title.count)
-        let targetPillWidth = max(180, min(260, titleLength * 7.8 + 58))
+        let targetPillWidth = max(210, min(336, titleLength * 7.2 + 64))
         let currentPillWidth = circleSize + (targetPillWidth - circleSize) * vm.morphProgress
 
         // Mathematically anchored offsets:
@@ -551,13 +555,14 @@ public struct WellnessReminderFloatingView: View {
                 // 2. Title Text: smoothly reveals as capsule widens (clean, without tick icon)
                 if vm.morphProgress > 0.08 {
                     Text(item.title)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundColor(.white)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.88)
                         .opacity(vm.contentOpacity)
                         .offset(x: (1.0 - vm.contentOpacity) * -8)
                         .padding(.leading, 46)
-                        .padding(.trailing, 22)
+                        .padding(.trailing, 20)
                 }
             }
             .frame(width: currentPillWidth, height: circleSize)
@@ -690,25 +695,36 @@ public struct WellnessReminderFloatingView: View {
                 )
 
             // 3. Compact Content with balanced mascot breathing room (Left Button) & 2s Tiny Habit Chip (Right Button)
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Button(action: triggerFullComplete) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         IrisMascotView(
                             size: 28,
                             mood: (isFront && vm.isPlayfulPressed) ? .celebrating : accessory.mascotMood,
                             character: character,
                             actionKind: (isFront && !vm.isPlayfulPressed) ? item.kind : nil
                         )
-                        .frame(width: 40, height: 42)
-                        .padding(.leading, 8)
+                        .frame(width: 38, height: 40)
+                        .padding(.leading, 6)
                         .padding(.vertical, 2)
 
                         VStack(alignment: .leading, spacing: 1.5) {
                             HStack(spacing: 4) {
                                 Text(accessory.badgeTitle)
                                     .font(.system(size: 9, weight: .black, design: .rounded))
-                                    .tracking(0.8)
+                                    .tracking(0.7)
                                     .foregroundColor(accessory.accentFill)
+                                    .lineLimit(1)
+
+                                if settings.squadModeEnabled && character != settings.activeMascot {
+                                    Text(character.name.uppercased())
+                                        .font(.system(size: 8, weight: .black, design: .rounded))
+                                        .foregroundColor(PlayfulColor.secondary)
+                                        .padding(.horizontal, 4.5)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(PlayfulColor.secondary.opacity(0.18)))
+                                        .fixedSize(horizontal: true, vertical: false)
+                                }
 
                                 if let badge = deckBadge {
                                     Text(badge)
@@ -717,24 +733,26 @@ public struct WellnessReminderFloatingView: View {
                                         .padding(.horizontal, 4.5)
                                         .padding(.vertical, 1)
                                         .background(Capsule().fill(Color.secondary.opacity(0.16)))
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
                             }
 
                             Text(item.title)
-                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .foregroundColor(PlayfulColor.primaryText(for: colorScheme))
                                 .lineLimit(2)
+                                .minimumScaleFactor(0.90)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
                         }
+                        .layoutPriority(1)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(character.name) says: \(item.title)")
 
-                if fixedWidth != nil {
-                    Spacer(minLength: 4)
-                }
+                Spacer(minLength: 4)
 
                 // Sibling Button (No nested Buttons!): Compact 2-Second Tiny Habit Credit Action
                 Button(action: {
@@ -748,9 +766,10 @@ public struct WellnessReminderFloatingView: View {
                             .font(.system(size: 8, weight: .black))
                         Text(ContextualCopyEngine.shared.tinyActionLabel(kind: item.kind))
                             .font(.system(size: 9, weight: .heavy, design: .rounded))
+                            .lineLimit(1)
                     }
                     .foregroundColor(accessory.accentFill)
-                    .padding(.horizontal, 7.5)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 4.5)
                     .background(
                         Capsule()
@@ -762,21 +781,23 @@ public struct WellnessReminderFloatingView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
                 .help("Low-friction 2-second tiny habit credit")
-                .padding(.trailing, 8)
+                .padding(.trailing, 6)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 8)
         }
         .frame(width: fixedWidth)
-        .fixedSize(horizontal: fixedWidth == nil, vertical: true)
+        .frame(minWidth: fixedWidth == nil ? 260 : nil, maxWidth: fixedWidth ?? 346)
+        .fixedSize(horizontal: false, vertical: true)
         .withPowBurst(isTriggered: isFront && vm.isCompletedTriggered)
         .withPowRipple(isTriggered: isFront && vm.isCompletedTriggered)
         .shadow(
-            color: accessory.accentFill.opacity(isFront && vm.isPlayfulHovered ? 0.30 : (isFront ? 0.16 : 0.08)),
-            radius: isFront && vm.isPlayfulHovered ? 20 : 12,
+            color: accessory.accentFill.opacity(isFront && vm.isPlayfulHovered ? 0.28 : (isFront ? 0.16 : 0.08)),
+            radius: isFront && vm.isPlayfulHovered ? 18 : 11,
             x: 0,
-            y: isFront ? 5 : 2
+            y: isFront ? 4 : 2
         )
     }
 
@@ -791,10 +812,13 @@ public struct WellnessReminderFloatingView: View {
                     .foregroundColor(.white)
 
                 Text(item.title)
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .font(.system(size: 13.5, weight: .medium, design: .rounded))
                     .foregroundColor(.white)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 20)
+            .frame(maxWidth: 272, alignment: .leading)
+            .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .liquidGlassCapsule()
 

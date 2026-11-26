@@ -1,7 +1,137 @@
 {
   "character": "pip",
-  "version": 1,
+  "version": 2,
   "sampleCardLineKey": "pip.sample_card.01",
+  "specialty": "movement",
+  "specialtyBadgeTitle": "Movement Specialist",
+  "specialtyTips": [
+    {
+      "id": "pip.tip.01",
+      "category": "Wrist Flex",
+      "text": "Gentle wrist circles and spreading fingers wide ease typing tension in seconds!",
+      "factKey": "wrist_mobility",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.02",
+      "category": "Micro-Walks",
+      "text": "A two-minute hallway or kitchen lap gets legs pumping without derailing deep focus!",
+      "factKey": "short_walk_circulation",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.03",
+      "category": "Standing Reset",
+      "text": "Standing up once an hour keeps hips and knees from feeling stiff after lunch!",
+      "factKey": "hourly_stand",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.04",
+      "category": "Chair Un-Glue",
+      "text": "Your chair loves you a bit too much! Hop up for thirty steps between tickets!",
+      "factKey": "unstick_chair",
+      "tone": "cheeky",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.05",
+      "category": "Forearm Open",
+      "text": "Point fingers gently downward for a soft forearm stretch, never forcing the joint!",
+      "factKey": "forearm_stretch",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.06",
+      "category": "Doorway Chest",
+      "text": "Resting elbows lightly against a doorway gently opens chest muscles curled over a laptop!",
+      "factKey": "chest_opener",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.07",
+      "category": "Ankle Rolls",
+      "text": "Rolling ankles clockwise under the desk wakes up stiff feet during long calls!",
+      "factKey": "ankle_mobility",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.08",
+      "category": "Calf Bounce",
+      "text": "Ten easy heel raises beside your chair spark instant alertness faster than doomscrolling!",
+      "factKey": "calf_pump",
+      "tone": "cheeky",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.09",
+      "category": "Side Reach",
+      "text": "Lifting one arm overhead toward the opposite side lengthens tight ribs comfortably!",
+      "factKey": "overhead_side_reach",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.10",
+      "category": "Grip Swap",
+      "text": "Switching mouse or trackpad angles slightly gives repeated thumb tendons a breather!",
+      "factKey": "posture_variety",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.11",
+      "category": "Gym Bridge",
+      "text": "Got a Gym or walk break scheduled in Iris? Light five-minute warmups make it seamless!",
+      "factKey": "planned_gym_bridge",
+      "tone": "cheeky",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.12",
+      "category": "Thumb Stretch",
+      "text": "Opening your palm flat on the desk softly counters curled phone and touchpad thumbs!",
+      "factKey": "thumb_relief",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.13",
+      "category": "Gentle Torso Twist",
+      "text": "Turning shoulders lazily toward the backrest while seated loosens stiff mid-backs!",
+      "factKey": "seated_rotation",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "pip.tip.14",
+      "category": "Pace Leader",
+      "text": "Motion beats intensity! Little two-minute movement snacks all day crush one tense marathon!",
+      "factKey": "frequent_micro_moves",
+      "tone": "cheeky",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    }
+  ],
   "lines": [
     {
       "id": "pip.sample_card.01",
@@ -51,7 +181,11 @@
       "text": "Morning warm-up lap! 20 bright seconds staring out into open air!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "pip.break_start.07",
@@ -59,7 +193,11 @@
       "text": "Night-pond sprint! Eyes off glare and onto the far wall for 20s!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "pip.break_start.08",
@@ -67,7 +205,10 @@
       "text": "{continuousMins} minutes buzzing straight! Bounce back and check the far horizon!",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "minContinuousMinutes": 35, "minRelationshipLevel": 2 }
+      "conditions": {
+        "minContinuousMinutes": 35,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "pip.break_start.09",
@@ -82,9 +223,10 @@
       "text": "Triple blink plus far-gaze combo! Your eyeballs are about to cheer!",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "pip.break_complete.01",
       "situation": "break_complete",
@@ -126,7 +268,10 @@
       "text": "Skipped yesterday, bounced back twice as sharp today! Let's go!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "skippedYesterday": true, "minRelationshipLevel": 2 }
+      "conditions": {
+        "skippedYesterday": true,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "pip.break_complete.07",
@@ -141,7 +286,9 @@
       "text": "{totalRests} lifetime wins! My golden frog eyes are shining with joy!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "pip.break_complete.09",
@@ -149,7 +296,11 @@
       "text": "Friday rest point secured! Keep that weekend energy fresh!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "weekdays": [6] }
+      "conditions": {
+        "weekdays": [
+          6
+        ]
+      }
     },
     {
       "id": "pip.break_complete.10",
@@ -158,7 +309,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.break_skipped.01",
       "situation": "break_skipped",
@@ -172,7 +322,9 @@
       "text": "Whoa, turbo click! Do a rapid triple-blink on the fly!",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "requiresStrictOff": true }
+      "conditions": {
+        "requiresStrictOff": true
+      }
     },
     {
       "id": "pip.break_skipped.03",
@@ -230,7 +382,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.break_snoozed.01",
       "situation": "break_snoozed",
@@ -286,7 +437,9 @@
       "text": "Five minutes on the clock! Do not squeeze every last pixel dry!",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "pip.break_snoozed.09",
@@ -302,7 +455,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.first_break_of_day.01",
       "situation": "first_break_of_day",
@@ -323,7 +475,11 @@
       "text": "Morning break one logged fast! Today's streak starts glowing!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "pip.first_break_of_day.04",
@@ -345,7 +501,9 @@
       "text": "Day {streak} streak keeps bouncing bright after break one!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minStreak": 2 }
+      "conditions": {
+        "minStreak": 2
+      }
     },
     {
       "id": "pip.first_break_of_day.07",
@@ -353,7 +511,11 @@
       "text": "Monday kickoff break complete! Let's rock this whole week!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "weekdays": [2] }
+      "conditions": {
+        "weekdays": [
+          2
+        ]
+      }
     },
     {
       "id": "pip.first_break_of_day.08",
@@ -376,7 +538,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "pip.long_continuous_work.01",
       "situation": "long_continuous_work",
@@ -439,7 +600,9 @@
       "text": "Pit crew frog standing by after {continuousMins} continuous minutes!",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "pip.long_continuous_work.10",
@@ -448,7 +611,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.late_night.01",
       "situation": "late_night",
@@ -518,9 +680,10 @@
       "text": "Bouncing quietly through the late shift right beside you!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
-
     {
       "id": "pip.return_after_absence.01",
       "situation": "return_after_absence",
@@ -583,7 +746,9 @@
       "text": "Kept your lucky golden goggles shiny during those {daysAway} days!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "pip.return_after_absence.10",
@@ -592,7 +757,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.goal_hit.01",
       "situation": "goal_hit",
@@ -655,7 +819,9 @@
       "text": "Jumping three lilypads high for hitting {goal} today!",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "pip.goal_hit.10",
@@ -664,7 +830,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.streak_milestone.01",
       "situation": "streak_milestone",
@@ -706,7 +871,9 @@
       "text": "{streak} days and {totalRests} lifetime wins! Giant frog trophy!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "pip.streak_milestone.07",
@@ -728,7 +895,9 @@
       "text": "Double digits! {streak} days bouncing clear and steady!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minStreak": 10 }
+      "conditions": {
+        "minStreak": 10
+      }
     },
     {
       "id": "pip.streak_milestone.10",
@@ -737,7 +906,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.rest_shield_used.01",
       "situation": "rest_shield_used",
@@ -808,7 +976,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "pip.meeting_ended.01",
       "situation": "meeting_ended",
@@ -879,7 +1046,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "pip.tap_pet.01",
       "situation": "tap_pet",
@@ -893,7 +1059,9 @@
       "text": "Tap tap! {streak} days strong and my green frog heart is bouncing!",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "minStreak": 1 }
+      "conditions": {
+        "minStreak": 1
+      }
     },
     {
       "id": "pip.tap_pet.03",
@@ -929,7 +1097,9 @@
       "text": "{totalRests} lifetime wins! We are the dream hydration squad!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "pip.tap_pet.08",
@@ -937,7 +1107,11 @@
       "text": "Morning bounce! Big focus + bright eyes ahead today!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "pip.tap_pet.09",
@@ -945,7 +1119,9 @@
       "text": "You pet me and score breaks! Best pond buddy forever!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
     {
       "id": "pip.tap_pet.10",
@@ -953,9 +1129,10 @@
       "text": "Ribbit! Quick blink contest: ready, set, blink!",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "pip.idle_chatter.01",
       "situation": "idle_chatter",
@@ -983,7 +1160,9 @@
       "text": "Streak meter glowing at {streak} days! Keep protecting it!",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "minStreak": 1 }
+      "conditions": {
+        "minStreak": 1
+      }
     },
     {
       "id": "pip.idle_chatter.05",
@@ -998,7 +1177,11 @@
       "text": "Midday boost: unglue those shoulders and blink three times!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["midday_flow"] }
+      "conditions": {
+        "timeBuckets": [
+          "midday_flow"
+        ]
+      }
     },
     {
       "id": "pip.idle_chatter.07",
@@ -1013,7 +1196,9 @@
       "text": "Fun fact: tree frogs wipe eyes clean constantly; blinking works great too!",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "pip.idle_chatter.09",
@@ -1028,9 +1213,10 @@
       "text": "{totalRests} rests notched! Hall of Fame pond badge pending!",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 5 }
+      "conditions": {
+        "minRelationshipLevel": 5
+      }
     },
-
     {
       "id": "pip.wellness_posture.01",
       "situation": "wellness_posture",
@@ -1093,7 +1279,9 @@
       "text": "{continuousMins}m sprint slouch! Pop upright now!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minContinuousMinutes": 30 }
+      "conditions": {
+        "minContinuousMinutes": 30
+      }
     },
     {
       "id": "pip.wellness_posture.10",
@@ -1102,7 +1290,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "pip.wellness_water.01",
       "situation": "wellness_water",
@@ -1158,7 +1345,11 @@
       "text": "Morning splash! Plain water starts focus roaring!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "pip.wellness_water.09",
@@ -1174,7 +1365,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "pip.wellness_blink.01",
       "situation": "wellness_blink",
@@ -1230,7 +1420,11 @@
       "text": "Night glare? Boom, three glossy blinks!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "pip.wellness_blink.09",
@@ -1246,7 +1440,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "pip.wellness_stretch.01",
       "situation": "wellness_stretch",
@@ -1309,7 +1502,11 @@
       "text": "Evening reset! Shake off chair fuzz right now!",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["evening_wind_down"] }
+      "conditions": {
+        "timeBuckets": [
+          "evening_wind_down"
+        ]
+      }
     },
     {
       "id": "pip.wellness_stretch.10",
@@ -1318,7 +1515,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "pip.wellness_breath.01",
       "situation": "wellness_breath",
@@ -1388,6 +1584,134 @@
       "text": "Ribbit-calm exhale! Ready to shine!",
       "rarity": "rare",
       "tone": "gentle"
+    },
+    {
+      "id": "pip.wellness_stretch.11",
+      "situation": "wellness_stretch",
+      "text": "Spread all ten fingers wide like frog toes, then wiggle!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "pip.wellness_stretch.12",
+      "situation": "wellness_stretch",
+      "text": "Stand up! Shake out wrists and take ten springy steps!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "pip.wellness_stretch.13",
+      "situation": "wellness_stretch",
+      "text": "Roll those wrists gently both ways! Keyboard deserves a break!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "pip.wellness_stretch.14",
+      "situation": "wellness_stretch",
+      "text": "Desk sprint zero miles! Hop up and reach toward the ceiling!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "pip.wellness_stretch.15",
+      "situation": "wellness_stretch",
+      "text": "Stretch Keeper move: gentle chest opener by the doorway!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "pip.wellness_stretch.16",
+      "situation": "wellness_stretch",
+      "text": "Calf raises by your desk! Ten bounces wake up sleepy legs!",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "pip.wellness_stretch.17",
+      "situation": "wellness_stretch",
+      "text": "Desk Mover unlock: slow shoulder circles while standing tall!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "pip.wellness_stretch.18",
+      "situation": "wellness_stretch",
+      "text": "Quick kitchen loop! Sixty walking seconds beat chair stiffness!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "pip.wellness_stretch.19",
+      "situation": "wellness_stretch",
+      "text": "Stretch Captain alert! Spine twist gently to the left and right!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "pip.wellness_stretch.20",
+      "situation": "wellness_stretch",
+      "text": "Legs uncrossed, ankles flexing! Frog coach approves this hop!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "pip.long_continuous_work.11",
+      "situation": "long_continuous_work",
+      "text": "{continuousMins} minutes glued to the chair! Two minutes of pacing or Gym warmups soon!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "pip.long_continuous_work.12",
+      "situation": "long_continuous_work",
+      "text": "Warning! Chair fossilization at {continuousMins} minutes! Do a lap around the table!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "pip.break_complete.11",
+      "situation": "break_complete",
+      "text": "Boom! Limbs unstuck and energy bar climbing! {breaksToday} rests today!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "pip.tap_pet.11",
+      "situation": "tap_pet",
+      "text": "Stretch Captain secret: even frogs shake out their webbed fingers between hops!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
     }
   ],
   "scenes": [
@@ -1396,11 +1720,28 @@
       "situation": "tap_pet",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "WAIT! Sounding the hype horn!", "emote": "encouraging", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "{breaksToday} wins today, {streak} days streaking!", "emote": "celebrating", "actionKind": "stretch", "delaySeconds": 1.1 },
-        { "text": "Go pond squad! Sticky high-five!", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.3 }
+        {
+          "text": "WAIT! Sounding the hype horn!",
+          "emote": "encouraging",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "{breaksToday} wins today, {streak} days streaking!",
+          "emote": "celebrating",
+          "actionKind": "stretch",
+          "delaySeconds": 1.1
+        },
+        {
+          "text": "Go pond squad! Sticky high-five!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.3
+        }
       ]
     },
     {
@@ -1408,10 +1749,22 @@
       "situation": "break_complete",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "SPLASH! 20 seconds smashed!", "emote": "celebrating", "actionKind": "water", "delaySeconds": 0.0 },
-        { "text": "Grab a victory sip before hopping back!", "emote": "encouraging", "actionKind": null, "delaySeconds": 1.2 }
+        {
+          "text": "SPLASH! 20 seconds smashed!",
+          "emote": "celebrating",
+          "actionKind": "water",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Grab a victory sip before hopping back!",
+          "emote": "encouraging",
+          "actionKind": null,
+          "delaySeconds": 1.2
+        }
       ]
     },
     {
@@ -1419,11 +1772,58 @@
       "situation": "idle_chatter",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 4 },
+      "conditions": {
+        "minRelationshipLevel": 4
+      },
       "steps": [
-        { "text": "Quick surprise drill!", "emote": "encouraging", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "One, two, three glossy blinks!", "emote": "encouraging", "actionKind": "blink", "delaySeconds": 1.0 },
-        { "text": "BOOM! Eyes shinier already!", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.2 }
+        {
+          "text": "Quick surprise drill!",
+          "emote": "encouraging",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "One, two, three glossy blinks!",
+          "emote": "encouraging",
+          "actionKind": "blink",
+          "delaySeconds": 1.0
+        },
+        {
+          "text": "BOOM! Eyes shinier already!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.2
+        }
+      ]
+    },
+    {
+      "id": "pip.scene.squad_ollie_warmup",
+      "situation": "tap_pet",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 2,
+        "requiresSquadMode": true
+      },
+      "steps": [
+        {
+          "text": "Ollie says blinking counts as movement! Nice try, professor!",
+          "emote": "encouraging",
+          "actionKind": "specialty_pip",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Stand tall and shake those typing fingers out right now!",
+          "emote": "celebrating",
+          "actionKind": "stretch",
+          "delaySeconds": 1.2
+        },
+        {
+          "text": "Boing! Ten bonus frog style points awarded!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.3
+        }
       ]
     }
   ]

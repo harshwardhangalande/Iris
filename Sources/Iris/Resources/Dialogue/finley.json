@@ -1,7 +1,137 @@
 {
   "character": "finley",
-  "version": 1,
+  "version": 2,
   "sampleCardLineKey": "finley.sample_card.01",
+  "specialty": "rest_reset",
+  "specialtyBadgeTitle": "Rest & Reset",
+  "specialtyTips": [
+    {
+      "id": "finley.tip.01",
+      "category": "Evening Light",
+      "text": "switching to one warm desk lamp before stopping helps cue an easier transition away from work.",
+      "factKey": "gentle_lamp_switch",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.02",
+      "category": "Park Tomorrow",
+      "text": "jotting tomorrow's first two tasks on paper stops your brain from rehearsing them all evening.",
+      "factKey": "shutdown_note",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.03",
+      "category": "Screen-Free Walk",
+      "text": "a ten-minute walk leaving the phone behind clears leftover work hum faster than scrolling.",
+      "factKey": "screen_free_walk",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.04",
+      "category": "Midnight Triage",
+      "text": "almost zero late-night inbox items benefit from blurry troubleshooting at 11pm.",
+      "factKey": "no_late_inbox_peek",
+      "tone": "cheeky",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.05",
+      "category": "Tab Cleanup",
+      "text": "closing finished browser tabs before signing off stops tomorrow-you from waking up in noise.",
+      "factKey": "close_open_tabs",
+      "tone": "cheeky",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.06",
+      "category": "Screen Dim",
+      "text": "dropping display brightness near room lamp level makes stepping off screens noticeably smoother.",
+      "factKey": "warm_evening_display",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.07",
+      "category": "Cool Air",
+      "text": "stepping outside for cooler evening air creates a clean physical boundary after desk hours.",
+      "factKey": "fresh_air_porch",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.08",
+      "category": "Desk Reset",
+      "text": "parking your mug and closing the lid for forty seconds marks the official end of work mode.",
+      "factKey": "clean_desk_reset",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.09",
+      "category": "Quiet Buffer",
+      "text": "fifteen alert-free minutes after closing work lets attention downshift without friction.",
+      "factKey": "audio_off_buffer",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.10",
+      "category": "Phone Distance",
+      "text": "charging the phone outside arm's reach stops automatic thumb-scrolling before wind-down.",
+      "factKey": "park_phone_away",
+      "tone": "cheeky",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.11",
+      "category": "Familiar Hour",
+      "text": "stopping around a roughly predictable hour makes quiet evenings easier to protect.",
+      "factKey": "consistent_anchor",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.12",
+      "category": "Wind Down Cue",
+      "text": "Iris's Wind Down planned break gives late tasks a polite exit ramp instead of dragging out.",
+      "factKey": "planned_wind_down",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.13",
+      "category": "Low-Glare Switch",
+      "text": "trading backlit screens for paper pages late at night lets tired eyes coast to rest.",
+      "factKey": "low_glare_reading",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "finley.tip.14",
+      "category": "Dusk Overhead",
+      "text": "overhead ceiling glare is great for noon focus and terrible for settling down after dinner.",
+      "factKey": "wind_down_cue",
+      "tone": "cheeky",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    }
+  ],
   "lines": [
     {
       "id": "finley.sample_card.01",
@@ -58,7 +188,11 @@
       "text": "morning screen glare hits harder than coffee. glance across the room.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "finley.break_start.08",
@@ -66,7 +200,11 @@
       "text": "late evening pixels. rest your eyes somewhere dimly lit and far away.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "finley.break_start.09",
@@ -74,7 +212,10 @@
       "text": "{continuousMins} minutes without moving much. the distant horizon misses you.",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "minContinuousMinutes": 35, "minRelationshipLevel": 2 }
+      "conditions": {
+        "minContinuousMinutes": 35,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "finley.break_start.10",
@@ -82,9 +223,10 @@
       "text": "my river pebble votes for twenty quiet seconds away from keyboards.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "finley.break_complete.01",
       "situation": "break_complete",
@@ -133,7 +275,10 @@
       "text": "yesterday had skips. today has rests. measurable improvement.",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "skippedYesterday": true, "minRelationshipLevel": 2 }
+      "conditions": {
+        "skippedYesterday": true,
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "finley.break_complete.08",
@@ -148,7 +293,9 @@
       "text": "{totalRests} lifetime rests logged. my pebble is mildly impressed.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "finley.break_complete.10",
@@ -156,9 +303,12 @@
       "text": "friday rest completed cleanly. weekend prospects rising.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "weekdays": [6] }
+      "conditions": {
+        "weekdays": [
+          6
+        ]
+      }
     },
-
     {
       "id": "finley.break_skipped.01",
       "situation": "break_skipped",
@@ -179,7 +329,9 @@
       "text": "very decisive click. see you in twenty whether you like it or not.",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "requiresStrictOff": true }
+      "conditions": {
+        "requiresStrictOff": true
+      }
     },
     {
       "id": "finley.break_skipped.04",
@@ -230,7 +382,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "finley.break_snoozed.01",
       "situation": "break_snoozed",
@@ -293,7 +444,9 @@
       "text": "pebble audit paused until the five-minute mark.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "finley.break_snoozed.10",
@@ -302,7 +455,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "finley.first_break_of_day.01",
       "situation": "first_break_of_day",
@@ -323,7 +475,11 @@
       "text": "first morning pause on record. better than skipping until noon.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "finley.first_break_of_day.04",
@@ -345,7 +501,9 @@
       "text": "day {streak} stays alive cleanly with this first break.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minStreak": 2 }
+      "conditions": {
+        "minStreak": 2
+      }
     },
     {
       "id": "finley.first_break_of_day.07",
@@ -353,7 +511,11 @@
       "text": "monday starting with an actual rest. slightly suspicious, mostly good.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "weekdays": [2] }
+      "conditions": {
+        "weekdays": [
+          2
+        ]
+      }
     },
     {
       "id": "finley.first_break_of_day.08",
@@ -375,9 +537,10 @@
       "text": "zero rests to one rest. infinity percent gain. math checks out.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
-
     {
       "id": "finley.long_continuous_work.01",
       "situation": "long_continuous_work",
@@ -440,7 +603,9 @@
       "text": "my pebble rolled twice waiting for you to stand up.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "finley.long_continuous_work.10",
@@ -449,7 +614,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "finley.late_night.01",
       "situation": "late_night",
@@ -519,9 +683,10 @@
       "text": "keeping watch alongside you until the laptop closes.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
-
     {
       "id": "finley.return_after_absence.01",
       "situation": "return_after_absence",
@@ -584,7 +749,9 @@
       "text": "almost packed my pebble for vacation, then you clicked open.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "finley.return_after_absence.10",
@@ -593,7 +760,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "finley.goal_hit.01",
       "situation": "goal_hit",
@@ -656,7 +822,9 @@
       "text": "goal complete. honestly, pretty proud under the deadpan face.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "finley.goal_hit.10",
@@ -665,7 +833,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "finley.streak_milestone.01",
       "situation": "streak_milestone",
@@ -700,7 +867,9 @@
       "text": "{streak} straight days. my sarcasm runs low when consistency gets this good.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "finley.streak_milestone.06",
@@ -715,7 +884,9 @@
       "text": "{streak} days and {totalRests} lifetime rests. we work well together.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
     {
       "id": "finley.streak_milestone.08",
@@ -730,7 +901,9 @@
       "text": "double digits look tidy on you at {streak} days.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minStreak": 10 }
+      "conditions": {
+        "minStreak": 10
+      }
     },
     {
       "id": "finley.streak_milestone.10",
@@ -739,7 +912,6 @@
       "rarity": "common",
       "tone": "gentle"
     },
-
     {
       "id": "finley.rest_shield_used.01",
       "situation": "rest_shield_used",
@@ -810,7 +982,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "finley.meeting_ended.01",
       "situation": "meeting_ended",
@@ -881,7 +1052,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "finley.tap_pet.01",
       "situation": "tap_pet",
@@ -895,7 +1065,9 @@
       "text": "{streak} days. not saying i am fond of you, just here reliably.",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "minStreak": 1 }
+      "conditions": {
+        "minStreak": 1
+      }
     },
     {
       "id": "finley.tap_pet.03",
@@ -931,7 +1103,9 @@
       "text": "{totalRests} lifetime rests. i still guard the same favorite pebble.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "finley.tap_pet.08",
@@ -939,7 +1113,11 @@
       "text": "late evening check-in acknowledged. blink once for safety.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "finley.tap_pet.09",
@@ -947,7 +1125,9 @@
       "text": "you earned my dry affection somewhere around rest forty.",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 4 }
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
     },
     {
       "id": "finley.tap_pet.10",
@@ -955,9 +1135,10 @@
       "text": "adequate head-pat form. eight out of ten.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 }
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
     },
-
     {
       "id": "finley.idle_chatter.01",
       "situation": "idle_chatter",
@@ -999,7 +1180,9 @@
       "text": "otter fact: holding stones in pouch pockets beats holding jaw tension.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 2 }
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
     },
     {
       "id": "finley.idle_chatter.07",
@@ -1007,7 +1190,9 @@
       "text": "day {streak} continues without drama.",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "minStreak": 1 }
+      "conditions": {
+        "minStreak": 1
+      }
     },
     {
       "id": "finley.idle_chatter.08",
@@ -1015,7 +1200,11 @@
       "text": "afternoon posture audit: currently suspicious.",
       "rarity": "uncommon",
       "tone": "cheeky",
-      "conditions": { "timeBuckets": ["midday_flow"] }
+      "conditions": {
+        "timeBuckets": [
+          "midday_flow"
+        ]
+      }
     },
     {
       "id": "finley.idle_chatter.09",
@@ -1030,9 +1219,10 @@
       "text": "{totalRests} rests together and i still have not smiled noticeably.",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 5 }
+      "conditions": {
+        "minRelationshipLevel": 5
+      }
     },
-
     {
       "id": "finley.wellness_posture.01",
       "situation": "wellness_posture",
@@ -1095,7 +1285,9 @@
       "text": "{continuousMins}m hunched close. sit upright calmly.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "minContinuousMinutes": 30 }
+      "conditions": {
+        "minContinuousMinutes": 30
+      }
     },
     {
       "id": "finley.wellness_posture.10",
@@ -1104,7 +1296,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "finley.wellness_water.01",
       "situation": "wellness_water",
@@ -1160,7 +1351,11 @@
       "text": "morning sip before more typing.",
       "rarity": "common",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["early_morning"] }
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
     },
     {
       "id": "finley.wellness_water.09",
@@ -1176,7 +1371,6 @@
       "rarity": "rare",
       "tone": "gentle"
     },
-
     {
       "id": "finley.wellness_blink.01",
       "situation": "wellness_blink",
@@ -1239,7 +1433,11 @@
       "text": "late glare dries eyes quickly. blink thrice.",
       "rarity": "uncommon",
       "tone": "gentle",
-      "conditions": { "timeBuckets": ["late_night_owl"] }
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
     },
     {
       "id": "finley.wellness_blink.10",
@@ -1248,7 +1446,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "finley.wellness_stretch.01",
       "situation": "wellness_stretch",
@@ -1319,7 +1516,6 @@
       "rarity": "rare",
       "tone": "cheeky"
     },
-
     {
       "id": "finley.wellness_breath.01",
       "situation": "wellness_breath",
@@ -1389,6 +1585,143 @@
       "text": "brief sigh complete. morale slightly improved.",
       "rarity": "rare",
       "tone": "cheeky"
+    },
+    {
+      "id": "finley.late_night.11",
+      "situation": "late_night",
+      "text": "desk lamp hour. wrapping cleanly now helps tomorrow's version of you.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.12",
+      "situation": "late_night",
+      "text": "no lecture here. just dimming brightness and parking today's notes.",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "finley.late_night.13",
+      "situation": "late_night",
+      "text": "evening shutdown ritual: write tomorrow's top task so tonight lets go.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "finley.late_night.14",
+      "situation": "late_night",
+      "text": "drift steward tip: ten screen-free minutes beat one more half-awake tab.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "finley.late_night.15",
+      "situation": "late_night",
+      "text": "twilight warden status. close three spare tabs and let the fan spin down.",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "finley.late_night.16",
+      "situation": "late_night",
+      "text": "ambient light drops, pace drops. simple evening physics.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "finley.late_night.17",
+      "situation": "late_night",
+      "text": "lantern keeper secret: closing the lid early feels oddly victorious.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "finley.late_night.18",
+      "situation": "late_night",
+      "text": "pebble is parked on a dry cloth. clean ending for today.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "finley.break_complete.11",
+      "situation": "break_complete",
+      "text": "smooth reset. screen-free air agrees with you.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "finley.break_complete.12",
+      "situation": "break_complete",
+      "text": "wind-down pacing logged. nervous system rates that four stars.",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "finley.idle_chatter.11",
+      "situation": "idle_chatter",
+      "text": "evening tip: jot down two open threads so your brain stops holding them.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "evening_wind_down"
+        ],
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "finley.idle_chatter.12",
+      "situation": "idle_chatter",
+      "text": "short walk without your phone resets more than three extra tabs.",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "finley.wellness_breath.11",
+      "situation": "wellness_breath",
+      "text": "slow exhale. evening lights dimmed in your head too.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "finley.wellness_breath.12",
+      "situation": "wellness_breath",
+      "text": "drift mode check: jaws unclenched, hands resting flat.",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
     }
   ],
   "scenes": [
@@ -1397,11 +1730,28 @@
       "situation": "tap_pet",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "hold on.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "consulting my pocket pebble about today's rests.", "emote": "encouraging", "actionKind": "breath", "delaySeconds": 1.3 },
-        { "text": "{breaksToday} logged. verdict: mildly acceptable.", "emote": "celebrating", "actionKind": null, "delaySeconds": 1.5 }
+        {
+          "text": "hold on.",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "consulting my pocket pebble about today's rests.",
+          "emote": "encouraging",
+          "actionKind": "breath",
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "{breaksToday} logged. verdict: mildly acceptable.",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.5
+        }
       ]
     },
     {
@@ -1409,10 +1759,22 @@
       "situation": "break_complete",
       "rarity": "rare",
       "tone": "gentle",
-      "conditions": { "minRelationshipLevel": 3 },
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
       "steps": [
-        { "text": "rest finished.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "that was actually decent work by your standards.", "emote": "celebrating", "actionKind": "water", "delaySeconds": 1.2 }
+        {
+          "text": "rest finished.",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "that was actually decent work by your standards.",
+          "emote": "celebrating",
+          "actionKind": "water",
+          "delaySeconds": 1.2
+        }
       ]
     },
     {
@@ -1420,11 +1782,58 @@
       "situation": "idle_chatter",
       "rarity": "rare",
       "tone": "cheeky",
-      "conditions": { "minRelationshipLevel": 4 },
+      "conditions": {
+        "minRelationshipLevel": 4
+      },
       "steps": [
-        { "text": "quick memo.", "emote": "idle", "actionKind": null, "delaySeconds": 0.0 },
-        { "text": "your shoulders appear to be sneaking upward.", "emote": "encouraging", "actionKind": "posture", "delaySeconds": 1.3 },
-        { "text": "appreciated.", "emote": "idle", "actionKind": null, "delaySeconds": 1.5 }
+        {
+          "text": "quick memo.",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "your shoulders appear to be sneaking upward.",
+          "emote": "encouraging",
+          "actionKind": "posture",
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "appreciated.",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 1.5
+        }
+      ]
+    },
+    {
+      "id": "finley.scene.squad_pip_curfew",
+      "situation": "idle_chatter",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 2,
+        "requiresSquadMode": true
+      },
+      "steps": [
+        {
+          "text": "pip wanted evening jumping jacks.",
+          "emote": "idle",
+          "actionKind": "specialty_finley",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "the pocket pebble voted for lights dimmed and tea.",
+          "emote": "sleepy",
+          "actionKind": "breath",
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "pebble wins by unanimous calm.",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
       ]
     }
   ]

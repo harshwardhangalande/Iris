@@ -1034,6 +1034,22 @@ public struct MenuBarPopoverView: View {
                                             .lineLimit(1)
                                     }
                                     .foregroundColor(PlayfulColor.secondary)
+                                } else if settings.contextualCopyEnabled,
+                                          let dailyTip = DialogueEngine.shared.tipOfTheDay(
+                                              for: settings.activeMascot,
+                                              context: DialogueContext.live(character: settings.activeMascot)
+                                          ) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: settings.activeMascot.specialty.iconName)
+                                            .font(.system(size: 9, weight: .bold))
+                                        Text(dailyTip.text)
+                                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                            .lineLimit(2)
+                                            .minimumScaleFactor(0.88)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    .foregroundColor(secondaryText)
+                                    .accessibilityLabel("Tip of the day from \(settings.activeMascot.name): \(dailyTip.text)")
                                 }
                             }
                         }

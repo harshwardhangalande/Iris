@@ -210,6 +210,61 @@ public struct MascotActionAccessory {
                 accentBevel: PlayfulColor.grapeBevel
             )
 
+        case "specialty_ollie":
+            return MascotActionAccessory(
+                emoji: "🦉",
+                badgeTitle: "EYE SPECIALTY",
+                actionName: "EYE CARE",
+                emoteTitle: SpecialtyDomain.eyeCare.specialEmoteTitle,
+                mascotMood: .celebrating,
+                accentFill: PlayfulColor.mintGreen,
+                accentBevel: PlayfulColor.mintGreenBevel
+            )
+
+        case "specialty_pip":
+            return MascotActionAccessory(
+                emoji: "🐸",
+                badgeTitle: "MOVE SPECIALTY",
+                actionName: "MOVEMENT",
+                emoteTitle: SpecialtyDomain.movement.specialEmoteTitle,
+                mascotMood: .celebrating,
+                accentFill: PlayfulColor.coral,
+                accentBevel: PlayfulColor.coralBevel
+            )
+
+        case "specialty_koa":
+            return MascotActionAccessory(
+                emoji: "🐨",
+                badgeTitle: "CALM SPECIALTY",
+                actionName: "POSTURE & CALM",
+                emoteTitle: SpecialtyDomain.postureCalm.specialEmoteTitle,
+                mascotMood: .sleepy,
+                accentFill: PlayfulColor.sunflower,
+                accentBevel: PlayfulColor.sunflowerBevel
+            )
+
+        case "specialty_barnaby":
+            return MascotActionAccessory(
+                emoji: "🐰",
+                badgeTitle: "FUEL SPECIALTY",
+                actionName: "HYDRATION & FUEL",
+                emoteTitle: SpecialtyDomain.hydrationFuel.specialEmoteTitle,
+                mascotMood: .celebrating,
+                accentFill: PlayfulColor.skyBlue,
+                accentBevel: PlayfulColor.skyBlueBevel
+            )
+
+        case "specialty_finley":
+            return MascotActionAccessory(
+                emoji: "🦦",
+                badgeTitle: "REST SPECIALTY",
+                actionName: "REST & RESET",
+                emoteTitle: SpecialtyDomain.restReset.specialEmoteTitle,
+                mascotMood: .sleepy,
+                accentFill: PlayfulColor.grape,
+                accentBevel: PlayfulColor.grapeBevel
+            )
+
         default:
             return MascotActionAccessory(
                 emoji: "✨",

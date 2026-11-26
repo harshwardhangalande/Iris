@@ -129,6 +129,56 @@ public final class DialogueEngine {
         return !bank.lines.isEmpty
     }
 
+    // MARK: - Solo vs. Squad Routing & Daily Specialty Tip
+
+    public func resolvedPopupCharacter(
+        forKind kind: String,
+        homeCharacter: MascotCharacter,
+        squadEnabled: Bool,
+        date: Date = Date()
+    ) -> MascotCharacter {
+        guard squadEnabled else { return homeCharacter }
+        return SpecialtyDomain.forPopupKind(kind, date: date).specialist
+    }
+
+    public func resolvedCustomBreakCharacter(
+        breakTitle: String,
+        homeCharacter: MascotCharacter,
+        squadEnabled: Bool
+    ) -> MascotCharacter {
+        guard squadEnabled else { return homeCharacter }
+        return PlannedBreakSpecialtyMatcher.domain(forPlannedBreakTitle: breakTitle)?.specialist ?? homeCharacter
+    }
+
+    /// Deterministic daily tip for the character's specialty (zero background timers; stable per calendar day).
+    public func tipOfTheDay(
+        for character: MascotCharacter,
+        context: DialogueContext
+    ) -> SpecialtyTip? {
+        guard context.contextualCopyEnabled else { return nil }
+        guard let bank = bankProvider.bank(for: character),
+              let tips = bank.specialtyTips,
+              !tips.isEmpty else {
+            return nil
+        }
+        let tier = context.masteryTier(for: character.specialty)
+        let eligible = tips.filter {
+            context.tone.allows($0.tone) && $0.minMasteryTier <= tier
+        }
+        let pool = eligible.isEmpty ? tips.filter { $0.minMasteryTier <= 1 } : eligible
+        guard !pool.isEmpty else { return nil }
+
+        let dayKey = POSIXDateFormatters.yyyyMMdd.string(from: context.date)
+        let seedString = "\(dayKey).\(character.rawValue).\(tier)"
+        var hash: UInt64 = 14695981039346656037
+        for byte in seedString.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 1099511628211
+        }
+        let idx = Int(hash % UInt64(pool.count))
+        return pool[idx]
+    }
+
     // MARK: - Condition Filtering
 
     public func filterLines(

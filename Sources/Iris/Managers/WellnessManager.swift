@@ -133,17 +133,34 @@ public final class WellnessManager: ObservableObject {
             return
         }
         let targetChar = character ?? AppSettings.shared.activeMascot
+        let squadOn = (character == nil) && AppSettings.shared.squadModeEnabled
         let continuousMins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         isPreviewActive = true
         activeReminders.removeAll()
 
-        let allItems: [WellnessReminderItem] = [
-            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "posture", character: targetChar, continuousWorkMinutes: continuousMins), icon: "figure.walk", kind: "posture", character: targetChar),
-            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "water", character: targetChar, continuousWorkMinutes: continuousMins), icon: "drop.fill", kind: "water", character: targetChar),
-            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "blink", character: targetChar, continuousWorkMinutes: continuousMins), icon: "eye.fill", kind: "blink", character: targetChar),
-            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch", character: targetChar, continuousWorkMinutes: continuousMins), icon: "figure.stand", kind: "stretch", character: targetChar),
-            WellnessReminderItem(title: ContextualCopyEngine.shared.wellnessHeadline(kind: "breath", character: targetChar, continuousWorkMinutes: continuousMins), icon: "wind", kind: "breath", character: targetChar)
+        let now = Date()
+        let kindsAndIcons: [(kind: String, icon: String)] = [
+            ("posture", "figure.walk"),
+            ("water", "drop.fill"),
+            ("blink", "eye.fill"),
+            ("stretch", "figure.stand"),
+            ("breath", "wind")
         ]
+        let allItems: [WellnessReminderItem] = kindsAndIcons.map { entry in
+            let itemChar = DialogueEngine.shared.resolvedPopupCharacter(
+                forKind: entry.kind,
+                homeCharacter: targetChar,
+                squadEnabled: squadOn,
+                date: now
+            )
+            let headline = ContextualCopyEngine.shared.wellnessHeadline(
+                kind: entry.kind,
+                character: itemChar,
+                date: now,
+                continuousWorkMinutes: continuousMins
+            )
+            return WellnessReminderItem(title: headline, icon: entry.icon, kind: entry.kind, character: itemChar)
+        }
 
         pendingQueue.removeAll()
         queueWorkItem?.cancel()
@@ -182,10 +199,14 @@ public final class WellnessManager: ObservableObject {
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? AppSettings.shared.activeMascot
+        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
+            forKind: "blink",
+            homeCharacter: AppSettings.shared.activeMascot,
+            squadEnabled: AppSettings.shared.squadModeEnabled
+        )
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "blink", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "eye.fill", kind: "blink", character: character)
+        let item = WellnessReminderItem(title: headline, icon: "eye.fill", kind: "blink", character: ch)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -195,10 +216,14 @@ public final class WellnessManager: ObservableObject {
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? AppSettings.shared.activeMascot
+        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
+            forKind: "posture",
+            homeCharacter: AppSettings.shared.activeMascot,
+            squadEnabled: AppSettings.shared.squadModeEnabled
+        )
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "posture", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "figure.walk", kind: "posture", character: character)
+        let item = WellnessReminderItem(title: headline, icon: "figure.walk", kind: "posture", character: ch)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -208,10 +233,14 @@ public final class WellnessManager: ObservableObject {
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? AppSettings.shared.activeMascot
+        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
+            forKind: "water",
+            homeCharacter: AppSettings.shared.activeMascot,
+            squadEnabled: AppSettings.shared.squadModeEnabled
+        )
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "water", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "drop.fill", kind: "water", character: character)
+        let item = WellnessReminderItem(title: headline, icon: "drop.fill", kind: "water", character: ch)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -221,10 +250,14 @@ public final class WellnessManager: ObservableObject {
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? AppSettings.shared.activeMascot
+        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
+            forKind: "stretch",
+            homeCharacter: AppSettings.shared.activeMascot,
+            squadEnabled: AppSettings.shared.squadModeEnabled
+        )
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "figure.stand", kind: "stretch", character: character)
+        let item = WellnessReminderItem(title: headline, icon: "figure.stand", kind: "stretch", character: ch)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -234,10 +267,14 @@ public final class WellnessManager: ObservableObject {
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? AppSettings.shared.activeMascot
+        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
+            forKind: "breath",
+            homeCharacter: AppSettings.shared.activeMascot,
+            squadEnabled: AppSettings.shared.squadModeEnabled
+        )
         let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "breath", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "wind", kind: "breath", character: character)
+        let item = WellnessReminderItem(title: headline, icon: "wind", kind: "breath", character: ch)
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -529,8 +566,8 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 380
-        let windowHeight: CGFloat = isOrb ? 240 : 170
+        let windowWidth: CGFloat = isOrb ? 340 : 456
+        let windowHeight: CGFloat = isOrb ? 300 : 220
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         updateBaseOriginIfNeeded(targetFrame.origin)
@@ -546,14 +583,37 @@ public final class WellnessManager: ObservableObject {
 
     private func computeWindowFrame(screen: NSScreen, windowWidth: CGFloat, height windowHeight: CGFloat) -> NSRect {
         let settings = AppSettings.shared
-        let availableWidth = max(0, screen.frame.width - windowWidth)
-        let availableHeight = max(0, screen.frame.height - windowHeight)
+        return Self.computeWindowFrame(
+            visibleFrame: screen.visibleFrame,
+            windowWidth: windowWidth,
+            height: windowHeight,
+            horizontalPosition: settings.wellnessHorizontalPosition,
+            verticalPosition: settings.wellnessVerticalPosition
+        )
+    }
 
-        let x = screen.frame.origin.x + (availableWidth * CGFloat(settings.wellnessHorizontalPosition))
-        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
-        let y = screen.frame.origin.y + (availableHeight * (1.0 - topOffsetRatio))
+    public static func computeWindowFrame(
+        visibleFrame: NSRect,
+        windowWidth: CGFloat,
+        height windowHeight: CGFloat,
+        horizontalPosition: Double,
+        verticalPosition: Double
+    ) -> NSRect {
+        // Keep the full pill + outer glow halo strictly inside the display's safe visible bounds
+        let safeRect = visibleFrame.insetBy(dx: 8, dy: 8)
+        let clampedW = min(windowWidth, safeRect.width)
+        let clampedH = min(windowHeight, safeRect.height)
+        let availableWidth = max(0, safeRect.width - clampedW)
+        let availableHeight = max(0, safeRect.height - clampedH)
 
-        return NSRect(x: x, y: y, width: windowWidth, height: windowHeight)
+        let rawX = safeRect.origin.x + (availableWidth * CGFloat(horizontalPosition))
+        let topOffsetRatio = CGFloat(verticalPosition)
+        let rawY = safeRect.origin.y + (availableHeight * (1.0 - topOffsetRatio))
+
+        let x = min(max(rawX, safeRect.minX), max(safeRect.minX, safeRect.maxX - clampedW))
+        let y = min(max(rawY, safeRect.minY), max(safeRect.minY, safeRect.maxY - clampedH))
+
+        return NSRect(x: x, y: y, width: clampedW, height: clampedH)
     }
 
     private func showFloatingWindow() {
@@ -578,8 +638,8 @@ public final class WellnessManager: ObservableObject {
         let hostingView = NSHostingView(rootView: contentView)
         let settings = AppSettings.shared
         let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 380
-        let windowHeight: CGFloat = isOrb ? 240 : 170
+        let windowWidth: CGFloat = isOrb ? 340 : 456
+        let windowHeight: CGFloat = isOrb ? 300 : 220
 
         let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
         updateBaseOriginIfNeeded(targetFrame.origin)

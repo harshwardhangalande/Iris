@@ -911,6 +911,150 @@ public enum MascotEmoteCatalog {
                 }
             ])
 
+        // =====================================================================
+        // SPECIALTY SIGNATURE EMOTES (Unlocked / Triggered via Specialties)
+        // =====================================================================
+        case (.ollie, "specialty_ollie"):
+            // Horizon 20-20-20 sweeping gaze + triple gentle blink + wing bow
+            return EmoteSequence(loopDuration: 3.6, keyframes: [
+                EmoteKeyframe(at: 0.05, duration: 0.35, damping: 0.72) { vm, size in
+                    vm.resetPose(animated: false)
+                    vm.headTiltAngle = -8
+                    vm.pupilOffset = CGSize(width: -size * 0.08, height: 0)
+                    vm.leftLimbAngle = 110
+                    vm.leftLimbOffsetY = -0.14
+                },
+                EmoteKeyframe(at: 0.75, duration: 0.38, damping: 0.72) { vm, size in
+                    vm.headTiltAngle = 8
+                    vm.pupilOffset = CGSize(width: size * 0.08, height: 0)
+                    vm.leftLimbAngle = 0
+                    vm.leftLimbOffsetY = 0
+                    vm.rightLimbAngle = -110
+                    vm.rightLimbOffsetY = -0.14
+                },
+                EmoteKeyframe(at: 1.45, duration: 0.22, damping: 0.80) { vm, _ in
+                    vm.headTiltAngle = 0
+                    vm.pupilOffset = .zero
+                    vm.rightLimbAngle = 0
+                    vm.rightLimbOffsetY = 0
+                    vm.isLeftEyeClosed = true
+                    vm.isRightEyeClosed = true
+                },
+                EmoteKeyframe(at: 1.85, duration: 0.26, damping: 0.62) { vm, _ in
+                    vm.isLeftEyeClosed = false
+                    vm.isRightEyeClosed = false
+                    vm.propSparkOpacity = 1.0
+                    vm.bounceOffset = -5
+                },
+                EmoteKeyframe(at: 2.55, duration: 0.28, damping: 0.78) { vm, _ in
+                    vm.propSparkOpacity = 0.0
+                    vm.bounceOffset = 0
+                }
+            ])
+
+        case (.pip, "specialty_pip"):
+            // High-five wrist & leap stretch
+            return EmoteSequence(loopDuration: 3.2, keyframes: [
+                EmoteKeyframe(at: 0.05, duration: 0.24, damping: 0.52) { vm, _ in
+                    vm.resetPose(animated: false)
+                    vm.bounceOffset = -12
+                    vm.bodyScale = CGSize(width: 0.92, height: 1.12)
+                    vm.leftLimbAngle = 135
+                    vm.rightLimbAngle = -135
+                    vm.propSparkOpacity = 1.0
+                },
+                EmoteKeyframe(at: 0.60, duration: 0.28, damping: 0.66) { vm, _ in
+                    vm.bounceOffset = 0
+                    vm.bodyScale = CGSize(width: 1.04, height: 0.96)
+                    vm.leftLimbAngle = 45
+                    vm.rightLimbAngle = -45
+                },
+                EmoteKeyframe(at: 1.25, duration: 0.28, damping: 0.72) { vm, _ in
+                    vm.leftLimbAngle = 0
+                    vm.rightLimbAngle = 0
+                    vm.bodyScale = CGSize(width: 1, height: 1)
+                    vm.propSparkOpacity = 0.0
+                }
+            ])
+
+        case (.koa, "specialty_koa"):
+            // Slow shoulder drop + gentle meditative exhale glow
+            return EmoteSequence(loopDuration: 4.0, keyframes: [
+                EmoteKeyframe(at: 0.05, duration: 1.40, damping: 0.92) { vm, _ in
+                    vm.resetPose(animated: false)
+                    vm.bounceOffset = 3
+                    vm.bodyScale = CGSize(width: 1.06, height: 0.94)
+                    vm.isLeftEyeClosed = true
+                    vm.isRightEyeClosed = true
+                    vm.propBreathOpacity = 0.80
+                    vm.propBreathScale = 1.22
+                },
+                EmoteKeyframe(at: 1.90, duration: 1.40, damping: 0.90) { vm, _ in
+                    vm.bounceOffset = 0
+                    vm.bodyScale = CGSize(width: 1, height: 1)
+                    vm.propBreathOpacity = 0.0
+                    vm.propBreathScale = 0.65
+                },
+                EmoteKeyframe(at: 3.45, duration: 0.25, damping: 0.80) { vm, _ in
+                    vm.isLeftEyeClosed = false
+                    vm.isRightEyeClosed = false
+                }
+            ])
+
+        case (.barnaby, "specialty_barnaby"):
+            // Ear salute + sparkling hydration goblet toast
+            return EmoteSequence(loopDuration: 3.4, keyframes: [
+                EmoteKeyframe(at: 0.05, duration: 0.28, damping: 0.56) { vm, _ in
+                    vm.resetPose(animated: false)
+                    vm.leftLimbOffsetY = -0.10
+                    vm.rightLimbOffsetY = -0.10
+                    vm.bounceOffset = -6
+                    vm.propWaterOpacity = 1.0
+                    vm.propWaterDropY = -0.18
+                },
+                EmoteKeyframe(at: 0.95, duration: 0.34, damping: 0.72) { vm, _ in
+                    vm.bounceOffset = 0
+                    vm.propWaterDropY = 0.16
+                    vm.propSparkOpacity = 1.0
+                },
+                EmoteKeyframe(at: 1.85, duration: 0.30, damping: 0.78) { vm, _ in
+                    vm.leftLimbOffsetY = 0
+                    vm.rightLimbOffsetY = 0
+                    vm.propWaterOpacity = 0.0
+                    vm.propSparkOpacity = 0.0
+                }
+            ])
+
+        case (.finley, "specialty_finley"):
+            // Cozy ocean float + twilight pebble settle
+            return EmoteSequence(loopDuration: 3.8, keyframes: [
+                EmoteKeyframe(at: 0.05, duration: 0.95, damping: 0.90) { vm, _ in
+                    vm.resetPose(animated: false)
+                    vm.bodyTiltAngle = -5
+                    vm.bounceOffset = -5
+                    vm.leftLimbOffsetY = -0.18
+                    vm.rightLimbOffsetY = -0.18
+                    vm.isLeftEyeClosed = true
+                    vm.isRightEyeClosed = true
+                    vm.propBreathOpacity = 0.72
+                    vm.propBreathScale = 1.18
+                },
+                EmoteKeyframe(at: 1.35, duration: 1.10, damping: 0.92) { vm, _ in
+                    vm.bodyTiltAngle = 4
+                    vm.bounceOffset = 1
+                },
+                EmoteKeyframe(at: 2.75, duration: 0.45, damping: 0.84) { vm, _ in
+                    vm.bodyTiltAngle = 0
+                    vm.bounceOffset = 0
+                    vm.leftLimbOffsetY = 0
+                    vm.rightLimbOffsetY = 0
+                    vm.isLeftEyeClosed = false
+                    vm.isRightEyeClosed = false
+                    vm.propBreathOpacity = 0.0
+                    vm.propBreathScale = 0.65
+                }
+            ])
+
         default:
             return EmoteSequence(loopDuration: 3.0, keyframes: [])
         }
