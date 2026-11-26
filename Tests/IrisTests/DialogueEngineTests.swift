@@ -329,6 +329,8 @@ struct DialogueEngineTests {
             "time to", "don't forget", "remember to", "you've got this",
             "self-care", "level up", "supercharge", "crush your goals",
             "glowing rectangle", "un-turtle", "digital ergonomics",
+            "stay hydrated", "quick reminder", "friendly reminder",
+            "treat yourself", "make it count", "here's to", "unleash",
             "—"
         ]
         let requiredSituations = Set(DialogueSituation.allCases)
@@ -386,6 +388,9 @@ struct DialogueEngineTests {
             loader.evictCache()
         }
 
-        #expect(validatedCount >= 2, "Expected at least Pilot characters Koa & Finley")
+        #expect(validatedCount == MascotCharacter.allCases.count, "All 5 companion dialogue banks must be present and valid")
+
+        let samples = Set(MascotCharacter.allCases.compactMap { loader.sampleLine(for: $0) })
+        #expect(samples.count == MascotCharacter.allCases.count, "Each mascot should have a distinct sample card quote")
     }
 }
