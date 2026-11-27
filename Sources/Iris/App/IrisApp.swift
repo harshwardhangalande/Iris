@@ -14,6 +14,7 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerStretch", #selector(handleTriggerStretch)),
             ("com.iris.triggerBreath", #selector(handleTriggerBreath)),
             ("com.iris.setMascot", #selector(handleSetMascot)),
+            ("com.iris.setUIStyle", #selector(handleSetUIStyle)),
             ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
             ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
@@ -108,9 +109,17 @@ final class IPCReceiver: NSObject {
             }
         }
     }
+    @objc private func handleSetUIStyle(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let styleStr = notification.object as? String,
+               let style = IrisUIStyle(rawValue: styleStr.lowercased()) {
+                AppSettings.shared.uiStyle = style
+            }
+        }
+    }
     @objc private func handleSetReminderAnimation(_ notification: Notification) {
         DispatchQueue.main.async {
-            let allowed = ["pill", "playful", "held", "combined", "orb"]
+            let allowed = ["auto", "pill", "playful", "held", "combined", "orb"]
             if let anim = notification.object as? String, allowed.contains(anim.lowercased()) {
                 AppSettings.shared.reminderAnimation = anim.lowercased()
             }

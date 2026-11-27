@@ -16,6 +16,14 @@ public struct WellnessReminderItem: Identifiable, Equatable {
     }
 }
 
+private struct WellnessPanelHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
 final class WellnessReminderViewModel: ObservableObject {
     @Published var holdProgress: Double = 0.0
     @Published var isHolding: Bool = false
@@ -23,24 +31,20 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var orbOpacity: Double = 0.0
     @Published var isCompletedTriggered: Bool = false
 
-    // Multi-Stage Physics Pill Properties
-    @Published var entranceScale: CGFloat = 0.0
-    @Published var morphProgress: CGFloat = 0.0 // 0.0 = circle, 1.0 = full pill
+    // Swipe & Lifecycle State
     @Published var contentOpacity: Double = 0.0
-    @Published var exitScale: CGFloat = 1.0
     @Published var exitOpacity: Double = 1.0
     @Published var isDismissing: Bool = false
     @Published var swipeDragOffsetX: CGFloat = 0.0
     var isSwipingHorizontally: Bool = false
 
-    // Playful Animation Properties
-    @Published var playfulYOffset: CGFloat = -24.0
-    @Published var playfulScale: CGFloat = 0.5
-    @Published var playfulRotation: Double = -5.0
-    @Published var playfulBobOffset: CGFloat = 0.0
-    @Published var isPlayfulHovered: Bool = false
-    @Published var isPlayfulPressed: Bool = false
-    @Published var playfulMascotMood: MascotMood = .encouraging
+    // Card Entrance, Hover & Press State (no continuous repeatForever bobbing)
+    @Published var entranceOffsetY: CGFloat = -14.0
+    @Published var cardScale: CGFloat = 0.94
+    @Published var cardTilt: Double = 0.0
+    @Published var isHovered: Bool = false
+    @Published var isCardPressed: Bool = false
+    @Published var isActionPressed: Bool = false
     var autoDismissWorkItem: DispatchWorkItem?
     var holdTimer: Timer?
 
@@ -61,197 +65,156 @@ final class WellnessReminderViewModel: ObservableObject {
         }
     }
 
-    func startPillPhysicsSequence(autoDismissDelay: TimeInterval? = nil, onAutoDismiss: (() -> Void)? = nil) {
-        entranceScale = 0.0
-        morphProgress = 0.0
-        contentOpacity = 0.0
-        exitScale = 1.0
-        exitOpacity = 1.0
-        isDismissing = false
-        autoDismissWorkItem?.cancel()
-
-        // 1. First bouncy circle appears with spring physics & overshoot
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-            guard let self = self, !self.isDismissing else { return }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.54)) {
-                self.entranceScale = 1.0
-            }
-        }
-
-        // 2. Then expands smoothly into pill shape strictly from center outward to left and right
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) { [weak self] in
-            guard let self = self, !self.isDismissing else { return }
-            withAnimation(.spring(response: 0.46, dampingFraction: 0.68)) {
-                self.morphProgress = 1.0
-            }
-            withAnimation(.easeOut(duration: 0.22).delay(0.08)) {
-                self.contentOpacity = 1.0
-            }
-        }
-
-        // 3. Auto-dismiss after holding
-        if let delay = autoDismissDelay {
-            let workItem = DispatchWorkItem { [weak self] in
-                guard let self = self, !self.isDismissing else { return }
-                self.triggerPhysicsDismissal {
-                    onAutoDismiss?()
-                }
-            }
-            self.autoDismissWorkItem = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
-        }
-    }
-
-    func triggerPhysicsDismissal(completion: @escaping () -> Void) {
-        guard !isDismissing else { return }
-        isDismissing = true
-        autoDismissWorkItem?.cancel()
-
-        // Contracts horizontally back to circle at exact center
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-            contentOpacity = 0.0
-            morphProgress = 0.0
-        }
-
-        // Circle vanishes with elastic pop out
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
-            guard let self = self else { return }
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.64)) {
-                self.exitScale = 0.0
-                self.exitOpacity = 0.0
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
-                completion()
-            }
-        }
-    }
-
-    // MARK: - Playful Mascot Bounce Animation Sequences
-    func startPlayfulAnimationSequence(autoDismissDelay: TimeInterval? = nil, reduceMotion: Bool, onAutoDismiss: (() -> Void)? = nil) {
+    // MARK: - Unified Card Entrance & Completion Transitions
+    func startCardEntrance(variant: WellnessPopupVisualVariant, reduceMotion: Bool) {
         autoDismissWorkItem?.cancel()
         isDismissing = false
-        isPlayfulPressed = false
-        playfulMascotMood = .encouraging
+        isCardPressed = false
+        isActionPressed = false
 
         if reduceMotion {
-            playfulYOffset = 0
-            playfulScale = 1.0
-            playfulRotation = 0
-            exitOpacity = 1.0
+            entranceOffsetY = 0
+            cardScale = 1.0
+            cardTilt = 0.0
+            contentOpacity = 0.0
+            exitOpacity = 0.0
+            withAnimation(.easeOut(duration: 0.18)) {
+                self.contentOpacity = 1.0
+                self.exitOpacity = 1.0
+            }
         } else {
-            playfulYOffset = -22
-            playfulScale = 0.65
-            playfulRotation = -4.5
-            exitOpacity = 1.0
+            entranceOffsetY = variant == .playful ? -12.0 : -8.0
+            cardScale = variant == .playful ? 0.93 : 0.96
+            cardTilt = variant == .playful ? -1.4 : 0.0
+            contentOpacity = 1.0
+            exitOpacity = 0.0
 
-            // 1. Playful drop down with spring overshoot & bounce
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.54)) {
-                self.playfulYOffset = 0
-                self.playfulScale = 1.0
-                self.playfulRotation = 1.5
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
+                self.entranceOffsetY = 0
+                self.cardScale = 1.0
+                self.exitOpacity = 1.0
+                self.cardTilt = 0.0
             }
-
-            // 2. Settle angle to 0
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) { [weak self] in
-                guard let self = self, !self.isDismissing else { return }
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.72)) {
-                    self.playfulRotation = 0.0
-                }
-            }
-
-            // 3. Alive breathing bobbing loop
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { [weak self] in
-                guard let self = self, !self.isDismissing else { return }
-                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                    self.playfulBobOffset = -3.0
-                }
-            }
-        }
-
-        if let delay = autoDismissDelay {
-            let workItem = DispatchWorkItem { [weak self] in
-                guard let self = self, !self.isDismissing else { return }
-                self.triggerPlayfulDismissal(reduceMotion: reduceMotion) {
-                    onAutoDismiss?()
-                }
-            }
-            self.autoDismissWorkItem = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
         }
     }
 
-    func triggerPlayfulAdvanceOrClick(isLastItem: Bool, reduceMotion: Bool, completion: @escaping () -> Void) {
+    func triggerCardCompletion(
+        isLastItem: Bool,
+        reduceMotion: Bool,
+        completion: @escaping () -> Void
+    ) {
         guard !isDismissing else { return }
         autoDismissWorkItem?.cancel()
-        isPlayfulPressed = true
-        playfulMascotMood = .celebrating
         triggerCompletionBurst()
 
         if isLastItem {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
-                self?.triggerPlayfulDismissal(reduceMotion: reduceMotion, completion: completion)
-            }
+            triggerCardDismissal(reduceMotion: reduceMotion, completion: completion)
         } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
-                withAnimation(.spring(response: 0.30, dampingFraction: 0.72)) {
-                    self?.isPlayfulPressed = false
-                    self?.playfulMascotMood = .encouraging
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
+                withAnimation(.easeOut(duration: 0.14)) {
+                    self?.isCardPressed = false
+                    self?.isActionPressed = false
                     completion()
                 }
             }
         }
     }
 
-    func scheduleSequentialAdvance(delay: TimeInterval, reduceMotion: Bool, onAdvance: @escaping () -> Void) {
-        autoDismissWorkItem?.cancel()
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self = self, !self.isDismissing else { return }
-            if self.isPlayfulHovered {
-                self.scheduleSequentialAdvance(delay: 1.5, reduceMotion: reduceMotion, onAdvance: onAdvance)
-                return
-            }
-            if reduceMotion {
-                onAdvance()
-            } else {
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.72)) {
-                    self.playfulScale = 0.90
-                    self.exitOpacity = 0.0
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                    onAdvance()
-                }
-            }
-        }
-        self.autoDismissWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
-    }
-
-    func triggerPlayfulDismissal(reduceMotion: Bool, completion: @escaping () -> Void) {
+    func triggerCardDismissal(reduceMotion: Bool, completion: @escaping () -> Void) {
         guard !isDismissing else { return }
         isDismissing = true
         autoDismissWorkItem?.cancel()
 
         if reduceMotion {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(.easeOut(duration: 0.18)) {
                 self.exitOpacity = 0.0
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { completion() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.19) { completion() }
         } else {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
-                self.playfulScale = 0.0
-                self.playfulYOffset = -12
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                self.cardScale = 0.94
+                self.entranceOffsetY = -8.0
                 self.exitOpacity = 0.0
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { completion() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { completion() }
         }
     }
 }
 
+// MARK: - Interactive Button Styles (Flattens Card Tilt While Pressed Without Gesture Blocking)
+private struct WellnessCardBodyButtonStyle: ButtonStyle {
+    let onPressedChanged: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { pressed in
+                onPressedChanged(pressed)
+            }
+    }
+}
+
+private struct WellnessActionPillButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let variant: WellnessPopupVisualVariant
+    let palette: WellnessPopupPalette
+    let increaseContrast: Bool
+    let onPressedChanged: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        let travelY: CGFloat = (!reduceMotion && pressed && variant == .playful) ? 1.5 : 0.0
+
+        configuration.label
+            .foregroundColor(palette.buttonTextInk)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 28)
+            .offset(y: travelY)
+            .background(
+                ZStack {
+                    if variant == .playful {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(palette.accentBevel.opacity(increaseContrast ? 0.95 : 0.86))
+                            .offset(y: 2.0)
+                    }
+                    ZStack {
+                        if variant == .playful {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(palette.buttonBacking)
+                        }
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(palette.buttonFill)
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(palette.buttonBorder, lineWidth: increaseContrast ? 1.4 : 0.9)
+                    )
+                    .offset(y: travelY)
+                }
+            )
+            .opacity(pressed && reduceMotion ? 0.75 : (pressed && variant == .classic ? 0.82 : 1.0))
+            .scaleEffect((!reduceMotion && pressed && variant == .classic) ? 0.97 : 1.0)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.68), value: pressed)
+            .onChange(of: pressed) { newValue in
+                onPressedChanged(newValue)
+            }
+    }
+}
+
 public struct WellnessReminderFloatingView: View {
+    public static let cardWidth: CGFloat = 344
+    public static let horizontalInset: CGFloat = 22
+    public static let verticalInset: CGFloat = 18
+    public static var panelWidth: CGFloat { cardWidth + (horizontalInset * 2) }
+
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) var envReduceTransparency
+    @Environment(\.colorSchemeContrast) var colorSchemeContrast
     @Environment(\.colorScheme) var colorScheme
     @ObservedObject var settings = AppSettings.shared
+    @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @StateObject private var vm = WellnessReminderViewModel()
+    @StateObject private var countdown = WellnessCountdownController()
 
     let items: [WellnessReminderItem]
     let batchTotal: Int
@@ -259,6 +222,7 @@ public struct WellnessReminderFloatingView: View {
     let onComplete: (WellnessReminderItem) -> Void
     let onAutoDismiss: () -> Void
     let onDismissAll: () -> Void
+    let onPreferredHeightChange: ((CGFloat) -> Void)?
 
     public init(
         items: [WellnessReminderItem],
@@ -266,7 +230,8 @@ public struct WellnessReminderFloatingView: View {
         isPreview: Bool = false,
         onComplete: @escaping (WellnessReminderItem) -> Void,
         onAutoDismiss: (() -> Void)? = nil,
-        onDismissAll: @escaping () -> Void
+        onDismissAll: @escaping () -> Void,
+        onPreferredHeightChange: ((CGFloat) -> Void)? = nil
     ) {
         self.items = items
         self.batchTotal = max(1, batchTotal)
@@ -274,6 +239,7 @@ public struct WellnessReminderFloatingView: View {
         self.onComplete = onComplete
         self.onAutoDismiss = onAutoDismiss ?? onDismissAll
         self.onDismissAll = onDismissAll
+        self.onPreferredHeightChange = onPreferredHeightChange
     }
 
     private var isDark: Bool {
@@ -282,26 +248,33 @@ public struct WellnessReminderFloatingView: View {
 
     public var body: some View {
         ZStack {
-            switch settings.reminderAnimation {
+            switch settings.reminderAnimation.lowercased() {
             case "orb":
                 centerExpandingOrbStyle
             case "held":
                 heldButtonStyle
             case "combined":
                 combinedStackStyle
-            case "playful":
-                playfulMascotBounceStyle
-            case "pill":
-                liquidGlassPillStyle
             default:
-                if settings.uiStyle == .playful {
-                    playfulMascotBounceStyle
-                } else {
-                    liquidGlassPillStyle
-                }
+                polishedCardHost(
+                    variant: WellnessPopupVisualVariant.resolve(
+                        reminderAnimation: settings.reminderAnimation,
+                        uiStyle: settings.uiStyle
+                    )
+                )
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(key: WellnessPanelHeightPreferenceKey.self, value: ceil(geo.size.height))
+            }
+        )
+        .onPreferenceChange(WellnessPanelHeightPreferenceKey.self) { height in
+            if height > 20 {
+                onPreferredHeightChange?(height)
+            }
+        }
         .offset(x: vm.swipeDragOffsetX)
         .opacity(max(0.20, 1.0 - max(0.0, Double(vm.swipeDragOffsetX)) / 185.0))
         .contentShape(Rectangle())
@@ -312,6 +285,7 @@ public struct WellnessReminderFloatingView: View {
                     let raw = value.translation.width
                     if abs(raw) >= 16 {
                         vm.isSwipingHorizontally = true
+                        countdown.setPaused(true)
                     }
                     if vm.isSwipingHorizontally {
                         vm.swipeDragOffsetX = max(-14, raw)
@@ -323,14 +297,21 @@ public struct WellnessReminderFloatingView: View {
                     let predicted = value.predictedEndTranslation.width
                     if dragged >= 56 || predicted >= 110 {
                         vm.isDismissing = true
+                        countdown.stop()
                         WellnessManager.shared.dismissBySwipingRight(fromDragOffset: vm.swipeDragOffsetX)
                     } else {
-                        withAnimation(.spring(response: 0.26, dampingFraction: 0.72)) {
+                        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .spring(response: 0.26, dampingFraction: 0.72)) {
                             vm.swipeDragOffsetX = 0
                         }
                         let viewModel = vm
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak viewModel] in
+                        let timer = countdown
+                        let hovered = vm.isHovered
+                        let singlePreviewPause = isPreview && items.count <= 1
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak viewModel, weak timer] in
                             viewModel?.isSwipingHorizontally = false
+                            if !singlePreviewPause {
+                                timer?.setPaused(hovered)
+                            }
                         }
                     }
                 }
@@ -457,325 +438,113 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - 1. Liquid Glass Pill (Physics Morph: Bouncy Circle -> Expands Symmetrically to Pill -> Disappears)
-    private var liquidGlassPillStyle: some View {
-        let item = items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
-        let circleSize: CGFloat = 50
-        let titleLength = CGFloat(item.title.count)
-        let targetPillWidth = max(180, min(260, titleLength * 7.8 + 58))
-        let currentPillWidth = circleSize + (targetPillWidth - circleSize) * vm.morphProgress
-
-        // Mathematically anchored offsets:
-        // At morphProgress = 0: icon is at 0 (exact center of 52x52 circle)
-        // At morphProgress = 1: icon glides smoothly towards the left dome (-targetPillWidth/2 + 28)
-        let targetIconOffset = -targetPillWidth / 2 + 28
-        let currentIconOffset = targetIconOffset * vm.morphProgress
-
-        return Button(action: {
-            vm.triggerCompletionBurst()
-            if settings.uiStyle == .playful {
-                AudioPlayerService.shared.playPlayfulCelebration()
-                HapticFeedbackService.shared.buttonTap()
-            } else {
-                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-            }
-            vm.triggerPhysicsDismissal {
-                onComplete(item)
-            }
-        }) {
-            ZStack {
-                // 1. Native macOS hardware glass blur with rich refractive liquid glass
-                VisualEffectBlur(material: .popover, blendingMode: .behindWindow, alpha: 0.95)
-                    .clipShape(Capsule())
-
-                // 2. Adaptive solidness backing: dark charcoal glass body (gives balanced physical body & solidness)
-                Capsule()
-                    .fill(Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.38))
-
-                // 3. Subtle specular ambient light reflection across top
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.14),
-                                Color.white.opacity(0.02)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-
-                // 4. Specular crisp translucent glass border (pure white gradient with subtle highlight)
-                Capsule()
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.48),
-                                Color.white.opacity(0.14),
-                                Color.white.opacity(0.26)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1.0
-                    )
-
-                // 1. Icon: centered when circle (offset=0), glides left as pill widens
-                ZStack {
-                    if item.kind == "water" {
-                        LottieView(name: "water", speed: 1.0)
-                            .frame(width: 28, height: 28)
-                    } else if item.kind == "blink" {
-                        LottieView(name: "blink", speed: 1.2)
-                            .frame(width: 28, height: 28)
-                    } else if item.kind == "posture" {
-                        LottieView(name: "posture", speed: 1.0)
-                            .frame(width: 28, height: 28)
-                    } else if item.kind == "stretch" {
-                        Image(systemName: "figure.stand")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(PlayfulColor.coral)
-                    } else if item.kind == "breath" {
-                        Image(systemName: "wind")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(PlayfulColor.grape)
-                    } else {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.white)
-                    }
-                }
-                .frame(width: 36, height: 36)
-                .offset(x: currentIconOffset)
-
-                // 2. Title Text: smoothly reveals as capsule widens (clean, without tick icon)
-                if vm.morphProgress > 0.08 {
-                    Text(item.title)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                        .opacity(vm.contentOpacity)
-                        .offset(x: (1.0 - vm.contentOpacity) * -8)
-                        .padding(.leading, 46)
-                        .padding(.trailing, 22)
-                }
-            }
-            .frame(width: currentPillWidth, height: circleSize)
-            .clipShape(Capsule())
-            .withPowBurst(isTriggered: vm.isCompletedTriggered)
-            .withPowRipple(isTriggered: vm.isCompletedTriggered)
-            .satisfyingPopOnHover()
-        }
-        .buttonStyle(.plain)
-        .scaleEffect(vm.entranceScale * vm.exitScale, anchor: .center)
-        .opacity(vm.exitOpacity)
-        .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 7)
-        .onAppear {
-            let autoDismiss: TimeInterval? = isPreview ? nil : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
-            vm.startPillPhysicsSequence(autoDismissDelay: autoDismiss) {
-                onAutoDismiss()
-            }
-        }
-    }
-
-    // MARK: - Playful Mascot Bounce Style (Single Clean Pill — Sequential One by One)
-    @ViewBuilder
-    private var playfulMascotBounceStyle: some View {
-        singlePlayfulMascotPill
-    }
-
-    private var singlePlayfulMascotPill: some View {
+    // MARK: - Unified Polished Floating Reminder Card (Playful 3D & Classic Liquid Glass)
+    private func polishedCardHost(variant: WellnessPopupVisualVariant) -> some View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
         let effectiveCharacter = item.character ?? settings.activeMascot
         let hasMoreInSequence = items.count > 1
         let total = max(batchTotal, items.count)
         let currentIndex = max(1, total - items.count + 1)
         let stepBadge: String? = total > 1 ? "\(currentIndex) / \(total)" : nil
+        let isAnyPressed = vm.isCardPressed || vm.isActionPressed
+        let activeTilt: Double = (reduceMotion || isAnyPressed)
+            ? 0.0
+            : (vm.cardTilt + (vm.isHovered ? (variant == .playful ? -1.25 : -0.6) : 0.0))
+        let clampedTilt = max(-2.0, min(2.0, activeTilt))
+        let hoverOffsetY: CGFloat = reduceMotion ? 0.0 : (isAnyPressed ? (variant == .playful ? 1.5 : 0.5) : (vm.isHovered ? -1.5 : 0.0))
+        let hoverScale: CGFloat = reduceMotion ? 1.0 : (vm.cardScale * (isAnyPressed ? 0.985 : (vm.isHovered ? 1.01 : 1.0)))
 
-        return playfulCapsulePillView(
+        return WellnessReminderCardView(
             item: item,
             character: effectiveCharacter,
-            fixedWidth: nil,
-            isFront: true,
+            variant: variant,
+            colorTheme: settings.colorTheme,
             deckBadge: stepBadge,
-            isLastItem: !hasMoreInSequence,
-            backShadeOpacity: 0.0
-        )
-        .offset(y: (vm.isPlayfulPressed ? 3.0 : (vm.isPlayfulHovered ? -2.0 : 0.0)) + (reduceMotion ? 0 : vm.playfulBobOffset))
-        .rotationEffect(.degrees(reduceMotion ? 0 : vm.playfulRotation + (vm.isPlayfulHovered ? -1.5 : 0)))
-        .scaleEffect(reduceMotion ? 1.0 : (vm.playfulScale * (vm.isPlayfulHovered ? 1.03 : 1.0)), anchor: .center)
-        .opacity(vm.exitOpacity)
-        .onHover { hovering in
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
-                vm.isPlayfulHovered = hovering
-            }
-            if hovering {
+            countdownProgress: countdown.remainingFraction,
+            isHovered: vm.isHovered,
+            isCardPressed: vm.isCardPressed,
+            isActionPressed: vm.isActionPressed,
+            isCompletionTriggered: vm.isCompletedTriggered,
+            reduceTransparencyOverride: envReduceTransparency || glassManager.systemReduceTransparency,
+            increaseContrastOverride: (colorSchemeContrast == .increased) || glassManager.systemIncreaseContrast,
+            onCardPressedChanged: { pressed in
+                vm.isCardPressed = pressed
+            },
+            onActionPressedChanged: { pressed in
+                vm.isActionPressed = pressed
+            },
+            onCardTap: {
+                guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
+                countdown.stop()
+                if variant == .playful {
+                    AudioPlayerService.shared.playPlayfulCelebration()
+                } else {
+                    AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+                }
                 HapticFeedbackService.shared.buttonTap()
-            }
-        }
-        .onAppear {
-            if hasMoreInSequence {
-                vm.startPlayfulAnimationSequence(autoDismissDelay: nil, reduceMotion: reduceMotion) {}
-                vm.scheduleSequentialAdvance(delay: isPreview ? 4.2 : 10.0, reduceMotion: reduceMotion) {
+                vm.triggerCardCompletion(isLastItem: !hasMoreInSequence, reduceMotion: reduceMotion) {
                     onComplete(item)
                 }
-            } else {
-                let autoDismiss: TimeInterval? = isPreview ? nil : ((item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0)
-                vm.startPlayfulAnimationSequence(autoDismissDelay: autoDismiss, reduceMotion: reduceMotion) {
-                    onAutoDismiss()
+            },
+            onActionTap: {
+                guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
+                countdown.stop()
+                vm.triggerCardCompletion(isLastItem: !hasMoreInSequence, reduceMotion: reduceMotion) {
+                    WellnessManager.shared.completeTinyWin(item)
                 }
+            },
+            onSwipeDismissAction: {
+                guard !vm.isDismissing else { return }
+                countdown.stop()
+                WellnessManager.shared.dismissBySwipingRight(fromDragOffset: 0)
+            }
+        )
+        .padding(.horizontal, Self.horizontalInset)
+        .padding(.vertical, Self.verticalInset)
+        .offset(y: (reduceMotion ? 0 : vm.entranceOffsetY) + hoverOffsetY)
+        .rotationEffect(.degrees(clampedTilt))
+        .scaleEffect(hoverScale, anchor: .center)
+        .opacity(vm.exitOpacity)
+        .onHover { hovering in
+            let hoverAnim: Animation = reduceMotion
+                ? .easeInOut(duration: 0.14)
+                : .spring(response: 0.22, dampingFraction: 0.78)
+            withAnimation(hoverAnim) {
+                vm.isHovered = hovering
+            }
+            if !(isPreview && !hasMoreInSequence) {
+                countdown.setPaused(hovering || vm.isSwipingHorizontally)
+            }
+        }
+        .onAppear { [weak vm, weak countdown] in
+            guard let vm = vm else { return }
+            vm.startCardEntrance(variant: variant, reduceMotion: reduceMotion)
+            if hasMoreInSequence {
+                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
+                countdown?.start(duration: stepDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
+                    guard let vm = vm, !vm.isDismissing else { return }
+                    countdown?.stop()
+                    vm.triggerCardDismissal(reduceMotion: reduceMotion) {
+                        onComplete(item)
+                    }
+                }
+            } else if !isPreview {
+                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
+                countdown?.start(duration: singleDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
+                    guard let vm = vm, !vm.isDismissing else { return }
+                    countdown?.stop()
+                    vm.triggerCardDismissal(reduceMotion: reduceMotion) {
+                        onAutoDismiss()
+                    }
+                }
+            } else {
+                countdown?.stop()
             }
         }
         .onDisappear {
+            countdown.stop()
             vm.cancelAutoDismiss()
         }
-    }
-
-    private func playfulCapsulePillView(
-        item: WellnessReminderItem,
-        character: MascotCharacter,
-        fixedWidth: CGFloat?,
-        isFront: Bool,
-        deckBadge: String?,
-        isLastItem: Bool,
-        backShadeOpacity: Double
-    ) -> some View {
-        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: character)
-        let depth: CGFloat = (isFront && vm.isPlayfulPressed) ? 1.0 : 4.0
-
-        let triggerFullComplete = {
-            guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
-            AudioPlayerService.shared.playPlayfulCelebration()
-            HapticFeedbackService.shared.buttonTap()
-            vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
-                onComplete(item)
-            }
-        }
-
-        return ZStack {
-            // 1. Bottom 3D Bevel Extrusion
-            Capsule()
-                .fill(accessory.accentBevel)
-                .offset(y: depth)
-
-            // 2. Main Pill Face with Adaptive Background & Theme Rim
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            PlayfulColor.elevatedBackground(for: colorScheme),
-                            PlayfulColor.cardBackground(for: colorScheme)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .overlay(
-                    Capsule()
-                        .fill(Color.black.opacity(backShadeOpacity))
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    accessory.accentFill.opacity(0.92),
-                                    accessory.accentFill.opacity(0.32)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 2.0
-                        )
-                )
-
-            // 3. Compact Content with balanced mascot breathing room (Left Button) & 2s Tiny Habit Chip (Right Button)
-            HStack(spacing: 12) {
-                Button(action: triggerFullComplete) {
-                    HStack(spacing: 12) {
-                        IrisMascotView(
-                            size: 28,
-                            mood: (isFront && vm.isPlayfulPressed) ? .celebrating : accessory.mascotMood,
-                            character: character,
-                            actionKind: (isFront && !vm.isPlayfulPressed) ? item.kind : nil
-                        )
-                        .frame(width: 40, height: 42)
-                        .padding(.leading, 8)
-                        .padding(.vertical, 2)
-
-                        VStack(alignment: .leading, spacing: 1.5) {
-                            HStack(spacing: 4) {
-                                Text(accessory.badgeTitle)
-                                    .font(.system(size: 9, weight: .black, design: .rounded))
-                                    .tracking(0.8)
-                                    .foregroundColor(accessory.accentFill)
-
-                                if let badge = deckBadge {
-                                    Text(badge)
-                                        .font(.system(size: 8.5, weight: .black, design: .rounded))
-                                        .foregroundColor(.secondary)
-                                        .padding(.horizontal, 4.5)
-                                        .padding(.vertical, 1)
-                                        .background(Capsule().fill(Color.secondary.opacity(0.16)))
-                                }
-                            }
-
-                            Text(item.title)
-                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                                .foregroundColor(PlayfulColor.primaryText(for: colorScheme))
-                                .lineLimit(1)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if fixedWidth != nil {
-                    Spacer(minLength: 4)
-                }
-
-                // Sibling Button (No nested Buttons!): Compact 2-Second Tiny Habit Credit Action
-                Button(action: {
-                    guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
-                    vm.triggerPlayfulAdvanceOrClick(isLastItem: isLastItem, reduceMotion: reduceMotion) {
-                        WellnessManager.shared.completeTinyWin(item)
-                    }
-                }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 8, weight: .black))
-                        Text(ContextualCopyEngine.shared.tinyActionLabel(kind: item.kind))
-                            .font(.system(size: 9, weight: .heavy, design: .rounded))
-                    }
-                    .foregroundColor(accessory.accentFill)
-                    .padding(.horizontal, 7.5)
-                    .padding(.vertical, 4.5)
-                    .background(
-                        Capsule()
-                            .fill(accessory.accentFill.opacity(isDark ? 0.16 : 0.12))
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(accessory.accentFill.opacity(0.38), lineWidth: 0.9)
-                    )
-                }
-                .buttonStyle(.plain)
-                .help("Low-friction 2-second tiny habit credit")
-                .padding(.trailing, 8)
-            }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 8)
-        }
-        .frame(width: fixedWidth)
-        .fixedSize(horizontal: fixedWidth == nil, vertical: true)
-        .withPowBurst(isTriggered: isFront && vm.isCompletedTriggered)
-        .withPowRipple(isTriggered: isFront && vm.isCompletedTriggered)
-        .shadow(
-            color: accessory.accentFill.opacity(isFront && vm.isPlayfulHovered ? 0.30 : (isFront ? 0.16 : 0.08)),
-            radius: isFront && vm.isPlayfulHovered ? 20 : 12,
-            x: 0,
-            y: isFront ? 5 : 2
-        )
     }
 
     // MARK: - 3. Hold-to-Complete Button (Video 3)
@@ -901,3 +670,394 @@ public struct WellnessReminderFloatingView: View {
         vm.holdTimer = nil
     }
 }
+
+// MARK: - Standalone Card Surface Component (Previewable Across Variants, Contrast & Backdrops)
+public struct WellnessReminderCardView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let item: WellnessReminderItem
+    let character: MascotCharacter
+    let variant: WellnessPopupVisualVariant
+    let colorTheme: IrisColorTheme
+    let deckBadge: String?
+    let countdownProgress: Double
+    let isHovered: Bool
+    let isCardPressed: Bool
+    let isActionPressed: Bool
+    let isCompletionTriggered: Bool
+    let reduceTransparencyOverride: Bool
+    let increaseContrastOverride: Bool
+    let onCardPressedChanged: (Bool) -> Void
+    let onActionPressedChanged: (Bool) -> Void
+    let onCardTap: () -> Void
+    let onActionTap: () -> Void
+    let onSwipeDismissAction: () -> Void
+
+    public init(
+        item: WellnessReminderItem,
+        character: MascotCharacter = .ollie,
+        variant: WellnessPopupVisualVariant,
+        colorTheme: IrisColorTheme = .biophilicSage,
+        deckBadge: String? = nil,
+        countdownProgress: Double = 1.0,
+        isHovered: Bool = false,
+        isCardPressed: Bool = false,
+        isActionPressed: Bool = false,
+        isCompletionTriggered: Bool = false,
+        reduceTransparencyOverride: Bool = false,
+        increaseContrastOverride: Bool = false,
+        onCardPressedChanged: @escaping (Bool) -> Void = { _ in },
+        onActionPressedChanged: @escaping (Bool) -> Void = { _ in },
+        onCardTap: @escaping () -> Void = {},
+        onActionTap: @escaping () -> Void = {},
+        onSwipeDismissAction: @escaping () -> Void = {}
+    ) {
+        self.item = item
+        self.character = character
+        self.variant = variant
+        self.colorTheme = colorTheme
+        self.deckBadge = deckBadge
+        self.countdownProgress = countdownProgress
+        self.isHovered = isHovered
+        self.isCardPressed = isCardPressed
+        self.isActionPressed = isActionPressed
+        self.isCompletionTriggered = isCompletionTriggered
+        self.reduceTransparencyOverride = reduceTransparencyOverride
+        self.increaseContrastOverride = increaseContrastOverride
+        self.onCardPressedChanged = onCardPressedChanged
+        self.onActionPressedChanged = onActionPressedChanged
+        self.onCardTap = onCardTap
+        self.onActionTap = onActionTap
+        self.onSwipeDismissAction = onSwipeDismissAction
+    }
+
+    public var body: some View {
+        let cornerRadius: CGFloat = 22
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isDark = colorScheme == .dark
+        let spec = WellnessPopupCategorySpec.forKind(item.kind)
+        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: character)
+        let palette = WellnessPopupPalette.resolve(
+            kind: item.kind,
+            variant: variant,
+            colorTheme: colorTheme,
+            colorScheme: colorScheme,
+            reduceTransparency: reduceTransparencyOverride,
+            increaseContrast: increaseContrastOverride
+        )
+        let lipDepth: CGFloat = variant == .playful ? (isCardPressed ? 1.0 : 3.0) : 0.0
+        let borderWidth: CGFloat = increaseContrastOverride ? 1.5 : (variant == .playful ? 1.0 : 0.75)
+
+        ZStack {
+            // Playful chunky 3D bottom lip (depresses cleanly on click; zero lip on Classic)
+            if variant == .playful {
+                shape
+                    .fill(palette.accentBevel)
+                    .offset(y: lipDepth)
+            }
+
+            // Main Translucent Continuous-Corner Card Surface
+            ZStack {
+                if !reduceTransparencyOverride {
+                    VisualEffectBlur(
+                        material: variant == .classic ? .hudWindow : .popover,
+                        blendingMode: .behindWindow,
+                        cornerRadius: cornerRadius,
+                        alpha: 1.0
+                    )
+                    .clipShape(shape)
+                }
+
+                shape.fill(palette.surfaceTint)
+
+                if variant == .classic && !reduceTransparencyOverride {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isDark ? 0.08 : 0.22),
+                                Color.white.opacity(isDark ? 0.01 : 0.03)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
+            }
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [palette.hairlineTop, palette.hairlineBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: borderWidth
+                )
+            )
+            .overlay(
+                ZStack {
+                    TopCenterRoundedRectPerimeter(cornerRadius: cornerRadius)
+                        .stroke(palette.hairlineBottom.opacity(0.32), lineWidth: 1.5)
+                        .padding(0.75)
+
+                    TopCenterRoundedRectPerimeter(cornerRadius: cornerRadius)
+                        .trim(from: 0, to: CGFloat(max(0.0, min(1.0, countdownProgress))))
+                        .stroke(
+                            palette.progressTrack,
+                            style: StrokeStyle(lineWidth: 1.75, lineCap: .round)
+                        )
+                        .padding(0.75)
+                }
+                .allowsHitTesting(false)
+            )
+
+            // Card Foreground Content (Grows Cleanly for 1-3 Headline Lines Without Jumps)
+            HStack(alignment: .top, spacing: 12) {
+                Button(action: onCardTap) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(palette.accentBorder.opacity(variant == .playful ? (isDark ? 0.14 : 0.10) : (isDark ? 0.10 : 0.07)))
+                            .frame(width: 40, height: 40)
+
+                        IrisMascotView(
+                            size: 32,
+                            mood: (isCardPressed || isActionPressed) ? .celebrating : accessory.mascotMood,
+                            character: character,
+                            actionKind: (isCardPressed || isActionPressed) ? nil : item.kind
+                        )
+                        .frame(width: 36, height: 36)
+                    }
+                    .accessibilityHidden(true)
+                }
+                .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    // Header: One clear accent category label + subtle hover-only mascot caption + optional batch step
+                    HStack(alignment: .center, spacing: 5) {
+                        Button(action: onCardTap) {
+                            HStack(spacing: 4) {
+                                Text(spec.categoryLabel)
+                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                    .tracking(0.85)
+                                    .foregroundColor(palette.categoryInk.color)
+
+                                Text("· \(character.name)")
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .foregroundColor(palette.secondaryText)
+                                    .opacity(isHovered ? 1.0 : 0.0)
+                                    .accessibilityHidden(!isHovered)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
+                        .accessibilityHidden(true)
+
+                        if let badge = deckBadge {
+                            Text(badge)
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .foregroundColor(palette.secondaryText)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    Capsule()
+                                        .fill(palette.secondaryText.opacity(isDark ? 0.16 : 0.10))
+                                )
+                        }
+                    }
+
+                    // Body Headline: cleanly expands from 1 to 3 lines without truncating or moving anchor
+                    Button(action: onCardTap) {
+                        Text(item.title)
+                            .font(.system(size: 13.5, weight: variant == .playful ? .bold : .semibold, design: .rounded))
+                            .foregroundColor(palette.primaryText)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
+                    .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
+                    .accessibilityHint("Double-click to complete reminder, or swipe right to dismiss")
+
+                    // Bottom Action Row (>= 28pt hit target, context SF Symbol + clear verb)
+                    HStack(spacing: 8) {
+                        Button(action: onCardTap) {
+                            Color.clear
+                                .frame(maxWidth: .infinity, minHeight: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
+                        .accessibilityHidden(true)
+
+                        Button(action: onActionTap) {
+                            HStack(spacing: 5) {
+                                Image(systemName: spec.actionSymbol)
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(palette.buttonIconInk)
+                                Text(spec.actionVerb)
+                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                            }
+                        }
+                        .buttonStyle(
+                            WellnessActionPillButtonStyle(
+                                variant: variant,
+                                palette: palette,
+                                increaseContrast: increaseContrastOverride,
+                                onPressedChanged: onActionPressedChanged
+                            )
+                        )
+                        .accessibilityLabel("\(spec.actionVerb), \(spec.categoryLabel.lowercased())")
+                        .accessibilityHint(spec.accessibilityHint)
+                    }
+                    .padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+        }
+        .frame(width: WellnessReminderFloatingView.cardWidth)
+        .fixedSize(horizontal: false, vertical: true)
+        .withPowBurst(isTriggered: isCompletionTriggered)
+        .withPowRipple(isTriggered: isCompletionTriggered)
+        .shadow(
+            color: palette.shadowColor,
+            radius: variant == .playful ? (isHovered ? 13 : 10) : 13,
+            x: 0,
+            y: variant == .playful ? 5 : 6
+        )
+        .shadow(
+            color: variant == .playful ? palette.accentBorder.opacity(isHovered ? 0.14 : 0.08) : Color.clear,
+            radius: variant == .playful ? 10 : 0,
+            x: 0,
+            y: variant == .playful ? 3 : 0
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: Text("Dismiss reminder"), onSwipeDismissAction)
+    }
+}
+
+#if DEBUG
+// MARK: - SwiftUI Previews Across All 5 Types, Playful/Classic, 1- & 3-Line Copy, Dark/Light & Dark/White Backdrops
+struct WellnessReminderOverlay_Previews: PreviewProvider {
+    private static let darkBackdrop = Color(red: 0.07, green: 0.08, blue: 0.11)
+    private static let whiteBackdrop = Color.white
+
+    private static let allKinds: [(item: WellnessReminderItem, mascot: MascotCharacter)] = [
+        (WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: .barnaby), .barnaby),
+        (WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink", character: .ollie), .ollie),
+        (WellnessReminderItem(title: "Drop shoulders & jaw", icon: "figure.walk", kind: "posture", character: .koa), .koa),
+        (WellnessReminderItem(title: "Stand & reach 10s", icon: "figure.arms.open", kind: "stretch", character: .pip), .pip),
+        (WellnessReminderItem(title: "Inhale 4s · exhale 6s", icon: "wind", kind: "breath", character: .finley), .finley)
+    ]
+
+    private static func threeLineSample(kind: String, character: MascotCharacter) -> WellnessReminderItem {
+        switch kind {
+        case "water":
+            return WellnessReminderItem(
+                title: "Step away from focus for a moment, take three unhurried sips of cool water, and rest your gaze cleanly.",
+                icon: "drop.fill",
+                kind: "water",
+                character: character
+            )
+        case "blink":
+            return WellnessReminderItem(
+                title: "Look past your display toward a quiet spot 20 feet away and complete three slow blinks to refresh tear film.",
+                icon: "eye.fill",
+                kind: "blink",
+                character: character
+            )
+        case "posture":
+            return WellnessReminderItem(
+                title: "Notice if your chin drifted forward—un-hunch your shoulders, plant both feet flat, and lengthen your neck tall.",
+                icon: "figure.walk",
+                kind: "posture",
+                character: character
+            )
+        case "stretch":
+            return WellnessReminderItem(
+                title: "Stand beside your desk, interlace fingers overhead cleanly, roll both wrists gently, and shake out neck tension.",
+                icon: "figure.arms.open",
+                kind: "stretch",
+                character: character
+            )
+        default:
+            return WellnessReminderItem(
+                title: "Close your eyes gently for one slow four-second nasal inhale, pause briefly, and release a calm six-second exhale.",
+                icon: "wind",
+                kind: "breath",
+                character: character
+            )
+        }
+    }
+
+    private static func variantColumn(
+        variant: WellnessPopupVisualVariant,
+        colorScheme: ColorScheme,
+        backdrop: Color,
+        threeLine: Bool
+    ) -> some View {
+        VStack(spacing: 14) {
+            ForEach(allKinds, id: \.item.kind) { pair in
+                let displayItem = threeLine
+                    ? threeLineSample(kind: pair.item.kind, character: pair.mascot)
+                    : pair.item
+                WellnessReminderCardView(
+                    item: displayItem,
+                    character: pair.mascot,
+                    variant: variant,
+                    colorTheme: .biophilicSage,
+                    deckBadge: pair.item.kind == "posture" ? "1 / 5" : nil,
+                    countdownProgress: 0.68,
+                    isHovered: pair.item.kind == "blink"
+                )
+            }
+        }
+        .padding(24)
+        .background(backdrop)
+        .preferredColorScheme(colorScheme)
+    }
+
+    private static func dualBackdropShowcase(
+        variant: WellnessPopupVisualVariant,
+        colorScheme: ColorScheme,
+        threeLine: Bool
+    ) -> some View {
+        HStack(spacing: 16) {
+            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: darkBackdrop, threeLine: threeLine)
+            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: whiteBackdrop, threeLine: threeLine)
+        }
+        .preferredColorScheme(colorScheme)
+    }
+
+    static var previews: some View {
+        Group {
+            dualBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: false)
+                .previewDisplayName("Playful · Dark · 1-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: true)
+                .previewDisplayName("Playful · Dark · 3-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: false)
+                .previewDisplayName("Playful · Light · 1-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: true)
+                .previewDisplayName("Playful · Light · 3-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: false)
+                .previewDisplayName("Classic · Dark · 1-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: true)
+                .previewDisplayName("Classic · Dark · 3-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: false)
+                .previewDisplayName("Classic · Light · 1-Line (Dark & White Backdrops)")
+
+            dualBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: true)
+                .previewDisplayName("Classic · Light · 3-Line (Dark & White Backdrops)")
+        }
+    }
+}
+#endif

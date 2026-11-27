@@ -286,13 +286,24 @@ public final class WellnessManager: ObservableObject {
 
         showFloatingWindow()
 
-        // Auto-dismiss safety timer (if sequential items exist in queue, finish and show next one by one)
-        let isOrb = AppSettings.shared.reminderAnimation == "orb"
-        let dismissDuration: TimeInterval = isPreviewActive ? 60.0 : (isOrb ? 8.0 : 18.0)
+        let isLegacyTimedStyle = {
+            let mode = AppSettings.shared.reminderAnimation.lowercased()
+            return mode == "orb" || mode == "held" || mode == "combined"
+        }()
 
+        // Card modes own their hover-pausable countdown timer; legacy/preview keeps a fallback safety timer.
         dismissTimer?.invalidate()
-        dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
-            self?.finishCurrentAndAdvanceQueue()
+        dismissTimer = nil
+        if isPreviewActive {
+            dismissTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: false) { [weak self] _ in
+                self?.dismissAll()
+            }
+        } else if isLegacyTimedStyle {
+            let isOrb = AppSettings.shared.reminderAnimation.lowercased() == "orb"
+            let dismissDuration: TimeInterval = isOrb ? 8.0 : 18.0
+            dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
+                self?.finishCurrentAndAdvanceQueue()
+            }
         }
     }
 
@@ -389,10 +400,11 @@ public final class WellnessManager: ObservableObject {
         win.ignoresMouseEvents = true
 
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.25
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.18 : 0.24
             win.animator().alphaValue = 0.0
         }, completionHandler: {
             win.orderOut(nil)
+            win.contentView = nil
         })
     }
 
@@ -490,13 +502,17 @@ public final class WellnessManager: ObservableObject {
         self.activeMicroNotification = nil
         self.isPreviewActive = false
 
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.24
+            ctx.duration = reduceMotion ? 0.18 : 0.24
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            win.animator().setFrameOrigin(NSPoint(x: flyX, y: startOrigin.y))
+            if !reduceMotion {
+                win.animator().setFrameOrigin(NSPoint(x: flyX, y: startOrigin.y))
+            }
             win.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             win.orderOut(nil)
+            win.contentView = nil
             guard self?.windowToken == activeToken else { return }
             self?.trackpadSwipeOffsetX = 0
             self?.isSwipeDismissing = false
@@ -526,15 +542,18 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
-        guard let win = reminderWindow, let screen = win.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        let settings = AppSettings.shared
-        let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 380
-        let windowHeight: CGFloat = isOrb ? 240 : 170
-
-        let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
+        guard let win = reminderWindow,
+              let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
+        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation)
+        let targetFrame = Self.computeWindowFrame(
+            visibleFrame: screen.visibleFrame,
+            windowSize: panelSize,
+            horizontalPosition: AppSettings.shared.wellnessHorizontalPosition,
+            verticalPosition: AppSettings.shared.wellnessVerticalPosition
+        )
         updateBaseOriginIfNeeded(targetFrame.origin)
-        win.setFrame(targetFrame, display: true, animate: animated)
+        let allowAnimation = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        win.setFrame(targetFrame, display: true, animate: allowAnimation)
 
         if isPreviewActive {
             dismissTimer?.invalidate()
@@ -544,20 +563,87 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    private func computeWindowFrame(screen: NSScreen, windowWidth: CGFloat, height windowHeight: CGFloat) -> NSRect {
-        let settings = AppSettings.shared
-        let availableWidth = max(0, screen.frame.width - windowWidth)
-        let availableHeight = max(0, screen.frame.height - windowHeight)
+    /// Updates panel height when multi-line headline wraps, anchored at the top edge so the popup grows
+    /// smoothly downward without drifting toward the menu bar or notch.
+    public func updatePreferredWindowHeight(_ height: CGFloat) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.updatePreferredWindowHeight(height)
+            }
+            return
+        }
+        guard !isSwipeDismissing,
+              let win = reminderWindow,
+              let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
 
-        let x = screen.frame.origin.x + (availableWidth * CGFloat(settings.wellnessHorizontalPosition))
-        let topOffsetRatio: CGFloat = CGFloat(settings.wellnessVerticalPosition)
-        let y = screen.frame.origin.y + (availableHeight * (1.0 - topOffsetRatio))
+        let targetHeight = max(120, ceil(height))
+        guard abs(win.frame.height - targetHeight) > 1.0 else { return }
 
-        return NSRect(x: x, y: y, width: windowWidth, height: windowHeight)
+        let visible = screen.visibleFrame
+        let clampedTop = min(win.frame.maxY, visible.maxY - 4)
+        let clampedY = max(visible.minY + 4, clampedTop - targetHeight)
+        let clampedX = min(max(visible.minX + 4, win.frame.origin.x), max(visible.minX + 4, visible.maxX - win.frame.width - 4))
+        let updatedFrame = NSRect(x: round(clampedX), y: round(clampedY), width: win.frame.width, height: targetHeight)
+        baseWindowOrigin = updatedFrame.origin
+        win.setFrame(updatedFrame, display: true, animate: false)
+    }
+
+    public static func resolveTargetScreen(preferred: NSScreen? = nil) -> NSScreen? {
+        if let preferred, NSScreen.screens.contains(where: { $0 == preferred }) {
+            return preferred
+        }
+        let mouseLocation = NSEvent.mouseLocation
+        if let cursorScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) }) {
+            return cursorScreen
+        }
+        return NSScreen.main ?? NSScreen.screens.first
+    }
+
+    /// Computes a notch- and Dock-safe frame strictly inside `visibleFrame` across any display coordinate space.
+    public static func computeWindowFrame(
+        visibleFrame: NSRect,
+        windowSize: NSSize,
+        horizontalPosition: Double,
+        verticalPosition: Double
+    ) -> NSRect {
+        let marginX: CGFloat = 4
+        let topClearance: CGFloat = 4
+        let bottomClearance: CGFloat = 8
+
+        let minX = visibleFrame.minX + marginX
+        let maxX = max(minX, visibleFrame.maxX - windowSize.width - marginX)
+        let clampedH = min(max(CGFloat(horizontalPosition), 0.0), 1.0)
+        let x = minX + (maxX - minX) * clampedH
+
+        let minY = visibleFrame.minY + bottomClearance
+        let maxY = max(minY, visibleFrame.maxY - topClearance - windowSize.height)
+        let clampedV = min(max(CGFloat(verticalPosition), 0.0), 1.0)
+        let y = maxY - (maxY - minY) * clampedV
+
+        return NSRect(x: round(x), y: round(y), width: windowSize.width, height: windowSize.height)
+    }
+
+    private static func panelSize(for contentView: NSView?, reminderAnimation: String) -> NSSize {
+        let anim = reminderAnimation.lowercased()
+        if anim == "orb" {
+            return NSSize(width: 260, height: 240)
+        }
+        if anim == "held" {
+            return NSSize(width: 388, height: 150)
+        }
+        if let hosting = contentView {
+            let fitting = hosting.fittingSize
+            let targetWidth: CGFloat = anim == "combined" ? max(304, ceil(fitting.width)) : WellnessReminderFloatingView.panelWidth
+            let targetHeight: CGFloat = max(120, ceil(fitting.height))
+            if fitting.height > 20 {
+                return NSSize(width: targetWidth, height: targetHeight)
+            }
+        }
+        return NSSize(width: WellnessReminderFloatingView.panelWidth, height: 156)
     }
 
     private func showFloatingWindow() {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        guard let screen = Self.resolveTargetScreen() else { return }
         windowToken = UUID()
 
         let contentView = WellnessReminderFloatingView(
@@ -572,21 +658,26 @@ public final class WellnessManager: ObservableObject {
             },
             onDismissAll: { [weak self] in
                 self?.dismissAll()
+            },
+            onPreferredHeightChange: { [weak self] height in
+                self?.updatePreferredWindowHeight(height)
             }
         )
 
         let hostingView = NSHostingView(rootView: contentView)
-        let settings = AppSettings.shared
-        let isOrb = settings.reminderAnimation == "orb"
-        let windowWidth: CGFloat = isOrb ? 260 : 380
-        let windowHeight: CGFloat = isOrb ? 240 : 170
-
-        let targetFrame = computeWindowFrame(screen: screen, windowWidth: windowWidth, height: windowHeight)
+        hostingView.layoutSubtreeIfNeeded()
+        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: AppSettings.shared.reminderAnimation)
+        let targetFrame = Self.computeWindowFrame(
+            visibleFrame: screen.visibleFrame,
+            windowSize: panelSize,
+            horizontalPosition: AppSettings.shared.wellnessHorizontalPosition,
+            verticalPosition: AppSettings.shared.wellnessVerticalPosition
+        )
         updateBaseOriginIfNeeded(targetFrame.origin)
 
         if let win = reminderWindow {
             win.contentView = hostingView
-            win.setFrame(targetFrame, display: true, animate: true)
+            win.setFrame(targetFrame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             win.orderFrontRegardless()
             win.alphaValue = 1.0
             return

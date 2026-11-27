@@ -156,7 +156,7 @@ public final class AppSettings: ObservableObject {
         static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
         static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
         static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
-        static let reminderAnimation = "iris_reminderAnimation" // "pill", "orb", "held", "combined"
+        static let reminderAnimation = "iris_reminderAnimation" // "auto", "playful", "pill", "orb", "held", "combined"
         static let waterReminderEnabled = "iris_waterReminderEnabled"
         static let waterReminderInterval = "iris_waterReminderInterval"
         static let stretchReminderEnabled = "iris_stretchReminderEnabled"
@@ -550,7 +550,7 @@ public final class AppSettings: ObservableObject {
         self.breakStyle = d.string(forKey: Keys.breakStyle) ?? "splitScreen"
         self.screenTexture = d.string(forKey: Keys.screenTexture) ?? "leather"
         self.textureColor = d.string(forKey: Keys.textureColor) ?? "tan"
-        self.reminderAnimation = d.string(forKey: Keys.reminderAnimation) ?? "pill"
+        self.reminderAnimation = d.string(forKey: Keys.reminderAnimation) ?? "auto"
 
         self.waterReminderEnabled = d.object(forKey: Keys.waterReminderEnabled) != nil ? d.bool(forKey: Keys.waterReminderEnabled) : true
         self.waterReminderInterval = Self.clamp(d.object(forKey: Keys.waterReminderInterval) != nil ? d.double(forKey: Keys.waterReminderInterval) : 30 * 60, min: 60, max: 43200, fallback: 1800)
