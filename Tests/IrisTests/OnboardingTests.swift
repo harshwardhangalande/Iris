@@ -169,4 +169,106 @@ struct OnboardingTests {
         #expect(OnboardingResourceLoader.appIconImage() != nil)
         #expect(OnboardingResourceLoader.finderMenuBarImage() != nil)
     }
+
+    @Test("Choice-matched demo break resolver picks optimal fullscreen ambient styles and avoids default tan leather")
+    func choiceMatchedBreakRecommendations() {
+        // Playful + Sage + Ollie (default onboarding choices) -> Aurora Glow (never splitScreen/leather/tan)
+        let playfulDefault = OnboardingBreakThemeRecommendation.resolve(
+            uiStyle: .playful,
+            colorTheme: .biophilicSage,
+            mascot: .ollie
+        )
+        #expect(playfulDefault.breakStyle == "liquidGlass")
+        #expect(playfulDefault.ambientVisual == "aurora")
+        #expect(playfulDefault.screenTexture == "cuttingmat")
+        #expect(playfulDefault.textureColor == "green")
+
+        // Classic + Sage + Koa -> authentic Apple Liquid Glass
+        let classicGlass = OnboardingBreakThemeRecommendation.resolve(
+            uiStyle: .classic,
+            colorTheme: .biophilicSage,
+            mascot: .koa
+        )
+        #expect(classicGlass.breakStyle == "liquidGlass")
+        #expect(classicGlass.ambientVisual == "liquid-glass")
+        #expect(classicGlass.screenTexture == "brushedmetal")
+
+        // Any Finley choice -> Ocean Waves
+        let finleyWaves = OnboardingBreakThemeRecommendation.resolve(
+            uiStyle: .classic,
+            colorTheme: .indigoApricot,
+            mascot: .finley
+        )
+        #expect(finleyWaves.breakStyle == "liquidGlass")
+        #expect(finleyWaves.ambientVisual == "waves")
+
+        // Playful + Matcha -> Aurora + purple cutting mat fallback
+        let matchaPlayful = OnboardingBreakThemeRecommendation.resolve(
+            uiStyle: .playful,
+            colorTheme: .playfulMatcha,
+            mascot: .barnaby
+        )
+        #expect(matchaPlayful.ambientVisual == "aurora")
+        #expect(matchaPlayful.screenTexture == "cuttingmat")
+        #expect(matchaPlayful.textureColor == "purple")
+
+        // Indigo + Classic + Ollie -> Aurora Glow
+        let classicIndigo = OnboardingBreakThemeRecommendation.resolve(
+            uiStyle: .classic,
+            colorTheme: .indigoApricot,
+            mascot: .ollie
+        )
+        #expect(classicIndigo.ambientVisual == "aurora")
+        #expect(classicIndigo.textureColor == "blue")
+    }
+
+    @Test("Demo break applies choice-matched ambient visuals and cleanly restores previous settings")
+    func demoBreakAppliesAndRestoresBreakStyle() {
+        let settings = AppSettings.shared
+        let origUIStyle = settings.uiStyle
+        let origTheme = settings.colorTheme
+        let origMascot = settings.activeMascot
+        let origDisc = settings.discipline
+        let origBreakStyle = settings.breakStyle
+        let origAmbient = settings.ambientVisual
+        let origTexture = settings.screenTexture
+        let origColor = settings.textureColor
+
+        defer {
+            settings.uiStyle = origUIStyle
+            settings.colorTheme = origTheme
+            settings.activeMascot = origMascot
+            settings.discipline = origDisc
+            settings.breakStyle = origBreakStyle
+            settings.ambientVisual = origAmbient
+            settings.screenTexture = origTexture
+            settings.textureColor = origColor
+        }
+
+        // Simulate custom saved settings before demo preview
+        settings.breakStyle = "splitScreen"
+        settings.screenTexture = "leather"
+        settings.textureColor = "tan"
+        settings.ambientVisual = "minimal"
+
+        let defaults = makeIsolatedDefaults()
+        let mgr = OnboardingManager(defaults: defaults, commitToSystemServices: false)
+        mgr.startFlow(at: .findIris, replay: true)
+        mgr.draft.uiStyle = .playful
+        mgr.draft.colorTheme = .biophilicSage
+        mgr.draft.activeMascot = .ollie
+        mgr.draft.discipline = .firm
+
+        mgr.runDemoBreak()
+        #expect(mgr.isRunningDemoBreak == true)
+        #expect(settings.breakStyle == "liquidGlass")
+        #expect(settings.ambientVisual == "aurora")
+
+        mgr.finishDemoBreak(skipped: false)
+        #expect(mgr.isRunningDemoBreak == false)
+        #expect(settings.breakStyle == "splitScreen")
+        #expect(settings.screenTexture == "leather")
+        #expect(settings.textureColor == "tan")
+        #expect(settings.ambientVisual == "minimal")
+    }
 }

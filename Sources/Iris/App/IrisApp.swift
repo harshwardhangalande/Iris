@@ -63,7 +63,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.showRankChart", #selector(handleShowRankChart)),
             ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar)),
             ("com.iris.openOnboarding", #selector(handleOpenOnboarding)),
-            ("com.iris.setOnboardingStep", #selector(handleSetOnboardingStep))
+            ("com.iris.setOnboardingStep", #selector(handleSetOnboardingStep)),
+            ("com.iris.runDemoBreak", #selector(handleRunDemoBreak))
         ]
 
         for (name, selector) in actions {
@@ -354,6 +355,27 @@ final class IPCReceiver: NSObject {
                     OnboardingManager.shared.goToStep(step)
                 }
             }
+        }
+    }
+
+    @objc private func handleRunDemoBreak(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if !OnboardingManager.shared.isPresenting {
+                OnboardingManager.shared.startFlow(at: .findIris, replay: true)
+            }
+            if let spec = notification.object as? String {
+                let parts = spec.split(separator: "|").map(String.init)
+                if parts.count >= 1, let style = IrisUIStyle(rawValue: parts[0]) {
+                    OnboardingManager.shared.draft.uiStyle = style
+                }
+                if parts.count >= 2, let theme = IrisColorTheme(rawValue: parts[1]) {
+                    OnboardingManager.shared.draft.colorTheme = theme
+                }
+                if parts.count >= 3, let mascot = MascotCharacter(rawValue: parts[2]) {
+                    OnboardingManager.shared.draft.activeMascot = mascot
+                }
+            }
+            OnboardingManager.shared.runDemoBreak()
         }
     }
 }

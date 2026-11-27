@@ -127,6 +127,92 @@ public final class OnboardingDraftSettings: ObservableObject {
     }
 }
 
+// MARK: - Choice-Matched Break Overlay Theme Resolver
+public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
+    public let breakStyle: String
+    public let ambientVisual: String
+    public let screenTexture: String
+    public let textureColor: String
+    public let displayLabel: String
+
+    public init(
+        breakStyle: String,
+        ambientVisual: String,
+        screenTexture: String,
+        textureColor: String,
+        displayLabel: String
+    ) {
+        self.breakStyle = breakStyle
+        self.ambientVisual = ambientVisual
+        self.screenTexture = screenTexture
+        self.textureColor = textureColor
+        self.displayLabel = displayLabel
+    }
+
+    public static func resolve(for draft: OnboardingDraftSettings) -> OnboardingBreakThemeRecommendation {
+        resolve(uiStyle: draft.uiStyle, colorTheme: draft.colorTheme, mascot: draft.activeMascot)
+    }
+
+    /// Picks the strongest full-screen ambient break backdrop and matching palette texture
+    /// for the user's Look (Style + Palette) and Companion choices.
+    public static func resolve(
+        uiStyle: IrisUIStyle,
+        colorTheme: IrisColorTheme,
+        mascot: MascotCharacter
+    ) -> OnboardingBreakThemeRecommendation {
+        let fallbackTexture = matchedTactileFallback(for: uiStyle, colorTheme: colorTheme)
+        let ambient = matchedAmbientVisual(uiStyle: uiStyle, colorTheme: colorTheme, mascot: mascot)
+
+        return OnboardingBreakThemeRecommendation(
+            breakStyle: "liquidGlass",
+            ambientVisual: ambient.id,
+            screenTexture: fallbackTexture.texture,
+            textureColor: fallbackTexture.color,
+            displayLabel: ambient.label
+        )
+    }
+
+    private static func matchedAmbientVisual(
+        uiStyle: IrisUIStyle,
+        colorTheme: IrisColorTheme,
+        mascot: MascotCharacter
+    ) -> (id: String, label: String) {
+        if mascot == .finley {
+            return ("waves", "Ocean Waves")
+        }
+
+        switch uiStyle {
+        case .classic:
+            if colorTheme == .indigoApricot {
+                return ("aurora", "Aurora Glow")
+            }
+            return ("liquid-glass", "Liquid Glass")
+
+        case .playful:
+            if mascot == .pip && colorTheme == .biophilicSage {
+                return ("waves", "Pond Waves")
+            }
+            return ("aurora", "Aurora Glow")
+        }
+    }
+
+    private static func matchedTactileFallback(
+        for uiStyle: IrisUIStyle,
+        colorTheme: IrisColorTheme
+    ) -> (texture: String, color: String) {
+        switch (uiStyle, colorTheme) {
+        case (.classic, .indigoApricot), (.playful, .indigoApricot):
+            return ("leather", "blue")
+        case (.classic, _):
+            return ("brushedmetal", "gray")
+        case (.playful, .playfulMatcha):
+            return ("cuttingmat", "purple")
+        case (.playful, .biophilicSage):
+            return ("cuttingmat", "green")
+        }
+    }
+}
+
 // MARK: - Localization-Ready Copy Table
 public enum OnboardingStrings {
     private static func l(_ key: String, _ fallback: String) -> String {

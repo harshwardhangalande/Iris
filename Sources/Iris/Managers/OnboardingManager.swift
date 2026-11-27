@@ -38,8 +38,14 @@ public final class OnboardingManager: ObservableObject {
     private var snapshotUIStyle: IrisUIStyle?
     private var snapshotColorTheme: IrisColorTheme?
     private var snapshotShowMenuBarTimer: Bool?
+    private var demoSnapshotUIStyle: IrisUIStyle?
+    private var demoSnapshotColorTheme: IrisColorTheme?
     private var demoSnapshotDiscipline: DisciplineLevel?
     private var demoSnapshotMascot: MascotCharacter?
+    private var demoSnapshotBreakStyle: String?
+    private var demoSnapshotAmbientVisual: String?
+    private var demoSnapshotScreenTexture: String?
+    private var demoSnapshotTextureColor: String?
     private var isReplaySession: Bool = false
 
     private convenience init() {
@@ -211,6 +217,7 @@ public final class OnboardingManager: ObservableObject {
 
     public func confirmSkip() {
         isShowingSkipConfirmation = false
+        restoreDemoBreakSnapshotIfNeeded()
         if commitToSystemServices {
             if !isReplaySession {
                 let settings = AppSettings.shared
@@ -220,6 +227,7 @@ public final class OnboardingManager: ObservableObject {
                 settings.dailyBreakGoal = 8
                 settings.pauseOnScreenShare = true
                 settings.pauseOnCameraMic = true
+                applyRecommendedBreakVisuals(OnboardingBreakThemeRecommendation.resolve(for: draft), to: settings)
             } else {
                 restoreAppearanceSnapshotIfNeeded()
             }
@@ -229,6 +237,7 @@ public final class OnboardingManager: ObservableObject {
     }
 
     public func finishOnboarding() {
+        restoreDemoBreakSnapshotIfNeeded()
         if commitToSystemServices {
             HapticFeedbackService.shared.breakCompleted()
             AudioPlayerService.shared.playTinyWinChime(step: 4)
@@ -241,6 +250,9 @@ public final class OnboardingManager: ObservableObject {
             settings.dailyBreakGoal = draft.dailyBreakGoal
             settings.pauseOnScreenShare = draft.smartPauseEnabled
             settings.pauseOnCameraMic = draft.smartPauseEnabled
+            if !isReplaySession {
+                applyRecommendedBreakVisuals(OnboardingBreakThemeRecommendation.resolve(for: draft), to: settings)
+            }
 
             if draft.startAtLogin != LaunchAtLoginManager.shared.isEnabled {
                 LaunchAtLoginManager.shared.setStartAtLogin(draft.startAtLogin)
@@ -252,6 +264,7 @@ public final class OnboardingManager: ObservableObject {
 
     /// Called if user forcefully closes window mid-tour (e.g. Cmd+W) without skipping/finishing.
     public func handleWindowDismissedAbruptly() {
+        restoreDemoBreakSnapshotIfNeeded()
         if commitToSystemServices {
             MenuBarSpotlightController.shared.endSpotlight()
         }
@@ -271,6 +284,7 @@ public final class OnboardingManager: ObservableObject {
     }
 
     private func completeAndDismiss(shouldStartWorkTimer: Bool) {
+        restoreDemoBreakSnapshotIfNeeded()
         if commitToSystemServices {
             MenuBarSpotlightController.shared.endSpotlight()
         }
@@ -297,23 +311,59 @@ public final class OnboardingManager: ObservableObject {
     public func runDemoBreak() {
         guard !isRunningDemoBreak else { return }
         let settings = AppSettings.shared
+        demoSnapshotUIStyle = settings.uiStyle
+        demoSnapshotColorTheme = settings.colorTheme
         demoSnapshotDiscipline = settings.discipline
         demoSnapshotMascot = settings.activeMascot
+        demoSnapshotBreakStyle = settings.breakStyle
+        demoSnapshotAmbientVisual = settings.ambientVisual
+        demoSnapshotScreenTexture = settings.screenTexture
+        demoSnapshotTextureColor = settings.textureColor
 
-        // Apply chosen look/discipline/companion temporarily for authentic demo preview
+        // Apply chosen look/discipline/companion + best-matched fullscreen ambient look for preview
+        let recommendation = OnboardingBreakThemeRecommendation.resolve(for: draft)
         settings.uiStyle = draft.uiStyle
         settings.colorTheme = draft.colorTheme
         settings.activeMascot = draft.activeMascot
         settings.discipline = draft.discipline
+        applyRecommendedBreakVisuals(recommendation, to: settings)
 
         isRunningDemoBreak = true
         lastDemoMessage = nil
-        OnboardingWindowController.shared.hideTemporarilyForDemo()
-        TimerManager.shared.startDemoBreak(duration: 5.0)
+        if commitToSystemServices {
+            OnboardingWindowController.shared.hideTemporarilyForDemo()
+            TimerManager.shared.startDemoBreak(duration: 5.0)
+        }
     }
 
     public func finishDemoBreak(skipped: Bool) {
+        restoreDemoBreakSnapshotIfNeeded()
+        isRunningDemoBreak = false
+        lastDemoMessage = skipped
+            ? "Demo exited with Esc. Ready to start when you are."
+            : "5-second rest demo complete! Zero penalties logged."
+        if commitToSystemServices {
+            OnboardingWindowController.shared.revealAfterDemo()
+        }
+    }
+
+    private func applyRecommendedBreakVisuals(_ rec: OnboardingBreakThemeRecommendation, to settings: AppSettings) {
+        settings.breakStyle = rec.breakStyle
+        settings.ambientVisual = rec.ambientVisual
+        settings.screenTexture = rec.screenTexture
+        settings.textureColor = rec.textureColor
+    }
+
+    private func restoreDemoBreakSnapshotIfNeeded() {
         let settings = AppSettings.shared
+        if let style = demoSnapshotUIStyle {
+            settings.uiStyle = style
+            demoSnapshotUIStyle = nil
+        }
+        if let theme = demoSnapshotColorTheme {
+            settings.colorTheme = theme
+            demoSnapshotColorTheme = nil
+        }
         if let disc = demoSnapshotDiscipline {
             settings.discipline = disc
             demoSnapshotDiscipline = nil
@@ -322,11 +372,22 @@ public final class OnboardingManager: ObservableObject {
             settings.activeMascot = mascot
             demoSnapshotMascot = nil
         }
-        isRunningDemoBreak = false
-        lastDemoMessage = skipped
-            ? "Demo exited with Esc. Ready to start when you are."
-            : "5-second rest demo complete! Zero penalties logged."
-        OnboardingWindowController.shared.revealAfterDemo()
+        if let breakStyle = demoSnapshotBreakStyle {
+            settings.breakStyle = breakStyle
+            demoSnapshotBreakStyle = nil
+        }
+        if let ambient = demoSnapshotAmbientVisual {
+            settings.ambientVisual = ambient
+            demoSnapshotAmbientVisual = nil
+        }
+        if let texture = demoSnapshotScreenTexture {
+            settings.screenTexture = texture
+            demoSnapshotScreenTexture = nil
+        }
+        if let color = demoSnapshotTextureColor {
+            settings.textureColor = color
+            demoSnapshotTextureColor = nil
+        }
     }
 
     private func restoreAppearanceSnapshotIfNeeded() {
