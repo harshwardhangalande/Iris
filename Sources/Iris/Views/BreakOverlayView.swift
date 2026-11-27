@@ -124,6 +124,14 @@ public struct BreakOverlayView: View {
                 .scaleEffect(reduceMotion ? 1.0 : (0.95 + 0.05 * vm.revealProgress))
                 .opacity(reduceMotion ? 1.0 : Double(vm.revealProgress))
                 .blur(radius: reduceMotion ? 0 : (1.0 - vm.revealProgress) * 12.0)
+
+                if timerManager.isDemoBreak {
+                    VStack {
+                        demoBreakBanner
+                            .padding(.top, 28)
+                        Spacer()
+                    }
+                }
             }
         }
         .onAppear {
@@ -145,6 +153,25 @@ public struct BreakOverlayView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var demoBreakBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(PlayfulColor.primary)
+            Text(
+                settings.discipline == .firm
+                    ? "5s Demo Break · Firm mode uses a 3s skip pause or Double-Esc (Esc exits demo)"
+                    : "5s Demo Break · Press Esc anytime to return"
+            )
+            .font(.system(size: 12, weight: .semibold, design: .rounded))
+            .foregroundColor(.white.opacity(0.92))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Color.black.opacity(0.52)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8))
     }
 
     // MARK: - Central Break Card

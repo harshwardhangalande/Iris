@@ -61,7 +61,9 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction)),
             ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders)),
             ("com.iris.showRankChart", #selector(handleShowRankChart)),
-            ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar))
+            ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar)),
+            ("com.iris.openOnboarding", #selector(handleOpenOnboarding)),
+            ("com.iris.setOnboardingStep", #selector(handleSetOnboardingStep))
         ]
 
         for (name, selector) in actions {
@@ -336,6 +338,24 @@ final class IPCReceiver: NSObject {
             WellnessManager.shared.dismissBySwipingRight()
         }
     }
+    @objc private func handleOpenOnboarding() {
+        DispatchQueue.main.async {
+            OnboardingManager.shared.replayTour()
+        }
+    }
+    @objc private func handleSetOnboardingStep(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let rawStr = notification.object as? String,
+               let stepInt = Int(rawStr),
+               let step = OnboardingStep(rawValue: stepInt) {
+                if !OnboardingManager.shared.isPresenting {
+                    OnboardingManager.shared.startFlow(at: step, replay: true)
+                } else {
+                    OnboardingManager.shared.goToStep(step)
+                }
+            }
+        }
+    }
 }
 #endif
 
@@ -364,8 +384,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = MediaPlaybackManager.shared
         _ = VideoPlaybackDetector.shared
 
-        // Automatically start counter when app starts at login or on launch (default 20 min break interval)
-        if AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled {
+        // Show first-launch setup flow on clean install (or --reset-onboarding) before starting breaks
+        let showingOnboarding = OnboardingManager.shared.handleAppLaunch()
+
+        if !showingOnboarding && (AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled) {
             TimerManager.shared.startWorkMode()
             print("Iris started automatically: 20-minute countdown active towards next vision rest break.")
         }

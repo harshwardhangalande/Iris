@@ -3584,6 +3584,9 @@ public struct SettingsView: View {
                 aboutCommunityLink(title: "Discussions", icon: "bubble.left.and.bubble.right.fill") {
                     MenuBarManager.shared.openDiscord()
                 }
+                aboutCommunityLink(title: "Replay welcome tour", icon: "sparkles") {
+                    MenuBarManager.shared.openOnboarding()
+                }
             }
             .foregroundColor(isDark ? .white.opacity(0.85) : .primary.opacity(0.8))
 

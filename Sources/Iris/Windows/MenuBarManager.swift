@@ -240,6 +240,58 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         openSettings()
     }
 
+    @MainActor
+    public func openOnboarding() {
+        statusPanel?.closePanel()
+        OnboardingManager.shared.replayTour()
+    }
+
+    public func statusItemVisibility() -> MenuBarStatusVisibility {
+        guard let button = statusItem.button,
+              let buttonWindow = button.window else {
+            return .hidden
+        }
+        let buttonFrame = buttonWindow.convertToScreen(button.bounds)
+        let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let isVisible = buttonWindow.isVisible
+        let isOccluded = !buttonWindow.occlusionState.contains(.visible)
+        return Self.evaluateStatusItemVisibility(
+            buttonFrame: buttonFrame,
+            buttonWindowVisible: isVisible,
+            buttonOccluded: isOccluded,
+            screen: screen
+        )
+    }
+
+    public static func evaluateStatusItemVisibility(
+        buttonFrame: NSRect?,
+        buttonWindowVisible: Bool,
+        buttonOccluded: Bool,
+        screen: NSScreen?
+    ) -> MenuBarStatusVisibility {
+        guard let frame = buttonFrame,
+              let screen,
+              buttonWindowVisible,
+              !buttonOccluded,
+              frame.width >= 4,
+              frame.height >= 4 else {
+            return .hidden
+        }
+
+        if screen.safeAreaInsets.top > 0,
+           let rightArea = screen.auxiliaryTopRightArea {
+            if frame.minX < rightArea.minX - 2.0 {
+                return .behindNotchOrOverflow(screen: screen)
+            }
+        }
+
+        if frame.minX < screen.frame.minX || frame.maxX > screen.frame.maxX {
+            return .behindNotchOrOverflow(screen: screen)
+        }
+
+        return .visible(frame: frame, screen: screen)
+    }
+
     // MARK: - Menu Actions (From Gear dropdown)
     @objc public func toggleWorkModeFromMenu() {
         TimerManager.shared.toggleWorkMode()
