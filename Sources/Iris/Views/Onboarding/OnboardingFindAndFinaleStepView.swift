@@ -5,6 +5,7 @@ private final class FindAndFinaleAnimVM: ObservableObject {
     @Published var revealed: Bool = false
     @Published var sparkleBurst: CGFloat = 0.0
     @Published var visibility: MenuBarStatusVisibility = .hidden
+    @Published var highlightPulse: Bool = false
 }
 
 public struct OnboardingFindAndFinaleStepView: View {
@@ -132,9 +133,11 @@ public struct OnboardingFindAndFinaleStepView: View {
             MenuBarSpotlightController.shared.beginSpotlight()
             if !reduceMotion {
                 animVM.sparkleBurst = 0.0
+                animVM.highlightPulse = false
                 withAnimation(.spring(response: 0.9, dampingFraction: 0.7)) {
                     animVM.sparkleBurst = 1.0
                 }
+                animVM.highlightPulse = true
             }
         }
         .onReceive(timerCheck) { _ in
@@ -144,53 +147,52 @@ public struct OnboardingFindAndFinaleStepView: View {
 
     private var menuBarGuidanceCard: some View {
         VStack(spacing: 10) {
-            // Mock Menu Bar Strip showing what the user is looking for (essential when crowded or hidden behind notch)
-            HStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    Image(systemName: "apple.logo")
-                        .font(.system(size: 10.5))
-                    Text("Finder  File  Edit")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundColor(secondaryText)
-                }
+            // Real Finder home-screen macOS menu bar screenshot with pulsing beacon on the actual Iris logo
+            Group {
+                if let barImage = OnboardingResourceLoader.finderMenuBarImage() {
+                    let irisCenterRatio: CGFloat = 0.4382
+                    GeometryReader { geo in
+                        let w = geo.size.width
+                        let h = geo.size.height
+                        let iconX = w * irisCenterRatio
 
-                Spacer()
+                        ZStack {
+                            Color.black
+                            Image(nsImage: barImage)
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: w, height: h)
 
-                // Highlighted Iris Menu Bar Item Pill
-                HStack(spacing: 4) {
-                    Image(systemName: "eye.circle.fill")
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundColor(palette.primary)
-                    if settings.showMenuBarTimer {
-                        Text("20m")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundColor(primaryText)
+                            // Live pulsing spotlight ring centered directly over the real Iris menu bar emblem
+                            Circle()
+                                .stroke(palette.primary, lineWidth: 1.8)
+                                .frame(width: 24, height: 19)
+                                .scaleEffect((animVM.highlightPulse && !reduceMotion) ? 1.24 : 0.95)
+                                .opacity((animVM.highlightPulse && !reduceMotion) ? 0.45 : 0.95)
+                                .position(x: iconX, y: h * 0.5)
+                                .animation(
+                                    reduceMotion ? nil : .easeInOut(duration: 1.15).repeatForever(autoreverses: true),
+                                    value: animVM.highlightPulse
+                                )
+
+                            Circle()
+                                .stroke(palette.primary.opacity(0.9), lineWidth: 1.4)
+                                .frame(width: 19, height: 16)
+                                .position(x: iconX, y: h * 0.5)
+                        }
                     }
+                    .aspectRatio(barImage.size.width / max(1, barImage.size.height), contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                    )
+                    .shadow(color: Color.black.opacity(0.25), radius: 6, y: 2)
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(palette.primary.opacity(0.18))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(palette.primary, lineWidth: 1.2)
-                )
-
-                Image(systemName: "wifi")
-                    .font(.system(size: 10))
-                    .foregroundColor(secondaryText)
-                Image(systemName: "battery.100")
-                    .font(.system(size: 10))
-                    .foregroundColor(secondaryText)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.black.opacity(isDark ? 0.35 : 0.08))
-            )
+            .accessibilityLabel("macOS Finder menu bar screenshot showing the Iris icon on the right")
 
             HStack(spacing: 10) {
                 switch animVM.visibility {

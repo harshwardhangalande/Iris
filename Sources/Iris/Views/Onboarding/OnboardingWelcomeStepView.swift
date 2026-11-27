@@ -1,10 +1,9 @@
 import SwiftUI
 
 private final class WelcomeHeroAnimVM: ObservableObject {
-    @Published var lidOpenness: CGFloat = 0.04
-    @Published var outerRingProgress: CGFloat = 0.0
-    @Published var middleRingProgress: CGFloat = 0.0
-    @Published var innerRingProgress: CGFloat = 0.0
+    @Published var logoScale: CGFloat = 0.84
+    @Published var logoOpacity: Double = 0.0
+    @Published var logoBlur: CGFloat = 5.0
     @Published var glowStrength: CGFloat = 0.0
     @Published var textRevealed: Bool = false
     private var scheduledWork: [DispatchWorkItem] = []
@@ -23,55 +22,34 @@ private final class WelcomeHeroAnimVM: ObservableObject {
     func triggerWake(reduceMotion: Bool) {
         cancelScheduled()
         if reduceMotion {
-            lidOpenness = 1.0
-            outerRingProgress = 1.0
-            middleRingProgress = 1.0
-            innerRingProgress = 1.0
+            logoScale = 1.0
+            logoOpacity = 1.0
+            logoBlur = 0.0
             glowStrength = 1.0
             textRevealed = true
             return
         }
 
-        lidOpenness = 0.05
-        outerRingProgress = 0.0
-        middleRingProgress = 0.0
-        innerRingProgress = 0.0
-        glowStrength = 0.1
+        logoScale = 0.86
+        logoOpacity = 0.0
+        logoBlur = 5.0
+        glowStrength = 0.15
         textRevealed = false
 
-        let wake: [(TimeInterval, () -> Void)] = [
-            (0.04, { [weak self] in
-                guard let self else { return }
-                withAnimation(OnboardingMotionTokens.irisWake) {
-                    self.lidOpenness = 1.0
-                    self.glowStrength = 1.0
-                }
-                withAnimation(OnboardingMotionTokens.staggerReveal) {
-                    self.textRevealed = true
-                }
-            }),
-            (0.12, { [weak self] in
-                withAnimation(OnboardingMotionTokens.irisWake) {
-                    self?.outerRingProgress = 1.0
-                }
-            }),
-            (0.20, { [weak self] in
-                withAnimation(OnboardingMotionTokens.irisWake) {
-                    self?.middleRingProgress = 1.0
-                }
-            }),
-            (0.28, { [weak self] in
-                withAnimation(OnboardingMotionTokens.irisWake) {
-                    self?.innerRingProgress = 1.0
-                }
-            })
-        ]
-
-        for (delay, block) in wake {
-            let item = DispatchWorkItem(block: block)
-            scheduledWork.append(item)
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+        let step1 = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            withAnimation(OnboardingMotionTokens.irisWake) {
+                self.logoScale = 1.0
+                self.logoOpacity = 1.0
+                self.logoBlur = 0.0
+                self.glowStrength = 1.0
+            }
+            withAnimation(OnboardingMotionTokens.staggerReveal) {
+                self.textRevealed = true
+            }
         }
+        scheduledWork.append(step1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: step1)
     }
 }
 
@@ -104,7 +82,7 @@ public struct OnboardingWelcomeStepView: View {
 
             heroIrisWakeGraphic
                 .matchedGeometryEffect(id: "irisHero", in: irisNamespace)
-                .accessibilityLabel("Iris animated eye emblem")
+                .accessibilityLabel("Iris application icon")
 
             VStack(spacing: 8) {
                 Text(OnboardingStrings.welcomeTitle)
@@ -150,113 +128,30 @@ public struct OnboardingWelcomeStepView: View {
 
     private var heroIrisWakeGraphic: some View {
         ZStack {
-            // Soft outer halo behind open eye
+            // Luminous ambient backdrop matching palette around app logo
             Circle()
                 .fill(
                     RadialGradient(
                         colors: [
-                            palette.primary.opacity(0.28 * vm.glowStrength),
-                            palette.grape.opacity(0.14 * vm.glowStrength),
+                            palette.grape.opacity(0.28 * vm.glowStrength),
+                            palette.secondary.opacity(0.16 * vm.glowStrength),
                             Color.clear
                         ],
                         center: .center,
-                        startRadius: 18,
-                        endRadius: 96
+                        startRadius: 20,
+                        endRadius: 88
                     )
                 )
-                .frame(width: 192, height: 192)
+                .frame(width: 176, height: 176)
 
-            ZStack {
-                // Faint iris radial fiber texture (code-drawn via Canvas)
-                Canvas { context, size in
-                    let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
-                    let innerR = size.width * 0.14
-                    let outerR = size.width * 0.45
-                    let fiberCount = 32
-                    for i in 0..<fiberCount {
-                        let angle = (Double(i) / Double(fiberCount)) * Double.pi * 2.0
-                        let p1 = CGPoint(x: center.x + cos(angle) * innerR, y: center.y + sin(angle) * innerR)
-                        let p2 = CGPoint(x: center.x + cos(angle) * outerR, y: center.y + sin(angle) * outerR)
-                        var line = Path()
-                        line.move(to: p1)
-                        line.addLine(to: p2)
-                        let tint = (i % 3 == 0) ? palette.grape : (i % 2 == 0 ? palette.primary : palette.secondary)
-                        context.stroke(line, with: .color(tint.opacity(isDark ? 0.18 : 0.14)), lineWidth: 1.0)
-                    }
-                }
-                .frame(width: 96, height: 96)
-
-                // Outer Violet Ring (Score palette)
-                Circle()
-                    .stroke(primaryText.opacity(0.08), lineWidth: 5)
-                    .frame(width: 90, height: 90)
-                Circle()
-                    .trim(from: 0, to: vm.outerRingProgress)
-                    .stroke(
-                        LinearGradient(colors: [palette.grape, palette.grapeBevel], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        style: StrokeStyle(lineWidth: 5.0, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 90, height: 90)
-
-                // Middle Amber Ring (Compliance palette)
-                Circle()
-                    .stroke(primaryText.opacity(0.07), lineWidth: 4.5)
-                    .frame(width: 72, height: 72)
-                Circle()
-                    .trim(from: 0, to: vm.middleRingProgress)
-                    .stroke(
-                        LinearGradient(colors: [palette.secondary, palette.secondaryBevel], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        style: StrokeStyle(lineWidth: 4.5, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 72, height: 72)
-
-                // Inner Emerald/Sky Ring (Habits palette)
-                Circle()
-                    .stroke(primaryText.opacity(0.06), lineWidth: 4)
-                    .frame(width: 54, height: 54)
-                Circle()
-                    .trim(from: 0, to: vm.innerRingProgress)
-                    .stroke(
-                        LinearGradient(colors: [palette.primary, palette.sky], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        style: StrokeStyle(lineWidth: 4.0, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 54, height: 54)
-
-                // Central Living Pupil with crisp dual specular catchlights
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [palette.darkElevated, Color.black.opacity(0.95)],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: 18
-                        )
-                    )
-                    .frame(width: 30, height: 30)
-                    .overlay(
-                        ZStack {
-                            Circle()
-                                .fill(Color.white.opacity(0.88))
-                                .frame(width: 6, height: 6)
-                                .offset(x: -5, y: -5)
-                            Circle()
-                                .fill(Color.white.opacity(0.55))
-                                .frame(width: 3, height: 3)
-                                .offset(x: 4.5, y: 4.5)
-                        }
-                    )
-            }
-            .frame(width: 164, height: 132)
-            .clipShape(IrisEyelidApertureShape(openness: vm.lidOpenness))
-            .overlay(
-                IrisEyelidApertureShape(openness: vm.lidOpenness)
-                    .stroke(palette.primary.opacity(isDark ? 0.34 : 0.25), lineWidth: 1.5)
-            )
+            OnboardingAppLogoView(size: 102, cornerRadius: 24, palette: palette)
+                .shadow(color: palette.grape.opacity(0.25 * vm.glowStrength), radius: 18, y: 8)
+                .shadow(color: Color.black.opacity(0.32 * vm.glowStrength), radius: 14, y: 6)
+                .scaleEffect(reduceMotion ? 1.0 : vm.logoScale)
+                .opacity(reduceMotion ? 1.0 : vm.logoOpacity)
+                .blur(radius: reduceMotion ? 0.0 : vm.logoBlur)
         }
-        .frame(width: 174, height: 140)
+        .frame(width: 152, height: 132)
     }
 }
 

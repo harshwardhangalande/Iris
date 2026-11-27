@@ -163,4 +163,10 @@ struct OnboardingTests {
         #expect(stats.todayStats.breaksSkipped == prevSkipped)
         #expect(stats.todayStats.breaksCompleted == prevCompleted)
     }
+
+    @Test("Onboarding bundled app logo and real Finder menu bar screenshot load cleanly")
+    func onboardingVisualAssetsLoad() {
+        #expect(OnboardingResourceLoader.appIconImage() != nil)
+        #expect(OnboardingResourceLoader.finderMenuBarImage() != nil)
+    }
 }

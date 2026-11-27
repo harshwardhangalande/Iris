@@ -313,49 +313,19 @@ public struct OnboardingShellView: View {
     #endif
 }
 
-// MARK: - Compact Shared Iris Emblem (Corner & Placeholder Morph Target)
+// MARK: - Shared App Logo Emblem (Corner & Morph Target)
 public struct OnboardingCornerEmblem: View {
     let palette: IrisThemePalette
     let size: CGFloat
 
-    public init(palette: IrisThemePalette, size: CGFloat = 26) {
+    public init(palette: IrisThemePalette, size: CGFloat = 28) {
         self.palette = palette
         self.size = size
     }
 
     public var body: some View {
-        ZStack {
-            Circle()
-                .stroke(
-                    LinearGradient(colors: [palette.grape, palette.grapeBevel], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: max(1.8, size * 0.08)
-                )
-                .frame(width: size, height: size)
-
-            Circle()
-                .stroke(
-                    LinearGradient(colors: [palette.secondary, palette.secondaryBevel], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: max(1.6, size * 0.075)
-                )
-                .frame(width: size * 0.72, height: size * 0.72)
-
-            Circle()
-                .stroke(
-                    LinearGradient(colors: [palette.primary, palette.sky], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: max(1.4, size * 0.07)
-                )
-                .frame(width: size * 0.46, height: size * 0.46)
-
-            Circle()
-                .fill(palette.darkSurface)
-                .frame(width: size * 0.25, height: size * 0.25)
-                .overlay(
-                    Circle()
-                        .fill(Color.white.opacity(0.82))
-                        .frame(width: max(1.5, size * 0.08), height: max(1.5, size * 0.08))
-                        .offset(x: -size * 0.04, y: -size * 0.04)
-                )
-        }
+        OnboardingAppLogoView(size: size, cornerRadius: size * 0.24, palette: palette)
+            .shadow(color: Color.black.opacity(0.22), radius: 4, y: 2)
     }
 }
 
