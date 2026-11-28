@@ -25,7 +25,7 @@ public enum IrisUIStyle: String, CaseIterable, Identifiable {
     }
 }
 
-public enum MascotCharacter: String, CaseIterable, Identifiable {
+public enum MascotCharacter: String, CaseIterable, Identifiable, Sendable {
     case ollie = "ollie"
     case pip = "pip"
     case koa = "koa"
@@ -192,6 +192,10 @@ public final class AppSettings: ObservableObject {
         static let isCrunchPauseEnabled = "iris_crunchPauseEnabled"
         static let tactileSoundDelightsEnabled = "iris_tactileSoundDelightsEnabled"
         static let contextualCopyEnabled = "iris_contextualCopyEnabled"
+        static let companionChattiness = "iris_companionChattiness_v1"
+        static let companionTone = "iris_companionTone_v1"
+        static let mascotSoundsEnabled = "iris_mascotSoundsEnabled_v1"
+        static let squadModeEnabled = "iris_squadModeEnabled_v1"
     }
 
     public static func clamp(_ value: Double, min minVal: Double, max maxVal: Double, fallback: Double) -> Double {
@@ -512,6 +516,22 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(contextualCopyEnabled, forKey: Keys.contextualCopyEnabled) }
     }
 
+    @Published public var companionChattiness: CompanionChattiness {
+        didSet { defaults.set(companionChattiness.rawValue, forKey: Keys.companionChattiness) }
+    }
+
+    @Published public var companionTone: DialogueTone {
+        didSet { defaults.set(companionTone.rawValue, forKey: Keys.companionTone) }
+    }
+
+    @Published public var mascotSoundsEnabled: Bool {
+        didSet { defaults.set(mascotSoundsEnabled, forKey: Keys.mascotSoundsEnabled) }
+    }
+
+    @Published public var squadModeEnabled: Bool {
+        didSet { defaults.set(squadModeEnabled, forKey: Keys.squadModeEnabled) }
+    }
+
     public var isPlayful: Bool {
         uiStyle == .playful
     }
@@ -608,6 +628,20 @@ public final class AppSettings: ObservableObject {
         self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
         self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
         self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true
+        if let rawChattiness = d.string(forKey: Keys.companionChattiness),
+           let parsedChattiness = CompanionChattiness(rawValue: rawChattiness) {
+            self.companionChattiness = parsedChattiness
+        } else {
+            self.companionChattiness = .balanced
+        }
+        if let rawTone = d.string(forKey: Keys.companionTone),
+           let parsedTone = DialogueTone(rawValue: rawTone) {
+            self.companionTone = parsedTone
+        } else {
+            self.companionTone = .gentle
+        }
+        self.mascotSoundsEnabled = d.object(forKey: Keys.mascotSoundsEnabled) != nil ? d.bool(forKey: Keys.mascotSoundsEnabled) : true
+        self.squadModeEnabled = d.object(forKey: Keys.squadModeEnabled) != nil ? d.bool(forKey: Keys.squadModeEnabled) : false
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

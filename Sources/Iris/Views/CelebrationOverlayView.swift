@@ -6,6 +6,7 @@ public final class CelebrationViewModel: ObservableObject {
     @Published public var opacity: Double = 0.0
     @Published public var particleProgress: CGFloat = 0.0
     @Published public var isDismissing: Bool = false
+    @Published public var resolvedHeadline: String = ""
     
     private var autoDismissWorkItem: DispatchWorkItem?
     private var presentationGeneration: Int = 0
@@ -81,11 +82,7 @@ public struct CelebrationOverlayView: View {
     }
 
     private var finaleHeadline: String {
-        ContextualCopyEngine.shared.breakFinaleHeadline(
-            breaksToday: breakCountToday,
-            streakDays: streakDays,
-            shieldsCount: stats.restShieldsCount
-        )
+        vm.resolvedHeadline.isEmpty ? "Eyes Rested & Refreshed" : vm.resolvedHeadline
     }
 
     private var finaleImpact: String {
@@ -211,6 +208,12 @@ public struct CelebrationOverlayView: View {
             .accessibilityLabel("\(finaleHeadline). \(finaleImpact). Keep going button.")
         }
         .onAppear {
+            vm.resolvedHeadline = ContextualCopyEngine.shared.breakFinaleHeadline(
+                breaksToday: breakCountToday,
+                streakDays: streakDays,
+                shieldsCount: stats.restShieldsCount,
+                character: settings.activeMascot
+            )
             vm.startPresentation(reduceMotion: reduceMotion, onDismiss: onDismiss)
         }
         .preferredColorScheme(.dark)

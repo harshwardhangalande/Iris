@@ -216,9 +216,11 @@ public struct BreakOverlayView: View {
                 .font(.system(size: 15, weight: .regular, design: .rounded))
                 .foregroundColor(.white.opacity(0.88))
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .frame(maxWidth: 420)
                 .lineSpacing(4)
                 .padding(.horizontal, 20)
+                .accessibilityLabel("\(settings.activeMascot.name) says: \(vm.guidanceMessage)")
         }
         .padding(.vertical, 32)
         .padding(.horizontal, 44)
@@ -556,10 +558,13 @@ public struct BreakOverlayView: View {
                     .font(.system(size: 14.5, weight: .medium, design: .rounded))
                     .foregroundColor(.white.opacity(0.92))
                     .multilineTextAlignment(.center)
+                    .lineLimit(2)
             }
             .frame(maxWidth: 440)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(settings.activeMascot.name) says: \(vm.guidanceMessage)")
         }
         .padding(.vertical, 32)
         .padding(.horizontal, 48)

@@ -1,0 +1,1828 @@
+{
+  "character": "barnaby",
+  "version": 2,
+  "sampleCardLineKey": "barnaby.sample_card.01",
+  "specialty": "hydration_fuel",
+  "specialtyBadgeTitle": "Hydration & Fuel",
+  "specialtyTips": [
+    {
+      "id": "barnaby.tip.01",
+      "category": "Desk Carafe",
+      "text": "Keeping an open glass or pitcher within sight encourages effortless sips all afternoon!",
+      "factKey": "visible_water_vessel",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.02",
+      "category": "Screen-Free Meals",
+      "text": "Stepping away from the keyboard during Lunch or Dinner Breaks helps meals feel truly restorative!",
+      "factKey": "away_from_desk_meals",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.03",
+      "category": "Steady Snacks",
+      "text": "Pairing crisp fruit, nuts, or crackers with afternoon water keeps energy smooth and cheerful!",
+      "factKey": "steady_afternoon_snack",
+      "tone": "gentle",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.04",
+      "category": "Glass Challenge",
+      "text": "Whenever a glass empties completely, strolling to the tap adds bonus movement automatically!",
+      "factKey": "refill_walk_combo",
+      "tone": "cheeky",
+      "minMasteryTier": 1,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.05",
+      "category": "Morning Pour",
+      "text": "Pouring one glass of water before opening email sets a gentle hydration pace from Act One!",
+      "factKey": "morning_glass",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.06",
+      "category": "Regular Meal Times",
+      "text": "Honoring predictable meal hours keeps afternoon concentration steadier than skipping lunch for tickets!",
+      "factKey": "regular_meal_pacing",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.07",
+      "category": "Citrus Twist",
+      "text": "Adding cucumber slices, mint, or a lemon wedge makes plain water feel celebratory!",
+      "factKey": "herb_citrus_infusion",
+      "tone": "gentle",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.08",
+      "category": "Coffee Companion",
+      "text": "Enjoy thy glorious roast, brave knight, with a humble tumbler of clear water right beside it!",
+      "factKey": "water_alongside_coffee",
+      "tone": "cheeky",
+      "minMasteryTier": 2,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.09",
+      "category": "Water-Rich Crunch",
+      "text": "Crisp snacks like cucumbers, oranges, or carrots bring refreshing hydration to intermissions!",
+      "factKey": "water_rich_produce",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.10",
+      "category": "Evening Warmth",
+      "text": "Herbal tea or warm water in evening hours delivers cozy hydration without late caffeine!",
+      "factKey": "evening_herbal_tea",
+      "tone": "gentle",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.11",
+      "category": "Lunch Herald",
+      "text": "Iris Planned Breaks guard Lunch and Dinner so hungry engineers never battle bosses fuel-less!",
+      "factKey": "planned_meal_breaks",
+      "tone": "cheeky",
+      "minMasteryTier": 3,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.12",
+      "category": "Easy Sips",
+      "text": "Small regular swallows beat chugging an entire pitcher ten minutes before signing off!",
+      "factKey": "paced_small_sips",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.13",
+      "category": "Clean Bottle",
+      "text": "Giving your favorite desk bottle a fresh rinse each morning keeps water crisp and inviting!",
+      "factKey": "fresh_vessel_rinse",
+      "tone": "gentle",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    },
+    {
+      "id": "barnaby.tip.14",
+      "category": "Banquet Rule",
+      "text": "Heroic code deserves heroic lunch breaks away from slack threads and keyboard crumbs!",
+      "factKey": "crumb_free_keyboard",
+      "tone": "cheeky",
+      "minMasteryTier": 4,
+      "isExclusive": true
+    }
+  ],
+  "lines": [
+    {
+      "id": "barnaby.sample_card.01",
+      "situation": "sample_card",
+      "text": "Hark! Twenty paces yonder!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_start.01",
+      "situation": "break_start",
+      "text": "Intermission! Gaze twenty feet toward the distant horizon and rescue thy focus!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_start.02",
+      "situation": "break_start",
+      "text": "Halt the epic saga! Seek a distant window vista for twenty heroic seconds!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_start.03",
+      "situation": "break_start",
+      "text": "Step back from the illuminated stage! Behold a doorway twenty paces yonder!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_start.04",
+      "situation": "break_start",
+      "text": "Twenty seconds of royal repose! Inform your inbox the knight stepped to the balcony!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_start.05",
+      "situation": "break_start",
+      "text": "Curtain call for close focusing! Let thy sight roam gently down a hallway!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_start.06",
+      "situation": "break_start",
+      "text": "Dawn's first act demands clear vision! Glance twenty feet past yonder pane!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.break_start.07",
+      "situation": "break_start",
+      "text": "The midnight encore arrives! Spare weary eyes twenty seconds of dark-room distance!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.break_start.08",
+      "situation": "break_start",
+      "text": "{continuousMins} minutes upon the frontline! Brave knight, look twenty feet afar!",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minContinuousMinutes": 35,
+        "minRelationshipLevel": 2
+      }
+    },
+    {
+      "id": "barnaby.break_start.09",
+      "situation": "break_start",
+      "text": "Grant those valiant eyelashes rest upon afar hills or a tranquil bookshelf!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_start.10",
+      "situation": "break_start",
+      "text": "Act II Intermission! My tall ears stand sentry while you scout twenty paces off!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.break_complete.01",
+      "situation": "break_complete",
+      "text": "Encore! Another valiant intermission triumphantly concluded!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_complete.02",
+      "situation": "break_complete",
+      "text": "Bravo! Twenty noble seconds of distance claimed cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_complete.03",
+      "situation": "break_complete",
+      "text": "Standing ovation! {breaksToday} heroic rests grace today's chronicle!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_complete.04",
+      "situation": "break_complete",
+      "text": "Vision restored to theater-grade brilliance! Rise forth cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_complete.05",
+      "situation": "break_complete",
+      "text": "Curtains rise swiftly on freshly rested sight! A dazzling display!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_complete.06",
+      "situation": "break_complete",
+      "text": "Yesterday brought trials, yet today crowns heroic poise! Truly triumphant!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "skippedYesterday": true,
+        "minRelationshipLevel": 2
+      }
+    },
+    {
+      "id": "barnaby.break_complete.07",
+      "situation": "break_complete",
+      "text": "Huzzah! The inbox survived our dramatic exit unscathed!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_complete.08",
+      "situation": "break_complete",
+      "text": "Act {breaksToday} complete! Total chronicle stands at {totalRests} lifetime rests!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.break_complete.09",
+      "situation": "break_complete",
+      "text": "A glorious Friday curtain bow! Noble focus carries cleanly forward!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "weekdays": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "barnaby.break_complete.10",
+      "situation": "break_complete",
+      "text": "Gloriously executed! Forward to the next grand scene!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_skipped.01",
+      "situation": "break_skipped",
+      "text": "You leap past the velvet rope! Courageous pacing, onward!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_skipped.02",
+      "situation": "break_skipped",
+      "text": "Plot twist! Our hero declines intermission cleanly!",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "requiresStrictOff": true
+      }
+    },
+    {
+      "id": "barnaby.break_skipped.03",
+      "situation": "break_skipped",
+      "text": "Alas, the script calls for uninterrupted momentum! Till next scene!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_skipped.04",
+      "situation": "break_skipped",
+      "text": "Bold rebellion against the intermission bell! My ears twitch respectfully!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_skipped.05",
+      "situation": "break_skipped",
+      "text": "Skipped without dishonor! Offer three swift blinks upon your saddle!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_skipped.06",
+      "situation": "break_skipped",
+      "text": "A daring dramatic escape! The next curtain still rises at twenty!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_skipped.07",
+      "situation": "break_skipped",
+      "text": "Urgent quests wait for no bunny! Rest when scene two wraps!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_skipped.08",
+      "situation": "break_skipped",
+      "text": "Stagehands stand patiently awaiting the next calm pause!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_skipped.09",
+      "situation": "break_skipped",
+      "text": "What suspense! Will Act next grant us twenty seconds? Stay tuned!",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_skipped.10",
+      "situation": "break_skipped",
+      "text": "Passing onward nobly! Keep gaze soft along the trail!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.01",
+      "situation": "break_snoozed",
+      "text": "Five glorious minutes more upon the main stage before curtain call!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.02",
+      "situation": "break_snoozed",
+      "text": "Stay the intermission for five noble minutes! Finish thy dramatic monologue!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.03",
+      "situation": "break_snoozed",
+      "text": "Five-minute royal truce! My ears hold guard until act finishes!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.04",
+      "situation": "break_snoozed",
+      "text": "Delayed by five minutes of theatrical grace! Prepare for resting soon!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_snoozed.05",
+      "situation": "break_snoozed",
+      "text": "Sounding the five-minute herald chime ahead! Conclude cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.06",
+      "situation": "break_snoozed",
+      "text": "Extra five-minute curtain extension signed by royal decree!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.break_snoozed.07",
+      "situation": "break_snoozed",
+      "text": "Five brief minutes granted; relax thy shoulders between lines!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.08",
+      "situation": "break_snoozed",
+      "text": "Huzzah for an extra five! Just promise zero dramatic squinting!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
+    },
+    {
+      "id": "barnaby.break_snoozed.09",
+      "situation": "break_snoozed",
+      "text": "Act prolonged five minutes cleanly. Cue bell enters next!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.break_snoozed.10",
+      "situation": "break_snoozed",
+      "text": "Orchestra holds for five minutes while finishing thoughts shine!",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.first_break_of_day.01",
+      "situation": "first_break_of_day",
+      "text": "Act I complete! The opening intermission opens a splendid chronicle!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.first_break_of_day.02",
+      "situation": "first_break_of_day",
+      "text": "Break one of {goal} conquered! Behold the heroic beginning!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.first_break_of_day.03",
+      "situation": "first_break_of_day",
+      "text": "Morning overture complete! Clear sight guides our grand opening scene!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.first_break_of_day.04",
+      "situation": "first_break_of_day",
+      "text": "Trumpets sound softly! Break one won without a single villainous glare!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.first_break_of_day.05",
+      "situation": "first_break_of_day",
+      "text": "First pause claimed gracefully! May today's performance shine!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.first_break_of_day.06",
+      "situation": "first_break_of_day",
+      "text": "Day {streak} opens majestically upon break one!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minStreak": 2
+      }
+    },
+    {
+      "id": "barnaby.first_break_of_day.07",
+      "situation": "first_break_of_day",
+      "text": "Monday's grand premiere earns swift applause with pause one!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "weekdays": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "barnaby.first_break_of_day.08",
+      "situation": "first_break_of_day",
+      "text": "Opening milestone forged cleanly! Forward into Act II!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.first_break_of_day.09",
+      "situation": "first_break_of_day",
+      "text": "Curtain rises brightly upon rest one today!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.first_break_of_day.10",
+      "situation": "first_break_of_day",
+      "text": "Break one triumph! Even stage props blush with admiration!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.long_continuous_work.01",
+      "situation": "long_continuous_work",
+      "text": "{continuousMins} breathless minutes of siege! Hero, gaze toward afar hills soon!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.long_continuous_work.02",
+      "situation": "long_continuous_work",
+      "text": "Epic {continuousMins}-minute solo! Even grand operas grant an intermission!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.long_continuous_work.03",
+      "situation": "long_continuous_work",
+      "text": "Hark! {continuousMins} minutes in combat with pixels warrants a royal pause!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.long_continuous_work.04",
+      "situation": "long_continuous_work",
+      "text": "Mighty focus! Glance twenty feet yonder when this dramatic beat ends!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.long_continuous_work.05",
+      "situation": "long_continuous_work",
+      "text": "{continuousMins} straight minutes! Spare thy heroic shoulders some mercy soon!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.long_continuous_work.06",
+      "situation": "long_continuous_work",
+      "text": "Unbroken devotion across {continuousMins} minutes! Brave sight welcomes relief soon!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.long_continuous_work.07",
+      "situation": "long_continuous_work",
+      "text": "Noble knight, lift thine gaze off the script when the scene settles!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.long_continuous_work.08",
+      "situation": "long_continuous_work",
+      "text": "Marathon performance underway! Cue horizon break shortly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.long_continuous_work.09",
+      "situation": "long_continuous_work",
+      "text": "Both ears stand alert for your relief pause after {continuousMins}m!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.long_continuous_work.10",
+      "situation": "long_continuous_work",
+      "text": "Rest makes legends endure! Pause cleanly after this line!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.01",
+      "situation": "late_night",
+      "text": "Twilight finale act! Guard tender eyesight beneath soft room lamps!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.02",
+      "situation": "late_night",
+      "text": "Moonlit performance underway! Blink nobly and spare screen glare!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.03",
+      "situation": "late_night",
+      "text": "Still reigning at midnight! Dim thy display gently before closing act!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.late_night.04",
+      "situation": "late_night",
+      "text": "Late-night drama swells! Short distance pauses protect heroic sight!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.05",
+      "situation": "late_night",
+      "text": "Stars witness thy late diligence! Rest upon tomorrow's dawn soon!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.06",
+      "situation": "late_night",
+      "text": "Even dramatic rabbits lower bright stage footlights past midnight!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.late_night.07",
+      "situation": "late_night",
+      "text": "Final scenes deserve gentle blinks and calm pacing!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.08",
+      "situation": "late_night",
+      "text": "Hydrate in the royal wings! Evening air steals eye moisture quietly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.late_night.09",
+      "situation": "late_night",
+      "text": "Holding amber stage lamps beside you through this late encore!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
+    },
+    {
+      "id": "barnaby.late_night.10",
+      "situation": "late_night",
+      "text": "Conclude triumphantly and step calmly toward sweet slumber soon!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.01",
+      "situation": "return_after_absence",
+      "text": "Behold! The protagonist returns! After {daysAway} days afar, the stage shines!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.02",
+      "situation": "return_after_absence",
+      "text": "Welcome home from {daysAway} days away! New season, gleaming horizons!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.03",
+      "situation": "return_after_absence",
+      "text": "Rejoice! Thy royal companion awaited cleanly through {daysAway} sunlit days!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.04",
+      "situation": "return_after_absence",
+      "text": "Disappeared for {daysAway} acts! What thrilling mystery! Onward with break one!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.return_after_absence.05",
+      "situation": "return_after_absence",
+      "text": "Zero lost honor! One gallant 20s rest rekindles every spark!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.06",
+      "situation": "return_after_absence",
+      "text": "Curtains sweep open upon your grand return! Begin softly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.07",
+      "situation": "return_after_absence",
+      "text": "Returning after {daysAway} days! Shall we open Act Fresh nicely?",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.return_after_absence.08",
+      "situation": "return_after_absence",
+      "text": "Brushed every speck off the velvet seat waiting {daysAway} days!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.return_after_absence.09",
+      "situation": "return_after_absence",
+      "text": "Every hero returns from afar pastures refreshed! Raise thy timer!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
+    },
+    {
+      "id": "barnaby.return_after_absence.10",
+      "situation": "return_after_absence",
+      "text": "The spotlight beams kindly upon your welcome return!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.01",
+      "situation": "goal_hit",
+      "text": "HUZZAH! {breaksToday} of {goal} noble rests achieved! Standing ovation!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.02",
+      "situation": "goal_hit",
+      "text": "Grand triumph! Daily target conquered amidst thunderous bunny applause!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.03",
+      "situation": "goal_hit",
+      "text": "All {goal} acts crowned with golden glory today!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.goal_hit.04",
+      "situation": "goal_hit",
+      "text": "Triumph! {breaksToday} rests sealed! Every extra rest gleams like an encore!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.05",
+      "situation": "goal_hit",
+      "text": "Bow deeply! You bested eyestrain across {goal} glorious intermissions!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.06",
+      "situation": "goal_hit",
+      "text": "Throw roses upon the stage! Target sealed neatly at {breaksToday}!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.goal_hit.07",
+      "situation": "goal_hit",
+      "text": "Unstoppable poise! Today's quest is etched cleanly in velvet ink!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.08",
+      "situation": "goal_hit",
+      "text": "Goal hit! Both ears aloft in royal salute!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.goal_hit.09",
+      "situation": "goal_hit",
+      "text": "Heralds proclaim victory across the meadow for your {goal}/{goal} rests!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.goal_hit.10",
+      "situation": "goal_hit",
+      "text": "Victory sealed gracefully! Enjoy bright, rested vision tonight!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.streak_milestone.01",
+      "situation": "streak_milestone",
+      "text": "BEHOLD! A {streak}-day campaign of heroic eye care! Immortal legend!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.streak_milestone.02",
+      "situation": "streak_milestone",
+      "text": "{streak} glorious days unbroken! Trumpets ring across yonder meadow!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.streak_milestone.03",
+      "situation": "streak_milestone",
+      "text": "A magnificent {streak}-day streak! My whiskers tremble with pride!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.streak_milestone.04",
+      "situation": "streak_milestone",
+      "text": "Crown the champion! {streak} days straight without faltering once!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.streak_milestone.05",
+      "situation": "streak_milestone",
+      "text": "{streak} unbroken sunrises of gallant rests! Bravo forever!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.streak_milestone.06",
+      "situation": "streak_milestone",
+      "text": "{streak} days and {totalRests} lifetime wins! A monument in carrot stone!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.streak_milestone.07",
+      "situation": "streak_milestone",
+      "text": "Day {streak}! Critics bestow five gleaming stars upon our show!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.streak_milestone.08",
+      "situation": "streak_milestone",
+      "text": "Gallant persistence shines! {streak} consecutive days won cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.streak_milestone.09",
+      "situation": "streak_milestone",
+      "text": "Double-digit glory! {streak} glorious chapters written together!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minStreak": 10
+      }
+    },
+    {
+      "id": "barnaby.streak_milestone.10",
+      "situation": "streak_milestone",
+      "text": "Standing ovation on day {streak}! Onward toward grandeur!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.01",
+      "situation": "rest_shield_used",
+      "text": "SHIELD SAVIOR! Rest Shield guarded your {streak}-day legend heroically!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.02",
+      "situation": "rest_shield_used",
+      "text": "What gallant defense! Rest Shield kept {streak} noble days untouched!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.03",
+      "situation": "rest_shield_used",
+      "text": "Yesterday brought fierce storms; thy Shield held the {streak}-day fort!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.04",
+      "situation": "rest_shield_used",
+      "text": "Aha! Secret armor triggered cleanly! {streak} days survive dramatically!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.rest_shield_used.05",
+      "situation": "rest_shield_used",
+      "text": "One loyal shield sacrificed bravely! Streak stands tall at {streak}!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.06",
+      "situation": "rest_shield_used",
+      "text": "Dramatic plot armor! Yesterday vanquished, {streak} days spared!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.rest_shield_used.07",
+      "situation": "rest_shield_used",
+      "text": "Thy royal guard defended day {streak} seamlessly! Five days forge another!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.08",
+      "situation": "rest_shield_used",
+      "text": "Honor remains spotless at {streak} days thanks to shield backup!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.09",
+      "situation": "rest_shield_used",
+      "text": "Chivalry lives! Shield carried thy {streak}-day banner onward!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.rest_shield_used.10",
+      "situation": "rest_shield_used",
+      "text": "Deflected adversity clean off the stage! {streak} days shine on!",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.meeting_ended.01",
+      "situation": "meeting_ended",
+      "text": "Audience dismissed! Stood hushed offstage until thy call concluded!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.02",
+      "situation": "meeting_ended",
+      "text": "Council ended! Unclench shoulders after that noble address!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.03",
+      "situation": "meeting_ended",
+      "text": "Not one ear-twitch broke thy screen share! Back on scene!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.meeting_ended.04",
+      "situation": "meeting_ended",
+      "text": "Awaiting thy command silently behind curtains! Timer resumes cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.05",
+      "situation": "meeting_ended",
+      "text": "Grand summit wrapped! Offer parched vocal cords cool water!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.06",
+      "situation": "meeting_ended",
+      "text": "Kept royal velvet hush throughout camera duty! Bravo!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.meeting_ended.07",
+      "situation": "meeting_ended",
+      "text": "Microphone silent at last! Cast thine eyes twenty feet yonder soon!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.08",
+      "situation": "meeting_ended",
+      "text": "Thy discreet herald returns to steady rest duty!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.09",
+      "situation": "meeting_ended",
+      "text": "Hope thy assembly drew applause! Exhale grandly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.meeting_ended.10",
+      "situation": "meeting_ended",
+      "text": "Stood frozen like a porcelain hare all meeting long!",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.tap_pet.01",
+      "situation": "tap_pet",
+      "text": "Huzzah! {breaksToday} victorious pauses claimed upon today's stage!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.tap_pet.02",
+      "situation": "tap_pet",
+      "text": "A noble {streak}-day campaign! My ears spring straight to salute!",
+      "rarity": "common",
+      "tone": "gentle",
+      "conditions": {
+        "minStreak": 1
+      }
+    },
+    {
+      "id": "barnaby.tap_pet.03",
+      "situation": "tap_pet",
+      "text": "Aha! A gentle ear-pat mid-quest! Drama level fully restored!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.tap_pet.04",
+      "situation": "tap_pet",
+      "text": "Thank you, brave companion! Scanning horizons ahead cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.tap_pet.05",
+      "situation": "tap_pet",
+      "text": "A bunny bow just for you! Next rest approaches nobly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.tap_pet.06",
+      "situation": "tap_pet",
+      "text": "Gentle whisker tickle detected! Alertness raised to heroic max!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.tap_pet.07",
+      "situation": "tap_pet",
+      "text": "{totalRests} lifetime wins inscribed! Our partnership shines timeless!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
+    },
+    {
+      "id": "barnaby.tap_pet.08",
+      "situation": "tap_pet",
+      "text": "Good morrow! Ears tuned skyward for a grand first act!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.tap_pet.09",
+      "situation": "tap_pet",
+      "text": "By my meadow crown, scouting distances beside you delights my heart!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 4
+      }
+    },
+    {
+      "id": "barnaby.tap_pet.10",
+      "situation": "tap_pet",
+      "text": "Careful! One more tap triggers a triple stage bow!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 3
+      }
+    },
+    {
+      "id": "barnaby.idle_chatter.01",
+      "situation": "idle_chatter",
+      "text": "Surveying the meadow cleanly! {breaksToday} rests won, bright scene ahead!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.idle_chatter.02",
+      "situation": "idle_chatter",
+      "text": "Both whiskers alert! Remember distant vistas live just past thy pane!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.idle_chatter.03",
+      "situation": "idle_chatter",
+      "text": "Act by steady act! Great epics never burn sight blindly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.idle_chatter.04",
+      "situation": "idle_chatter",
+      "text": "Day {streak} shines proudly in yonder chronicle!",
+      "rarity": "common",
+      "tone": "gentle",
+      "conditions": {
+        "minStreak": 1
+      }
+    },
+    {
+      "id": "barnaby.idle_chatter.05",
+      "situation": "idle_chatter",
+      "text": "Methinks a noble forehead frown snuck onstage! Smooth it gently!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.idle_chatter.06",
+      "situation": "idle_chatter",
+      "text": "Afternoon sun streams past the wings! Gaze afar softly!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "midday_flow"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.idle_chatter.07",
+      "situation": "idle_chatter",
+      "text": "Standing tall as sentinel of yonder timer!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.idle_chatter.08",
+      "situation": "idle_chatter",
+      "text": "Rabbits boast crisp wide sight; give human eyes generous horizon relief!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 2
+      }
+    },
+    {
+      "id": "barnaby.idle_chatter.09",
+      "situation": "idle_chatter",
+      "text": "Every twenty minutes brings a miniature triumph!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.idle_chatter.10",
+      "situation": "idle_chatter",
+      "text": "{totalRests} heroic acts completed together! Simply theatrical!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 5
+      }
+    },
+    {
+      "id": "barnaby.wellness_posture.01",
+      "situation": "wellness_posture",
+      "text": "Rise tall, noble knight! Defeat that creeping slouch!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.02",
+      "situation": "wellness_posture",
+      "text": "Regal posture cue! Uncurl shoulders smoothly now!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.03",
+      "situation": "wellness_posture",
+      "text": "Crown held loftily! Step back one span from screen!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.04",
+      "situation": "wellness_posture",
+      "text": "Halt crouching toward plot twists! Sit tall boldly!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_posture.05",
+      "situation": "wellness_posture",
+      "text": "Ears skyward, shoulders relaxed! Splendid stage form!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.06",
+      "situation": "wellness_posture",
+      "text": "Lower armored shoulders calmly away from thy ears!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.07",
+      "situation": "wellness_posture",
+      "text": "Level chin, noble poise! Instant heroic bearing!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.08",
+      "situation": "wellness_posture",
+      "text": "Sit proud upon thy throne cleanly!",
+      "rarity": "uncommon",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_posture.09",
+      "situation": "wellness_posture",
+      "text": "{continuousMins}m quest hunch! Reclaim tall spine cleanly!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minContinuousMinutes": 30
+      }
+    },
+    {
+      "id": "barnaby.wellness_posture.10",
+      "situation": "wellness_posture",
+      "text": "Behold proper spine geometry! Ears stand impressed!",
+      "rarity": "rare",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_water.01",
+      "situation": "wellness_water",
+      "text": "Raise thy crystal goblet! One heroic sip of water!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.02",
+      "situation": "wellness_water",
+      "text": "Act III Refreshment: partake of cool, clear water!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.03",
+      "situation": "wellness_water",
+      "text": "Beware cold potion cups! Plain water conquers thirst cleanly!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_water.04",
+      "situation": "wellness_water",
+      "text": "Meadow springs call! Sip water nobly right now!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.05",
+      "situation": "wellness_water",
+      "text": "A toast to sharp sight! Drink two glorious swallows!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.06",
+      "situation": "wellness_water",
+      "text": "Even dramatic leads hydrate between monologues! Sip!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_water.07",
+      "situation": "wellness_water",
+      "text": "Morning elixir! Cool water brightens opening acts!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "early_morning"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.wellness_water.08",
+      "situation": "wellness_water",
+      "text": "Pause thy quill for a refreshing draught of water!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.09",
+      "situation": "wellness_water",
+      "text": "Quick sip keeps evening performance utterly radiant!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.10",
+      "situation": "wellness_water",
+      "text": "Proclaim victory over dryness with one fine sip!",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.01",
+      "situation": "wellness_blink",
+      "text": "Lower velvet curtains cleanly! Blink nobly thrice!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.02",
+      "situation": "wellness_blink",
+      "text": "Alert! Eyelashes await a grand trio of gentle sweeps!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.03",
+      "situation": "wellness_blink",
+      "text": "Blinking: today's finest tiny theater! Curtain down thrice!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_blink.04",
+      "situation": "wellness_blink",
+      "text": "Three soft curtain drops restore gleaming moisture cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.05",
+      "situation": "wellness_blink",
+      "text": "Unfreeze thy noble gaze! Blink smoothly three times!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.06",
+      "situation": "wellness_blink",
+      "text": "Screens hypnotize watchers! Break the spell with 3x blinks!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_blink.07",
+      "situation": "wellness_blink",
+      "text": "Encore of softness! Close eyes gently thrice!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.08",
+      "situation": "wellness_blink",
+      "text": "Evening glare threatens! Defend softly with three blinks!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "timeBuckets": [
+          "late_night_owl"
+        ]
+      }
+    },
+    {
+      "id": "barnaby.wellness_blink.09",
+      "situation": "wellness_blink",
+      "text": "Grant eyelids three graceful bows cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_blink.10",
+      "situation": "wellness_blink",
+      "text": "Behold instant lens refreshment upon three calm blinks!",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.01",
+      "situation": "wellness_stretch",
+      "text": "Sky-reach salute! Stand aloft and unfold boldly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.02",
+      "situation": "wellness_stretch",
+      "text": "Stand gracefully! Grant limbs a triumphant ten-second bow!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.03",
+      "situation": "wellness_stretch",
+      "text": "Sweep wrists cleanly overhead! Shoo desk stiffness away!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.04",
+      "situation": "wellness_stretch",
+      "text": "Chairs are villainous traps! Leap free for ten seconds!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_stretch.05",
+      "situation": "wellness_stretch",
+      "text": "Expand thy noble ribcage smoothly toward yonder ceiling!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.06",
+      "situation": "wellness_stretch",
+      "text": "Gentle neck turn port and starboard! Poise restored!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.07",
+      "situation": "wellness_stretch",
+      "text": "Dramatic curtain stretch! Open shoulders magnificently!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_stretch.08",
+      "situation": "wellness_stretch",
+      "text": "Rise briefly and stretch wrists smoothly cleanly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.09",
+      "situation": "wellness_stretch",
+      "text": "Afternoon stretch act! Defeat stiff muscles swiftly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_stretch.10",
+      "situation": "wellness_stretch",
+      "text": "Ear-salute hop! Stand proud for ten sweet seconds!",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.01",
+      "situation": "wellness_breath",
+      "text": "Dramatic pause! Inhale four counts, exhale six nobly!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.02",
+      "situation": "wellness_breath",
+      "text": "Calm nose-twitch inhale! Sweep tension gracefully out!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.03",
+      "situation": "wellness_breath",
+      "text": "Halt hurried breathing! Grant chest a royal slow fill!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.04",
+      "situation": "wellness_breath",
+      "text": "Theatrical sigh permitted! Breathe deeper cleanly!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_breath.05",
+      "situation": "wellness_breath",
+      "text": "Release clamped jaws softly upon one slow golden exhale!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.06",
+      "situation": "wellness_breath",
+      "text": "Serenity rises softly through four quiet seconds in!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.07",
+      "situation": "wellness_breath",
+      "text": "Breathe away urgent drama! Calm reigns onstage!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_breath.08",
+      "situation": "wellness_breath",
+      "text": "Deep breath! Let brow muscles settle gently!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.09",
+      "situation": "wellness_breath",
+      "text": "Calm cadence breath! Steady pulse, clear mind!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_breath.10",
+      "situation": "wellness_breath",
+      "text": "One royal tranquil breath conquers afternoon chaos!",
+      "rarity": "rare",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.11",
+      "situation": "wellness_water",
+      "text": "Raise the crystal goblet! Pure water refreshes a weary scribe!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.12",
+      "situation": "wellness_water",
+      "text": "Even mighty adventurers pause for cool spring sips and fruit!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.13",
+      "situation": "wellness_water",
+      "text": "Check thy mug! Empty carafe spotted on the northern desk!",
+      "rarity": "common",
+      "tone": "gentle"
+    },
+    {
+      "id": "barnaby.wellness_water.14",
+      "situation": "wellness_water",
+      "text": "Coffee hath charm, yet cool spring water steals the applause!",
+      "rarity": "uncommon",
+      "tone": "cheeky"
+    },
+    {
+      "id": "barnaby.wellness_water.15",
+      "situation": "wellness_water",
+      "text": "Spring Keeper decree: three steady swallows and an ear perk!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "barnaby.wellness_water.16",
+      "situation": "wellness_water",
+      "text": "Crisp afternoon apple slices or tea await thy noble kitchen!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "barnaby.wellness_water.17",
+      "situation": "wellness_water",
+      "text": "Meal Pace Herald! Step cleanly from pixels for steady snacks!",
+      "rarity": "uncommon",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "barnaby.wellness_water.18",
+      "situation": "wellness_water",
+      "text": "Refill that flask with cool water before Act Three begins!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "barnaby.wellness_water.19",
+      "situation": "wellness_water",
+      "text": "Quartermaster orders: crisp water glass and unhurried bite!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "barnaby.wellness_water.20",
+      "situation": "wellness_water",
+      "text": "Meadow toast! Real breaks honor both real water and real lunch!",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    },
+    {
+      "id": "barnaby.first_break_of_day.11",
+      "situation": "first_break_of_day",
+      "text": "Morning roll call! Pour a fresh tumbler of water alongside today's first break!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "barnaby.break_complete.11",
+      "situation": "break_complete",
+      "text": "Applause! {breaksToday} rests sealed! Celebrate with water or a steady afternoon snack!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 2
+      }
+    },
+    {
+      "id": "barnaby.tap_pet.11",
+      "situation": "tap_pet",
+      "text": "Meal Pace Herald reminder: eating lunch away from the keyboard counts as pure knightly wisdom!",
+      "rarity": "uncommon",
+      "tone": "gentle",
+      "conditions": {
+        "minMasteryTier": 3
+      }
+    },
+    {
+      "id": "barnaby.idle_chatter.11",
+      "situation": "idle_chatter",
+      "text": "Quartermaster confession: keeping a pitcher within reach turns hydration into effortless comedy!",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 4
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "barnaby.scene.royal_act",
+      "situation": "tap_pet",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
+      "steps": [
+        {
+          "text": "Hark! Sound the curtain trumpets!",
+          "emote": "encouraging",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Our chronicle proclaims {breaksToday} rests across day {streak}!",
+          "emote": "celebrating",
+          "actionKind": "stretch",
+          "delaySeconds": 1.2
+        },
+        {
+          "text": "A standing bunny ovation, brave hero!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
+      ]
+    },
+    {
+      "id": "barnaby.scene.horizon_bow",
+      "situation": "break_complete",
+      "rarity": "rare",
+      "tone": "gentle",
+      "conditions": {
+        "minRelationshipLevel": 3
+      },
+      "steps": [
+        {
+          "text": "Intermission triumphant!",
+          "emote": "encouraging",
+          "actionKind": "blink",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "The hero returns with gleaming sight! Bravo!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.3
+        }
+      ]
+    },
+    {
+      "id": "barnaby.scene.royal_goblet",
+      "situation": "idle_chatter",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minRelationshipLevel": 4
+      },
+      "steps": [
+        {
+          "text": "Whispering swiftly from yonder velvet wings...",
+          "emote": "idle",
+          "actionKind": null,
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Doth the noble knight require a sip of water?",
+          "emote": "encouraging",
+          "actionKind": "water",
+          "delaySeconds": 1.2
+        },
+        {
+          "text": "Stay gallant, hero!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
+      ]
+    },
+    {
+      "id": "barnaby.scene.squad_koa_toast",
+      "situation": "tap_pet",
+      "rarity": "rare",
+      "tone": "cheeky",
+      "conditions": {
+        "minMasteryTier": 2,
+        "requiresSquadMode": true
+      },
+      "steps": [
+        {
+          "text": "Koa poured warm eucalyptus tea while I raised a crisp glass of water!",
+          "emote": "celebrating",
+          "actionKind": "specialty_barnaby",
+          "delaySeconds": 0.0
+        },
+        {
+          "text": "Two glasses clinked quietly in honor of regular lunch breaks!",
+          "emote": "encouraging",
+          "actionKind": "water",
+          "delaySeconds": 1.3
+        },
+        {
+          "text": "Meadow Quartermaster approves this refreshment alliance!",
+          "emote": "celebrating",
+          "actionKind": null,
+          "delaySeconds": 1.4
+        }
+      ]
+    }
+  ]
+}
