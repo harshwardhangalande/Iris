@@ -151,7 +151,9 @@ public final class WellnessManager: ObservableObject {
         AudioPlayerService.shared.playPlayfulCelebration()
         HapticFeedbackService.shared.wellnessAlert()
         activeReminders = allItems
-        activeMicroNotification = "All \(targetChar.name) popups"
+        activeMicroNotification = AppSettings.shared.companionEnabled
+            ? "All \(targetChar.name) popups"
+            : "All wellness popups"
 
         showFloatingWindow()
 

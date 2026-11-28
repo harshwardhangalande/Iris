@@ -519,7 +519,7 @@ public struct BreakOverlayView: View {
     // MARK: - Playful Central Card & Spring Ring
     private var playfulCentralCardView: some View {
         VStack(spacing: 20) {
-            if isPrimaryScreen {
+            if isPrimaryScreen && settings.companionEnabled {
                 IrisMascotView(size: 76, mood: .encouraging)
                     .offset(y: 4)
             }

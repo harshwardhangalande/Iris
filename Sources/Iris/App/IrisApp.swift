@@ -14,6 +14,7 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerStretch", #selector(handleTriggerStretch)),
             ("com.iris.triggerBreath", #selector(handleTriggerBreath)),
             ("com.iris.setMascot", #selector(handleSetMascot)),
+            ("com.iris.setCompanionEnabled", #selector(handleSetCompanionEnabled)),
             ("com.iris.setUIStyle", #selector(handleSetUIStyle)),
             ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
@@ -106,6 +107,14 @@ final class IPCReceiver: NSObject {
                let character = MascotCharacter(rawValue: characterStr) {
                 AppSettings.shared.activeMascot = character
                 WellnessManager.shared.triggerAllRemindersPreview(character: character)
+            }
+        }
+    }
+    @objc private func handleSetCompanionEnabled(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String {
+                let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                AppSettings.shared.companionEnabled = ["true", "1", "yes", "on"].contains(normalized)
             }
         }
     }

@@ -36,6 +36,11 @@ public final class PopoverViewModel: ObservableObject {
     public init() {}
 
     public func triggerPetReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
+        guard AppSettings.shared.companionEnabled else {
+            petReactionText = nil
+            isPetCelebrating = false
+            return
+        }
         HapticFeedbackService.shared.buttonTap()
         AudioPlayerService.shared.playTactilePop()
         petReactionText = ContextualCopyEngine.shared.petReaction(character: character, eyeScore: eyeScore, streakDays: streakDays)
@@ -680,21 +685,33 @@ public struct MenuBarPopoverView: View {
                     VStack(spacing: 10) {
                         Spacer(minLength: 8)
 
-                        Button(action: {
-                            vm.triggerPetReaction(
-                                character: settings.activeMascot,
-                                eyeScore: stats.todayStats.eyeScore,
-                                streakDays: stats.currentStreakDays
-                            )
-                        }) {
-                            IrisMascotView(size: 64, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                        if settings.companionEnabled {
+                            Button(action: {
+                                vm.triggerPetReaction(
+                                    character: settings.activeMascot,
+                                    eyeScore: stats.todayStats.eyeScore,
+                                    streakDays: stats.currentStreakDays
+                                )
+                            }) {
+                                IrisMascotView(size: 64, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            ZStack {
+                                Circle()
+                                    .fill(PlayfulColor.primary.opacity(0.14))
+                                    .frame(width: 48, height: 48)
+                                Image(systemName: "eye.fill")
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundColor(PlayfulColor.primary)
+                            }
                         }
-                        .buttonStyle(.plain)
 
                         VStack(spacing: 3) {
-                            Text(vm.petReactionText ?? "Ready for your workday?")
+                            let quipTitle = settings.companionEnabled ? vm.petReactionText : nil
+                            Text(quipTitle ?? "Ready for your workday?")
                                 .font(.system(size: 14, weight: .black, design: .rounded))
-                                .foregroundColor(vm.petReactionText != nil ? PlayfulColor.secondary : primaryText)
+                                .foregroundColor(quipTitle != nil ? PlayfulColor.secondary : primaryText)
 
                             Text("Start Iris to keep your eyes rested with automated breaks, streaks, and posture check-ins.")
                                 .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -722,7 +739,11 @@ public struct MenuBarPopoverView: View {
                         // Feature badges shelf
                         HStack(spacing: 6) {
                             featureBadge(icon: "eye.fill", text: "20-20-20 Rule")
-                            featureBadge(icon: "sparkles", text: "5 Mascots")
+                            if settings.companionEnabled {
+                                featureBadge(icon: "sparkles", text: "5 Mascots")
+                            } else {
+                                featureBadge(icon: "moon.stars.fill", text: "Smart Pause")
+                            }
                             featureBadge(icon: "hand.tap.fill", text: "Haptics")
                         }
                         .padding(.top, 2)
@@ -779,19 +800,21 @@ public struct MenuBarPopoverView: View {
                     VStack(spacing: 0) {
                         Spacer().frame(height: 8)
 
-                        // 1. Companion + Live Countdown Timer (Click mascot to pet!)
+                        // 1. Companion (when enabled) + Live Countdown Timer
                         HStack(spacing: 13) {
-                            Button(action: {
-                                vm.triggerPetReaction(
-                                    character: settings.activeMascot,
-                                    eyeScore: stats.todayStats.eyeScore,
-                                    streakDays: stats.currentStreakDays
-                                )
-                            }) {
-                                IrisMascotView(size: 58, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                            if settings.companionEnabled {
+                                Button(action: {
+                                    vm.triggerPetReaction(
+                                        character: settings.activeMascot,
+                                        eyeScore: stats.todayStats.eyeScore,
+                                        streakDays: stats.currentStreakDays
+                                    )
+                                }) {
+                                    IrisMascotView(size: 58, mood: vm.isPetCelebrating ? .celebrating : .idle)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Tap to pet \(settings.activeMascot.name)")
                             }
-                            .buttonStyle(.plain)
-                            .help("Tap to pet \(settings.activeMascot.name)")
 
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(alignment: .center, spacing: 6) {
@@ -868,7 +891,7 @@ public struct MenuBarPopoverView: View {
                                     }
                                 }
 
-                                if let quip = vm.petReactionText {
+                                if settings.companionEnabled, let quip = vm.petReactionText {
                                     HStack(spacing: 4) {
                                         Image(systemName: "bubble.left.fill")
                                             .font(.system(size: 9, weight: .bold))
@@ -1838,12 +1861,16 @@ public struct MenuBarPopoverView: View {
         )
     }
 
+    private var effectiveStatsFlankStyle: StatsFlankStyle {
+        (!settings.companionEnabled && settings.statsFlankStyle == .companion) ? .breakdown : settings.statsFlankStyle
+    }
+
     // MARK: - Flanked Rainbow Gauge Section
     @ViewBuilder
     private func gaugeSectionWithFlanks(currentDisplayStats: DailyStats) -> some View {
         HStack(alignment: .bottom, spacing: 0) {
             // Left Flank (Aligned flush with left card edge, resting smoothly along lower gauge baseline)
-            if settings.statsFlankStyle != .minimal {
+            if effectiveStatsFlankStyle != .minimal {
                 leftFlankView(currentDisplayStats: currentDisplayStats)
                     .frame(width: 96, height: 64, alignment: .bottomLeading)
             } else {
@@ -1864,7 +1891,7 @@ public struct MenuBarPopoverView: View {
             Spacer(minLength: 4)
 
             // Right Flank (Aligned flush with right card edge, resting symmetrically along lower gauge baseline)
-            if settings.statsFlankStyle != .minimal {
+            if effectiveStatsFlankStyle != .minimal {
                 rightFlankView(currentDisplayStats: currentDisplayStats)
                     .frame(width: 96, height: 64, alignment: .bottomTrailing)
             } else {
@@ -1876,7 +1903,7 @@ public struct MenuBarPopoverView: View {
 
     @ViewBuilder
     private func leftFlankView(currentDisplayStats: DailyStats) -> some View {
-        switch settings.statsFlankStyle {
+        switch effectiveStatsFlankStyle {
         case .breakdown:
             // 1. Ring Breakdown: Compliance Ring
             HStack(spacing: 6) {
@@ -2006,7 +2033,7 @@ public struct MenuBarPopoverView: View {
 
     @ViewBuilder
     private func rightFlankView(currentDisplayStats: DailyStats) -> some View {
-        switch settings.statsFlankStyle {
+        switch effectiveStatsFlankStyle {
         case .breakdown:
             // 1. Ring Breakdown: Wellness Habits Ring
             HStack(spacing: 6) {

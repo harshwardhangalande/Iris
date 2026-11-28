@@ -181,6 +181,7 @@ public final class AppSettings: ObservableObject {
         static let wellnessVerticalPosition = "iris_wellnessVerticalPosition"
         static let wellnessHorizontalPosition = "iris_wellnessHorizontalPosition"
         static let uiStyle = "iris_uiStyle"
+        static let companionEnabled = "iris_companionEnabled"
         static let activeMascot = "iris_activeMascot"
         static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
         static let dailyBreakGoal = "iris_dailyBreakGoal"
@@ -460,6 +461,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(uiStyle.rawValue, forKey: Keys.uiStyle) }
     }
 
+    @Published public var companionEnabled: Bool {
+        didSet { defaults.set(companionEnabled, forKey: Keys.companionEnabled) }
+    }
+
     @Published public var activeMascot: MascotCharacter {
         didSet { defaults.set(activeMascot.rawValue, forKey: Keys.activeMascot) }
     }
@@ -582,6 +587,8 @@ public final class AppSettings: ObservableObject {
         } else {
             self.uiStyle = .playful
         }
+
+        self.companionEnabled = d.object(forKey: Keys.companionEnabled) != nil ? d.bool(forKey: Keys.companionEnabled) : true
 
         if let rawMascot = d.string(forKey: Keys.activeMascot), let mascot = MascotCharacter(rawValue: rawMascot) {
             self.activeMascot = mascot

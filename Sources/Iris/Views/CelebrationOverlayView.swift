@@ -125,9 +125,21 @@ public struct CelebrationOverlayView: View {
                         .fill(PlayfulColor.primary.opacity(0.15))
                 )
 
-                // Joyful Companion with Cozy Sanctuary Aura
-                IrisMascotView(size: 70, mood: .celebrating)
+                if settings.companionEnabled {
+                    // Joyful Companion with Cozy Sanctuary Aura
+                    IrisMascotView(size: 70, mood: .celebrating)
+                        .padding(.top, 2)
+                } else {
+                    ZStack {
+                        Circle()
+                            .fill(PlayfulColor.primary.opacity(0.16))
+                            .frame(width: 52, height: 52)
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundColor(PlayfulColor.primary)
+                    }
                     .padding(.top, 2)
+                }
 
                 VStack(spacing: 5) {
                     Text(finaleHeadline)

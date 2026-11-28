@@ -461,6 +461,7 @@ public struct WellnessReminderFloatingView: View {
         return WellnessReminderCardView(
             item: item,
             character: effectiveCharacter,
+            showCompanion: settings.companionEnabled,
             variant: variant,
             colorTheme: settings.colorTheme,
             deckBadge: stepBadge,
@@ -683,6 +684,7 @@ public struct WellnessReminderCardView: View {
 
     let item: WellnessReminderItem
     let character: MascotCharacter
+    let showCompanion: Bool
     let variant: WellnessPopupVisualVariant
     let colorTheme: IrisColorTheme
     let deckBadge: String?
@@ -702,6 +704,7 @@ public struct WellnessReminderCardView: View {
     public init(
         item: WellnessReminderItem,
         character: MascotCharacter = .ollie,
+        showCompanion: Bool = true,
         variant: WellnessPopupVisualVariant,
         colorTheme: IrisColorTheme = .biophilicSage,
         deckBadge: String? = nil,
@@ -720,6 +723,7 @@ public struct WellnessReminderCardView: View {
     ) {
         self.item = item
         self.character = character
+        self.showCompanion = showCompanion
         self.variant = variant
         self.colorTheme = colorTheme
         self.deckBadge = deckBadge
@@ -828,22 +832,36 @@ public struct WellnessReminderCardView: View {
             HStack(alignment: .center, spacing: 12) {
                 Button(action: onCardTap) {
                     ZStack {
-                        Circle()
-                            .fill(palette.avatarDiscFill)
-                            .frame(width: 40, height: 40)
+                        if showCompanion {
+                            Circle()
+                                .fill(palette.avatarDiscFill)
+                                .frame(width: 40, height: 40)
 
-                        Circle()
-                            .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 1.25)
-                            .frame(width: 40, height: 40)
+                            Circle()
+                                .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 1.25)
+                                .frame(width: 40, height: 40)
 
-                        // actionKind: nil preserves natural 3.2-5.8s idle blink loop inside IrisMascotView
-                        IrisMascotView(
-                            size: 31,
-                            mood: isAnyPressed ? .celebrating : .idle,
-                            character: character,
-                            actionKind: nil
-                        )
-                        .frame(width: 32, height: 32)
+                            // actionKind: nil preserves natural 3.2-5.8s idle blink loop inside IrisMascotView
+                            IrisMascotView(
+                                size: 31,
+                                mood: isAnyPressed ? .celebrating : .idle,
+                                character: character,
+                                actionKind: nil
+                            )
+                            .frame(width: 32, height: 32)
+                        } else {
+                            Circle()
+                                .fill(palette.categoryInk.color.opacity(isDark ? 0.16 : 0.12))
+                                .frame(width: 40, height: 40)
+
+                            Circle()
+                                .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 0.75)
+                                .frame(width: 40, height: 40)
+
+                            Image(systemName: spec.actionSymbol)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(palette.categoryInk.color)
+                        }
                     }
                     .accessibilityHidden(true)
                 }

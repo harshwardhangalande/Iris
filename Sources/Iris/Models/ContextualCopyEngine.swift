@@ -48,66 +48,78 @@ public final class ContextualCopyEngine {
         }
 
         let bucket = TimeBucket.current(date: date)
+        let includeCompanion = AppSettings.shared.companionEnabled
+        let cacheKeySuffix = includeCompanion ? character.rawValue : "neutral"
 
         switch kind {
         case "water":
             var pool: [String] = [
-                "\(character.name): sip water",
                 "Hydration pit-stop",
                 "Sip water > coffee",
                 "Cool water refill"
             ]
+            if includeCompanion {
+                pool.insert("\(character.name): sip water", at: 0)
+            }
             if bucket == .earlyMorning {
                 pool.insert("Water beats 2nd coffee", at: 0)
             } else if bucket == .lateNightOwl {
                 pool.insert("Late shift: sip water", at: 0)
             }
-            return pickNonRepeating(key: "w_water_\(character.rawValue)", from: pool)
+            return pickNonRepeating(key: "w_water_\(cacheKeySuffix)", from: pool)
 
         case "blink":
             var pool: [String] = [
                 "Slow blink ×3 softly",
                 "Staring contest over",
-                "20ft check + soft blink",
-                "\(character.name): fresh eyes"
+                "20ft check + soft blink"
             ]
+            if includeCompanion {
+                pool.append("\(character.name): fresh eyes")
+            }
             if bucket == .lateNightOwl {
                 pool.insert("Night glare? Blink ×3", at: 0)
             }
-            return pickNonRepeating(key: "w_blink_\(character.rawValue)", from: pool)
+            return pickNonRepeating(key: "w_blink_\(cacheKeySuffix)", from: pool)
 
         case "posture":
             var pool: [String] = [
                 "Un-turtle your shoulders",
                 "Drop shoulders & jaw",
-                "Tall spine reset",
-                "\(character.name): sit tall"
+                "Tall spine reset"
             ]
+            if includeCompanion {
+                pool.append("\(character.name): sit tall")
+            }
             if continuousWorkMinutes >= 35 {
                 pool.insert("\(continuousWorkMinutes)m flow! Un-slouch", at: 0)
             }
-            return pickNonRepeating(key: "w_posture_\(character.rawValue)", from: pool)
+            return pickNonRepeating(key: "w_posture_\(cacheKeySuffix)", from: pool)
 
         case "stretch":
             var pool: [String] = [
                 "Stand & reach 10s",
                 "15s chair breakup",
-                "Roll wrists & chest",
-                "\(character.name) stretches"
+                "Roll wrists & chest"
             ]
+            if includeCompanion {
+                pool.append("\(character.name) stretches")
+            }
             if bucket == .eveningWindDown {
                 pool.insert("Shake off desk stiffness", at: 0)
             }
-            return pickNonRepeating(key: "w_stretch_\(character.rawValue)", from: pool)
+            return pickNonRepeating(key: "w_stretch_\(cacheKeySuffix)", from: pool)
 
         case "breath":
-            let pool: [String] = [
+            var pool: [String] = [
                 "Inhale 4s · exhale 6s",
                 "1 calm deep breath",
-                "Soft exhale · unclamp",
-                "Breathe with \(character.name)"
+                "Soft exhale · unclamp"
             ]
-            return pickNonRepeating(key: "w_breath_\(character.rawValue)", from: pool)
+            if includeCompanion {
+                pool.append("Breathe with \(character.name)")
+            }
+            return pickNonRepeating(key: "w_breath_\(cacheKeySuffix)", from: pool)
 
         default:
             return defaultWellnessHeadline(kind: kind)
@@ -143,12 +155,18 @@ public final class ContextualCopyEngine {
         }
 
         let bucket = TimeBucket.current(date: date)
+        let includeCompanion = AppSettings.shared.companionEnabled
+        let cacheKeySuffix = includeCompanion ? character.rawValue : "neutral"
 
         switch breakType {
         case .shortBreak:
             var options = breakType.guidanceMessages
             if bucket == .lateNightOwl {
-                options.append("Late-night screen sprint: let \(character.name) guard your eyes while you look 20ft away.")
+                options.append(
+                    includeCompanion
+                        ? "Late-night screen sprint: let \(character.name) guard your eyes while you look 20ft away."
+                        : "Late-night screen sprint: soften your shoulders while you look 20ft away."
+                )
             } else if bucket == .earlyMorning {
                 options.append("Fresh morning pacing beats afternoon burnout—soften your gaze toward a far corner.")
             }
@@ -158,12 +176,16 @@ public final class ContextualCopyEngine {
             if streakDays >= 3 {
                 options.append("\(streakDays)-day streak alive! Twenty quiet seconds keeps your clarity sharp all evening.")
             }
-            return pickNonRepeating(key: "brk_short_\(character.rawValue)", from: options)
+            return pickNonRepeating(key: "brk_short_\(cacheKeySuffix)", from: options)
 
         case .longBreak:
             var options = breakType.guidanceMessages
-            options.append("\(character.name) earned a tea break—walk away from every glowing rectangle for a few minutes.")
-            return pickNonRepeating(key: "brk_long_\(character.rawValue)", from: options)
+            options.append(
+                includeCompanion
+                    ? "\(character.name) earned a tea break—walk away from every glowing rectangle for a few minutes."
+                    : "You've earned a tea break—walk away from every glowing rectangle for a few minutes."
+            )
+            return pickNonRepeating(key: "brk_long_\(cacheKeySuffix)", from: options)
 
         case .custom(_, let title):
             return "\(title): step back gently and give your eyes real open-space rest."
@@ -246,6 +268,9 @@ public final class ContextualCopyEngine {
 
     // MARK: - 6. Courtesy Meeting Resume Whisper
     public func courtesyResumeSubtitle(character: MascotCharacter) -> String {
-        "\(character.name) waited quietly until your call ended"
+        guard AppSettings.shared.companionEnabled else {
+            return "Paused quietly until your call ended"
+        }
+        return "\(character.name) waited quietly until your call ended"
     }
 }

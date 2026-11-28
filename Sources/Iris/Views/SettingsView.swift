@@ -77,6 +77,11 @@ final class SettingsViewModel: ObservableObject {
     private var benchPetResetWork: DispatchWorkItem?
 
     func triggerBenchPet(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
+        guard AppSettings.shared.companionEnabled else {
+            benchPetReaction = nil
+            isBenchPetCelebrating = false
+            return
+        }
         HapticFeedbackService.shared.buttonTap()
         AudioPlayerService.shared.playTactilePop()
         benchPetReaction = ContextualCopyEngine.shared.petReaction(character: character, eyeScore: eyeScore, streakDays: streakDays)
@@ -2744,6 +2749,7 @@ public struct SettingsView: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(StatsFlankStyle.allCases) { style in
                         let isSelected = settings.statsFlankStyle == style
+                        let isCompanionDisabled = (style == .companion && !settings.companionEnabled)
                         Button(action: {
                             HapticFeedbackService.shared.buttonTap()
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
@@ -2765,14 +2771,21 @@ public struct SettingsView: View {
                                         Text(style.title)
                                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                                             .foregroundColor(.primary)
-                                        if isSelected {
+                                        if isCompanionDisabled {
+                                            Text("Off")
+                                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                                .foregroundColor(.secondary)
+                                                .padding(.horizontal, 4)
+                                                .padding(.vertical, 1)
+                                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                                        } else if isSelected {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .font(.system(size: 10))
                                                 .foregroundColor(.accentColor)
                                         }
                                     }
 
-                                    Text(style.subtitle)
+                                    Text(isCompanionDisabled ? "Companion disabled" : style.subtitle)
                                         .font(.system(size: 9.5))
                                         .foregroundColor(.secondary)
                                         .lineLimit(1)
@@ -2789,8 +2802,10 @@ public struct SettingsView: View {
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
                             )
+                            .opacity(isCompanionDisabled ? 0.50 : 1.0)
                         }
                         .buttonStyle(.plain)
+                        .disabled(isCompanionDisabled)
                     }
                 }
 
@@ -2988,10 +3003,38 @@ public struct SettingsView: View {
                     }
                 }
 
-                if settings.isPlayful {
-                    // Mascot Character Showcase Card
-                    settingsCard(title: "Mascot Character Showcase (5 Nature & Animal Companions)") {
-                        VStack(alignment: .leading, spacing: 14) {
+                // Companion Switch & Mascot Character Sanctuary Card (applies app-wide)
+                settingsCard(icon: "sparkles", title: "Companion (Mascots & Sanctuary)") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Companion Mode")
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                Text(settings.companionEnabled
+                                     ? "Show mascots, sanctuary perks, and companion voice across popups, Dynamic Island, timer, breaks, and celebrations"
+                                     : "Off app-wide — clean native icons replace mascots across popups, Dynamic Island, popover, breaks, and celebrations")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Spacer(minLength: 8)
+
+                            Toggle("Companion", isOn: $settings.companionEnabled)
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .accessibilityLabel("Enable Companion app-wide")
+                        }
+                        .onChange(of: settings.companionEnabled) { enabled in
+                            if !enabled {
+                                vm.benchPetReaction = nil
+                                vm.isBenchPetCelebrating = false
+                            }
+                        }
+
+                        if settings.companionEnabled {
+                            Divider().opacity(0.35)
+
                             Text("Choose your everyday eye-care companion from nature. Try all 5 and switch between them at any time:")
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)

@@ -569,6 +569,17 @@ struct NotchWhisperView: View {
         }
     }
 
+    private var companionOffSymbol: String {
+        switch controller.whisperMode {
+        case .courtesyResume:
+            return "checkmark.circle.fill"
+        case .idleReturned:
+            return "sparkles"
+        case .countdown, .preview:
+            return "eye.fill"
+        }
+    }
+
     private var stripHeight: CGFloat {
         controller.isExpanded ? 84 : 32
     }
@@ -650,12 +661,24 @@ struct NotchWhisperView: View {
 
     private var compactContent: some View {
         HStack(spacing: 8) {
-            IrisMascotView(
-                size: 19,
-                mood: isTransientMode ? .celebrating : .encouraging,
-                character: settings.activeMascot
-            )
-            .frame(width: 22, height: 22)
+            if settings.companionEnabled {
+                IrisMascotView(
+                    size: 19,
+                    mood: isTransientMode ? .celebrating : .encouraging,
+                    character: settings.activeMascot
+                )
+                .frame(width: 22, height: 22)
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(accentColor.opacity(0.18))
+                        .frame(width: 22, height: 22)
+                    Image(systemName: companionOffSymbol)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(accentColor)
+                }
+                .frame(width: 22, height: 22)
+            }
 
             Text(controller.headline)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -696,12 +719,24 @@ struct NotchWhisperView: View {
     private var expandedContent: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                IrisMascotView(
-                    size: 30,
-                    mood: isTransientMode ? .celebrating : .encouraging,
-                    character: settings.activeMascot
-                )
-                .frame(width: 34, height: 34)
+                if settings.companionEnabled {
+                    IrisMascotView(
+                        size: 30,
+                        mood: isTransientMode ? .celebrating : .encouraging,
+                        character: settings.activeMascot
+                    )
+                    .frame(width: 34, height: 34)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(accentColor.opacity(0.18))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: companionOffSymbol)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(accentColor)
+                    }
+                    .frame(width: 34, height: 34)
+                }
 
                 VStack(alignment: .leading, spacing: 1.5) {
                     HStack(spacing: 6) {
@@ -712,13 +747,15 @@ struct NotchWhisperView: View {
                             .contentTransition(.numericText(countsDown: true))
                             .animation(reduceMotion ? .none : .spring(response: 0.26, dampingFraction: 0.8), value: controller.headline)
 
-                        Text(settings.activeMascot.name.uppercased())
-                            .font(.system(size: 8.5, weight: .black, design: .rounded))
-                            .tracking(0.8)
-                            .foregroundColor(accentColor)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous).fill(accentColor.opacity(0.18)))
+                        if settings.companionEnabled {
+                            Text(settings.activeMascot.name.uppercased())
+                                .font(.system(size: 8.5, weight: .black, design: .rounded))
+                                .tracking(0.8)
+                                .foregroundColor(accentColor)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.5)
+                                .background(RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous).fill(accentColor.opacity(0.18)))
+                        }
                     }
 
                     Text(controller.subtitle)
