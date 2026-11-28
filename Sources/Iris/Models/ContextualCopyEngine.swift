@@ -77,14 +77,7 @@ public final class ContextualCopyEngine {
 
     // MARK: - 2. Frictionless "2-Second Tiny Win" Micro-Action Labels
     public func tinyActionLabel(kind: String) -> String {
-        switch kind {
-        case "water": return "2s Sip"
-        case "blink": return "3× Blink"
-        case "posture": return "Drop"
-        case "stretch": return "Reach"
-        case "breath": return "Exhale"
-        default: return "2s Win"
-        }
+        WellnessPopupCategorySpec.forKind(kind).actionVerb
     }
 
     // MARK: - 3. Full Break Overlay Guidance (<= 2 Lines)
