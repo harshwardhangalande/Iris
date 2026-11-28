@@ -162,38 +162,42 @@ private struct WellnessActionPillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
-        let travelY: CGFloat = (!reduceMotion && pressed && variant == .playful) ? 1.5 : 0.0
+        let isPlayful = (variant == .playful)
+        let travelY: CGFloat = (!reduceMotion && pressed && isPlayful) ? 1.5 : 0.0
+        let bevelOffset: CGFloat = (pressed && !reduceMotion) ? 1.0 : 2.5
+        let cornerRadius: CGFloat = 10
 
         configuration.label
             .foregroundColor(palette.buttonTextInk)
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 10)
             .frame(minHeight: 28)
             .offset(y: travelY)
             .background(
                 ZStack {
-                    if variant == .playful {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(palette.accentBevel.opacity(increaseContrast ? 0.95 : 0.86))
-                            .offset(y: 2.0)
+                    if isPlayful {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(palette.buttonBevel)
+                            .offset(y: bevelOffset)
                     }
                     ZStack {
-                        if variant == .playful {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        if isPlayful {
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                                 .fill(palette.buttonBacking)
                         }
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .fill(palette.buttonFill)
                     }
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(palette.buttonBorder, lineWidth: increaseContrast ? 1.4 : 0.9)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(palette.buttonBorder, lineWidth: increaseContrast ? 1.4 : 0.5)
                     )
                     .offset(y: travelY)
                 }
             )
-            .opacity(pressed && reduceMotion ? 0.75 : (pressed && variant == .classic ? 0.82 : 1.0))
-            .scaleEffect((!reduceMotion && pressed && variant == .classic) ? 0.97 : 1.0)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.bottom, isPlayful ? 2.5 : 0)
+            .opacity(pressed && reduceMotion ? 0.78 : (pressed && !isPlayful ? 0.84 : 1.0))
+            .scaleEffect((!reduceMotion && pressed && !isPlayful) ? 0.97 : 1.0)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.68), value: pressed)
             .onChange(of: pressed) { newValue in
                 onPressedChanged(newValue)
@@ -202,8 +206,8 @@ private struct WellnessActionPillButtonStyle: ButtonStyle {
 }
 
 public struct WellnessReminderFloatingView: View {
-    public static let cardWidth: CGFloat = 344
-    public static let horizontalInset: CGFloat = 22
+    public static let cardWidth: CGFloat = 352
+    public static let horizontalInset: CGFloat = 18
     public static let verticalInset: CGFloat = 18
     public static var panelWidth: CGFloat { cardWidth + (horizontalInset * 2) }
 
@@ -671,10 +675,11 @@ public struct WellnessReminderFloatingView: View {
     }
 }
 
-// MARK: - Standalone Card Surface Component (Previewable Across Variants, Contrast & Backdrops)
+// MARK: - Standalone Card Surface Component (Previewable Across Variants, Contrast & 3 Backdrops)
 public struct WellnessReminderCardView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
 
     let item: WellnessReminderItem
     let character: MascotCharacter
@@ -733,11 +738,11 @@ public struct WellnessReminderCardView: View {
     }
 
     public var body: some View {
-        let cornerRadius: CGFloat = 22
+        let cornerRadius: CGFloat = 20
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let isDark = colorScheme == .dark
         let spec = WellnessPopupCategorySpec.forKind(item.kind)
-        let accessory = MascotActionAccessory.forAction(kind: item.kind, character: character)
+        let balancedHeadline = WellnessPopupTextLayout.balanceTrailingOrphan(item.title)
         let palette = WellnessPopupPalette.resolve(
             kind: item.kind,
             variant: variant,
@@ -746,18 +751,12 @@ public struct WellnessReminderCardView: View {
             reduceTransparency: reduceTransparencyOverride,
             increaseContrast: increaseContrastOverride
         )
-        let lipDepth: CGFloat = variant == .playful ? (isCardPressed ? 1.0 : 3.0) : 0.0
-        let borderWidth: CGFloat = increaseContrastOverride ? 1.5 : (variant == .playful ? 1.0 : 0.75)
+        let outerBorderWidth: CGFloat = increaseContrastOverride ? 1.5 : 0.5
+        let onePixelThickness: CGFloat = 1.0 / max(1.0, displayScale)
+        let isAnyPressed = isCardPressed || isActionPressed
 
         ZStack {
-            // Playful chunky 3D bottom lip (depresses cleanly on click; zero lip on Classic)
-            if variant == .playful {
-                shape
-                    .fill(palette.accentBevel)
-                    .offset(y: lipDepth)
-            }
-
-            // Main Translucent Continuous-Corner Card Surface
+            // Translucent Frosted Card Surface + Faint Accent Wash + 1px Top Highlight + Interior Bottom Countdown Bar
             ZStack {
                 if !reduceTransparencyOverride {
                     VisualEffectBlur(
@@ -766,185 +765,165 @@ public struct WellnessReminderCardView: View {
                         cornerRadius: cornerRadius,
                         alpha: 1.0
                     )
-                    .clipShape(shape)
                 }
 
-                shape.fill(palette.surfaceTint)
+                shape.fill(palette.surfaceBase)
+                shape.fill(palette.accentWash)
 
                 if variant == .classic && !reduceTransparencyOverride {
                     shape.fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(isDark ? 0.08 : 0.22),
-                                Color.white.opacity(isDark ? 0.01 : 0.03)
+                                Color.white.opacity(isDark ? 0.04 : 0.14),
+                                Color.clear
                             ],
                             startPoint: .top,
-                            endPoint: .bottom
+                            endPoint: .center
                         )
                     )
                 }
-            }
-            .overlay(
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [palette.hairlineTop, palette.hairlineBottom],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: borderWidth
-                )
-            )
-            .overlay(
-                ZStack {
-                    TopCenterRoundedRectPerimeter(cornerRadius: cornerRadius)
-                        .stroke(palette.hairlineBottom.opacity(0.32), lineWidth: 1.5)
-                        .padding(0.75)
 
-                    TopCenterRoundedRectPerimeter(cornerRadius: cornerRadius)
-                        .trim(from: 0, to: CGFloat(max(0.0, min(1.0, countdownProgress))))
-                        .stroke(
-                            palette.progressTrack,
-                            style: StrokeStyle(lineWidth: 1.75, lineCap: .round)
-                        )
-                        .padding(0.75)
+                // 1px inner top specular highlight hugging the continuous corners
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                palette.innerTopHighlight,
+                                palette.innerTopHighlight.opacity(0.28),
+                                Color.clear
+                            ],
+                            startPoint: .top,
+                            endPoint: .center
+                        ),
+                        lineWidth: onePixelThickness
+                    )
+                    .padding(outerBorderWidth)
+                    .allowsHitTesting(false)
+
+                // Thin auto-dismiss progress line along the bottom interior edge (pauses on hover)
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    GeometryReader { geo in
+                        let fraction = CGFloat(max(0.0, min(1.0, countdownProgress)))
+                        ZStack(alignment: .leading) {
+                            Rectangle()
+                                .fill(palette.progressTrack)
+                            Rectangle()
+                                .fill(palette.progressFill)
+                                .frame(width: max(0, geo.size.width * fraction))
+                        }
+                    }
+                    .frame(height: 1.5)
                 }
                 .allowsHitTesting(false)
+            }
+            .clipShape(shape)
+            .overlay(
+                shape
+                    .strokeBorder(palette.outerBorder, lineWidth: outerBorderWidth)
+                    .allowsHitTesting(false)
             )
 
-            // Card Foreground Content (Grows Cleanly for 1-3 Headline Lines Without Jumps)
-            HStack(alignment: .top, spacing: 12) {
+            // Single Horizontal Row on 4/8pt Grid: Centered Left Avatar + Text Block + Trailing CTA
+            HStack(alignment: .center, spacing: 12) {
                 Button(action: onCardTap) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(palette.accentBorder.opacity(variant == .playful ? (isDark ? 0.14 : 0.10) : (isDark ? 0.10 : 0.07)))
+                        Circle()
+                            .fill(palette.avatarDiscFill)
                             .frame(width: 40, height: 40)
 
+                        Circle()
+                            .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 1.25)
+                            .frame(width: 40, height: 40)
+
+                        // actionKind: nil preserves natural 3.2-5.8s idle blink loop inside IrisMascotView
                         IrisMascotView(
-                            size: 32,
-                            mood: (isCardPressed || isActionPressed) ? .celebrating : accessory.mascotMood,
+                            size: 31,
+                            mood: isAnyPressed ? .celebrating : .idle,
                             character: character,
-                            actionKind: (isCardPressed || isActionPressed) ? nil : item.kind
+                            actionKind: nil
                         )
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                     }
                     .accessibilityHidden(true)
                 }
                 .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
                 .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    // Header: One clear accent category label + subtle hover-only mascot caption + optional batch step
-                    HStack(alignment: .center, spacing: 5) {
-                        Button(action: onCardTap) {
-                            HStack(spacing: 4) {
-                                Text(spec.categoryLabel)
-                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                                    .tracking(0.85)
-                                    .foregroundColor(palette.categoryInk.color)
+                Button(action: onCardTap) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .center, spacing: 5) {
+                            Text(spec.categoryLabel)
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .tracking(0.8)
+                                .foregroundColor(palette.categoryInk.color)
 
-                                Text("· \(character.name)")
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            if let badge = deckBadge {
+                                Text(badge)
+                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                                     .foregroundColor(palette.secondaryText)
-                                    .opacity(isHovered ? 1.0 : 0.0)
-                                    .accessibilityHidden(!isHovered)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(
+                                        Capsule()
+                                            .fill(palette.secondaryText.opacity(isDark ? 0.16 : 0.10))
+                                    )
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
-                        .accessibilityHidden(true)
 
-                        if let badge = deckBadge {
-                            Text(badge)
-                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                .foregroundColor(palette.secondaryText)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule()
-                                        .fill(palette.secondaryText.opacity(isDark ? 0.16 : 0.10))
-                                )
-                        }
-                    }
-
-                    // Body Headline: cleanly expands from 1 to 3 lines without truncating or moving anchor
-                    Button(action: onCardTap) {
-                        Text(item.title)
-                            .font(.system(size: 13.5, weight: variant == .playful ? .bold : .semibold, design: .rounded))
+                        Text(balancedHeadline)
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
                             .foregroundColor(palette.primaryText)
-                            .lineLimit(3)
+                            .lineLimit(2)
+                            .truncationMode(.tail)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
-                    .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
-                    .accessibilityHint("Double-click to complete reminder, or swipe right to dismiss")
-
-                    // Bottom Action Row (>= 28pt hit target, context SF Symbol + clear verb)
-                    HStack(spacing: 8) {
-                        Button(action: onCardTap) {
-                            Color.clear
-                                .frame(maxWidth: .infinity, minHeight: 28)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
-                        .accessibilityHidden(true)
-
-                        Button(action: onActionTap) {
-                            HStack(spacing: 5) {
-                                Image(systemName: spec.actionSymbol)
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(palette.buttonIconInk)
-                                Text(spec.actionVerb)
-                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                            }
-                        }
-                        .buttonStyle(
-                            WellnessActionPillButtonStyle(
-                                variant: variant,
-                                palette: palette,
-                                increaseContrast: increaseContrastOverride,
-                                onPressedChanged: onActionPressedChanged
-                            )
-                        )
-                        .accessibilityLabel("\(spec.actionVerb), \(spec.categoryLabel.lowercased())")
-                        .accessibilityHint(spec.accessibilityHint)
-                    }
-                    .padding(.top, 2)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(WellnessCardBodyButtonStyle(onPressedChanged: onCardPressedChanged))
+                .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
+                .accessibilityHint("Double-click to complete reminder, or swipe right to dismiss")
+
+                Button(action: onActionTap) {
+                    HStack(spacing: 5) {
+                        Image(systemName: spec.actionSymbol)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(palette.buttonIconInk)
+                        Text(spec.actionVerb)
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+                .buttonStyle(
+                    WellnessActionPillButtonStyle(
+                        variant: variant,
+                        palette: palette,
+                        increaseContrast: increaseContrastOverride,
+                        onPressedChanged: onActionPressedChanged
+                    )
+                )
+                .accessibilityLabel("\(spec.actionVerb), \(spec.categoryLabel.lowercased())")
+                .accessibilityHint(spec.accessibilityHint)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.vertical, 12)
         }
         .frame(width: WellnessReminderFloatingView.cardWidth)
         .fixedSize(horizontal: false, vertical: true)
         .withPowBurst(isTriggered: isCompletionTriggered)
         .withPowRipple(isTriggered: isCompletionTriggered)
-        .shadow(
-            color: palette.shadowColor,
-            radius: variant == .playful ? (isHovered ? 13 : 10) : 13,
-            x: 0,
-            y: variant == .playful ? 5 : 6
-        )
-        .shadow(
-            color: variant == .playful ? palette.accentBorder.opacity(isHovered ? 0.14 : 0.08) : Color.clear,
-            radius: variant == .playful ? 10 : 0,
-            x: 0,
-            y: variant == .playful ? 3 : 0
-        )
+        .shadow(color: palette.contactShadowColor, radius: 2, x: 0, y: 1)
+        .shadow(color: palette.dropShadowColor, radius: isHovered ? 7.5 : 6.5, x: 0, y: 2.5)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: Text("Dismiss reminder"), onSwipeDismissAction)
     }
 }
 
 #if DEBUG
-// MARK: - SwiftUI Previews Across All 5 Types, Playful/Classic, 1- & 3-Line Copy, Dark/Light & Dark/White Backdrops
+// MARK: - SwiftUI Previews Across All 5 Types, Playful/Classic, 1- & 3-Line Copy, Dark/Light & 3 Backdrops
 struct WellnessReminderOverlay_Previews: PreviewProvider {
-    private static let darkBackdrop = Color(red: 0.07, green: 0.08, blue: 0.11)
-    private static let whiteBackdrop = Color.white
-
     private static let allKinds: [(item: WellnessReminderItem, mascot: MascotCharacter)] = [
         (WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: .barnaby), .barnaby),
         (WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink", character: .ollie), .ollie),
@@ -993,13 +972,57 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
         }
     }
 
+    private enum PreviewBackdrop {
+        case pureBlack
+        case pureWhite
+        case busyPhoto
+
+        @ViewBuilder
+        var backgroundView: some View {
+            switch self {
+            case .pureBlack:
+                Color.black
+            case .pureWhite:
+                Color.white
+            case .busyPhoto:
+                ZStack {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.08, green: 0.42, blue: 0.68),
+                            Color(red: 0.78, green: 0.24, blue: 0.46),
+                            Color(red: 0.95, green: 0.62, blue: 0.16),
+                            Color(red: 0.12, green: 0.56, blue: 0.40)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    Circle()
+                        .fill(Color.white.opacity(0.45))
+                        .frame(width: 240, height: 240)
+                        .offset(x: -110, y: -120)
+                        .blur(radius: 18)
+                    Circle()
+                        .fill(Color.black.opacity(0.42))
+                        .frame(width: 260, height: 260)
+                        .offset(x: 90, y: 110)
+                        .blur(radius: 16)
+                    LinearGradient(
+                        colors: [Color.yellow.opacity(0.32), Color.clear, Color.cyan.opacity(0.35)],
+                        startPoint: .topTrailing,
+                        endPoint: .bottomLeading
+                    )
+                }
+            }
+        }
+    }
+
     private static func variantColumn(
         variant: WellnessPopupVisualVariant,
         colorScheme: ColorScheme,
-        backdrop: Color,
+        backdrop: PreviewBackdrop,
         threeLine: Bool
     ) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             ForEach(allKinds, id: \.item.kind) { pair in
                 let displayItem = threeLine
                     ? threeLineSample(kind: pair.item.kind, character: pair.mascot)
@@ -1015,48 +1038,51 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
                 )
             }
         }
-        .padding(24)
-        .background(backdrop)
+        .padding(20)
+        .background(backdrop.backgroundView)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .preferredColorScheme(colorScheme)
     }
 
-    private static func dualBackdropShowcase(
+    private static func triBackdropShowcase(
         variant: WellnessPopupVisualVariant,
         colorScheme: ColorScheme,
         threeLine: Bool
     ) -> some View {
-        HStack(spacing: 16) {
-            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: darkBackdrop, threeLine: threeLine)
-            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: whiteBackdrop, threeLine: threeLine)
+        HStack(spacing: 14) {
+            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: .pureBlack, threeLine: threeLine)
+            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: .pureWhite, threeLine: threeLine)
+            variantColumn(variant: variant, colorScheme: colorScheme, backdrop: .busyPhoto, threeLine: threeLine)
         }
+        .padding(12)
         .preferredColorScheme(colorScheme)
     }
 
     static var previews: some View {
         Group {
-            dualBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: false)
-                .previewDisplayName("Playful · Dark · 1-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: false)
+                .previewDisplayName("Playful · Dark · 1-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: true)
-                .previewDisplayName("Playful · Dark · 3-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: true)
+                .previewDisplayName("Playful · Dark · 3-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: false)
-                .previewDisplayName("Playful · Light · 1-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: false)
+                .previewDisplayName("Playful · Light · 1-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: true)
-                .previewDisplayName("Playful · Light · 3-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: true)
+                .previewDisplayName("Playful · Light · 3-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: false)
-                .previewDisplayName("Classic · Dark · 1-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: false)
+                .previewDisplayName("Classic · Dark · 1-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: true)
-                .previewDisplayName("Classic · Dark · 3-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: true)
+                .previewDisplayName("Classic · Dark · 3-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: false)
-                .previewDisplayName("Classic · Light · 1-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: false)
+                .previewDisplayName("Classic · Light · 1-Line (Black / White / Busy Photo)")
 
-            dualBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: true)
-                .previewDisplayName("Classic · Light · 3-Line (Dark & White Backdrops)")
+            triBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: true)
+                .previewDisplayName("Classic · Light · 3-Line (Black / White / Busy Photo)")
         }
     }
 }

@@ -544,12 +544,14 @@ public final class WellnessManager: ObservableObject {
         }
         guard let win = reminderWindow,
               let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
-        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation)
+        let anim = AppSettings.shared.reminderAnimation
+        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: anim)
         let targetFrame = Self.computeWindowFrame(
             visibleFrame: screen.visibleFrame,
             windowSize: panelSize,
-            horizontalPosition: AppSettings.shared.wellnessHorizontalPosition,
-            verticalPosition: AppSettings.shared.wellnessVerticalPosition
+            horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+            verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+            cardInsets: Self.frameInsets(for: anim)
         )
         updateBaseOriginIfNeeded(targetFrame.origin)
         let allowAnimation = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -562,6 +564,9 @@ public final class WellnessManager: ObservableObject {
             }
         }
     }
+
+    /// Desired visual gap between the floating card's outer edge and `screen.visibleFrame` (16-20pt range).
+    public static let visualCardEdgeMargin: CGFloat = 18
 
     /// Updates panel height when multi-line headline wraps, anchored at the top edge so the popup grows
     /// smoothly downward without drifting toward the menu bar or notch.
@@ -576,13 +581,22 @@ public final class WellnessManager: ObservableObject {
               let win = reminderWindow,
               let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
 
-        let targetHeight = max(120, ceil(height))
+        let targetHeight = max(84, ceil(height))
         guard abs(win.frame.height - targetHeight) > 1.0 else { return }
 
+        let insets = Self.frameInsets(for: AppSettings.shared.reminderAnimation)
+        let clearLeft = max(0, Self.visualCardEdgeMargin - insets.left)
+        let clearRight = max(0, Self.visualCardEdgeMargin - insets.right)
+        let clearTop = max(0, Self.visualCardEdgeMargin - insets.top)
+        let clearBottom = max(0, Self.visualCardEdgeMargin - insets.bottom)
+
         let visible = screen.visibleFrame
-        let clampedTop = min(win.frame.maxY, visible.maxY - 4)
-        let clampedY = max(visible.minY + 4, clampedTop - targetHeight)
-        let clampedX = min(max(visible.minX + 4, win.frame.origin.x), max(visible.minX + 4, visible.maxX - win.frame.width - 4))
+        let clampedTop = min(win.frame.maxY, visible.maxY - clearTop)
+        let clampedY = max(visible.minY + clearBottom, clampedTop - targetHeight)
+        let clampedX = min(
+            max(visible.minX + clearLeft, win.frame.origin.x),
+            max(visible.minX + clearLeft, visible.maxX - win.frame.width - clearRight)
+        )
         let updatedFrame = NSRect(x: round(clampedX), y: round(clampedY), width: win.frame.width, height: targetHeight)
         baseWindowOrigin = updatedFrame.origin
         win.setFrame(updatedFrame, display: true, animate: false)
@@ -599,19 +613,27 @@ public final class WellnessManager: ObservableObject {
         return NSScreen.main ?? NSScreen.screens.first
     }
 
-    /// Computes a notch- and Dock-safe frame strictly inside `visibleFrame` across any display coordinate space.
+    /// Computes a notch- and Dock-safe frame strictly inside `visibleFrame` across any display coordinate space,
+    /// preserving ~18pt visual clearance between the card perimeter and `visibleFrame`.
     public static func computeWindowFrame(
         visibleFrame: NSRect,
         windowSize: NSSize,
         horizontalPosition: Double,
-        verticalPosition: Double
+        verticalPosition: Double,
+        cardInsets: NSEdgeInsets = NSEdgeInsets(
+            top: WellnessReminderFloatingView.verticalInset,
+            left: WellnessReminderFloatingView.horizontalInset,
+            bottom: WellnessReminderFloatingView.verticalInset,
+            right: WellnessReminderFloatingView.horizontalInset
+        )
     ) -> NSRect {
-        let marginX: CGFloat = 4
-        let topClearance: CGFloat = 4
-        let bottomClearance: CGFloat = 8
+        let clearLeft = max(0, visualCardEdgeMargin - cardInsets.left)
+        let clearRight = max(0, visualCardEdgeMargin - cardInsets.right)
+        let topClearance = max(0, visualCardEdgeMargin - cardInsets.top)
+        let bottomClearance = max(0, visualCardEdgeMargin - cardInsets.bottom)
 
-        let minX = visibleFrame.minX + marginX
-        let maxX = max(minX, visibleFrame.maxX - windowSize.width - marginX)
+        let minX = visibleFrame.minX + clearLeft
+        let maxX = max(minX, visibleFrame.maxX - windowSize.width - clearRight)
         let clampedH = min(max(CGFloat(horizontalPosition), 0.0), 1.0)
         let x = minX + (maxX - minX) * clampedH
 
@@ -621,6 +643,29 @@ public final class WellnessManager: ObservableObject {
         let y = maxY - (maxY - minY) * clampedV
 
         return NSRect(x: round(x), y: round(y), width: windowSize.width, height: windowSize.height)
+    }
+
+    public static func normalizedHorizontalSlider(_ raw: Double) -> Double {
+        let span = 0.95 - 0.05
+        return min(max((raw - 0.05) / span, 0.0), 1.0)
+    }
+
+    public static func normalizedVerticalSlider(_ raw: Double) -> Double {
+        let span = 0.90 - 0.02
+        return min(max((raw - 0.02) / span, 0.0), 1.0)
+    }
+
+    private static func frameInsets(for reminderAnimation: String) -> NSEdgeInsets {
+        let anim = reminderAnimation.lowercased()
+        if anim == "orb" || anim == "held" || anim == "combined" {
+            return NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+        }
+        return NSEdgeInsets(
+            top: WellnessReminderFloatingView.verticalInset,
+            left: WellnessReminderFloatingView.horizontalInset,
+            bottom: WellnessReminderFloatingView.verticalInset,
+            right: WellnessReminderFloatingView.horizontalInset
+        )
     }
 
     private static func panelSize(for contentView: NSView?, reminderAnimation: String) -> NSSize {
@@ -634,12 +679,12 @@ public final class WellnessManager: ObservableObject {
         if let hosting = contentView {
             let fitting = hosting.fittingSize
             let targetWidth: CGFloat = anim == "combined" ? max(304, ceil(fitting.width)) : WellnessReminderFloatingView.panelWidth
-            let targetHeight: CGFloat = max(120, ceil(fitting.height))
+            let targetHeight: CGFloat = max(84, ceil(fitting.height))
             if fitting.height > 20 {
                 return NSSize(width: targetWidth, height: targetHeight)
             }
         }
-        return NSSize(width: WellnessReminderFloatingView.panelWidth, height: 156)
+        return NSSize(width: WellnessReminderFloatingView.panelWidth, height: 102)
     }
 
     private func showFloatingWindow() {
@@ -666,12 +711,14 @@ public final class WellnessManager: ObservableObject {
 
         let hostingView = NSHostingView(rootView: contentView)
         hostingView.layoutSubtreeIfNeeded()
-        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: AppSettings.shared.reminderAnimation)
+        let anim = AppSettings.shared.reminderAnimation
+        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: anim)
         let targetFrame = Self.computeWindowFrame(
             visibleFrame: screen.visibleFrame,
             windowSize: panelSize,
-            horizontalPosition: AppSettings.shared.wellnessHorizontalPosition,
-            verticalPosition: AppSettings.shared.wellnessVerticalPosition
+            horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+            verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+            cardInsets: Self.frameInsets(for: anim)
         )
         updateBaseOriginIfNeeded(targetFrame.origin)
 
