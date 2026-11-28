@@ -20,6 +20,7 @@ public final class WellnessManager: ObservableObject {
     @Published public var activeMicroNotification: String?
     @Published public var activeReminders: [WellnessReminderItem] = []
     @Published public private(set) var isPreviewActive: Bool = false
+    private var isPositionPreviewPinned: Bool = false
     private var batchTotalCount: Int = 1
     private var pendingQueue: [WellnessReminderItem] = []
     private var queueWorkItem: DispatchWorkItem?
@@ -134,6 +135,7 @@ public final class WellnessManager: ObservableObject {
         }
         let targetChar = character ?? AppSettings.shared.activeMascot
         let continuousMins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        isPositionPreviewPinned = false
         isPreviewActive = true
         activeReminders.removeAll()
 
@@ -170,6 +172,7 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
+        isPositionPreviewPinned = false
         isPreviewActive = true
         pendingQueue.removeAll()
         queueWorkItem?.cancel()
@@ -423,6 +426,7 @@ public final class WellnessManager: ObservableObject {
         activeReminders.removeAll()
         activeMicroNotification = nil
         isPreviewActive = false
+        isPositionPreviewPinned = false
         dismissTimer?.invalidate()
 
         trackpadSnapBackWork?.cancel()
@@ -566,6 +570,7 @@ public final class WellnessManager: ObservableObject {
         if isPreviewActive && reminderWindow != nil {
             dismissAll()
         } else {
+            isPositionPreviewPinned = true
             isPreviewActive = true
             presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
         }
@@ -812,6 +817,7 @@ public final class WellnessManager: ObservableObject {
             items: activeReminders,
             batchTotal: batchTotalCount,
             isPreview: isPreviewActive,
+            isPositionPinned: isPreviewActive && isPositionPreviewPinned,
             entranceEdgeOffset: Self.edgeEntranceVector(
                 for: settledProbeFrame,
                 in: screen.visibleFrame

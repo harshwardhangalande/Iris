@@ -227,6 +227,7 @@ public struct WellnessReminderFloatingView: View {
     let items: [WellnessReminderItem]
     let batchTotal: Int
     let isPreview: Bool
+    let isPositionPinned: Bool
     let entranceEdgeOffset: CGSize
     let orbTravelDistance: CGFloat
     let onComplete: (WellnessReminderItem) -> Void
@@ -238,6 +239,7 @@ public struct WellnessReminderFloatingView: View {
         items: [WellnessReminderItem],
         batchTotal: Int = 1,
         isPreview: Bool = false,
+        isPositionPinned: Bool = false,
         entranceEdgeOffset: CGSize = CGSize(width: 0, height: -34),
         orbTravelDistance: CGFloat = PostureRiseOrbKinematics.preferredLiveTravelDistance,
         onComplete: @escaping (WellnessReminderItem) -> Void,
@@ -248,6 +250,7 @@ public struct WellnessReminderFloatingView: View {
         self.items = items
         self.batchTotal = max(1, batchTotal)
         self.isPreview = isPreview
+        self.isPositionPinned = isPositionPinned
         self.entranceEdgeOffset = entranceEdgeOffset
         self.orbTravelDistance = orbTravelDistance
         self.onComplete = onComplete
@@ -331,10 +334,18 @@ public struct WellnessReminderFloatingView: View {
         .id(settings.reminderStyle == .mascotCard ? items.map { $0.id.uuidString }.joined() : settings.reminderStyle.rawValue)
     }
 
-    // MARK: - Glass Orb Signature Host (Single-Clock Posture Rise & Meaning-Matched Icon Choreography -> Expands to Pill on Hover/Click)
+    // MARK: - Glass Orb Signature Host (Single-Clock 3.0s Auto-Hide Storyboard & Posture Rise -> Expands to Pill on Hover/Click)
     private var glassOrbHost: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drop shoulders & relax jaw", icon: "figure.walk", kind: "posture")
         let hasMoreInSequence = items.count > 1
+
+        func finishOrAdvance() {
+            if hasMoreInSequence {
+                onComplete(item)
+            } else {
+                onAutoDismiss()
+            }
+        }
 
         return ZStack(alignment: .top) {
             if vm.isGlassOrbExpanded {
@@ -347,7 +358,7 @@ public struct WellnessReminderFloatingView: View {
                     isPreview: isPreview,
                     entranceEdgeOffset: .zero,
                     onHoverChanged: { [weak vm, weak orbClock, weak countdown] hovering in
-                        if !(isPreview && !hasMoreInSequence) {
+                        if !isPositionPinned {
                             countdown?.setPaused(hovering || (vm?.isSwipingHorizontally ?? false))
                         }
                         vm?.glassOrbCollapseWorkItem?.cancel()
@@ -360,7 +371,14 @@ public struct WellnessReminderFloatingView: View {
                                 withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
                                     vm.isGlassOrbExpanded = false
                                 }
-                                orbClock?.resumeParkedState()
+                                if isPositionPinned {
+                                    orbClock?.resumeParkedState()
+                                } else {
+                                    countdown?.stop()
+                                    orbClock?.resumeFromExpansionAndAutoHide(reduceMotion: reduceMotion) {
+                                        finishOrAdvance()
+                                    }
+                                }
                             }
                             vm?.glassOrbCollapseWorkItem = collapseWork
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: collapseWork)
@@ -397,8 +415,11 @@ public struct WellnessReminderFloatingView: View {
                         guard !vm.isDismissing && !vm.isGlassOrbExpanded else { return }
                         vm.glassOrbCollapseWorkItem?.cancel()
                         orbClock.pauseForExpansion()
-                        if !(isPreview && !hasMoreInSequence) {
-                            countdown.setPaused(true)
+                        if !isPositionPinned {
+                            let expandedDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
+                            countdown.start(duration: expandedDuration, initialPause: true) {
+                                finishOrAdvance()
+                            }
                         }
                         withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .spring(response: 0.32, dampingFraction: 0.78)) {
                             vm.isGlassOrbExpanded = true
@@ -413,60 +434,24 @@ public struct WellnessReminderFloatingView: View {
         .onChange(of: items.first?.id) { [weak vm, weak orbClock, weak countdown] _ in
             vm?.isGlassOrbExpanded = false
             vm?.glassOrbCollapseWorkItem?.cancel()
-            orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion)
-            if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
-                countdown?.start(duration: stepDuration, initialPause: false) { [weak vm, weak orbClock] in
-                    if vm?.isGlassOrbExpanded == false, let orbClock {
-                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
-                            onComplete(item)
-                        }
-                    } else {
-                        onComplete(item)
-                    }
-                }
-            } else if !isPreview {
-                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
-                countdown?.start(duration: singleDuration, initialPause: false) { [weak vm, weak orbClock] in
-                    if vm?.isGlassOrbExpanded == false, let orbClock {
-                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
-                            onAutoDismiss()
-                        }
-                    } else {
-                        onAutoDismiss()
-                    }
-                }
+            countdown?.stop()
+            if isPositionPinned {
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false)
             } else {
-                countdown?.stop()
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true) {
+                    finishOrAdvance()
+                }
             }
         }
         .onAppear { [weak countdown, weak orbClock, weak vm] in
             vm?.isGlassOrbExpanded = false
-            orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion)
-            if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
-                countdown?.start(duration: stepDuration, initialPause: false) {
-                    if vm?.isGlassOrbExpanded == false, let orbClock {
-                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
-                            onComplete(item)
-                        }
-                    } else {
-                        onComplete(item)
-                    }
-                }
-            } else if !isPreview {
-                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
-                countdown?.start(duration: singleDuration, initialPause: false) {
-                    if vm?.isGlassOrbExpanded == false, let orbClock {
-                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
-                            onAutoDismiss()
-                        }
-                    } else {
-                        onAutoDismiss()
-                    }
-                }
+            countdown?.stop()
+            if isPositionPinned {
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false)
             } else {
-                countdown?.stop()
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true) {
+                    finishOrAdvance()
+                }
             }
         }
         .onDisappear {

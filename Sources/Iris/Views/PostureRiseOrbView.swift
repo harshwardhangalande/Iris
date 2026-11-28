@@ -14,6 +14,10 @@ public final class PostureRiseOrbClockController: ObservableObject {
     @Published public var isPausedByInteraction: Bool = false
 
     private var hasFiredPopHaptic: Bool = false
+    private var isContinuousOneShot: Bool = true
+    private var oneShotFinishWork: DispatchWorkItem?
+    private var oneShotCompletion: (() -> Void)?
+    private var resumeAutoHideWork: DispatchWorkItem?
     private var exitCompletion: (() -> Void)?
     private var exitTimeoutWork: DispatchWorkItem?
     private var lastKind: String = "posture"
@@ -33,13 +37,28 @@ public final class PostureRiseOrbClockController: ObservableObject {
         }
     }
 
-    public func startEntrance(kind: String, reduceMotion: Bool, continuousOneShot: Bool = false) {
+    public func startEntrance(
+        kind: String,
+        reduceMotion: Bool,
+        continuousOneShot: Bool = true,
+        onOneShotFinished: (() -> Void)? = nil
+    ) {
         stopAll()
         lastKind = kind
         lastReduceMotion = reduceMotion
+        isContinuousOneShot = continuousOneShot
+        oneShotCompletion = onOneShotFinished
         isPausedByInteraction = false
         hasFiredPopHaptic = false
         phase = .entering(startedAt: Date())
+
+        if continuousOneShot {
+            let work = DispatchWorkItem { [weak self] in
+                self?.finishOneShotIfNeeded()
+            }
+            oneShotFinishWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + PostureRiseOrbKinematics.totalDuration + 0.04, execute: work)
+        }
     }
 
     public func beginExitSequence(reduceMotion: Bool, completion: @escaping () -> Void) {
@@ -47,6 +66,11 @@ public final class PostureRiseOrbClockController: ObservableObject {
             completion()
             return
         }
+        oneShotFinishWork?.cancel()
+        oneShotFinishWork = nil
+        oneShotCompletion = nil
+        resumeAutoHideWork?.cancel()
+        resumeAutoHideWork = nil
         exitTimeoutWork?.cancel()
         exitCompletion = completion
         lastReduceMotion = reduceMotion
@@ -63,6 +87,11 @@ public final class PostureRiseOrbClockController: ObservableObject {
 
     public func pauseForExpansion() {
         isPausedByInteraction = true
+        oneShotFinishWork?.cancel()
+        oneShotFinishWork = nil
+        oneShotCompletion = nil
+        resumeAutoHideWork?.cancel()
+        resumeAutoHideWork = nil
         exitTimeoutWork?.cancel()
         exitTimeoutWork = nil
         exitCompletion = nil
@@ -73,14 +102,31 @@ public final class PostureRiseOrbClockController: ObservableObject {
         phase = .parked
     }
 
+    public func resumeFromExpansionAndAutoHide(reduceMotion: Bool, completion: @escaping () -> Void) {
+        pauseForExpansion()
+        isPausedByInteraction = false
+        phase = .parked
+        let work = DispatchWorkItem { [weak self] in
+            self?.beginExitSequence(reduceMotion: reduceMotion, completion: completion)
+        }
+        resumeAutoHideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+    }
+
     public func stopAll() {
+        oneShotFinishWork?.cancel()
+        oneShotFinishWork = nil
+        oneShotCompletion = nil
+        resumeAutoHideWork?.cancel()
+        resumeAutoHideWork = nil
         exitTimeoutWork?.cancel()
         exitTimeoutWork = nil
         exitCompletion = nil
         phase = .finished
     }
 
-    public func clockTime(at now: Date, continuousOneShot: Bool = false, allowHaptics: Bool = true) -> TimeInterval {
+    public func clockTime(at now: Date, continuousOneShot: Bool? = nil, allowHaptics: Bool = true) -> TimeInterval {
+        let effectiveOneShot = continuousOneShot ?? isContinuousOneShot
         switch phase {
         case .entering(let startedAt):
             let elapsed = max(0, now.timeIntervalSince(startedAt))
@@ -90,7 +136,7 @@ public final class PostureRiseOrbClockController: ObservableObject {
                     HapticFeedbackService.shared.orbPopTick()
                 }
             }
-            if !continuousOneShot && elapsed >= PostureRiseOrbKinematics.parkHoldTime {
+            if !effectiveOneShot && elapsed >= PostureRiseOrbKinematics.parkHoldTime {
                 DispatchQueue.main.async { [weak self] in
                     if case .entering = self?.phase {
                         self?.phase = .parked
@@ -98,9 +144,9 @@ public final class PostureRiseOrbClockController: ObservableObject {
                 }
                 return PostureRiseOrbKinematics.parkHoldTime
             }
-            if continuousOneShot && elapsed >= PostureRiseOrbKinematics.totalDuration {
+            if effectiveOneShot && elapsed >= PostureRiseOrbKinematics.totalDuration {
                 DispatchQueue.main.async { [weak self] in
-                    self?.phase = .finished
+                    self?.finishOneShotIfNeeded()
                 }
                 return PostureRiseOrbKinematics.totalDuration
             }
@@ -123,6 +169,16 @@ public final class PostureRiseOrbClockController: ObservableObject {
         case .finished:
             return PostureRiseOrbKinematics.totalDuration
         }
+    }
+
+    private func finishOneShotIfNeeded() {
+        oneShotFinishWork?.cancel()
+        oneShotFinishWork = nil
+        guard phase != .finished, !isPausedByInteraction else { return }
+        phase = .finished
+        let cb = oneShotCompletion
+        oneShotCompletion = nil
+        cb?()
     }
 
     private func finishExitIfNeeded() {

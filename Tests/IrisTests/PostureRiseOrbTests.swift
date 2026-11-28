@@ -151,4 +151,20 @@ struct PostureRiseOrbTests {
         )
         #expect(blinkTravel == 0)
     }
+
+    @Test("One-shot live clock continues through 2.40s disc swell and auto-finishes cleanly at 3.00s unless paused by interaction")
+    func oneShotClockAutoHidesLikeReference() {
+        let clock = PostureRiseOrbClockController()
+        let start = Date()
+        clock.startEntrance(kind: "posture", reduceMotion: false, continuousOneShot: true)
+
+        let tMidExit = clock.clockTime(at: start.addingTimeInterval(2.40), allowHaptics: false)
+        #expect(abs(tMidExit - 2.40) < 0.01)
+
+        let tEnd = clock.clockTime(at: start.addingTimeInterval(3.01), allowHaptics: false)
+        #expect(tEnd == PostureRiseOrbKinematics.totalDuration)
+
+        clock.pauseForExpansion()
+        #expect(!clock.isTimelineActive)
+    }
 }
