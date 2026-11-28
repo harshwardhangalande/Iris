@@ -100,7 +100,7 @@ final class LiquidGlassPillViewModel: ObservableObject {
         cancelAll()
     }
 
-    func startLifecycle(reduceMotion: Bool, startCollapsed: Bool) {
+    func startLifecycle(reduceMotion: Bool, startCollapsed: Bool, quickSplit: Bool = false) {
         cancelAll()
         isCollapsedToDroplet = startCollapsed
         isHoldingConfirm = false
@@ -112,6 +112,14 @@ final class LiquidGlassPillViewModel: ObservableObject {
             isAppeared = true
             showSplitButton = !startCollapsed
             textRevealProgress = startCollapsed ? 0.0 : 1.0
+            return
+        }
+
+        if quickSplit && !startCollapsed {
+            isAppeared = true
+            showSplitButton = false
+            textRevealProgress = 0.0
+            triggerExpandedReveal(delaySplit: 0.10)
             return
         }
 
@@ -338,9 +346,10 @@ public struct LiquidGlassPillView: View {
         let innerSlideX: CGFloat = min(max(entranceEdgeOffset.width * 0.35, -16), 16)
         let innerSlideY: CGFloat = min(max(entranceEdgeOffset.height * 0.42, -16), 16)
 
+        let startsQuickFromOrb = !startsCollapsedAsOrb && entranceEdgeOffset == .zero
         return ZStack {
             // Faint 2-3 expanding concentric ripple rings during initial appear only
-            if !reduceMotion && !startsCollapsedAsOrb {
+            if !reduceMotion && !startsCollapsedAsOrb && !startsQuickFromOrb {
                 ForEach(0..<3, id: \.self) { index in
                     Capsule(style: .continuous)
                         .stroke(Color.white.opacity(vm.ripplePhases[index] ? 0.0 : 0.26), lineWidth: 1.0)
@@ -370,7 +379,8 @@ public struct LiquidGlassPillView: View {
         .offset(x: vm.isAppeared ? 0 : innerSlideX, y: vm.isAppeared ? 0 : innerSlideY)
         .opacity(vm.isAppeared ? 1.0 : 0.0)
         .onAppear {
-            vm.startLifecycle(reduceMotion: reduceMotion, startCollapsed: startsCollapsedAsOrb)
+            let startsQuickFromOrb = !startsCollapsedAsOrb && entranceEdgeOffset == .zero
+            vm.startLifecycle(reduceMotion: reduceMotion, startCollapsed: startsCollapsedAsOrb, quickSplit: startsQuickFromOrb)
         }
         .onDisappear {
             vm.cancelAll()

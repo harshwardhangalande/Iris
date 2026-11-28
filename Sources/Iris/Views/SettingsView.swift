@@ -1425,6 +1425,41 @@ public struct SettingsView: View {
 
                         Divider().opacity(0.35)
 
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Glass Orb palette")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Uses your Iris color theme by default, or switch to Reference for side-by-side comparison")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Picker("", selection: $settings.orbColorPreset) {
+                                ForEach(OrbColorPreset.allCases) { preset in
+                                    Text(preset.title).tag(preset)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 196)
+                        }
+
+                        Toggle(isOn: $settings.orbPopHapticEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Orb pop haptic tick")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Play a subtle trackpad tick as the orb pops in (respects Trackpad Haptics)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .toggleStyle(.switch)
+                        .disabled(!settings.trackpadHapticsEnabled)
+
+                        Divider().opacity(0.35)
+
                         // Quick Test Strip for All 5 Actions
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Preview popup in \(settings.reminderStyle.title):")
@@ -1777,13 +1812,33 @@ public struct SettingsView: View {
             }
 
         case .glassOrb:
+            let miniPalette = OrbVisualPalette.resolve(
+                preset: settings.orbColorPreset,
+                colorTheme: settings.colorTheme,
+                kind: "posture",
+                reduceTransparency: false,
+                increaseContrast: false
+            )
             Circle()
-                .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
-                .frame(width: 30, height: 30)
+                .fill(miniPalette.darkGlassOverlayColor.opacity(1.2))
+                .frame(width: 31, height: 31)
                 .overlay(
-                    OrbAnimatedGlyphView(kind: "blink", size: 15, tintColor: .white, isActive: false)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: miniPalette.orbGradientStops,
+                                startPoint: .bottomLeading,
+                                endPoint: .topTrailing
+                            )
+                        )
+                        .frame(width: 24, height: 24)
+                        .overlay(
+                            MorphablePostureArrowShape(morphProgress: 1.0)
+                                .stroke(miniPalette.iconInk, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
+                                .frame(width: 13, height: 13)
+                        )
                 )
-                .overlay(Circle().stroke(Color.white.opacity(0.26), lineWidth: 0.85))
+                .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.75))
                 .shadow(color: Color.black.opacity(0.25), radius: 3, y: 1.5)
 
         case .mascotCard:

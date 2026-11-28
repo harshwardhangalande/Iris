@@ -159,6 +159,8 @@ public final class AppSettings: ObservableObject {
         static let reminderAnimation = "iris_reminderAnimation" // "glassPill", "glassOrb", "mascotCard"
         static let reminderAnimationMigratedV2 = "iris_reminderAnimationMigratedV2"
         static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
+        static let orbColorPreset = "iris_orbColorPreset"
+        static let orbPopHapticEnabled = "iris_orbPopHapticEnabled"
         static let waterReminderEnabled = "iris_waterReminderEnabled"
         static let waterReminderInterval = "iris_waterReminderInterval"
         static let stretchReminderEnabled = "iris_stretchReminderEnabled"
@@ -516,6 +518,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(colorTheme.rawValue, forKey: Keys.colorTheme) }
     }
 
+    @Published public var orbColorPreset: OrbColorPreset {
+        didSet { defaults.set(orbColorPreset.rawValue, forKey: Keys.orbColorPreset) }
+    }
+
+    @Published public var orbPopHapticEnabled: Bool {
+        didSet { defaults.set(orbPopHapticEnabled, forKey: Keys.orbPopHapticEnabled) }
+    }
+
     @Published public var isCrunchPauseEnabled: Bool {
         didSet { defaults.set(isCrunchPauseEnabled, forKey: Keys.isCrunchPauseEnabled) }
     }
@@ -639,6 +649,12 @@ public final class AppSettings: ObservableObject {
         } else {
             self.colorTheme = .biophilicSage
         }
+        if let rawOrbPreset = d.string(forKey: Keys.orbColorPreset), let parsedOrbPreset = OrbColorPreset(rawValue: rawOrbPreset) {
+            self.orbColorPreset = parsedOrbPreset
+        } else {
+            self.orbColorPreset = .irisTheme
+        }
+        self.orbPopHapticEnabled = d.object(forKey: Keys.orbPopHapticEnabled) != nil ? d.bool(forKey: Keys.orbPopHapticEnabled) : true
         self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
         self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
         self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true

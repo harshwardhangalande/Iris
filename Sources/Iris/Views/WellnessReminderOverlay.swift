@@ -45,12 +45,15 @@ final class WellnessReminderViewModel: ObservableObject {
     @Published var isHovered: Bool = false
     @Published var isCardPressed: Bool = false
     @Published var isActionPressed: Bool = false
+    @Published var isGlassOrbExpanded: Bool = false
+    var glassOrbCollapseWorkItem: DispatchWorkItem?
     var autoDismissWorkItem: DispatchWorkItem?
     var holdTimer: Timer?
 
     deinit {
         holdTimer?.invalidate()
         autoDismissWorkItem?.cancel()
+        glassOrbCollapseWorkItem?.cancel()
     }
 
     func cancelAutoDismiss() {
@@ -219,11 +222,13 @@ public struct WellnessReminderFloatingView: View {
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @StateObject private var vm = WellnessReminderViewModel()
     @StateObject private var countdown = WellnessCountdownController()
+    @StateObject private var orbClock = PostureRiseOrbClockController()
 
     let items: [WellnessReminderItem]
     let batchTotal: Int
     let isPreview: Bool
     let entranceEdgeOffset: CGSize
+    let orbTravelDistance: CGFloat
     let onComplete: (WellnessReminderItem) -> Void
     let onAutoDismiss: () -> Void
     let onDismissAll: () -> Void
@@ -234,6 +239,7 @@ public struct WellnessReminderFloatingView: View {
         batchTotal: Int = 1,
         isPreview: Bool = false,
         entranceEdgeOffset: CGSize = CGSize(width: 0, height: -34),
+        orbTravelDistance: CGFloat = PostureRiseOrbKinematics.preferredLiveTravelDistance,
         onComplete: @escaping (WellnessReminderItem) -> Void,
         onAutoDismiss: (() -> Void)? = nil,
         onDismissAll: @escaping () -> Void,
@@ -243,6 +249,7 @@ public struct WellnessReminderFloatingView: View {
         self.batchTotal = max(1, batchTotal)
         self.isPreview = isPreview
         self.entranceEdgeOffset = entranceEdgeOffset
+        self.orbTravelDistance = orbTravelDistance
         self.onComplete = onComplete
         self.onAutoDismiss = onAutoDismiss ?? onDismissAll
         self.onDismissAll = onDismissAll
@@ -257,7 +264,7 @@ public struct WellnessReminderFloatingView: View {
         ZStack {
             switch settings.reminderStyle {
             case .glassOrb:
-                glassPillHost(startsCollapsedAsOrb: true)
+                glassOrbHost
             case .glassPill:
                 glassPillHost(startsCollapsedAsOrb: false)
             case .mascotCard:
@@ -322,6 +329,151 @@ public struct WellnessReminderFloatingView: View {
                 }
         )
         .id(settings.reminderStyle == .mascotCard ? items.map { $0.id.uuidString }.joined() : settings.reminderStyle.rawValue)
+    }
+
+    // MARK: - Glass Orb Signature Host (Single-Clock Posture Rise & Meaning-Matched Icon Choreography -> Expands to Pill on Hover/Click)
+    private var glassOrbHost: some View {
+        let item = items.first ?? WellnessReminderItem(title: "Drop shoulders & relax jaw", icon: "figure.walk", kind: "posture")
+        let hasMoreInSequence = items.count > 1
+
+        return ZStack(alignment: .top) {
+            if vm.isGlassOrbExpanded {
+                LiquidGlassPillView(
+                    items: items,
+                    batchTotal: batchTotal,
+                    holdToConfirm: settings.holdToConfirmEnabled,
+                    startsCollapsedAsOrb: false,
+                    countdownProgress: countdown.remainingFraction,
+                    isPreview: isPreview,
+                    entranceEdgeOffset: .zero,
+                    onHoverChanged: { [weak vm, weak orbClock, weak countdown] hovering in
+                        if !(isPreview && !hasMoreInSequence) {
+                            countdown?.setPaused(hovering || (vm?.isSwipingHorizontally ?? false))
+                        }
+                        vm?.glassOrbCollapseWorkItem?.cancel()
+                        if hovering {
+                            vm?.isHovered = true
+                        } else {
+                            vm?.isHovered = false
+                            let collapseWork = DispatchWorkItem { [weak vm, weak orbClock] in
+                                guard let vm, !vm.isHovered, !vm.isDismissing else { return }
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                                    vm.isGlassOrbExpanded = false
+                                }
+                                orbClock?.resumeParkedState()
+                            }
+                            vm?.glassOrbCollapseWorkItem = collapseWork
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: collapseWork)
+                        }
+                    },
+                    onConfirmCurrent: { confirmed in
+                        guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
+                        if !hasMoreInSequence {
+                            countdown.stop()
+                        }
+                        AudioPlayerService.shared.playPlayfulCelebration()
+                        HapticFeedbackService.shared.buttonTap()
+                        WellnessManager.shared.completeTinyWin(confirmed)
+                    },
+                    onDismissAll: {
+                        guard !vm.isDismissing else { return }
+                        countdown.stop()
+                        WellnessManager.shared.dismissBySwipingRight(fromDragOffset: 0)
+                    }
+                )
+                .padding(.horizontal, Self.horizontalInset)
+                .padding(.vertical, Self.verticalInset)
+                .transition(.scale(scale: 0.88).combined(with: .opacity))
+            } else {
+                PostureRiseOrbView(
+                    item: item,
+                    orbDiameter: PostureRiseOrbKinematics.settledOrbDiameter,
+                    travelDistance: orbTravelDistance,
+                    preset: settings.orbColorPreset,
+                    colorTheme: settings.colorTheme,
+                    isExternalExpanded: vm.isGlassOrbExpanded,
+                    clock: orbClock,
+                    onHoverOrClickExpand: {
+                        guard !vm.isDismissing && !vm.isGlassOrbExpanded else { return }
+                        vm.glassOrbCollapseWorkItem?.cancel()
+                        orbClock.pauseForExpansion()
+                        if !(isPreview && !hasMoreInSequence) {
+                            countdown.setPaused(true)
+                        }
+                        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .spring(response: 0.32, dampingFraction: 0.78)) {
+                            vm.isGlassOrbExpanded = true
+                        }
+                    }
+                )
+                .padding(.horizontal, Self.horizontalInset)
+                .padding(.vertical, Self.verticalInset)
+                .transition(.opacity)
+            }
+        }
+        .onChange(of: items.first?.id) { [weak vm, weak orbClock, weak countdown] _ in
+            vm?.isGlassOrbExpanded = false
+            vm?.glassOrbCollapseWorkItem?.cancel()
+            orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion)
+            if hasMoreInSequence {
+                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
+                countdown?.start(duration: stepDuration, initialPause: false) { [weak vm, weak orbClock] in
+                    if vm?.isGlassOrbExpanded == false, let orbClock {
+                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
+                            onComplete(item)
+                        }
+                    } else {
+                        onComplete(item)
+                    }
+                }
+            } else if !isPreview {
+                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
+                countdown?.start(duration: singleDuration, initialPause: false) { [weak vm, weak orbClock] in
+                    if vm?.isGlassOrbExpanded == false, let orbClock {
+                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
+                            onAutoDismiss()
+                        }
+                    } else {
+                        onAutoDismiss()
+                    }
+                }
+            } else {
+                countdown?.stop()
+            }
+        }
+        .onAppear { [weak countdown, weak orbClock, weak vm] in
+            vm?.isGlassOrbExpanded = false
+            orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion)
+            if hasMoreInSequence {
+                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
+                countdown?.start(duration: stepDuration, initialPause: false) {
+                    if vm?.isGlassOrbExpanded == false, let orbClock {
+                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
+                            onComplete(item)
+                        }
+                    } else {
+                        onComplete(item)
+                    }
+                }
+            } else if !isPreview {
+                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
+                countdown?.start(duration: singleDuration, initialPause: false) {
+                    if vm?.isGlassOrbExpanded == false, let orbClock {
+                        orbClock.beginExitSequence(reduceMotion: reduceMotion) {
+                            onAutoDismiss()
+                        }
+                    } else {
+                        onAutoDismiss()
+                    }
+                }
+            } else {
+                countdown?.stop()
+            }
+        }
+        .onDisappear {
+            vm.glassOrbCollapseWorkItem?.cancel()
+            countdown.stop()
+            orbClock.stopAll()
+        }
     }
 
     // MARK: - Unified Glass Pill & Orb Host (with Timed Collapse & Automatic Stack Support)
