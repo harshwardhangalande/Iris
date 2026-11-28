@@ -247,7 +247,6 @@ public struct WellnessReminderFloatingView: View {
     }
 
     public var body: some View {
-        let isOrbStyle = (settings.reminderAnimation == "orb")
         ZStack {
             switch settings.reminderAnimation.lowercased() {
             case "orb":

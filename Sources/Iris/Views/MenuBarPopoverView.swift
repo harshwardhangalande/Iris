@@ -1144,6 +1144,61 @@ private struct MenuBarPopoverContentView: View {
         }
     }
 
+    @ViewBuilder
+    private var playfulNowSpeechRow: some View {
+        if let quip = vm.petReactionText {
+            let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
+            HStack(spacing: 4) {
+                Image(systemName: "bubble.left.fill")
+                    .font(.system(size: 9, weight: .bold))
+                Text(quip)
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundColor(PlayfulColor.secondary)
+            .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
+            .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: quip)
+            .accessibilityLabel("\(settings.activeMascot.name) says: \(quip)")
+        } else if let shieldMsg = stats.lastShieldNotice {
+            HStack(spacing: 4) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.system(size: 9.5, weight: .bold))
+                Text(shieldMsg)
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .foregroundColor(PlayfulColor.primary)
+        } else if timerManager.isGraceWaitingForTyping {
+            HStack(spacing: 4) {
+                Image(systemName: "keyboard.badge.ellipsis")
+                    .font(.system(size: 9.5, weight: .bold))
+                Text("Finishing your thought...")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+            }
+            .foregroundColor(PlayfulColor.secondary)
+        } else if settings.contextualCopyEnabled,
+                  let dailyTip = DialogueEngine.shared.tipOfTheDay(
+                      for: settings.activeMascot,
+                      context: DialogueContext.live(character: settings.activeMascot)
+                  ) {
+            HStack(spacing: 4) {
+                Image(systemName: settings.activeMascot.specialty.iconName)
+                    .font(.system(size: 9, weight: .bold))
+                Text(dailyTip.text)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.88)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundColor(secondaryText)
+            .accessibilityLabel("Tip of the day from \(settings.activeMascot.name): \(dailyTip.text)")
+        }
+    }
+
     private var playfulNowHeroCard: some View {
         let nowGoal = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
         return VStack(spacing: 7) {
@@ -1236,57 +1291,7 @@ private struct MenuBarPopoverContentView: View {
                     }
                 }
 
-                if let quip = vm.petReactionText {
-                    let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
-                    HStack(spacing: 4) {
-                        Image(systemName: "bubble.left.fill")
-                            .font(.system(size: 9, weight: .bold))
-                        Text(quip)
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.85)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundColor(PlayfulColor.secondary)
-                    .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
-                    .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: quip)
-                    .accessibilityLabel("\(settings.activeMascot.name) says: \(quip)")
-                } else if let shieldMsg = stats.lastShieldNotice {
-                    HStack(spacing: 4) {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .font(.system(size: 9.5, weight: .bold))
-                        Text(shieldMsg)
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                    .foregroundColor(PlayfulColor.primary)
-                } else if timerManager.isGraceWaitingForTyping {
-                    HStack(spacing: 4) {
-                        Image(systemName: "keyboard.badge.ellipsis")
-                            .font(.system(size: 9.5, weight: .bold))
-                        Text("Finishing your thought...")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                    }
-                    .foregroundColor(PlayfulColor.secondary)
-                } else if settings.contextualCopyEnabled,
-                          let dailyTip = DialogueEngine.shared.tipOfTheDay(
-                              for: settings.activeMascot,
-                              context: DialogueContext.live(character: settings.activeMascot)
-                          ) {
-                    HStack(spacing: 4) {
-                        Image(systemName: settings.activeMascot.specialty.iconName)
-                            .font(.system(size: 9, weight: .bold))
-                        Text(dailyTip.text)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.88)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundColor(secondaryText)
-                    .accessibilityLabel("Tip of the day from \(settings.activeMascot.name): \(dailyTip.text)")
-                }
+                playfulNowSpeechRow
             }
         }
         .padding(.horizontal, 2)

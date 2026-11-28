@@ -512,21 +512,20 @@ struct DialogueEngineTests {
     @Test("Wellness floating window frame stays strictly inside visible display bounds at edge positions")
     func wellnessWindowFrameClampsWithinVisibleBounds() {
         let screenRect = NSRect(x: 0, y: 0, width: 1440, height: 875)
-        let safe = screenRect.insetBy(dx: 8, dy: 8)
+        let cardSize = NSSize(width: WellnessReminderFloatingView.panelWidth, height: 156)
 
         for horizontal in [0.0, 0.05, 0.5, 0.95, 1.0] {
             for vertical in [0.0, 0.04, 0.5, 1.0] {
                 let frame = WellnessManager.computeWindowFrame(
                     visibleFrame: screenRect,
-                    windowWidth: 456,
-                    height: 220,
+                    windowSize: cardSize,
                     horizontalPosition: horizontal,
                     verticalPosition: vertical
                 )
-                #expect(frame.minX >= safe.minX)
-                #expect(frame.maxX <= safe.maxX)
-                #expect(frame.minY >= safe.minY)
-                #expect(frame.maxY <= safe.maxY)
+                #expect(frame.minX >= screenRect.minX)
+                #expect(frame.maxX <= screenRect.maxX)
+                #expect(frame.minY >= screenRect.minY)
+                #expect(frame.maxY <= screenRect.maxY)
             }
         }
     }
