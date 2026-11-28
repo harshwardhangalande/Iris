@@ -62,7 +62,10 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction)),
             ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders)),
             ("com.iris.showRankChart", #selector(handleShowRankChart)),
-            ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar))
+            ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar)),
+            ("com.iris.openOnboarding", #selector(handleOpenOnboarding)),
+            ("com.iris.setOnboardingStep", #selector(handleSetOnboardingStep)),
+            ("com.iris.runDemoBreak", #selector(handleRunDemoBreak))
         ]
 
         for (name, selector) in actions {
@@ -342,6 +345,45 @@ final class IPCReceiver: NSObject {
             WellnessManager.shared.dismissBySwipingRight()
         }
     }
+    @objc private func handleOpenOnboarding() {
+        DispatchQueue.main.async {
+            OnboardingManager.shared.replayTour()
+        }
+    }
+    @objc private func handleSetOnboardingStep(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let rawStr = notification.object as? String,
+               let stepInt = Int(rawStr),
+               let step = OnboardingStep(rawValue: stepInt) {
+                if !OnboardingManager.shared.isPresenting {
+                    OnboardingManager.shared.startFlow(at: step, replay: true)
+                } else {
+                    OnboardingManager.shared.goToStep(step)
+                }
+            }
+        }
+    }
+
+    @objc private func handleRunDemoBreak(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if !OnboardingManager.shared.isPresenting {
+                OnboardingManager.shared.startFlow(at: .findIris, replay: true)
+            }
+            if let spec = notification.object as? String {
+                let parts = spec.split(separator: "|").map(String.init)
+                if parts.count >= 1, let style = IrisUIStyle(rawValue: parts[0]) {
+                    OnboardingManager.shared.draft.uiStyle = style
+                }
+                if parts.count >= 2, let theme = IrisColorTheme(rawValue: parts[1]) {
+                    OnboardingManager.shared.draft.colorTheme = theme
+                }
+                if parts.count >= 3, let mascot = MascotCharacter(rawValue: parts[2]) {
+                    OnboardingManager.shared.draft.activeMascot = mascot
+                }
+            }
+            OnboardingManager.shared.runDemoBreak()
+        }
+    }
 }
 #endif
 
@@ -370,8 +412,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = MediaPlaybackManager.shared
         _ = VideoPlaybackDetector.shared
 
-        // Automatically start counter when app starts at login or on launch (default 20 min break interval)
-        if AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled {
+        // Show first-launch setup flow on clean install (or --reset-onboarding) before starting breaks
+        let showingOnboarding = OnboardingManager.shared.handleAppLaunch()
+
+        if !showingOnboarding && (AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled) {
             TimerManager.shared.startWorkMode()
             print("Iris started automatically: 20-minute countdown active towards next vision rest break.")
         }

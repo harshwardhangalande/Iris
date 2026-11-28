@@ -28,6 +28,7 @@ public final class TimerManager: ObservableObject {
     @Published public private(set) var totalWorkSecondsAccumulated: TimeInterval = 0
     @Published public private(set) var nextBreakType: BreakType = .shortBreak
     @Published public private(set) var isGraceWaitingForTyping: Bool = false
+    @Published public private(set) var isDemoBreak: Bool = false
 
     public var onBreakStarted: ((BreakType) -> Void)?
     public var onBreakEnded: (() -> Void)?
@@ -190,6 +191,7 @@ public final class TimerManager: ObservableObject {
     private var lastCheckedPlannedBreakMinute: String = ""
 
     private func checkPlannedBreaks() {
+        guard !OnboardingManager.shared.isPresenting else { return }
         if case .inBreak = state { return }
         if settings.pauseOnCameraMic || settings.pauseOnScreenShare {
             MeetingDetector.shared.checkStatus()
@@ -294,6 +296,7 @@ public final class TimerManager: ObservableObject {
         } else {
             wasWorkModeActiveBeforeBreak = isWorkModeActive
         }
+        isDemoBreak = false
         isAutoPausedByMeeting = false
         pauseResumeTime = nil
         isGraceWaitingForTyping = false
@@ -330,7 +333,45 @@ public final class TimerManager: ObservableObject {
         NotificationCenter.default.post(name: .irisBreakStarted, object: self, userInfo: ["breakType": type])
     }
 
+    /// Presents an isolated onboarding demo overlay that never alters stats or starts work mode afterwards.
+    public func startDemoBreak(duration: TimeInterval = 5.0) {
+        wasWorkModeActiveBeforeBreak = false
+        isDemoBreak = true
+        isAutoPausedByMeeting = false
+        pauseResumeTime = nil
+        isGraceWaitingForTyping = false
+        graceElapsedSeconds = 0
+        state = .inBreak(.shortBreak)
+        timeRemaining = duration
+        currentBreakDuration = duration
+
+        if ticker == nil {
+            ticker = Timer.publish(every: 1.0, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in
+                    self?.tick()
+                }
+        }
+
+        AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
+        HapticFeedbackService.shared.breakStarted()
+        NotificationCenter.default.post(name: .irisBreakStarted, object: self, userInfo: ["breakType": BreakType.shortBreak])
+    }
+
     public func completeBreak(type: BreakType) {
+        if isDemoBreak {
+            isDemoBreak = false
+            ticker?.cancel()
+            ticker = nil
+            state = .idle
+            AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+            HapticFeedbackService.shared.breakCompleted()
+            NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+            BreakOverlayController.shared.dismissOverlay()
+            OnboardingManager.shared.finishDemoBreak(skipped: false)
+            return
+        }
+
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
         HapticFeedbackService.shared.breakCompleted()
@@ -366,6 +407,17 @@ public final class TimerManager: ObservableObject {
 
     public func skipBreak() {
         HapticFeedbackService.shared.buttonTap()
+        if isDemoBreak {
+            isDemoBreak = false
+            ticker?.cancel()
+            ticker = nil
+            state = .idle
+            NotificationCenter.default.post(name: .irisBreakEnded, object: self)
+            BreakOverlayController.shared.dismissOverlay()
+            OnboardingManager.shared.finishDemoBreak(skipped: true)
+            return
+        }
+
         MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
         if case .inBreak(let breakType) = state {
             StatsManager.shared.recordBreakSkipped()

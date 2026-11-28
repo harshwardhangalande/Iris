@@ -301,8 +301,9 @@ public final class WellnessManager: ObservableObject {
             return
         }
 
-        // Suppress automatic wellness reminders unless actively working and not in a meeting or break
+        // Suppress automatic wellness reminders unless actively working and not in onboarding, meeting, or break
         if !isPreviewActive {
+            guard !OnboardingManager.shared.isPresenting else { return }
             guard TimerManager.shared.isWorkModeActive else { return }
             guard case .working = TimerManager.shared.state else { return }
             if MeetingDetector.shared.isMeetingOrRecordingActive { return }
