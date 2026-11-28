@@ -1400,139 +1400,151 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
 
-                // Animation Style Selector (Adaptive Look, Playful Card, Liquid Glass Card, Orb, Hold, Combined)
+                // 3-Style Reminder Animation Selector (Glass Pill, Glass Orb, Mascot Card)
                 settingsCard(title: "Reminder Animation Style") {
-                    HStack(spacing: 8) {
-                        animationStyleCard(id: "auto", title: "Match Look", icon: "sparkles")
-                        animationStyleCard(id: "playful", title: "Playful Card", icon: "face.smiling.fill")
-                        animationStyleCard(id: "pill", title: "Glass Card", icon: "macwindow")
-                        animationStyleCard(id: "orb", title: "Glass Orb", icon: "circle.circle.fill")
-                        animationStyleCard(id: "held", title: "Hold Button", icon: "hand.tap.fill")
-                        animationStyleCard(id: "combined", title: "Stack", icon: "square.stack.3d.up.fill")
-                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            ForEach(ReminderAnimationStyle.allCases) { style in
+                                reminderStyleTile(style: style)
+                            }
+                        }
 
-                    HStack {
-                        Text("Active: \(settings.reminderAnimation.capitalized)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.teal)
-                        Spacer()
-                    }
-                    .padding(.top, 4)
+                        Divider().opacity(0.35)
 
-                    // Quick Test Strip for All 5 Actions
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Preview popup in this animation style:")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                        Toggle(isOn: $settings.holdToConfirmEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Hold to confirm")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Require pressing and holding the circular confirm button briefly instead of clicking once (used by Glass Pill)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .toggleStyle(.switch)
 
-                        HStack(spacing: 8) {
-                            Button("✨ All 5 Popups") {
-                                wellness.triggerAllRemindersPreview()
-                            }
-                            Button("💧 Water") {
-                                wellness.triggerWaterReminder(isPreview: true)
-                            }
-                            Button("🧘 Posture") {
-                                wellness.triggerPostureReminder(isPreview: true)
-                            }
-                            Button("👁️ Blink") {
-                                wellness.triggerBlinkReminder(isPreview: true)
-                            }
-                            Button("🤸 Stretch") {
-                                wellness.triggerStretchReminder(isPreview: true)
-                            }
-                            Button("🌬️ Breath") {
-                                wellness.triggerDeepBreathReminder(isPreview: true)
+                        Divider().opacity(0.35)
+
+                        // Quick Test Strip for All 5 Actions
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Preview popup in \(settings.reminderStyle.title):")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+
+                            HStack(spacing: 8) {
+                                Button("✨ All 5 Popups") {
+                                    wellness.triggerAllRemindersPreview()
+                                }
+                                Button("💧 Water") {
+                                    wellness.triggerWaterReminder(isPreview: true)
+                                }
+                                Button("🧘 Posture") {
+                                    wellness.triggerPostureReminder(isPreview: true)
+                                }
+                                Button("👁️ Blink") {
+                                    wellness.triggerBlinkReminder(isPreview: true)
+                                }
+                                Button("🤸 Stretch") {
+                                    wellness.triggerStretchReminder(isPreview: true)
+                                }
+                                Button("🌬️ Breath") {
+                                    wellness.triggerDeepBreathReminder(isPreview: true)
+                                }
                             }
                         }
                     }
-                    .padding(.top, 4)
                 }
 
                 // Popup Screen Position (Vertical & Horizontal Sliders)
                 popupPositionCard
 
-                // Lottie, Rive & Pow Satisfying Animation Studio
-                settingsCard(title: "Satisfying Animation Engine (Lottie, Rive & Pow)") {
+                // Pure SwiftUI Canvas & Spring Motion Studio (zero fake external libraries)
+                settingsCard(title: "SwiftUI Motion & Animation Preview") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Hardware-accelerated vector and physics animations active across reminders:")
+                        Text("All reminder animations use native SwiftUI Canvas, Shapes & springs with zero idle CPU usage while hidden:")
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
 
                         HStack(spacing: 16) {
-                            // Lottie Blink Preview
+                            // Code-Drawn Canvas Blink Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
-                                    LottieView(name: "blink", speed: 1.2)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.cyan.opacity(0.12)))
-                                        .clipShape(Circle())
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "blink", size: 22, tintColor: .white)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Lottie Blink")
+                                Text("Orb Eyes Blink")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Lottie Water Ripple
+                            // Code-Drawn Water Wobble Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerWaterReminder(isPreview: true)
                                 }) {
-                                    LottieView(name: "water", speed: 1.0)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.blue.opacity(0.12)))
-                                        .clipShape(Circle())
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "water", size: 22, tintColor: PlayfulColor.skyBlue)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Lottie Water")
+                                Text("Water Droplet")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Pow Burst Interactive Button
+                            // Breathing Concentric Pulse Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerDeepBreathReminder(isPreview: true)
                                 }) {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundColor(.teal)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.teal.opacity(0.15)))
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "breath", size: 22, tintColor: .teal)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Pow Sparkles")
+                                Text("Breath Pulse")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Rive Squash & Stretch Button
+                            // SwiftUI Posture / Stretch Lift Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerStretchReminder(isPreview: true)
                                 }) {
-                                    Image(systemName: "figure.stand")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundColor(.orange)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.orange.opacity(0.15)))
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "stretch", size: 22, tintColor: .orange)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Rive Physics")
+                                Text("Stretch Motion")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
@@ -1693,33 +1705,112 @@ public struct SettingsView: View {
         }
     }
 
-    private func animationStyleCard(id: String, title: String, icon: String) -> some View {
-        let isSelected = settings.reminderAnimation.lowercased() == id.lowercased()
+    private func reminderStyleTile(style: ReminderAnimationStyle) -> some View {
+        let isSelected = settings.reminderStyle == style
 
         return Button(action: {
-            settings.reminderAnimation = id
+            HapticFeedbackService.shared.buttonTap()
+            settings.reminderStyle = style
         }) {
-            VStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundColor(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : .secondary)
+            VStack(spacing: 8) {
+                reminderStyleMiniaturePreview(style: style)
+                    .frame(height: 36)
 
-                Text(title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? .primary : .secondary)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 2) {
+                    Text(style.title)
+                        .font(.system(size: 12, weight: isSelected ? .bold : .semibold, design: .rounded))
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                    Text(style.subtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 88)
             .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.9 : 0.4))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.92 : 0.45))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : Color.white.opacity(0.15), lineWidth: isSelected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(isSelected ? Color.teal : Color.white.opacity(0.14), lineWidth: isSelected ? 2.0 : 1.0)
             )
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func reminderStyleMiniaturePreview(style: ReminderAnimationStyle) -> some View {
+        switch style {
+        case .glassPill:
+            HStack(spacing: 5) {
+                Capsule(style: .continuous)
+                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                    .frame(width: 68, height: 22)
+                    .overlay(
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color.white.opacity(0.88))
+                                .frame(width: 5, height: 5)
+                            Circle()
+                                .fill(Color.white.opacity(0.88))
+                                .frame(width: 5, height: 5)
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(Color.white.opacity(0.55))
+                                .frame(width: 34, height: 4)
+                        }
+                    )
+                    .overlay(Capsule(style: .continuous).stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+
+                Circle()
+                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                    .frame(width: 20, height: 20)
+                    .overlay(
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.white)
+                    )
+                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.75))
+            }
+
+        case .glassOrb:
+            Circle()
+                .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                .frame(width: 30, height: 30)
+                .overlay(
+                    OrbAnimatedGlyphView(kind: "blink", size: 15, tintColor: .white, isActive: false)
+                )
+                .overlay(Circle().stroke(Color.white.opacity(0.26), lineWidth: 0.85))
+                .shadow(color: Color.black.opacity(0.25), radius: 3, y: 1.5)
+
+        case .mascotCard:
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color(red: 0.18, green: 0.20, blue: 0.24))
+                .frame(width: 82, height: 26)
+                .overlay(
+                    HStack(spacing: 5) {
+                        if settings.companionEnabled {
+                            IrisMascotView(size: 16, mood: .idle, character: settings.activeMascot, actionKind: nil)
+                                .frame(width: 18, height: 18)
+                        } else {
+                            Image(systemName: "eye.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.teal)
+                        }
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color.white.opacity(0.55))
+                            .frame(width: 28, height: 4)
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(settings.isPlayful ? Color.teal : Color.white.opacity(0.20))
+                            .frame(width: 16, height: 10)
+                    }
+                    .padding(.horizontal, 5)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.75))
+        }
     }
 
     // MARK: - Popup Position Card & Helpers

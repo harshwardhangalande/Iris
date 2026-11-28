@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+@testable import Iris
+
+@Suite("Reminder Style Trim & Legacy Migration Tests", .serialized)
+struct WellnessStyleMigrationTests {
+    @Test("Fresh installs default to Glass Pill with hold-to-confirm disabled")
+    func freshInstallDefaults() {
+        let result = ReminderStyleMigration.migrate(
+            rawValue: nil,
+            hasStoredKey: false,
+            alreadyMigrated: false,
+            currentHoldToConfirm: false
+        )
+        #expect(result.style == .glassPill)
+        #expect(!result.holdToConfirmEnabled)
+        #expect(result.shouldPersistMigration)
+    }
+
+    @Test("All legacy 6 reminder styles migrate deterministically to 3 styles")
+    func legacyMigrationMatrix() {
+        let autoRes = ReminderStyleMigration.migrate(rawValue: "auto", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(autoRes.style == .mascotCard)
+        #expect(!autoRes.holdToConfirmEnabled)
+
+        let playfulRes = ReminderStyleMigration.migrate(rawValue: "playful", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(playfulRes.style == .mascotCard)
+
+        let pillRes = ReminderStyleMigration.migrate(rawValue: "pill", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(pillRes.style == .mascotCard)
+
+        let orbRes = ReminderStyleMigration.migrate(rawValue: "orb", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(orbRes.style == .glassOrb)
+
+        let heldRes = ReminderStyleMigration.migrate(rawValue: "held", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(heldRes.style == .glassPill)
+        #expect(heldRes.holdToConfirmEnabled)
+
+        let stackRes = ReminderStyleMigration.migrate(rawValue: "combined", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(stackRes.style == .glassPill)
+        #expect(!stackRes.holdToConfirmEnabled)
+    }
+
+    @Test("Unknown and post-migration values handle safely without overriding user hold toggle")
+    func unknownAndPostMigrationSafety() {
+        let unknownRes = ReminderStyleMigration.migrate(rawValue: "unexpectedStyle_v99", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
+        #expect(unknownRes.style == .glassPill)
+        #expect(!unknownRes.holdToConfirmEnabled)
+
+        let postMig = ReminderStyleMigration.migrate(rawValue: "glassPill", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
+        #expect(postMig.style == .glassPill)
+        #expect(!postMig.holdToConfirmEnabled)
+        #expect(!postMig.shouldPersistMigration)
+
+        let emptyRes = ReminderStyleMigration.migrate(rawValue: "   ", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: true)
+        #expect(emptyRes.style == .glassPill)
+        #expect(emptyRes.holdToConfirmEnabled)
+        #expect(emptyRes.shouldPersistMigration)
+    }
+
+    @Test("ReminderAnimationStyle exposes exactly 3 user-facing cases")
+    func canonicalThreeStyles() {
+        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb, .mascotCard])
+        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .mascotCard)
+        #expect(ReminderAnimationStyle.fromStoredValue("held") == .glassPill)
+        #expect(ReminderAnimationStyle.fromStoredValue("orb") == .glassOrb)
+        #expect(ReminderAnimationStyle.fromStoredValue("unknown") == nil)
+    }
+
+    @Test("Nearest-edge entrance vector rises from closest visibleFrame edge")
+    func nearestEdgeEntranceVectors() {
+        let visible = NSRect(x: 0, y: 0, width: 1440, height: 870)
+        let nearTop = NSRect(x: 520, y: 740, width: 388, height: 112)
+        #expect(WellnessManager.edgeEntranceVector(for: nearTop, in: visible) == CGSize(width: 0, height: -34))
+
+        let nearBottom = NSRect(x: 520, y: 18, width: 388, height: 112)
+        #expect(WellnessManager.edgeEntranceVector(for: nearBottom, in: visible) == CGSize(width: 0, height: 34))
+
+        let nearRight = NSRect(x: 1030, y: 380, width: 388, height: 112)
+        #expect(WellnessManager.edgeEntranceVector(for: nearRight, in: visible) == CGSize(width: 42, height: 0))
+
+        let nearLeft = NSRect(x: 18, y: 380, width: 388, height: 112)
+        #expect(WellnessManager.edgeEntranceVector(for: nearLeft, in: visible) == CGSize(width: -42, height: 0))
+    }
+
+    @Test("Glass Pill stacks co-due reminders automatically while deduplicating identical non-front kinds")
+    func automaticStackingLogic() {
+        var active = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
+        var batch = 1
+        var pending: [WellnessReminderItem] = []
+
+        let stacked1 = WellnessManager.enqueueReminder(
+            WellnessReminderItem(title: "Blink", icon: "eye.fill", kind: "blink"),
+            into: &active,
+            batchTotal: &batch,
+            pendingQueue: &pending,
+            stackAutomatically: true
+        )
+        #expect(stacked1)
+        #expect(active.count == 2)
+        #expect(batch == 2)
+        #expect(pending.isEmpty)
+
+        // Updating non-front kind replaces duplicate cleanly without bloating stack
+        _ = WellnessManager.enqueueReminder(
+            WellnessReminderItem(title: "Blink updated", icon: "eye.fill", kind: "blink"),
+            into: &active,
+            batchTotal: &batch,
+            pendingQueue: &pending,
+            stackAutomatically: true
+        )
+        #expect(active.count == 2)
+        #expect(active.last?.title == "Blink updated")
+
+        // Mascot Card style still queues sequentially instead of stacking
+        var mascotActive = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
+        var mascotBatch = 1
+        var mascotPending: [WellnessReminderItem] = []
+        let stackedMascot = WellnessManager.enqueueReminder(
+            WellnessReminderItem(title: "Blink", icon: "eye.fill", kind: "blink"),
+            into: &mascotActive,
+            batchTotal: &mascotBatch,
+            pendingQueue: &mascotPending,
+            stackAutomatically: false
+        )
+        #expect(!stackedMascot)
+        #expect(mascotActive.count == 1)
+        #expect(mascotPending.count == 1)
+    }
+
+    @Test("Smoky dark Glass Pill maintains >= 4.5:1 foreground contrast over pure white and clear separation over black")
+    func smokyPillWorstCaseContrast() {
+        let tint = RGBAColorSpec(0.14, 0.155, 0.195, 0.82)
+        let overWhite = RGBAColorSpec(
+            tint.r * tint.a + 1.0 * (1.0 - tint.a),
+            tint.g * tint.a + 1.0 * (1.0 - tint.a),
+            tint.b * tint.a + 1.0 * (1.0 - tint.a)
+        )
+        let pureWhite = RGBAColorSpec(1, 1, 1)
+        #expect(pureWhite.contrastRatio(against: overWhite) >= 4.5)
+
+        let overBlack = RGBAColorSpec(tint.r * tint.a, tint.g * tint.a, tint.b * tint.a)
+        let pureBlack = RGBAColorSpec(0, 0, 0)
+        #expect(overBlack.contrastRatio(against: pureBlack) >= 1.25)
+    }
+}

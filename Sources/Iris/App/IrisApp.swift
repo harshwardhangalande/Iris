@@ -128,9 +128,12 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleSetReminderAnimation(_ notification: Notification) {
         DispatchQueue.main.async {
-            let allowed = ["auto", "pill", "playful", "held", "combined", "orb"]
-            if let anim = notification.object as? String, allowed.contains(anim.lowercased()) {
-                AppSettings.shared.reminderAnimation = anim.lowercased()
+            if let anim = notification.object as? String,
+               let style = ReminderAnimationStyle.fromStoredValue(anim) {
+                AppSettings.shared.reminderStyle = style
+                if anim.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "held" {
+                    AppSettings.shared.holdToConfirmEnabled = true
+                }
             }
         }
     }

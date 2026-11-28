@@ -1,6 +1,114 @@
 import SwiftUI
 import AppKit
 
+// MARK: - Canonical 3-Style Reminder Architecture & Legacy Migration
+public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatable, Sendable {
+    case glassPill = "glassPill"
+    case glassOrb = "glassOrb"
+    case mascotCard = "mascotCard"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .glassPill: return "Glass Pill"
+        case .glassOrb: return "Glass Orb"
+        case .mascotCard: return "Mascot Card"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .glassPill: return "Smoky droplet pill & auto-stack"
+        case .glassOrb: return "Tiny blinking droplet that expands"
+        case .mascotCard: return "Companion card matching Iris Look"
+        }
+    }
+
+    public static func fromStoredValue(_ raw: String?) -> ReminderAnimationStyle? {
+        guard let normalized = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty else {
+            return nil
+        }
+        switch normalized {
+        case "glasspill", "glass_pill", "glass-pill", "held", "combined":
+            return .glassPill
+        case "glassorb", "glass_orb", "glass-orb", "orb":
+            return .glassOrb
+        case "mascotcard", "mascot_card", "mascot-card", "auto", "playful", "pill":
+            return .mascotCard
+        default:
+            return nil
+        }
+    }
+}
+
+public struct ReminderStyleMigration: Equatable, Sendable {
+    public let style: ReminderAnimationStyle
+    public let holdToConfirmEnabled: Bool
+    public let shouldPersistMigration: Bool
+
+    public static func migrate(
+        rawValue: String?,
+        hasStoredKey: Bool,
+        alreadyMigrated: Bool,
+        currentHoldToConfirm: Bool
+    ) -> ReminderStyleMigration {
+        // Fresh installs default to Glass Pill with Hold-to-confirm off.
+        guard hasStoredKey else {
+            return ReminderStyleMigration(
+                style: .glassPill,
+                holdToConfirmEnabled: currentHoldToConfirm,
+                shouldPersistMigration: true
+            )
+        }
+
+        let normalized = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+
+        if alreadyMigrated {
+            let parsed = ReminderAnimationStyle.fromStoredValue(normalized)
+            return ReminderStyleMigration(
+                style: parsed ?? .glassPill,
+                holdToConfirmEnabled: currentHoldToConfirm,
+                shouldPersistMigration: parsed == nil
+            )
+        }
+
+        switch normalized {
+        case "auto", "playful", "pill", "mascotcard":
+            return ReminderStyleMigration(
+                style: .mascotCard,
+                holdToConfirmEnabled: currentHoldToConfirm,
+                shouldPersistMigration: true
+            )
+        case "orb", "glassorb":
+            return ReminderStyleMigration(
+                style: .glassOrb,
+                holdToConfirmEnabled: currentHoldToConfirm,
+                shouldPersistMigration: true
+            )
+        case "held":
+            return ReminderStyleMigration(
+                style: .glassPill,
+                holdToConfirmEnabled: true,
+                shouldPersistMigration: true
+            )
+        case "combined", "glasspill":
+            return ReminderStyleMigration(
+                style: .glassPill,
+                holdToConfirmEnabled: currentHoldToConfirm,
+                shouldPersistMigration: true
+            )
+        default:
+            return ReminderStyleMigration(
+                style: .glassPill,
+                holdToConfirmEnabled: currentHoldToConfirm,
+                shouldPersistMigration: true
+            )
+        }
+    }
+}
+
 // MARK: - Style Variant Resolution (Unified Playful + Classic Support)
 public enum WellnessPopupVisualVariant: Equatable, Sendable {
     case playful
@@ -12,7 +120,7 @@ public enum WellnessPopupVisualVariant: Equatable, Sendable {
             return .playful
         case "pill":
             return .classic
-        default: // "auto" or unrecognized value follows the global Iris Look setting
+        default: // "mascotCard", "auto", or unrecognized follows the global Iris Look setting
             return uiStyle == .playful ? .playful : .classic
         }
     }
