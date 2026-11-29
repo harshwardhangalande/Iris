@@ -405,9 +405,7 @@ public struct LiquidGlassPillView: View {
         .onHover { hovering in
             vm.isHovered = hovering
             onHoverChanged(hovering)
-            if hovering && vm.isCollapsedToDroplet {
-                vm.expandFromOrb(reduceMotion: reduceMotion)
-            } else if !hovering && startsCollapsedAsOrb && !vm.isCollapsedToDroplet {
+            if !hovering && startsCollapsedAsOrb && !vm.isCollapsedToDroplet {
                 vm.collapseToDroplet(reduceMotion: reduceMotion)
             }
         }
@@ -487,7 +485,7 @@ public struct LiquidGlassPillView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(WellnessPopupCategorySpec.forKind(frontItem.kind).categoryLabel): \(frontItem.title)")
-        .accessibilityHint("Click or hover to expand reminder")
+        .accessibilityHint("Click to expand reminder")
 
         if #available(macOS 26.0, *), usesNativeGlass {
             dropletCore

@@ -237,7 +237,7 @@ public struct PostureRiseOrbView: View {
     let triggerHaptics: Bool
     let isExternalExpanded: Bool
     @ObservedObject var clock: PostureRiseOrbClockController
-    let onHoverOrClickExpand: () -> Void
+    let onClickExpand: () -> Void
 
     public init(
         item: WellnessReminderItem,
@@ -249,7 +249,7 @@ public struct PostureRiseOrbView: View {
         triggerHaptics: Bool = true,
         isExternalExpanded: Bool = false,
         clock: PostureRiseOrbClockController,
-        onHoverOrClickExpand: @escaping () -> Void = {}
+        onClickExpand: @escaping () -> Void = {}
     ) {
         self.item = item
         self.orbDiameter = orbDiameter
@@ -260,7 +260,7 @@ public struct PostureRiseOrbView: View {
         self.triggerHaptics = triggerHaptics
         self.isExternalExpanded = isExternalExpanded
         self.clock = clock
-        self.onHoverOrClickExpand = onHoverOrClickExpand
+        self.onClickExpand = onClickExpand
     }
 
     private var reduceMotion: Bool {
@@ -349,24 +349,19 @@ public struct PostureRiseOrbView: View {
                     .allowsHitTesting(false)
             }
 
-            // 3. Localized hover/click target on the orb/capsule only (keeps rest of panel pass-through)
+            // 3. Localized click target on the orb/capsule only (keeps rest of panel pass-through; no hover-to-expand)
             if fixedTime == nil && !isExternalExpanded && state.discOpacity > 0.05 {
-                Button(action: onHoverOrClickExpand) {
+                Button(action: onClickExpand) {
                     Capsule(style: .continuous)
                         .fill(Color.clear)
                         .frame(width: hitWidth, height: hitHeight)
                         .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .onHover { hovering in
-                    if hovering {
-                        onHoverOrClickExpand()
-                    }
-                }
                 .position(x: frameWidth * 0.5, y: bodyCenterY)
                 .accessibilityLabel(WellnessPopupCategorySpec.forKind(item.kind).categoryLabel)
                 .accessibilityValue(item.title)
-                .accessibilityHint("Hover or press to expand reminder actions")
+                .accessibilityHint("Click to expand reminder actions")
             }
         }
         .frame(width: frameWidth, height: frameHeight)

@@ -350,7 +350,7 @@ public struct WellnessReminderFloatingView: View {
         .id(settings.reminderStyle == .mascotCard ? items.map { $0.id.uuidString }.joined() : settings.reminderStyle.rawValue)
     }
 
-    // MARK: - Glass Orb Signature Host (Single-Clock 3.0s Auto-Hide Storyboard & Posture Rise -> Expands to Pill on Hover/Click)
+    // MARK: - Glass Orb Signature Host (Single-Clock Auto-Hide Storyboard & Posture Rise -> Expands to Pill on Click)
     private var glassOrbHost: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drop shoulders & relax jaw", icon: "figure.walk", kind: "posture")
         let hasMoreInSequence = items.count > 1
@@ -431,12 +431,12 @@ public struct WellnessReminderFloatingView: View {
                     colorTheme: settings.colorTheme,
                     isExternalExpanded: vm.isGlassOrbExpanded,
                     clock: orbClock,
-                    onHoverOrClickExpand: {
+                    onClickExpand: {
                         guard !vm.isDismissing && !vm.isGlassOrbExpanded else { return }
                         vm.glassOrbCollapseWorkItem?.cancel()
                         orbClock.pauseForExpansion()
                         if !isPositionPinned {
-                            countdown.start(duration: activeDuration, initialPause: true) {
+                            countdown.start(duration: activeDuration, initialPause: false) {
                                 finishOrAdvance()
                             }
                         }
