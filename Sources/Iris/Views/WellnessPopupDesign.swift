@@ -132,7 +132,7 @@ public struct WellnessPopupMetrics: Equatable, Sendable {
     public static let maxScale: Double = 2.00
     public static let defaultScale: Double = 1.00
 
-    public static let minDuration: TimeInterval = 3.0
+    public static let minDuration: TimeInterval = 1.0
     public static let maxDuration: TimeInterval = 30.0
     public static let defaultDuration: TimeInterval = 6.0
 

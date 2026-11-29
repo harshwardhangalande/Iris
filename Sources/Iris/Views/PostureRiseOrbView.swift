@@ -16,6 +16,7 @@ public final class PostureRiseOrbClockController: ObservableObject {
     private var hasFiredPopHaptic: Bool = false
     private var isContinuousOneShot: Bool = true
     private var onScreenDuration: TimeInterval = PostureRiseOrbKinematics.totalDuration
+    private var speedScale: Double = 1.0
     private var holdWakeWork: DispatchWorkItem?
     private var oneShotFinishWork: DispatchWorkItem?
     private var oneShotCompletion: (() -> Void)?
@@ -50,7 +51,10 @@ public final class PostureRiseOrbClockController: ObservableObject {
         lastKind = kind
         lastReduceMotion = reduceMotion
         isContinuousOneShot = continuousOneShot
-        onScreenDuration = max(PostureRiseOrbKinematics.totalDuration, totalDuration)
+        onScreenDuration = max(WellnessPopupMetrics.minDuration, totalDuration)
+        speedScale = onScreenDuration < PostureRiseOrbKinematics.totalDuration
+            ? (PostureRiseOrbKinematics.totalDuration / onScreenDuration)
+            : 1.0
         oneShotCompletion = onOneShotFinished
         isPausedByInteraction = false
         hasFiredPopHaptic = false
@@ -100,7 +104,8 @@ public final class PostureRiseOrbClockController: ObservableObject {
         isPausedByInteraction = false
         phase = .exiting(startedAt: Date())
 
-        let duration: TimeInterval = reduceMotion ? 0.20 : (PostureRiseOrbKinematics.totalDuration - PostureRiseOrbKinematics.exitStartTime + 0.05)
+        let rawDuration: TimeInterval = reduceMotion ? 0.20 : (PostureRiseOrbKinematics.totalDuration - PostureRiseOrbKinematics.exitStartTime)
+        let duration: TimeInterval = (rawDuration / max(1.0, speedScale)) + 0.05
         let work = DispatchWorkItem { [weak self] in
             self?.finishExitIfNeeded()
         }
@@ -134,8 +139,9 @@ public final class PostureRiseOrbClockController: ObservableObject {
         let work = DispatchWorkItem { [weak self] in
             self?.beginExitSequence(reduceMotion: reduceMotion, completion: completion)
         }
+        let pauseDelay: TimeInterval = speedScale > 1.0 ? 0.22 : 0.45
         resumeAutoHideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + pauseDelay, execute: work)
     }
 
     public func stopAll() {
@@ -156,7 +162,7 @@ public final class PostureRiseOrbClockController: ObservableObject {
         let effectiveOneShot = continuousOneShot ?? isContinuousOneShot
         switch phase {
         case .entering(let startedAt):
-            let elapsed = max(0, now.timeIntervalSince(startedAt))
+            let elapsed = max(0, now.timeIntervalSince(startedAt)) * speedScale
             if allowHaptics && !lastReduceMotion && !hasFiredPopHaptic && elapsed >= PostureRiseOrbKinematics.hapticPopTime {
                 hasFiredPopHaptic = true
                 DispatchQueue.main.async {
@@ -184,7 +190,7 @@ public final class PostureRiseOrbClockController: ObservableObject {
             return PostureRiseOrbKinematics.parkHoldTime
 
         case .exiting(let startedAt):
-            let elapsed = max(0, now.timeIntervalSince(startedAt))
+            let elapsed = max(0, now.timeIntervalSince(startedAt)) * speedScale
             let base = lastReduceMotion ? 2.82 : PostureRiseOrbKinematics.exitStartTime
             let t = min(PostureRiseOrbKinematics.totalDuration, base + elapsed)
             if t >= PostureRiseOrbKinematics.totalDuration {

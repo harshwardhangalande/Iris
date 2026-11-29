@@ -100,7 +100,7 @@ final class LiquidGlassPillViewModel: ObservableObject {
         cancelAll()
     }
 
-    func startLifecycle(reduceMotion: Bool, startCollapsed: Bool, quickSplit: Bool = false) {
+    func startLifecycle(reduceMotion: Bool, startCollapsed: Bool, quickSplit: Bool = false, shortDuration: Bool = false) {
         cancelAll()
         isCollapsedToDroplet = startCollapsed
         isHoldingConfirm = false
@@ -147,7 +147,7 @@ final class LiquidGlassPillViewModel: ObservableObject {
         }
 
         if !startCollapsed {
-            triggerExpandedReveal(delaySplit: 0.48)
+            triggerExpandedReveal(delaySplit: shortDuration ? 0.14 : 0.48)
         }
     }
 
@@ -281,6 +281,7 @@ public struct LiquidGlassPillView: View {
     let holdToConfirm: Bool
     let startsCollapsedAsOrb: Bool
     let metrics: WellnessPopupMetrics
+    let onScreenDuration: TimeInterval
     let countdownProgress: Double
     let isPreview: Bool
     let entranceEdgeOffset: CGSize
@@ -295,6 +296,7 @@ public struct LiquidGlassPillView: View {
         startsCollapsedAsOrb: Bool = false,
         popupSize: WellnessPopupSize = .medium,
         popupScale: Double? = nil,
+        onScreenDuration: TimeInterval = WellnessPopupMetrics.defaultDuration,
         countdownProgress: Double = 1.0,
         isPreview: Bool = false,
         entranceEdgeOffset: CGSize = CGSize(width: 0, height: -34),
@@ -307,6 +309,7 @@ public struct LiquidGlassPillView: View {
         self.holdToConfirm = holdToConfirm
         self.startsCollapsedAsOrb = startsCollapsedAsOrb
         self.metrics = WellnessPopupMetrics(scale: popupScale ?? Double(popupSize.scaleFactor))
+        self.onScreenDuration = max(WellnessPopupMetrics.minDuration, onScreenDuration)
         self.countdownProgress = countdownProgress
         self.isPreview = isPreview
         self.entranceEdgeOffset = entranceEdgeOffset
@@ -345,7 +348,8 @@ public struct LiquidGlassPillView: View {
         let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.75
 
         let safeTimeoutProgress = startsCollapsedAsOrb ? 1.0 : countdownProgress
-        let shouldAutoCollapse = !isPreview && !startsCollapsedAsOrb && !vm.isHovered && !vm.isHoldingConfirm && safeTimeoutProgress <= 0.50
+        let allowIdleCollapse = onScreenDuration > 2.5
+        let shouldAutoCollapse = allowIdleCollapse && !isPreview && !startsCollapsedAsOrb && !vm.isHovered && !vm.isHoldingConfirm && safeTimeoutProgress <= 0.50
 
         let innerSlideX: CGFloat = min(max(entranceEdgeOffset.width * 0.35, -16), 16)
         let innerSlideY: CGFloat = min(max(entranceEdgeOffset.height * 0.42, -16), 16)
@@ -387,7 +391,12 @@ public struct LiquidGlassPillView: View {
         .opacity(vm.isAppeared ? 1.0 : 0.0)
         .onAppear {
             let startsQuickFromOrb = !startsCollapsedAsOrb && entranceEdgeOffset == .zero
-            vm.startLifecycle(reduceMotion: reduceMotion, startCollapsed: startsCollapsedAsOrb, quickSplit: startsQuickFromOrb)
+            vm.startLifecycle(
+                reduceMotion: reduceMotion,
+                startCollapsed: startsCollapsedAsOrb,
+                quickSplit: startsQuickFromOrb,
+                shortDuration: onScreenDuration <= 2.2
+            )
         }
         .onDisappear {
             vm.cancelAll()

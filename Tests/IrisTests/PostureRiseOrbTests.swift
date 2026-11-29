@@ -171,6 +171,23 @@ struct PostureRiseOrbTests {
         let holdSample = extendedClock.clockTime(at: extStart.addingTimeInterval(4.5), allowHaptics: false)
         #expect(abs(holdSample - PostureRiseOrbKinematics.parkHoldTime) < 0.01)
 
+        // Sub-storyboard 1s & 2s durations time-scale cleanly through the full 0..3.00s curve
+        let fastClock1s = PostureRiseOrbClockController()
+        let start1s = Date()
+        fastClock1s.startEntrance(kind: "posture", reduceMotion: false, continuousOneShot: true, totalDuration: 1.0)
+        let mid1s = fastClock1s.clockTime(at: start1s.addingTimeInterval(0.50), allowHaptics: false)
+        #expect(abs(mid1s - 1.50) < 0.02)
+        let end1s = fastClock1s.clockTime(at: start1s.addingTimeInterval(1.01), allowHaptics: false)
+        #expect(end1s == PostureRiseOrbKinematics.totalDuration)
+
+        let fastClock2s = PostureRiseOrbClockController()
+        let start2s = Date()
+        fastClock2s.startEntrance(kind: "posture", reduceMotion: false, continuousOneShot: true, totalDuration: 2.0)
+        let mid2s = fastClock2s.clockTime(at: start2s.addingTimeInterval(1.00), allowHaptics: false)
+        #expect(abs(mid2s - 1.50) < 0.02)
+        let end2s = fastClock2s.clockTime(at: start2s.addingTimeInterval(2.01), allowHaptics: false)
+        #expect(end2s == PostureRiseOrbKinematics.totalDuration)
+
         clock.pauseForExpansion()
         #expect(!clock.isTimelineActive)
     }

@@ -155,6 +155,9 @@ struct WellnessStyleMigrationTests {
         #expect(WellnessPopupSize.medium.orbDiameter < WellnessPopupSize.large.orbDiameter)
 
         // Continuous slider scale 0.75x ... 2.00x (reaching 68pt orb and 704pt card) + clamping
+        #expect(WellnessPopupMetrics.minDuration == 1.0)
+        #expect(WellnessPopupMetrics.maxDuration == 30.0)
+        #expect(WellnessPopupMetrics.defaultDuration == 6.0)
         let compact = WellnessPopupMetrics(scale: 0.75)
         let standard = WellnessPopupMetrics(scale: 1.00)
         let xl = WellnessPopupMetrics(scale: 2.00)

@@ -1511,6 +1511,10 @@ public struct SettingsView: View {
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
 
+                                Text("1s")
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+
                                 Slider(
                                     value: $settings.wellnessPopupDuration,
                                     in: WellnessPopupMetrics.minDuration...WellnessPopupMetrics.maxDuration,
