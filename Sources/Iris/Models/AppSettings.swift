@@ -156,7 +156,14 @@ public final class AppSettings: ObservableObject {
         static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
         static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
         static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
-        static let reminderAnimation = "iris_reminderAnimation" // "auto", "playful", "pill", "orb", "held", "combined"
+        static let reminderAnimation = "iris_reminderAnimation" // "glassPill", "glassOrb", "mascotCard"
+        static let reminderAnimationMigratedV2 = "iris_reminderAnimationMigratedV2"
+        static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
+        static let orbColorPreset = "iris_orbColorPreset"
+        static let orbPopHapticEnabled = "iris_orbPopHapticEnabled"
+        static let wellnessPopupSize = "iris_wellnessPopupSize"
+        static let wellnessPopupScale = "iris_wellnessPopupScale"
+        static let wellnessPopupDuration = "iris_wellnessPopupDuration"
         static let waterReminderEnabled = "iris_waterReminderEnabled"
         static let waterReminderInterval = "iris_waterReminderInterval"
         static let stretchReminderEnabled = "iris_stretchReminderEnabled"
@@ -181,6 +188,7 @@ public final class AppSettings: ObservableObject {
         static let wellnessVerticalPosition = "iris_wellnessVerticalPosition"
         static let wellnessHorizontalPosition = "iris_wellnessHorizontalPosition"
         static let uiStyle = "iris_uiStyle"
+        static let companionEnabled = "iris_companionEnabled"
         static let activeMascot = "iris_activeMascot"
         static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
         static let dailyBreakGoal = "iris_dailyBreakGoal"
@@ -336,6 +344,15 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(reminderAnimation, forKey: Keys.reminderAnimation) }
     }
 
+    @Published public var holdToConfirmEnabled: Bool {
+        didSet { defaults.set(holdToConfirmEnabled, forKey: Keys.holdToConfirmEnabled) }
+    }
+
+    public var reminderStyle: ReminderAnimationStyle {
+        get { ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassPill }
+        set { reminderAnimation = newValue.rawValue }
+    }
+
     @Published public var waterReminderEnabled: Bool {
         didSet { defaults.set(waterReminderEnabled, forKey: Keys.waterReminderEnabled) }
     }
@@ -464,6 +481,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(uiStyle.rawValue, forKey: Keys.uiStyle) }
     }
 
+    @Published public var companionEnabled: Bool {
+        didSet { defaults.set(companionEnabled, forKey: Keys.companionEnabled) }
+    }
+
     @Published public var activeMascot: MascotCharacter {
         didSet { defaults.set(activeMascot.rawValue, forKey: Keys.activeMascot) }
     }
@@ -502,6 +523,40 @@ public final class AppSettings: ObservableObject {
 
     @Published public var colorTheme: IrisColorTheme {
         didSet { defaults.set(colorTheme.rawValue, forKey: Keys.colorTheme) }
+    }
+
+    @Published public var orbColorPreset: OrbColorPreset {
+        didSet { defaults.set(orbColorPreset.rawValue, forKey: Keys.orbColorPreset) }
+    }
+
+    @Published public var orbPopHapticEnabled: Bool {
+        didSet { defaults.set(orbPopHapticEnabled, forKey: Keys.orbPopHapticEnabled) }
+    }
+
+    @Published public var wellnessPopupSize: WellnessPopupSize {
+        didSet {
+            defaults.set(wellnessPopupSize.rawValue, forKey: Keys.wellnessPopupSize)
+            let presetScale = Double(wellnessPopupSize.scaleFactor)
+            if abs(wellnessPopupScale - presetScale) > 0.04 {
+                wellnessPopupScale = presetScale
+            }
+        }
+    }
+
+    @Published public var wellnessPopupScale: Double {
+        didSet {
+            let clamped = Self.clamp(wellnessPopupScale, min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
+            if clamped != wellnessPopupScale { wellnessPopupScale = clamped; return }
+            defaults.set(wellnessPopupScale, forKey: Keys.wellnessPopupScale)
+        }
+    }
+
+    @Published public var wellnessPopupDuration: TimeInterval {
+        didSet {
+            let clamped = Self.clamp(wellnessPopupDuration, min: WellnessPopupMetrics.minDuration, max: WellnessPopupMetrics.maxDuration, fallback: WellnessPopupMetrics.defaultDuration)
+            if clamped != wellnessPopupDuration { wellnessPopupDuration = clamped; return }
+            defaults.set(wellnessPopupDuration, forKey: Keys.wellnessPopupDuration)
+        }
     }
 
     @Published public var isCrunchPauseEnabled: Bool {
@@ -570,7 +625,23 @@ public final class AppSettings: ObservableObject {
         self.breakStyle = d.string(forKey: Keys.breakStyle) ?? "splitScreen"
         self.screenTexture = d.string(forKey: Keys.screenTexture) ?? "leather"
         self.textureColor = d.string(forKey: Keys.textureColor) ?? "tan"
-        self.reminderAnimation = d.string(forKey: Keys.reminderAnimation) ?? "auto"
+
+        let hasStoredStyleKey = d.object(forKey: Keys.reminderAnimation) != nil
+        let alreadyMigrated = d.bool(forKey: Keys.reminderAnimationMigratedV2)
+        let currentHold = d.object(forKey: Keys.holdToConfirmEnabled) != nil ? d.bool(forKey: Keys.holdToConfirmEnabled) : false
+        let migration = ReminderStyleMigration.migrate(
+            rawValue: d.string(forKey: Keys.reminderAnimation),
+            hasStoredKey: hasStoredStyleKey,
+            alreadyMigrated: alreadyMigrated,
+            currentHoldToConfirm: currentHold
+        )
+        self.reminderAnimation = migration.style.rawValue
+        self.holdToConfirmEnabled = migration.holdToConfirmEnabled
+        if migration.shouldPersistMigration || !alreadyMigrated {
+            d.set(migration.style.rawValue, forKey: Keys.reminderAnimation)
+            d.set(migration.holdToConfirmEnabled, forKey: Keys.holdToConfirmEnabled)
+            d.set(true, forKey: Keys.reminderAnimationMigratedV2)
+        }
 
         self.waterReminderEnabled = d.object(forKey: Keys.waterReminderEnabled) != nil ? d.bool(forKey: Keys.waterReminderEnabled) : true
         self.waterReminderInterval = Self.clamp(d.object(forKey: Keys.waterReminderInterval) != nil ? d.double(forKey: Keys.waterReminderInterval) : 30 * 60, min: 60, max: 43200, fallback: 1800)
@@ -603,6 +674,8 @@ public final class AppSettings: ObservableObject {
             self.uiStyle = .playful
         }
 
+        self.companionEnabled = d.object(forKey: Keys.companionEnabled) != nil ? d.bool(forKey: Keys.companionEnabled) : true
+
         if let rawMascot = d.string(forKey: Keys.activeMascot), let mascot = MascotCharacter(rawValue: rawMascot) {
             self.activeMascot = mascot
         } else {
@@ -625,6 +698,34 @@ public final class AppSettings: ObservableObject {
         } else {
             self.colorTheme = .biophilicSage
         }
+        if let rawOrbPreset = d.string(forKey: Keys.orbColorPreset), let parsedOrbPreset = OrbColorPreset(rawValue: rawOrbPreset) {
+            self.orbColorPreset = parsedOrbPreset
+        } else {
+            self.orbColorPreset = .irisTheme
+        }
+        self.orbPopHapticEnabled = d.object(forKey: Keys.orbPopHapticEnabled) != nil ? d.bool(forKey: Keys.orbPopHapticEnabled) : true
+
+        let resolvedPopupSize: WellnessPopupSize
+        if let rawPopupSize = d.string(forKey: Keys.wellnessPopupSize),
+           let parsedSize = WellnessPopupSize(rawValue: rawPopupSize.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
+            resolvedPopupSize = parsedSize
+        } else {
+            resolvedPopupSize = .medium
+        }
+        self.wellnessPopupSize = resolvedPopupSize
+        let initialScale: Double
+        if d.object(forKey: Keys.wellnessPopupScale) != nil {
+            initialScale = Self.clamp(d.double(forKey: Keys.wellnessPopupScale), min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
+        } else {
+            initialScale = Double(resolvedPopupSize.scaleFactor)
+        }
+        self.wellnessPopupScale = initialScale
+        self.wellnessPopupDuration = Self.clamp(
+            d.object(forKey: Keys.wellnessPopupDuration) != nil ? d.double(forKey: Keys.wellnessPopupDuration) : WellnessPopupMetrics.defaultDuration,
+            min: WellnessPopupMetrics.minDuration,
+            max: WellnessPopupMetrics.maxDuration,
+            fallback: WellnessPopupMetrics.defaultDuration
+        )
         self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
         self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
         self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true

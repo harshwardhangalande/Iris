@@ -85,6 +85,11 @@ final class SettingsViewModel: ObservableObject {
     private var testLineSituationCursor: Int = 0
 
     func triggerBenchPet(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
+        guard AppSettings.shared.companionEnabled else {
+            benchPetReaction = nil
+            isBenchPetCelebrating = false
+            return
+        }
         HapticFeedbackService.shared.buttonTap()
         AudioPlayerService.shared.playTactilePop()
         MascotAudioCuePlayer.shared.playIfAllowed(event: .tapPet, character: character)
@@ -1501,139 +1506,260 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
 
-                // Animation Style Selector (Adaptive Look, Playful Card, Liquid Glass Card, Orb, Hold, Combined)
+                // 3-Style Reminder Animation Selector (Glass Pill, Glass Orb, Mascot Card)
                 settingsCard(title: "Reminder Animation Style") {
-                    HStack(spacing: 8) {
-                        animationStyleCard(id: "auto", title: "Match Look", icon: "sparkles")
-                        animationStyleCard(id: "playful", title: "Playful Card", icon: "face.smiling.fill")
-                        animationStyleCard(id: "pill", title: "Glass Card", icon: "macwindow")
-                        animationStyleCard(id: "orb", title: "Glass Orb", icon: "circle.circle.fill")
-                        animationStyleCard(id: "held", title: "Hold Button", icon: "hand.tap.fill")
-                        animationStyleCard(id: "combined", title: "Stack", icon: "square.stack.3d.up.fill")
-                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            ForEach(ReminderAnimationStyle.allCases) { style in
+                                reminderStyleTile(style: style)
+                            }
+                        }
 
-                    HStack {
-                        Text("Active: \(settings.reminderAnimation.capitalized)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.teal)
-                        Spacer()
-                    }
-                    .padding(.top, 4)
+                        Divider().opacity(0.35)
 
-                    // Quick Test Strip for All 5 Actions
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Preview popup in this animation style:")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                        Toggle(isOn: $settings.holdToConfirmEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Hold to confirm")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Require pressing and holding the circular confirm button briefly instead of clicking once (used by Glass Pill)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .toggleStyle(.switch)
 
-                        HStack(spacing: 8) {
-                            Button("✨ All 5 Popups") {
-                                wellness.triggerAllRemindersPreview()
+                        Divider().opacity(0.35)
+
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Glass Orb palette")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Uses your Iris color theme by default, or switch to Reference for side-by-side comparison")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Button("💧 Water") {
-                                wellness.triggerWaterReminder(isPreview: true)
+                            Spacer()
+                            Picker("", selection: $settings.orbColorPreset) {
+                                ForEach(OrbColorPreset.allCases) { preset in
+                                    Text(preset.title).tag(preset)
+                                }
                             }
-                            Button("🧘 Posture") {
-                                wellness.triggerPostureReminder(isPreview: true)
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 196)
+                        }
+
+                        Toggle(isOn: $settings.orbPopHapticEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Orb pop haptic tick")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Play a subtle trackpad tick as the orb pops in (respects Trackpad Haptics)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Button("👁️ Blink") {
-                                wellness.triggerBlinkReminder(isPreview: true)
+                        }
+                        .toggleStyle(.switch)
+                        .disabled(!settings.trackpadHapticsEnabled)
+
+                        Divider().opacity(0.35)
+
+                        let currentMetrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Popup size")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                                Text("\(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb · \(Int(round(currentMetrics.cardWidth)))pt card")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.teal)
                             }
-                            Button("🤸 Stretch") {
-                                wellness.triggerStretchReminder(isPreview: true)
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "square")
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.secondary)
+
+                                Slider(
+                                    value: $settings.wellnessPopupScale,
+                                    in: WellnessPopupMetrics.minScale...WellnessPopupMetrics.maxScale,
+                                    step: 0.05
+                                )
+
+                                Image(systemName: "square")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundColor(.secondary)
+
+                                if abs(settings.wellnessPopupScale - 1.0) > 0.01 {
+                                    Button("Reset") {
+                                        settings.wellnessPopupScale = 1.0
+                                    }
+                                    .font(.system(size: 11, weight: .medium))
+                                }
                             }
-                            Button("🌬️ Breath") {
-                                wellness.triggerDeepBreathReminder(isPreview: true)
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("On-screen time")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                                let secs = Int(round(settings.wellnessPopupDuration))
+                                Text(secs == 3 ? "3s (Storyboard)" : "\(secs)s")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.teal)
+                            }
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+
+                                Text("1s")
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+
+                                Slider(
+                                    value: $settings.wellnessPopupDuration,
+                                    in: WellnessPopupMetrics.minDuration...WellnessPopupMetrics.maxDuration,
+                                    step: 1.0
+                                )
+
+                                Text("30s")
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Text("How long reminders and previews stay before playing the closing animation (pauses while hovered)")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Divider().opacity(0.35)
+
+                        // Quick Test Strip for All 5 Actions
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Preview popup in \(settings.reminderStyle.title):")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+
+                            HStack(spacing: 8) {
+                                Button("✨ All 5 Popups") {
+                                    wellness.triggerAllRemindersPreview()
+                                }
+                                Button("💧 Water") {
+                                    wellness.triggerWaterReminder(isPreview: true)
+                                }
+                                Button("🧘 Posture") {
+                                    wellness.triggerPostureReminder(isPreview: true)
+                                }
+                                Button("👁️ Blink") {
+                                    wellness.triggerBlinkReminder(isPreview: true)
+                                }
+                                Button("🤸 Stretch") {
+                                    wellness.triggerStretchReminder(isPreview: true)
+                                }
+                                Button("🌬️ Breath") {
+                                    wellness.triggerDeepBreathReminder(isPreview: true)
+                                }
                             }
                         }
                     }
-                    .padding(.top, 4)
                 }
 
                 // Popup Screen Position (Vertical & Horizontal Sliders)
                 popupPositionCard
 
-                // Lottie, Rive & Pow Satisfying Animation Studio
-                settingsCard(title: "Satisfying Animation Engine (Lottie, Rive & Pow)") {
+                // Pure SwiftUI Canvas & Spring Motion Studio (zero fake external libraries)
+                settingsCard(title: "SwiftUI Motion & Animation Preview") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Hardware-accelerated vector and physics animations active across reminders:")
+                        Text("All reminder animations use native SwiftUI Canvas, Shapes & springs with zero idle CPU usage while hidden:")
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
 
                         HStack(spacing: 16) {
-                            // Lottie Blink Preview
+                            // Code-Drawn Canvas Blink Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
-                                    LottieView(name: "blink", speed: 1.2)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.cyan.opacity(0.12)))
-                                        .clipShape(Circle())
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "blink", size: 22, tintColor: .white)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Lottie Blink")
+                                Text("Orb Eyes Blink")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Lottie Water Ripple
+                            // Code-Drawn Water Wobble Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerWaterReminder(isPreview: true)
                                 }) {
-                                    LottieView(name: "water", speed: 1.0)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.blue.opacity(0.12)))
-                                        .clipShape(Circle())
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "water", size: 22, tintColor: PlayfulColor.skyBlue)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Lottie Water")
+                                Text("Water Droplet")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Pow Burst Interactive Button
+                            // Breathing Concentric Pulse Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerDeepBreathReminder(isPreview: true)
                                 }) {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundColor(.teal)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.teal.opacity(0.15)))
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "breath", size: 22, tintColor: .teal)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Pow Sparkles")
+                                Text("Breath Pulse")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Rive Squash & Stretch Button
+                            // SwiftUI Posture / Stretch Lift Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerStretchReminder(isPreview: true)
                                 }) {
-                                    Image(systemName: "figure.stand")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundColor(.orange)
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
                                         .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.orange.opacity(0.15)))
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "stretch", size: 22, tintColor: .orange)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Rive Physics")
+                                Text("Stretch Motion")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
@@ -1794,33 +1920,132 @@ public struct SettingsView: View {
         }
     }
 
-    private func animationStyleCard(id: String, title: String, icon: String) -> some View {
-        let isSelected = settings.reminderAnimation.lowercased() == id.lowercased()
+    private func reminderStyleTile(style: ReminderAnimationStyle) -> some View {
+        let isSelected = settings.reminderStyle == style
 
         return Button(action: {
-            settings.reminderAnimation = id
+            HapticFeedbackService.shared.buttonTap()
+            settings.reminderStyle = style
         }) {
-            VStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundColor(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : .secondary)
+            VStack(spacing: 8) {
+                reminderStyleMiniaturePreview(style: style)
+                    .frame(height: 36)
 
-                Text(title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? .primary : .secondary)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 2) {
+                    Text(style.title)
+                        .font(.system(size: 12, weight: isSelected ? .bold : .semibold, design: .rounded))
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                    Text(style.subtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 88)
             .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.9 : 0.4))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.92 : 0.45))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : Color.white.opacity(0.15), lineWidth: isSelected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(isSelected ? Color.teal : Color.white.opacity(0.14), lineWidth: isSelected ? 2.0 : 1.0)
             )
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func reminderStyleMiniaturePreview(style: ReminderAnimationStyle) -> some View {
+        switch style {
+        case .glassPill:
+            HStack(spacing: 5) {
+                Capsule(style: .continuous)
+                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                    .frame(width: 68, height: 22)
+                    .overlay(
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color.white.opacity(0.88))
+                                .frame(width: 5, height: 5)
+                            Circle()
+                                .fill(Color.white.opacity(0.88))
+                                .frame(width: 5, height: 5)
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(Color.white.opacity(0.55))
+                                .frame(width: 34, height: 4)
+                        }
+                    )
+                    .overlay(Capsule(style: .continuous).stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+
+                Circle()
+                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                    .frame(width: 20, height: 20)
+                    .overlay(
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.white)
+                    )
+                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.75))
+            }
+
+        case .glassOrb:
+            let miniPalette = OrbVisualPalette.resolve(
+                preset: settings.orbColorPreset,
+                colorTheme: settings.colorTheme,
+                kind: "posture",
+                reduceTransparency: false,
+                increaseContrast: false
+            )
+            Circle()
+                .fill(miniPalette.darkGlassOverlayColor.opacity(1.2))
+                .frame(width: 31, height: 31)
+                .overlay(
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: miniPalette.orbGradientStops,
+                                startPoint: .bottomLeading,
+                                endPoint: .topTrailing
+                            )
+                        )
+                        .frame(width: 24, height: 24)
+                        .overlay(
+                            MorphablePostureArrowShape(morphProgress: 1.0)
+                                .stroke(miniPalette.iconInk, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
+                                .frame(width: 13, height: 13)
+                        )
+                )
+                .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.75))
+                .shadow(color: Color.black.opacity(0.25), radius: 3, y: 1.5)
+
+        case .mascotCard:
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color(red: 0.18, green: 0.20, blue: 0.24))
+                .frame(width: 82, height: 26)
+                .overlay(
+                    HStack(spacing: 5) {
+                        if settings.companionEnabled {
+                            IrisMascotView(size: 16, mood: .idle, character: settings.activeMascot, actionKind: nil)
+                                .frame(width: 18, height: 18)
+                        } else {
+                            Image(systemName: "eye.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.teal)
+                        }
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color.white.opacity(0.55))
+                            .frame(width: 28, height: 4)
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(settings.isPlayful ? Color.teal : Color.white.opacity(0.20))
+                            .frame(width: 16, height: 10)
+                    }
+                    .padding(.horizontal, 5)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.75))
+        }
     }
 
     // MARK: - Popup Position Card & Helpers
@@ -1847,7 +2072,10 @@ public struct SettingsView: View {
                         Slider(
                             value: $settings.wellnessVerticalPosition,
                             in: 0.02...0.90,
-                            step: 0.0025
+                            step: 0.0025,
+                            onEditingChanged: { editing in
+                                wellness.setPositionDragging(editing)
+                            }
                         )
 
                         Image(systemName: "arrow.down.to.line")
@@ -1877,7 +2105,10 @@ public struct SettingsView: View {
                         Slider(
                             value: $settings.wellnessHorizontalPosition,
                             in: 0.05...0.95,
-                            step: 0.01
+                            step: 0.01,
+                            onEditingChanged: { editing in
+                                wellness.setPositionDragging(editing)
+                            }
                         )
 
                         Image(systemName: "arrow.right.to.line")
@@ -2894,6 +3125,7 @@ public struct SettingsView: View {
 
     private func flankStyleTile(for style: StatsFlankStyle) -> some View {
         let isSelected = settings.statsFlankStyle == style
+        let isCompanionDisabled = (style == .companion && !settings.companionEnabled)
         return Button(action: {
             HapticFeedbackService.shared.buttonTap()
             withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
@@ -2915,14 +3147,21 @@ public struct SettingsView: View {
                         Text(style.title)
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                             .foregroundColor(.primary)
-                        if isSelected {
+                        if isCompanionDisabled {
+                            Text("Off")
+                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        } else if isSelected {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 10))
                                 .foregroundColor(.accentColor)
                         }
                     }
 
-                    Text(style.subtitle)
+                    Text(isCompanionDisabled ? "Companion disabled" : style.subtitle)
                         .font(.system(size: 9.5))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -2940,9 +3179,11 @@ public struct SettingsView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
             )
+            .opacity(isCompanionDisabled ? 0.50 : 1.0)
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
+        .disabled(isCompanionDisabled)
     }
 
     // MARK: - Reusable Score Calculation Rules Card

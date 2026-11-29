@@ -14,8 +14,13 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerStretch", #selector(handleTriggerStretch)),
             ("com.iris.triggerBreath", #selector(handleTriggerBreath)),
             ("com.iris.setMascot", #selector(handleSetMascot)),
+            ("com.iris.setCompanionEnabled", #selector(handleSetCompanionEnabled)),
             ("com.iris.setUIStyle", #selector(handleSetUIStyle)),
             ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
+            ("com.iris.setOrbPreset", #selector(handleSetOrbPreset)),
+            ("com.iris.setPopupSize", #selector(handleSetPopupSize)),
+            ("com.iris.setPopupScale", #selector(handleSetPopupScale)),
+            ("com.iris.setPopupDuration", #selector(handleSetPopupDuration)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
             ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
             ("com.iris.setWellnessPosition", #selector(handleSetWellnessPosition)),
@@ -113,6 +118,14 @@ final class IPCReceiver: NSObject {
             }
         }
     }
+    @objc private func handleSetCompanionEnabled(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String {
+                let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                AppSettings.shared.companionEnabled = ["true", "1", "yes", "on"].contains(normalized)
+            }
+        }
+    }
     @objc private func handleSetUIStyle(_ notification: Notification) {
         DispatchQueue.main.async {
             if let styleStr = notification.object as? String,
@@ -123,9 +136,45 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleSetReminderAnimation(_ notification: Notification) {
         DispatchQueue.main.async {
-            let allowed = ["auto", "pill", "playful", "held", "combined", "orb"]
-            if let anim = notification.object as? String, allowed.contains(anim.lowercased()) {
-                AppSettings.shared.reminderAnimation = anim.lowercased()
+            if let anim = notification.object as? String,
+               let style = ReminderAnimationStyle.fromStoredValue(anim) {
+                AppSettings.shared.reminderStyle = style
+                if anim.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "held" {
+                    AppSettings.shared.holdToConfirmEnabled = true
+                }
+            }
+        }
+    }
+    @objc private func handleSetOrbPreset(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String,
+               let preset = OrbColorPreset(rawValue: raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                AppSettings.shared.orbColorPreset = preset
+            }
+        }
+    }
+    @objc private func handleSetPopupSize(_ notification: Notification) {
+        DispatchQueue.main.async {
+            guard let raw = notification.object as? String else { return }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let size = WellnessPopupSize(rawValue: trimmed) {
+                AppSettings.shared.wellnessPopupScale = Double(size.scaleFactor)
+            } else if let scale = Double(trimmed), scale.isFinite {
+                AppSettings.shared.wellnessPopupScale = scale
+            }
+        }
+    }
+    @objc private func handleSetPopupScale(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String, let scale = Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)), scale.isFinite {
+                AppSettings.shared.wellnessPopupScale = scale
+            }
+        }
+    }
+    @objc private func handleSetPopupDuration(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String, let secs = Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)), secs.isFinite {
+                AppSettings.shared.wellnessPopupDuration = secs
             }
         }
     }

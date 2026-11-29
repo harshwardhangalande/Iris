@@ -53,6 +53,11 @@ public final class PopoverViewModel: ObservableObject {
     }
 
     public func triggerPetReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
+        guard AppSettings.shared.companionEnabled else {
+            petReactionText = nil
+            isPetCelebrating = false
+            return
+        }
         HapticFeedbackService.shared.buttonTap()
         AudioPlayerService.shared.playTactilePop()
         MascotAudioCuePlayer.shared.playIfAllowed(event: .tapPet, character: character)
@@ -65,6 +70,7 @@ public final class PopoverViewModel: ObservableObject {
     }
 
     public func triggerArrivalSpeechIfNeeded(character: MascotCharacter, isWorkModeActive: Bool) {
+        guard AppSettings.shared.companionEnabled else { return }
         guard petReactionText == nil else { return }
         guard StatsManager.shared.lastShieldNotice == nil else { return }
         guard !hasShownSessionArrivalSpeech else { return }
@@ -962,34 +968,47 @@ private struct MenuBarPopoverContentView: View {
         VStack(spacing: 10) {
             Spacer(minLength: 8)
 
-            Button(action: {
-                vm.triggerPetReaction(
-                    character: settings.activeMascot,
-                    eyeScore: stats.todayStats.eyeScore,
-                    streakDays: stats.currentStreakDays
-                )
-            }) {
-                IrisMascotView(
-                    size: 64,
-                    mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
-                    actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind,
-                    isAnimationActive: vm.isPanelOpen
-                )
+            if settings.companionEnabled {
+                Button(action: {
+                    vm.triggerPetReaction(
+                        character: settings.activeMascot,
+                        eyeScore: stats.todayStats.eyeScore,
+                        streakDays: stats.currentStreakDays
+                    )
+                }) {
+                    IrisMascotView(
+                        size: 64,
+                        mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
+                        actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind,
+                        isAnimationActive: vm.isPanelOpen
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(PlayfulColor.primary.opacity(0.14))
+                        .frame(width: 64, height: 64)
+                    Image(systemName: "eye.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(PlayfulColor.primary)
+                }
+                .accessibilityHidden(true)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
 
             VStack(spacing: 3) {
+                let activeQuip = settings.companionEnabled ? vm.petReactionText : nil
                 let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
-                Text(vm.petReactionText ?? "Ready for your workday?")
-                    .font(.system(size: vm.petReactionText != nil ? 12.5 : 14, weight: .black, design: .rounded))
-                    .foregroundColor(vm.petReactionText != nil ? PlayfulColor.secondary : primaryText)
+                Text(activeQuip ?? "Ready for your workday?")
+                    .font(.system(size: activeQuip != nil ? 12.5 : 14, weight: .black, design: .rounded))
+                    .foregroundColor(activeQuip != nil ? PlayfulColor.secondary : primaryText)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .padding(.horizontal, 16)
                     .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
-                    .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: vm.petReactionText)
-                    .accessibilityLabel(vm.petReactionText.map { "\(settings.activeMascot.name) says: \($0)" } ?? "Ready for your workday?")
+                    .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: activeQuip)
+                    .accessibilityLabel(activeQuip.map { "\(settings.activeMascot.name) says: \($0)" } ?? "Ready for your workday?")
 
                 Text("Start Iris to keep your eyes rested with automated breaks, streaks, and posture check-ins.")
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -1016,7 +1035,11 @@ private struct MenuBarPopoverContentView: View {
 
             HStack(spacing: 6) {
                 featureBadge(icon: "eye.fill", text: "20-20-20 Rule")
-                featureBadge(icon: "sparkles", text: "5 Mascots")
+                if settings.companionEnabled {
+                    featureBadge(icon: "sparkles", text: "5 Mascots")
+                } else {
+                    featureBadge(icon: "pause.circle.fill", text: "Smart Pause")
+                }
                 featureBadge(icon: "hand.tap.fill", text: "Haptics")
             }
             .padding(.top, 2)
@@ -1146,7 +1169,7 @@ private struct MenuBarPopoverContentView: View {
 
     @ViewBuilder
     private var playfulNowSpeechRow: some View {
-        if let quip = vm.petReactionText {
+        if settings.companionEnabled, let quip = vm.petReactionText {
             let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
             HStack(spacing: 4) {
                 Image(systemName: "bubble.left.fill")
@@ -1180,7 +1203,7 @@ private struct MenuBarPopoverContentView: View {
                     .lineLimit(1)
             }
             .foregroundColor(PlayfulColor.secondary)
-        } else if settings.contextualCopyEnabled,
+        } else if settings.companionEnabled && settings.contextualCopyEnabled,
                   let dailyTip = DialogueEngine.shared.tipOfTheDay(
                       for: settings.activeMascot,
                       context: DialogueContext.live(character: settings.activeMascot)
@@ -1203,23 +1226,25 @@ private struct MenuBarPopoverContentView: View {
         let nowGoal = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
         return VStack(spacing: 7) {
         HStack(spacing: 12) {
-            Button(action: {
-                vm.triggerPetReaction(
-                    character: settings.activeMascot,
-                    eyeScore: stats.todayStats.eyeScore,
-                    streakDays: stats.currentStreakDays
-                )
-            }) {
-                IrisMascotView(
-                    size: 58,
-                    mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
-                    actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind,
-                    isAnimationActive: vm.isPanelOpen
-                )
+            if settings.companionEnabled {
+                Button(action: {
+                    vm.triggerPetReaction(
+                        character: settings.activeMascot,
+                        eyeScore: stats.todayStats.eyeScore,
+                        streakDays: stats.currentStreakDays
+                    )
+                }) {
+                    IrisMascotView(
+                        size: 58,
+                        mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
+                        actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind,
+                        isAnimationActive: vm.isPanelOpen
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Tap to pet \(settings.activeMascot.name)")
+                .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
             }
-            .buttonStyle(.plain)
-            .help("Tap to pet \(settings.activeMascot.name)")
-            .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .center, spacing: 6) {
@@ -2194,11 +2219,15 @@ private struct MenuBarPopoverContentView: View {
         .accessibilityLabel("\(label): \(value), \(subtext)")
     }
 
+    private var effectiveStatsFlankStyle: StatsFlankStyle {
+        (!settings.companionEnabled && settings.statsFlankStyle == .companion) ? .breakdown : settings.statsFlankStyle
+    }
+
     // MARK: - Flanked Living Iris Gauge Section
     @ViewBuilder
     private func gaugeSectionWithFlanks(currentDisplayStats: DailyStats) -> some View {
         HStack(alignment: .center, spacing: 0) {
-            if settings.statsFlankStyle != .minimal {
+            if effectiveStatsFlankStyle != .minimal {
                 leftFlankView(currentDisplayStats: currentDisplayStats)
                     .frame(width: 96, height: 96, alignment: .bottomLeading)
             } else {
@@ -2222,7 +2251,7 @@ private struct MenuBarPopoverContentView: View {
 
             Spacer(minLength: 4)
 
-            if settings.statsFlankStyle != .minimal {
+            if effectiveStatsFlankStyle != .minimal {
                 rightFlankView(currentDisplayStats: currentDisplayStats)
                     .frame(width: 96, height: 96, alignment: .bottomTrailing)
             } else {
@@ -2234,7 +2263,7 @@ private struct MenuBarPopoverContentView: View {
 
     @ViewBuilder
     private func leftFlankView(currentDisplayStats: DailyStats) -> some View {
-        switch settings.statsFlankStyle {
+        switch effectiveStatsFlankStyle {
         case .breakdown:
             // 1. Ring Breakdown: Clear Larger Compliance Metric
             VStack(alignment: .leading, spacing: 2) {
@@ -2382,7 +2411,7 @@ private struct MenuBarPopoverContentView: View {
 
     @ViewBuilder
     private func rightFlankView(currentDisplayStats: DailyStats) -> some View {
-        switch settings.statsFlankStyle {
+        switch effectiveStatsFlankStyle {
         case .breakdown:
             // 1. Ring Breakdown: Clear Larger Micro-Habits Metric
             VStack(alignment: .trailing, spacing: 2) {

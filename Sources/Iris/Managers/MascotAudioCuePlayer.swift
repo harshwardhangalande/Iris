@@ -22,6 +22,7 @@ public final class MascotAudioCuePlayer {
 
     public func shouldPlayCue(
         event: CueEvent,
+        companionEnabled: Bool = AppSettings.shared.companionEnabled,
         soundEnabled: Bool = AppSettings.shared.soundEnabled,
         tactileDelightsEnabled: Bool = AppSettings.shared.tactileSoundDelightsEnabled,
         mascotSoundsEnabled: Bool = AppSettings.shared.mascotSoundsEnabled,
@@ -30,6 +31,7 @@ public final class MascotAudioCuePlayer {
         autoMuteVideo: Bool = AppSettings.shared.autoMuteSoundWhenVideoPlaying,
         isVideoPlaying: Bool = VideoPlaybackDetector.shared.isVideoPlayingOnScreen()
     ) -> Bool {
+        if !companionEnabled { return false }
         if isSystemMuted { return false }
         if isMeetingActive && event != .settingsPreview { return false }
 

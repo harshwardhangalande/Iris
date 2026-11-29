@@ -30,7 +30,7 @@ public final class ContextualCopyEngine {
         date: Date = Date(),
         continuousWorkMinutes: Int = 0
     ) -> String {
-        guard AppSettings.shared.contextualCopyEnabled else {
+        guard AppSettings.shared.contextualCopyEnabled, AppSettings.shared.companionEnabled else {
             return defaultWellnessHeadline(kind: kind)
         }
         guard let situation = DialogueSituation.wellnessSituation(for: kind) else {
@@ -88,7 +88,7 @@ public final class ContextualCopyEngine {
         streakDays: Int,
         date: Date = Date()
     ) -> String {
-        guard AppSettings.shared.contextualCopyEnabled else {
+        guard AppSettings.shared.contextualCopyEnabled, AppSettings.shared.companionEnabled else {
             return breakType.randomGuidanceMessage()
         }
 
@@ -171,6 +171,12 @@ public final class ContextualCopyEngine {
         character: MascotCharacter = AppSettings.shared.activeMascot
     ) -> String {
         let settings = AppSettings.shared
+        guard settings.companionEnabled else {
+            if streakDays >= 7 { return "Clarified & Unstoppable!" }
+            if breaksToday >= settings.dailyBreakGoal { return "Daily Goal Sealed!" }
+            if shieldsCount > 0 && streakDays >= 3 { return "Smooth Focus Protected!" }
+            return "Eyes Rested & Refreshed"
+        }
         let stats = StatsManager.shared
         let ctx = DialogueContext(
             character: character,
@@ -238,6 +244,13 @@ public final class ContextualCopyEngine {
     ) -> DialogueDelivery {
         let stats = StatsManager.shared
         let settings = AppSettings.shared
+        guard settings.companionEnabled else {
+            return .line(
+                id: "neutral.tap_pet",
+                text: "\(stats.todayStats.breaksCompleted) of \(settings.dailyBreakGoal) breaks completed today.",
+                rarity: .common
+            )
+        }
         let ctx = DialogueContext(
             character: character,
             date: Date(),
@@ -265,12 +278,16 @@ public final class ContextualCopyEngine {
         character: MascotCharacter = AppSettings.shared.activeMascot,
         forceSpeak: Bool = false
     ) -> DialogueDelivery? {
+        guard AppSettings.shared.companionEnabled else { return nil }
         let ctx = DialogueContext.live(character: character)
         return DialogueEngine.shared.deliver(situation: situation, context: ctx, forceSpeak: forceSpeak)
     }
 
     // MARK: - 6. Courtesy Meeting Resume Whisper & Shield Notice
     public func courtesyResumeSubtitle(character: MascotCharacter) -> String {
+        guard AppSettings.shared.companionEnabled else {
+            return "Paused quietly until your call ended"
+        }
         let ctx = DialogueContext.live(character: character)
         if let text = DialogueEngine.shared.deliverLine(situation: .meetingEnded, context: ctx, forceSpeak: false) {
             return text
@@ -279,6 +296,9 @@ public final class ContextualCopyEngine {
     }
 
     public func restShieldNotice(character: MascotCharacter, streakDays: Int) -> String {
+        guard AppSettings.shared.companionEnabled else {
+            return "Rest Shield saved your \(streakDays)-day streak!"
+        }
         let ctx = DialogueContext(
             character: character,
             date: Date(),

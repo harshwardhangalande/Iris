@@ -20,6 +20,8 @@ public final class WellnessManager: ObservableObject {
     @Published public var activeMicroNotification: String?
     @Published public var activeReminders: [WellnessReminderItem] = []
     @Published public private(set) var isPreviewActive: Bool = false
+    @Published public private(set) var isPositionPreviewPinned: Bool = false
+    @Published public private(set) var gracefulOrbExitToken: UUID? = nil
     private var batchTotalCount: Int = 1
     private var pendingQueue: [WellnessReminderItem] = []
     private var queueWorkItem: DispatchWorkItem?
@@ -70,6 +72,24 @@ public final class WellnessManager: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateWindowPosition(animated: false)
+            }
+            .store(in: &positionCancellables)
+
+        AppSettings.shared.$wellnessPopupSize
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.reminderWindow != nil, !self.activeReminders.isEmpty else { return }
+                self.showFloatingWindow()
+            }
+            .store(in: &positionCancellables)
+
+        AppSettings.shared.$wellnessPopupScale
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.reminderWindow != nil, !self.activeReminders.isEmpty else { return }
+                self.showFloatingWindow()
             }
             .store(in: &positionCancellables)
     }
@@ -135,6 +155,8 @@ public final class WellnessManager: ObservableObject {
         let targetChar = character ?? AppSettings.shared.activeMascot
         let squadOn = (character == nil) && AppSettings.shared.squadModeEnabled
         let continuousMins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
+        isPositionPreviewPinned = false
+        gracefulOrbExitToken = nil
         isPreviewActive = true
         activeReminders.removeAll()
 
@@ -168,7 +190,9 @@ public final class WellnessManager: ObservableObject {
         AudioPlayerService.shared.playPlayfulCelebration()
         HapticFeedbackService.shared.wellnessAlert()
         activeReminders = allItems
-        activeMicroNotification = "All \(targetChar.name) popups"
+        activeMicroNotification = AppSettings.shared.companionEnabled
+            ? "All \(targetChar.name) popups"
+            : "All wellness popups"
 
         showFloatingWindow()
 
@@ -185,6 +209,8 @@ public final class WellnessManager: ObservableObject {
             }
             return
         }
+        isPositionPreviewPinned = false
+        gracefulOrbExitToken = nil
         isPreviewActive = true
         pendingQueue.removeAll()
         queueWorkItem?.cancel()
@@ -293,6 +319,42 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
+    /// Pure, testable queue/stack insertion helper: Glass Pill & Glass Orb stack co-due reminders automatically;
+    /// Mascot Card or overflow > 5 queues sequentially behind `pendingQueue`.
+    public static func enqueueReminder(
+        _ item: WellnessReminderItem,
+        into active: inout [WellnessReminderItem],
+        batchTotal: inout Int,
+        pendingQueue: inout [WellnessReminderItem],
+        stackAutomatically: Bool
+    ) -> Bool {
+        if active.isEmpty {
+            active = [item]
+            batchTotal = 1
+            return false // initial presentation, not stacked append
+        }
+
+        if stackAutomatically {
+            // Avoid stacking duplicate kind unless updating pending slot
+            if active.first?.kind == item.kind {
+                return true
+            }
+            active.removeAll { $0.kind == item.kind }
+            pendingQueue.removeAll { $0.kind == item.kind }
+            if active.count < 5 {
+                active.append(item)
+                batchTotal = max(batchTotal, active.count)
+            } else {
+                pendingQueue.append(item)
+            }
+            return true
+        } else {
+            pendingQueue.removeAll { $0.kind == item.kind }
+            pendingQueue.append(item)
+            return false
+        }
+    }
+
     public func presentReminder(item: WellnessReminderItem) {
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak self] in
@@ -308,10 +370,19 @@ public final class WellnessManager: ObservableObject {
             guard case .working = TimerManager.shared.state else { return }
             if MeetingDetector.shared.isMeetingOrRecordingActive { return }
 
-            // Strictly show one reminder pill at a time: queue additional live triggers sequentially
             if !activeReminders.isEmpty {
-                pendingQueue.removeAll { $0.kind == item.kind }
-                pendingQueue.append(item)
+                let autoStack = (AppSettings.shared.reminderStyle != .mascotCard)
+                let didAppendToActive = Self.enqueueReminder(
+                    item,
+                    into: &activeReminders,
+                    batchTotal: &batchTotalCount,
+                    pendingQueue: &pendingQueue,
+                    stackAutomatically: autoStack
+                )
+                if didAppendToActive {
+                    activeMicroNotification = item.title
+                    showFloatingWindow()
+                }
                 return
             }
             batchTotalCount = 1
@@ -324,23 +395,12 @@ public final class WellnessManager: ObservableObject {
 
         showFloatingWindow()
 
-        let isLegacyTimedStyle = {
-            let mode = AppSettings.shared.reminderAnimation.lowercased()
-            return mode == "orb" || mode == "held" || mode == "combined"
-        }()
-
-        // Card modes own their hover-pausable countdown timer; legacy/preview keeps a fallback safety timer.
+        // Card, Pill & Glass Orb hosts own their hover-pausable countdown timers.
         dismissTimer?.invalidate()
         dismissTimer = nil
         if isPreviewActive {
             dismissTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: false) { [weak self] _ in
                 self?.dismissAll()
-            }
-        } else if isLegacyTimedStyle {
-            let isOrb = AppSettings.shared.reminderAnimation.lowercased() == "orb"
-            let dismissDuration: TimeInterval = isOrb ? 8.0 : 18.0
-            dismissTimer = Timer.scheduledTimer(withTimeInterval: dismissDuration, repeats: false) { [weak self] _ in
-                self?.finishCurrentAndAdvanceQueue()
             }
         }
     }
@@ -385,19 +445,19 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    public func autoDismissCurrentReminder() {
+    public func autoDismissCurrentReminder(immediateWindowClose: Bool = false) {
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak self] in
-                self?.autoDismissCurrentReminder()
+                self?.autoDismissCurrentReminder(immediateWindowClose: immediateWindowClose)
             }
             return
         }
-        finishCurrentAndAdvanceQueue()
+        finishCurrentAndAdvanceQueue(immediateWindowClose: immediateWindowClose)
     }
 
-    private func finishCurrentAndAdvanceQueue() {
+    private func finishCurrentAndAdvanceQueue(immediateWindowClose: Bool = false) {
         let nextQueued = pendingQueue.isEmpty ? nil : pendingQueue.removeFirst()
-        dismissWindowOnly()
+        dismissWindowOnly(immediate: immediateWindowClose)
         if let next = nextQueued {
             let work = DispatchWorkItem { [weak self] in
                 self?.presentReminder(item: next)
@@ -418,13 +478,15 @@ public final class WellnessManager: ObservableObject {
         queueWorkItem?.cancel()
         queueWorkItem = nil
         batchTotalCount = 1
-        dismissWindowOnly()
+        dismissWindowOnly(immediate: false)
     }
 
-    private func dismissWindowOnly() {
+    private func dismissWindowOnly(immediate: Bool = false) {
         activeReminders.removeAll()
         activeMicroNotification = nil
         isPreviewActive = false
+        isPositionPreviewPinned = false
+        gracefulOrbExitToken = nil
         dismissTimer?.invalidate()
 
         trackpadSnapBackWork?.cancel()
@@ -436,6 +498,13 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow else { return }
         self.reminderWindow = nil
         win.ignoresMouseEvents = true
+
+        if immediate {
+            win.alphaValue = 0.0
+            win.orderOut(nil)
+            win.contentView = nil
+            return
+        }
 
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.18 : 0.24
@@ -558,6 +627,24 @@ public final class WellnessManager: ObservableObject {
         })
     }
 
+    public func setPositionDragging(_ isDragging: Bool) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.setPositionDragging(isDragging)
+            }
+            return
+        }
+        isPositionPreviewPinned = isDragging
+        if isDragging && (reminderWindow == nil || activeReminders.isEmpty) {
+            gracefulOrbExitToken = nil
+            isPreviewActive = true
+            batchTotalCount = 1
+            pendingQueue.removeAll()
+            queueWorkItem?.cancel()
+            presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
+        }
+    }
+
     public func togglePreview() {
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak self] in
@@ -566,9 +653,20 @@ public final class WellnessManager: ObservableObject {
             return
         }
         if isPreviewActive && reminderWindow != nil {
-            dismissAll()
+            let style = ReminderAnimationStyle.fromStoredValue(AppSettings.shared.reminderAnimation) ?? .glassPill
+            if style == .glassOrb && gracefulOrbExitToken == nil {
+                isPositionPreviewPinned = false
+                gracefulOrbExitToken = UUID()
+            } else {
+                dismissAll()
+            }
         } else {
+            isPositionPreviewPinned = false
+            gracefulOrbExitToken = nil
             isPreviewActive = true
+            batchTotalCount = 1
+            pendingQueue.removeAll()
+            queueWorkItem?.cancel()
             presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
         }
     }
@@ -582,15 +680,49 @@ public final class WellnessManager: ObservableObject {
         }
         guard let win = reminderWindow,
               let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
-        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation)
-        let targetFrame = Self.computeWindowFrame(
-            visibleFrame: screen.visibleFrame,
-            windowSize: panelSize,
-            horizontalPosition: AppSettings.shared.wellnessHorizontalPosition,
-            verticalPosition: AppSettings.shared.wellnessVerticalPosition
-        )
+        let anim = AppSettings.shared.reminderAnimation
+        let metrics = WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale)
+        let insets = Self.frameInsets(for: anim)
+        let activeKind = activeReminders.first?.kind ?? "blink"
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: anim, scale: AppSettings.shared.wellnessPopupScale)
+
+        let style = ReminderAnimationStyle.fromStoredValue(anim) ?? .glassPill
+        let targetFrame: NSRect
+        if style == .glassOrb && activeKind == "posture" && !reduceMotion && panelSize.height > (metrics.orbDiameter * 1.5 + 36) {
+            let settledSize = NSSize(width: panelSize.width, height: max(84, WellnessReminderFloatingView.verticalInset * 2 + metrics.orbDiameter * 1.44))
+            let settledFrame = Self.computeWindowFrame(
+                visibleFrame: screen.visibleFrame,
+                windowSize: settledSize,
+                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+                cardInsets: insets
+            )
+            let travel = Self.computeOrbTravelDistance(
+                settledFrame: settledFrame,
+                visibleFrame: screen.visibleFrame,
+                kind: activeKind,
+                reduceMotion: reduceMotion,
+                desiredTravelDistance: metrics.postureRiseTravelDistance,
+                cardInsets: insets
+            )
+            targetFrame = NSRect(
+                x: settledFrame.origin.x,
+                y: settledFrame.origin.y - travel,
+                width: settledFrame.width,
+                height: settledSize.height + travel
+            )
+        } else {
+            targetFrame = Self.computeWindowFrame(
+                visibleFrame: screen.visibleFrame,
+                windowSize: panelSize,
+                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+                cardInsets: insets
+            )
+        }
         updateBaseOriginIfNeeded(targetFrame.origin)
-        let allowAnimation = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let allowAnimation = animated && !reduceMotion
         win.setFrame(targetFrame, display: true, animate: allowAnimation)
 
         if isPreviewActive {
@@ -600,6 +732,9 @@ public final class WellnessManager: ObservableObject {
             }
         }
     }
+
+    /// Desired visual gap between the floating card's outer edge and `screen.visibleFrame` (16-20pt range).
+    public static let visualCardEdgeMargin: CGFloat = 18
 
     /// Updates panel height when multi-line headline wraps, anchored at the top edge so the popup grows
     /// smoothly downward without drifting toward the menu bar or notch.
@@ -614,13 +749,22 @@ public final class WellnessManager: ObservableObject {
               let win = reminderWindow,
               let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
 
-        let targetHeight = max(120, ceil(height))
+        let targetHeight = max(84, ceil(height))
         guard abs(win.frame.height - targetHeight) > 1.0 else { return }
 
+        let insets = Self.frameInsets(for: AppSettings.shared.reminderAnimation)
+        let clearLeft = max(0, Self.visualCardEdgeMargin - insets.left)
+        let clearRight = max(0, Self.visualCardEdgeMargin - insets.right)
+        let clearTop = max(0, Self.visualCardEdgeMargin - insets.top)
+        let clearBottom = max(0, Self.visualCardEdgeMargin - insets.bottom)
+
         let visible = screen.visibleFrame
-        let clampedTop = min(win.frame.maxY, visible.maxY - 4)
-        let clampedY = max(visible.minY + 4, clampedTop - targetHeight)
-        let clampedX = min(max(visible.minX + 4, win.frame.origin.x), max(visible.minX + 4, visible.maxX - win.frame.width - 4))
+        let clampedTop = min(win.frame.maxY, visible.maxY - clearTop)
+        let clampedY = max(visible.minY + clearBottom, clampedTop - targetHeight)
+        let clampedX = min(
+            max(visible.minX + clearLeft, win.frame.origin.x),
+            max(visible.minX + clearLeft, visible.maxX - win.frame.width - clearRight)
+        )
         let updatedFrame = NSRect(x: round(clampedX), y: round(clampedY), width: win.frame.width, height: targetHeight)
         baseWindowOrigin = updatedFrame.origin
         win.setFrame(updatedFrame, display: true, animate: false)
@@ -637,19 +781,27 @@ public final class WellnessManager: ObservableObject {
         return NSScreen.main ?? NSScreen.screens.first
     }
 
-    /// Computes a notch- and Dock-safe frame strictly inside `visibleFrame` across any display coordinate space.
+    /// Computes a notch- and Dock-safe frame strictly inside `visibleFrame` across any display coordinate space,
+    /// preserving ~18pt visual clearance between the card perimeter and `visibleFrame`.
     public static func computeWindowFrame(
         visibleFrame: NSRect,
         windowSize: NSSize,
         horizontalPosition: Double,
-        verticalPosition: Double
+        verticalPosition: Double,
+        cardInsets: NSEdgeInsets = NSEdgeInsets(
+            top: WellnessReminderFloatingView.verticalInset,
+            left: WellnessReminderFloatingView.horizontalInset,
+            bottom: WellnessReminderFloatingView.verticalInset,
+            right: WellnessReminderFloatingView.horizontalInset
+        )
     ) -> NSRect {
-        let marginX: CGFloat = 4
-        let topClearance: CGFloat = 4
-        let bottomClearance: CGFloat = 8
+        let clearLeft = max(0, visualCardEdgeMargin - cardInsets.left)
+        let clearRight = max(0, visualCardEdgeMargin - cardInsets.right)
+        let topClearance = max(0, visualCardEdgeMargin - cardInsets.top)
+        let bottomClearance = max(0, visualCardEdgeMargin - cardInsets.bottom)
 
-        let minX = visibleFrame.minX + marginX
-        let maxX = max(minX, visibleFrame.maxX - windowSize.width - marginX)
+        let minX = visibleFrame.minX + clearLeft
+        let maxX = max(minX, visibleFrame.maxX - windowSize.width - clearRight)
         let clampedH = min(max(CGFloat(horizontalPosition), 0.0), 1.0)
         let x = minX + (maxX - minX) * clampedH
 
@@ -661,38 +813,130 @@ public final class WellnessManager: ObservableObject {
         return NSRect(x: round(x), y: round(y), width: windowSize.width, height: windowSize.height)
     }
 
-    private static func panelSize(for contentView: NSView?, reminderAnimation: String) -> NSSize {
-        let anim = reminderAnimation.lowercased()
-        if anim == "orb" {
-            return NSSize(width: 260, height: 240)
+    /// Computes safe vertical rise travel distance (120-160pt by popup size, compressed cleanly within `visibleFrame` near bottom edge).
+    public static func computeOrbTravelDistance(
+        settledFrame: NSRect,
+        visibleFrame: NSRect,
+        kind: String,
+        reduceMotion: Bool,
+        desiredTravelDistance: CGFloat = PostureRiseOrbKinematics.preferredLiveTravelDistance,
+        cardInsets: NSEdgeInsets = NSEdgeInsets(
+            top: WellnessReminderFloatingView.verticalInset,
+            left: WellnessReminderFloatingView.horizontalInset,
+            bottom: WellnessReminderFloatingView.verticalInset,
+            right: WellnessReminderFloatingView.horizontalInset
+        )
+    ) -> CGFloat {
+        guard kind == "posture", !reduceMotion else { return 0 }
+        let bottomClearance = max(0, visualCardEdgeMargin - cardInsets.bottom)
+        let availableBelow = max(0, settledFrame.minY - (visibleFrame.minY + bottomClearance))
+        return floor(min(desiredTravelDistance, availableBelow))
+    }
+
+    /// Computes initial spring entrance offset from the nearest screen edge toward the target panel frame.
+    public static func edgeEntranceVector(for frame: NSRect, in visibleFrame: NSRect) -> CGSize {
+        let distTop = abs(visibleFrame.maxY - frame.maxY)
+        let distBottom = abs(frame.minY - visibleFrame.minY)
+        let distLeft = abs(frame.minX - visibleFrame.minX)
+        let distRight = abs(visibleFrame.maxX - frame.maxX)
+        let minEdge = min(min(distTop, distBottom), min(distLeft, distRight))
+
+        if minEdge == distTop {
+            return CGSize(width: 0, height: -34)
+        } else if minEdge == distBottom {
+            return CGSize(width: 0, height: 34)
+        } else if minEdge == distRight {
+            return CGSize(width: 42, height: 0)
+        } else {
+            return CGSize(width: -42, height: 0)
         }
-        if anim == "held" {
-            return NSSize(width: 388, height: 150)
-        }
+    }
+
+    public static func normalizedHorizontalSlider(_ raw: Double) -> Double {
+        let span = 0.95 - 0.05
+        return min(max((raw - 0.05) / span, 0.0), 1.0)
+    }
+
+    public static func normalizedVerticalSlider(_ raw: Double) -> Double {
+        let span = 0.90 - 0.02
+        return min(max((raw - 0.02) / span, 0.0), 1.0)
+    }
+
+    private static func frameInsets(for reminderAnimation: String) -> NSEdgeInsets {
+        return NSEdgeInsets(
+            top: WellnessReminderFloatingView.verticalInset,
+            left: WellnessReminderFloatingView.horizontalInset,
+            bottom: WellnessReminderFloatingView.verticalInset,
+            right: WellnessReminderFloatingView.horizontalInset
+        )
+    }
+
+    private static func panelSize(
+        for contentView: NSView?,
+        reminderAnimation: String,
+        scale: Double = AppSettings.shared.wellnessPopupScale
+    ) -> NSSize {
+        let style = ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassPill
+        let metrics = WellnessPopupMetrics(scale: scale)
+        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
         if let hosting = contentView {
             let fitting = hosting.fittingSize
-            let targetWidth: CGFloat = anim == "combined" ? max(304, ceil(fitting.width)) : WellnessReminderFloatingView.panelWidth
-            let targetHeight: CGFloat = max(120, ceil(fitting.height))
+            let targetHeight: CGFloat = max(72, ceil(fitting.height))
             if fitting.height > 20 {
                 return NSSize(width: targetWidth, height: targetHeight)
             }
         }
-        return NSSize(width: WellnessReminderFloatingView.panelWidth, height: 156)
+        return NSSize(width: targetWidth, height: 102)
     }
 
     private func showFloatingWindow() {
         guard let screen = Self.resolveTargetScreen() else { return }
         windowToken = UUID()
 
+        let anim = AppSettings.shared.reminderAnimation
+        let style = ReminderAnimationStyle.fromStoredValue(anim) ?? .glassPill
+        let popupScale = AppSettings.shared.wellnessPopupScale
+        let metrics = WellnessPopupMetrics(scale: popupScale)
+        let insets = Self.frameInsets(for: anim)
+        let activeKind = activeReminders.first?.kind ?? "blink"
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let baseOrbHeight = ceil(WellnessReminderFloatingView.verticalInset * 2 + metrics.orbDiameter * 1.44)
+        let settledProbeHeight: CGFloat = (style == .glassOrb) ? max(84, baseOrbHeight) : 102
+        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
+        let settledProbeFrame = Self.computeWindowFrame(
+            visibleFrame: screen.visibleFrame,
+            windowSize: NSSize(width: targetWidth, height: settledProbeHeight),
+            horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+            verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+            cardInsets: insets
+        )
+        let orbTravel = (style == .glassOrb)
+            ? Self.computeOrbTravelDistance(
+                settledFrame: settledProbeFrame,
+                visibleFrame: screen.visibleFrame,
+                kind: activeKind,
+                reduceMotion: reduceMotion,
+                desiredTravelDistance: metrics.postureRiseTravelDistance,
+                cardInsets: insets
+            )
+            : 0.0
+
         let contentView = WellnessReminderFloatingView(
             items: activeReminders,
             batchTotal: batchTotalCount,
             isPreview: isPreviewActive,
+            isPositionPinned: isPreviewActive && isPositionPreviewPinned,
+            entranceEdgeOffset: Self.edgeEntranceVector(
+                for: settledProbeFrame,
+                in: screen.visibleFrame
+            ),
+            orbTravelDistance: orbTravel,
             onComplete: { [weak self] item in
                 self?.completeReminder(item)
             },
             onAutoDismiss: { [weak self] in
-                self?.autoDismissCurrentReminder()
+                let closeImmediately = (style == .glassOrb)
+                self?.autoDismissCurrentReminder(immediateWindowClose: closeImmediately)
             },
             onDismissAll: { [weak self] in
                 self?.dismissAll()
@@ -704,18 +948,41 @@ public final class WellnessManager: ObservableObject {
 
         let hostingView = NSHostingView(rootView: contentView)
         hostingView.layoutSubtreeIfNeeded()
-        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: AppSettings.shared.reminderAnimation)
-        let targetFrame = Self.computeWindowFrame(
-            visibleFrame: screen.visibleFrame,
-            windowSize: panelSize,
-            horizontalPosition: AppSettings.shared.wellnessHorizontalPosition,
-            verticalPosition: AppSettings.shared.wellnessVerticalPosition
-        )
+        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: anim, scale: popupScale)
+        let targetFrame: NSRect
+        if style == .glassOrb && orbTravel > 0 {
+            let settledHeight = max(84, panelSize.height - orbTravel)
+            let settledFrame = Self.computeWindowFrame(
+                visibleFrame: screen.visibleFrame,
+                windowSize: NSSize(width: panelSize.width, height: settledHeight),
+                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+                cardInsets: insets
+            )
+            targetFrame = NSRect(
+                x: settledFrame.origin.x,
+                y: settledFrame.origin.y - orbTravel,
+                width: panelSize.width,
+                height: panelSize.height
+            )
+        } else {
+            targetFrame = Self.computeWindowFrame(
+                visibleFrame: screen.visibleFrame,
+                windowSize: panelSize,
+                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+                cardInsets: insets
+            )
+        }
         updateBaseOriginIfNeeded(targetFrame.origin)
 
         if let win = reminderWindow {
-            win.contentView = hostingView
-            win.setFrame(targetFrame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            if let existingHost = win.contentView as? NSHostingView<WellnessReminderFloatingView> {
+                existingHost.rootView = contentView
+            } else {
+                win.contentView = hostingView
+            }
+            win.setFrame(targetFrame, display: true, animate: !reduceMotion)
             win.orderFrontRegardless()
             win.alphaValue = 1.0
             return
@@ -741,7 +1008,25 @@ public final class WellnessManager: ObservableObject {
         window.alphaValue = 1.0
 
         self.reminderWindow = window
-        window.orderFrontRegardless()
+
+        if !reduceMotion && style == .glassPill {
+            let edgeOffset = Self.edgeEntranceVector(for: targetFrame, in: screen.visibleFrame)
+            let startOrigin = NSPoint(
+                x: targetFrame.origin.x + round(edgeOffset.width * 0.52),
+                y: targetFrame.origin.y - round(edgeOffset.height * 0.52)
+            )
+            window.setFrameOrigin(startOrigin)
+            window.alphaValue = 0.0
+            window.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.42
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                window.animator().setFrameOrigin(targetFrame.origin)
+                window.animator().alphaValue = 1.0
+            }
+        } else {
+            window.orderFrontRegardless()
+        }
     }
 
     private func updateBaseOriginIfNeeded(_ origin: NSPoint) {

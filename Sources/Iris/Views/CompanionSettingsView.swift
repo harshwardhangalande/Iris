@@ -22,7 +22,37 @@ public struct CompanionSettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 headerRow
 
-                // 1. Companion Showcase Cards (Sample Voice Lines + Live Bench)
+                // Global Companion Mode Switch (applies app-wide)
+                companionCard(title: "Companion Mode") {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Enable Companion app-wide")
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            Text(settings.companionEnabled
+                                 ? "Show mascots, sanctuary perks, and companion voice across popups, Dynamic Island, timer, breaks, and celebrations."
+                                 : "Off app-wide — clean native icons replace mascots across popups, Dynamic Island, popover, breaks, and celebrations.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer(minLength: 8)
+
+                        Toggle("Companion", isOn: $settings.companionEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .accessibilityLabel("Enable Companion app-wide")
+                    }
+                    .onChange(of: settings.companionEnabled) { enabled in
+                        if !enabled {
+                            vm.benchPetReaction = nil
+                            vm.isBenchPetCelebrating = false
+                        }
+                    }
+                }
+
+                if settings.companionEnabled {
+                    // 1. Companion Showcase Cards (Sample Voice Lines + Live Bench)
                 companionCard(title: "Mascot Character Showcase (5 Companions)") {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Pick by visual charm and written voice. Switch companions anytime without resetting stats:")
@@ -164,6 +194,7 @@ public struct CompanionSettingsView: View {
                             }
                         }
                     }
+                }
                 }
             }
             .padding(24)

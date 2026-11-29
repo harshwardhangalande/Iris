@@ -70,6 +70,14 @@ public final class HapticFeedbackService {
         }
     }
 
+    /// Crisp tactile tick synced to the inner orb pop peak (~0.6s)
+    public func orbPopTick() {
+        guard settings.trackpadHapticsEnabled && settings.orbPopHapticEnabled else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.performer.perform(.alignment, performanceTime: .now)
+        }
+    }
+
     /// Celebration burst
     public func celebrationBurst() {
         guard settings.trackpadHapticsEnabled else { return }
