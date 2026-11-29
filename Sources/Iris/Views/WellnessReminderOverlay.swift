@@ -236,6 +236,7 @@ public struct WellnessReminderFloatingView: View {
     @Environment(\.colorScheme) var colorScheme
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
+    @ObservedObject private var wellness = WellnessManager.shared
     @StateObject private var vm = WellnessReminderViewModel()
     @StateObject private var countdown = WellnessCountdownController()
     @StateObject private var orbClock = PostureRiseOrbClockController()
@@ -350,6 +351,10 @@ public struct WellnessReminderFloatingView: View {
         .id(settings.reminderStyle == .mascotCard ? items.map { $0.id.uuidString }.joined() : settings.reminderStyle.rawValue)
     }
 
+    private var effectivePositionPinned: Bool {
+        isPositionPinned || (isPreview && wellness.isPositionPreviewPinned)
+    }
+
     // MARK: - Glass Orb Signature Host (Single-Clock Auto-Hide Storyboard & Posture Rise -> Expands to Pill on Click)
     private var glassOrbHost: some View {
         let item = items.first ?? WellnessReminderItem(title: "Drop shoulders & relax jaw", icon: "figure.walk", kind: "posture")
@@ -357,6 +362,7 @@ public struct WellnessReminderFloatingView: View {
 
         let metrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
         let activeDuration = settings.wellnessPopupDuration
+        let pinned = effectivePositionPinned
 
         func finishOrAdvance() {
             if hasMoreInSequence {
@@ -379,7 +385,7 @@ public struct WellnessReminderFloatingView: View {
                     isPreview: isPreview,
                     entranceEdgeOffset: .zero,
                     onHoverChanged: { [weak vm, weak orbClock, weak countdown] hovering in
-                        if !isPositionPinned {
+                        if !pinned {
                             countdown?.setPaused(hovering || (vm?.isSwipingHorizontally ?? false))
                         }
                         vm?.glassOrbCollapseWorkItem?.cancel()
@@ -392,7 +398,7 @@ public struct WellnessReminderFloatingView: View {
                                 withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
                                     vm.isGlassOrbExpanded = false
                                 }
-                                if isPositionPinned {
+                                if pinned {
                                     orbClock?.resumeParkedState()
                                 } else {
                                     countdown?.stop()
@@ -436,7 +442,7 @@ public struct WellnessReminderFloatingView: View {
                         guard !vm.isDismissing && !vm.isGlassOrbExpanded else { return }
                         vm.glassOrbCollapseWorkItem?.cancel()
                         orbClock.pauseForExpansion()
-                        if !isPositionPinned {
+                        if !pinned {
                             countdown.start(duration: activeDuration, initialPause: false) {
                                 finishOrAdvance()
                             }
@@ -455,7 +461,7 @@ public struct WellnessReminderFloatingView: View {
             vm?.isGlassOrbExpanded = false
             vm?.glassOrbCollapseWorkItem?.cancel()
             countdown?.stop()
-            if isPositionPinned {
+            if pinned {
                 orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false, totalDuration: activeDuration)
             } else {
                 orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true, totalDuration: activeDuration) {
@@ -463,10 +469,50 @@ public struct WellnessReminderFloatingView: View {
                 }
             }
         }
+        .onChange(of: settings.wellnessPopupDuration) { [weak vm, weak orbClock, weak countdown] newDuration in
+            guard !pinned else { return }
+            if vm?.isGlassOrbExpanded == true {
+                countdown?.start(duration: newDuration, initialPause: vm?.isHovered ?? false) {
+                    finishOrAdvance()
+                }
+            } else {
+                orbClock?.scheduleRemainingExit(totalDuration: newDuration, reduceMotion: reduceMotion) {
+                    finishOrAdvance()
+                }
+            }
+        }
+        .onChange(of: wellness.isPositionPreviewPinned) { [weak orbClock, weak countdown, weak vm] nowPinned in
+            if nowPinned {
+                orbClock?.pauseForExpansion()
+                orbClock?.resumeParkedState()
+                countdown?.stop()
+            } else if vm?.isGlassOrbExpanded == true {
+                countdown?.start(duration: settings.wellnessPopupDuration, initialPause: vm?.isHovered ?? false) {
+                    finishOrAdvance()
+                }
+            } else {
+                orbClock?.scheduleRemainingExit(totalDuration: settings.wellnessPopupDuration, reduceMotion: reduceMotion) {
+                    finishOrAdvance()
+                }
+            }
+        }
+        .onChange(of: wellness.gracefulOrbExitToken) { [weak orbClock, weak countdown, weak vm] token in
+            guard token != nil else { return }
+            vm?.glassOrbCollapseWorkItem?.cancel()
+            countdown?.stop()
+            if vm?.isGlassOrbExpanded == true {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    vm?.isGlassOrbExpanded = false
+                }
+            }
+            orbClock?.beginExitSequence(reduceMotion: reduceMotion) {
+                finishOrAdvance()
+            }
+        }
         .onAppear { [weak countdown, weak orbClock, weak vm] in
             vm?.isGlassOrbExpanded = false
             countdown?.stop()
-            if isPositionPinned {
+            if pinned {
                 orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false, totalDuration: activeDuration)
             } else {
                 orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true, totalDuration: activeDuration) {
@@ -486,6 +532,23 @@ public struct WellnessReminderFloatingView: View {
         let item = items.first ?? WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink")
         let hasMoreInSequence = items.count > 1
         let activeDuration = settings.wellnessPopupDuration
+        let pinned = effectivePositionPinned
+
+        func startPillTimer(_ duration: TimeInterval) {
+            if hasMoreInSequence {
+                let stepDuration: TimeInterval = isPreview ? min(duration, 4.2) : duration
+                countdown.start(duration: stepDuration, initialPause: false) {
+                    onComplete(item)
+                }
+            } else if !pinned {
+                countdown.start(duration: duration, initialPause: false) {
+                    onAutoDismiss()
+                }
+            } else {
+                countdown.stop()
+            }
+        }
+
         return LiquidGlassPillView(
             items: items,
             batchTotal: batchTotal,
@@ -497,7 +560,7 @@ public struct WellnessReminderFloatingView: View {
             isPreview: isPreview,
             entranceEdgeOffset: entranceEdgeOffset,
             onHoverChanged: { hovering in
-                if !isPositionPinned {
+                if !pinned {
                     countdown.setPaused(hovering || vm.isSwipingHorizontally)
                 }
             },
@@ -519,32 +582,21 @@ public struct WellnessReminderFloatingView: View {
         .padding(.horizontal, Self.horizontalInset)
         .padding(.vertical, Self.verticalInset)
         .onChange(of: items.first?.id) { _ in
-            if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? min(activeDuration, 4.2) : activeDuration
-                countdown.start(duration: stepDuration, initialPause: false) {
-                    onComplete(item)
-                }
-            } else if !isPositionPinned {
-                countdown.start(duration: activeDuration, initialPause: false) {
-                    onAutoDismiss()
-                }
-            } else {
+            startPillTimer(settings.wellnessPopupDuration)
+        }
+        .onChange(of: settings.wellnessPopupDuration) { newDuration in
+            guard !pinned else { return }
+            startPillTimer(newDuration)
+        }
+        .onChange(of: wellness.isPositionPreviewPinned) { nowPinned in
+            if nowPinned {
                 countdown.stop()
+            } else {
+                startPillTimer(settings.wellnessPopupDuration)
             }
         }
-        .onAppear { [weak countdown] in
-            if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? min(activeDuration, 4.2) : activeDuration
-                countdown?.start(duration: stepDuration, initialPause: false) {
-                    onComplete(item)
-                }
-            } else if !isPositionPinned {
-                countdown?.start(duration: activeDuration, initialPause: false) {
-                    onAutoDismiss()
-                }
-            } else {
-                countdown?.stop()
-            }
+        .onAppear {
+            startPillTimer(activeDuration)
         }
         .onDisappear {
             countdown.stop()
@@ -627,8 +679,36 @@ public struct WellnessReminderFloatingView: View {
             withAnimation(hoverAnim) {
                 vm.isHovered = hovering
             }
-            if !isPositionPinned {
+            if !effectivePositionPinned {
                 countdown.setPaused(hovering || vm.isSwipingHorizontally)
+            }
+        }
+        .onChange(of: settings.wellnessPopupDuration) { [weak vm, weak countdown] newDuration in
+            guard !effectivePositionPinned, let vm else { return }
+            if hasMoreInSequence {
+                let stepDuration: TimeInterval = isPreview ? min(newDuration, 4.2) : newDuration
+                countdown?.start(duration: stepDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
+                    guard let vm, !vm.isDismissing else { return }
+                    countdown?.stop()
+                    vm.triggerCardDismissal(reduceMotion: reduceMotion) { onComplete(item) }
+                }
+            } else {
+                countdown?.start(duration: newDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
+                    guard let vm, !vm.isDismissing else { return }
+                    countdown?.stop()
+                    vm.triggerCardDismissal(reduceMotion: reduceMotion) { onAutoDismiss() }
+                }
+            }
+        }
+        .onChange(of: wellness.isPositionPreviewPinned) { [weak vm, weak countdown] nowPinned in
+            if nowPinned {
+                countdown?.stop()
+            } else if let vm {
+                countdown?.start(duration: settings.wellnessPopupDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
+                    guard let vm, !vm.isDismissing else { return }
+                    countdown?.stop()
+                    vm.triggerCardDismissal(reduceMotion: reduceMotion) { onAutoDismiss() }
+                }
             }
         }
         .onAppear { [weak vm, weak countdown] in
@@ -644,7 +724,7 @@ public struct WellnessReminderFloatingView: View {
                         onComplete(item)
                     }
                 }
-            } else if !isPositionPinned {
+            } else if !effectivePositionPinned {
                 countdown?.start(duration: activeDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
                     guard let vm = vm, !vm.isDismissing else { return }
                     countdown?.stop()

@@ -20,7 +20,8 @@ public final class WellnessManager: ObservableObject {
     @Published public var activeMicroNotification: String?
     @Published public var activeReminders: [WellnessReminderItem] = []
     @Published public private(set) var isPreviewActive: Bool = false
-    private var isPositionPreviewPinned: Bool = false
+    @Published public private(set) var isPositionPreviewPinned: Bool = false
+    @Published public private(set) var gracefulOrbExitToken: UUID? = nil
     private var batchTotalCount: Int = 1
     private var pendingQueue: [WellnessReminderItem] = []
     private var queueWorkItem: DispatchWorkItem?
@@ -154,6 +155,7 @@ public final class WellnessManager: ObservableObject {
         let targetChar = character ?? AppSettings.shared.activeMascot
         let continuousMins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         isPositionPreviewPinned = false
+        gracefulOrbExitToken = nil
         isPreviewActive = true
         activeReminders.removeAll()
 
@@ -191,6 +193,7 @@ public final class WellnessManager: ObservableObject {
             return
         }
         isPositionPreviewPinned = false
+        gracefulOrbExitToken = nil
         isPreviewActive = true
         pendingQueue.removeAll()
         queueWorkItem?.cancel()
@@ -404,19 +407,19 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    public func autoDismissCurrentReminder() {
+    public func autoDismissCurrentReminder(immediateWindowClose: Bool = false) {
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak self] in
-                self?.autoDismissCurrentReminder()
+                self?.autoDismissCurrentReminder(immediateWindowClose: immediateWindowClose)
             }
             return
         }
-        finishCurrentAndAdvanceQueue()
+        finishCurrentAndAdvanceQueue(immediateWindowClose: immediateWindowClose)
     }
 
-    private func finishCurrentAndAdvanceQueue() {
+    private func finishCurrentAndAdvanceQueue(immediateWindowClose: Bool = false) {
         let nextQueued = pendingQueue.isEmpty ? nil : pendingQueue.removeFirst()
-        dismissWindowOnly()
+        dismissWindowOnly(immediate: immediateWindowClose)
         if let next = nextQueued {
             let work = DispatchWorkItem { [weak self] in
                 self?.presentReminder(item: next)
@@ -437,14 +440,15 @@ public final class WellnessManager: ObservableObject {
         queueWorkItem?.cancel()
         queueWorkItem = nil
         batchTotalCount = 1
-        dismissWindowOnly()
+        dismissWindowOnly(immediate: false)
     }
 
-    private func dismissWindowOnly() {
+    private func dismissWindowOnly(immediate: Bool = false) {
         activeReminders.removeAll()
         activeMicroNotification = nil
         isPreviewActive = false
         isPositionPreviewPinned = false
+        gracefulOrbExitToken = nil
         dismissTimer?.invalidate()
 
         trackpadSnapBackWork?.cancel()
@@ -456,6 +460,13 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow else { return }
         self.reminderWindow = nil
         win.ignoresMouseEvents = true
+
+        if immediate {
+            win.alphaValue = 0.0
+            win.orderOut(nil)
+            win.contentView = nil
+            return
+        }
 
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.18 : 0.24
@@ -578,6 +589,24 @@ public final class WellnessManager: ObservableObject {
         })
     }
 
+    public func setPositionDragging(_ isDragging: Bool) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.setPositionDragging(isDragging)
+            }
+            return
+        }
+        isPositionPreviewPinned = isDragging
+        if isDragging && (reminderWindow == nil || activeReminders.isEmpty) {
+            gracefulOrbExitToken = nil
+            isPreviewActive = true
+            batchTotalCount = 1
+            pendingQueue.removeAll()
+            queueWorkItem?.cancel()
+            presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
+        }
+    }
+
     public func togglePreview() {
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak self] in
@@ -586,10 +615,20 @@ public final class WellnessManager: ObservableObject {
             return
         }
         if isPreviewActive && reminderWindow != nil {
-            dismissAll()
+            let style = ReminderAnimationStyle.fromStoredValue(AppSettings.shared.reminderAnimation) ?? .glassPill
+            if style == .glassOrb && gracefulOrbExitToken == nil {
+                isPositionPreviewPinned = false
+                gracefulOrbExitToken = UUID()
+            } else {
+                dismissAll()
+            }
         } else {
-            isPositionPreviewPinned = true
+            isPositionPreviewPinned = false
+            gracefulOrbExitToken = nil
             isPreviewActive = true
+            batchTotalCount = 1
+            pendingQueue.removeAll()
+            queueWorkItem?.cancel()
             presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
         }
     }
@@ -858,7 +897,8 @@ public final class WellnessManager: ObservableObject {
                 self?.completeReminder(item)
             },
             onAutoDismiss: { [weak self] in
-                self?.autoDismissCurrentReminder()
+                let closeImmediately = (style == .glassOrb)
+                self?.autoDismissCurrentReminder(immediateWindowClose: closeImmediately)
             },
             onDismissAll: { [weak self] in
                 self?.dismissAll()

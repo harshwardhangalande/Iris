@@ -1526,7 +1526,7 @@ public struct SettingsView: View {
                                     .foregroundColor(.secondary)
                             }
 
-                            Text("How long reminders stay on screen before auto-hiding (pauses while hovered)")
+                            Text("How long reminders and previews stay before playing the closing animation (pauses while hovered)")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1966,7 +1966,10 @@ public struct SettingsView: View {
                         Slider(
                             value: $settings.wellnessVerticalPosition,
                             in: 0.02...0.90,
-                            step: 0.0025
+                            step: 0.0025,
+                            onEditingChanged: { editing in
+                                wellness.setPositionDragging(editing)
+                            }
                         )
 
                         Image(systemName: "arrow.down.to.line")
@@ -1996,7 +1999,10 @@ public struct SettingsView: View {
                         Slider(
                             value: $settings.wellnessHorizontalPosition,
                             in: 0.05...0.95,
-                            step: 0.01
+                            step: 0.01,
+                            onEditingChanged: { editing in
+                                wellness.setPositionDragging(editing)
+                            }
                         )
 
                         Image(systemName: "arrow.right.to.line")
