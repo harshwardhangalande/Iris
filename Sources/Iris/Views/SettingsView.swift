@@ -1460,6 +1460,28 @@ public struct SettingsView: View {
 
                         Divider().opacity(0.35)
 
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Popup size")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text(settings.wellnessPopupSize.descriptionText)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Picker("", selection: $settings.wellnessPopupSize) {
+                                ForEach(WellnessPopupSize.allCases) { size in
+                                    Text(size.title).tag(size)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 210)
+                        }
+
+                        Divider().opacity(0.35)
+
                         // Quick Test Strip for All 5 Actions
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Preview popup in \(settings.reminderStyle.title):")

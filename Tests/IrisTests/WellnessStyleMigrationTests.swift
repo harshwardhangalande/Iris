@@ -143,4 +143,38 @@ struct WellnessStyleMigrationTests {
         let pureBlack = RGBAColorSpec(0, 0, 0)
         #expect(overBlack.contrastRatio(against: pureBlack) >= 1.25)
     }
+
+    @Test("Popup size presets scale monotonically across Card, Pill & Orb while preserving 28pt hit targets and 18pt screen margins")
+    func popupSizeScalingAndMargins() {
+        #expect(WellnessPopupSize.allCases == [.small, .medium, .large])
+        #expect(WellnessPopupSize.small.cardWidth < WellnessPopupSize.medium.cardWidth)
+        #expect(WellnessPopupSize.medium.cardWidth < WellnessPopupSize.large.cardWidth)
+        #expect(WellnessPopupSize.small.pillMaxWidth < WellnessPopupSize.medium.pillMaxWidth)
+        #expect(WellnessPopupSize.medium.pillMaxWidth < WellnessPopupSize.large.pillMaxWidth)
+        #expect(WellnessPopupSize.small.orbDiameter < WellnessPopupSize.medium.orbDiameter)
+        #expect(WellnessPopupSize.medium.orbDiameter < WellnessPopupSize.large.orbDiameter)
+        #expect(WellnessPopupSize.small.postureRiseTravelDistance == 120)
+        #expect(WellnessPopupSize.medium.postureRiseTravelDistance == 140)
+        #expect(WellnessPopupSize.large.postureRiseTravelDistance == 160)
+
+        let secondaryDisplay = NSRect(x: -1920, y: 0, width: 1920, height: 1055)
+        for size in WellnessPopupSize.allCases {
+            #expect(size.cardActionMinHeight >= 28)
+            #expect(size.confirmButtonDiameter >= 28)
+            for style in ReminderAnimationStyle.allCases {
+                let width = WellnessReminderFloatingView.panelWidth(for: style, popupSize: size)
+                let frame = WellnessManager.computeWindowFrame(
+                    visibleFrame: secondaryDisplay,
+                    windowSize: NSSize(width: width, height: 102),
+                    horizontalPosition: 1.0,
+                    verticalPosition: 0.0
+                )
+                let visibleCardRight = frame.maxX - WellnessReminderFloatingView.horizontalInset
+                let visibleCardTop = frame.maxY - WellnessReminderFloatingView.verticalInset
+                #expect(secondaryDisplay.maxX - visibleCardRight >= 17.5)
+                #expect(secondaryDisplay.maxY - visibleCardTop >= 17.5)
+                #expect(frame.minX >= secondaryDisplay.minX)
+            }
+        }
+    }
 }

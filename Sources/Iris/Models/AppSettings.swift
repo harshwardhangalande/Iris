@@ -161,6 +161,7 @@ public final class AppSettings: ObservableObject {
         static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
         static let orbColorPreset = "iris_orbColorPreset"
         static let orbPopHapticEnabled = "iris_orbPopHapticEnabled"
+        static let wellnessPopupSize = "iris_wellnessPopupSize"
         static let waterReminderEnabled = "iris_waterReminderEnabled"
         static let waterReminderInterval = "iris_waterReminderInterval"
         static let stretchReminderEnabled = "iris_stretchReminderEnabled"
@@ -526,6 +527,10 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(orbPopHapticEnabled, forKey: Keys.orbPopHapticEnabled) }
     }
 
+    @Published public var wellnessPopupSize: WellnessPopupSize {
+        didSet { defaults.set(wellnessPopupSize.rawValue, forKey: Keys.wellnessPopupSize) }
+    }
+
     @Published public var isCrunchPauseEnabled: Bool {
         didSet { defaults.set(isCrunchPauseEnabled, forKey: Keys.isCrunchPauseEnabled) }
     }
@@ -655,6 +660,13 @@ public final class AppSettings: ObservableObject {
             self.orbColorPreset = .irisTheme
         }
         self.orbPopHapticEnabled = d.object(forKey: Keys.orbPopHapticEnabled) != nil ? d.bool(forKey: Keys.orbPopHapticEnabled) : true
+
+        if let rawPopupSize = d.string(forKey: Keys.wellnessPopupSize),
+           let parsedSize = WellnessPopupSize(rawValue: rawPopupSize.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
+            self.wellnessPopupSize = parsedSize
+        } else {
+            self.wellnessPopupSize = .medium
+        }
         self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
         self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
         self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true

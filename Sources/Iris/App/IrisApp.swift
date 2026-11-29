@@ -18,6 +18,7 @@ final class IPCReceiver: NSObject {
             ("com.iris.setUIStyle", #selector(handleSetUIStyle)),
             ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.setOrbPreset", #selector(handleSetOrbPreset)),
+            ("com.iris.setPopupSize", #selector(handleSetPopupSize)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
             ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
             ("com.iris.setWellnessPosition", #selector(handleSetWellnessPosition)),
@@ -143,6 +144,14 @@ final class IPCReceiver: NSObject {
             if let raw = notification.object as? String,
                let preset = OrbColorPreset(rawValue: raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
                 AppSettings.shared.orbColorPreset = preset
+            }
+        }
+    }
+    @objc private func handleSetPopupSize(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String,
+               let size = WellnessPopupSize(rawValue: raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
+                AppSettings.shared.wellnessPopupSize = size
             }
         }
     }

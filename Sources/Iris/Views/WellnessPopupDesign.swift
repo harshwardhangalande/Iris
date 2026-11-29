@@ -126,6 +126,202 @@ public enum WellnessPopupVisualVariant: Equatable, Sendable {
     }
 }
 
+// MARK: - User-Selectable Popup Size Presets (Small / Medium / Large Across All 3 Styles)
+public enum WellnessPopupSize: String, CaseIterable, Identifiable, Equatable, Sendable {
+    case small = "small"
+    case medium = "medium"
+    case large = "large"
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .small: return "Small"
+        case .medium: return "Medium"
+        case .large: return "Large"
+        }
+    }
+
+    public var descriptionText: String {
+        switch self {
+        case .small: return "Compact footprint (28pt orb · 312pt card)"
+        case .medium: return "Balanced default (34pt orb · 352pt card)"
+        case .large: return "Spacious layout (42pt orb · 412pt card)"
+        }
+    }
+
+    public var scaleFactor: CGFloat {
+        switch self {
+        case .small: return 0.86
+        case .medium: return 1.00
+        case .large: return 1.18
+        }
+    }
+
+    // Mascot Card Metrics
+    public var cardWidth: CGFloat {
+        switch self {
+        case .small: return 312
+        case .medium: return 352
+        case .large: return 412
+        }
+    }
+
+    public var cardCornerRadius: CGFloat {
+        switch self {
+        case .small: return 18
+        case .medium: return 20
+        case .large: return 23
+        }
+    }
+
+    public var cardPaddingH: CGFloat {
+        switch self {
+        case .small: return 10
+        case .medium: return 12
+        case .large: return 14
+        }
+    }
+
+    public var cardPaddingV: CGFloat {
+        switch self {
+        case .small: return 10
+        case .medium: return 12
+        case .large: return 14
+        }
+    }
+
+    public var cardRowSpacing: CGFloat {
+        switch self {
+        case .small: return 10
+        case .medium: return 12
+        case .large: return 14
+        }
+    }
+
+    public var avatarDiscSize: CGFloat {
+        switch self {
+        case .small: return 34
+        case .medium: return 40
+        case .large: return 46
+        }
+    }
+
+    public var mascotSize: CGFloat {
+        switch self {
+        case .small: return 26
+        case .medium: return 31
+        case .large: return 36
+        }
+    }
+
+    public var categoryFontSize: CGFloat {
+        switch self {
+        case .small: return 9.5
+        case .medium: return 10.5
+        case .large: return 11.5
+        }
+    }
+
+    public var headlineFontSize: CGFloat {
+        switch self {
+        case .small: return 12.0
+        case .medium: return 13.0
+        case .large: return 14.5
+        }
+    }
+
+    public var cardActionMinHeight: CGFloat {
+        switch self {
+        case .small: return 28
+        case .medium: return 28
+        case .large: return 32
+        }
+    }
+
+    public var cardActionFontSize: CGFloat {
+        switch self {
+        case .small: return 11.0
+        case .medium: return 11.5
+        case .large: return 12.5
+        }
+    }
+
+    // Glass Pill Metrics
+    public var pillMaxWidth: CGFloat {
+        switch self {
+        case .small: return 256
+        case .medium: return 296
+        case .large: return 350
+        }
+    }
+
+    public var pillHeight: CGFloat {
+        switch self {
+        case .small: return 36
+        case .medium: return 42
+        case .large: return 48
+        }
+    }
+
+    public var pillIconCircleSize: CGFloat {
+        switch self {
+        case .small: return 22
+        case .medium: return 26
+        case .large: return 31
+        }
+    }
+
+    public var pillPaddingH: CGFloat {
+        switch self {
+        case .small: return 11
+        case .medium: return 13
+        case .large: return 16
+        }
+    }
+
+    public var pillPaddingV: CGFloat {
+        switch self {
+        case .small: return 7
+        case .medium: return 9
+        case .large: return 11
+        }
+    }
+
+    public var confirmButtonDiameter: CGFloat {
+        switch self {
+        case .small: return 34
+        case .medium: return 38
+        case .large: return 44
+        }
+    }
+
+    public var stackShadowPillWidth: CGFloat {
+        switch self {
+        case .small: return 232
+        case .medium: return 268
+        case .large: return 318
+        }
+    }
+
+    // Glass Orb Metrics
+    public var orbDiameter: CGFloat {
+        switch self {
+        case .small: return 28
+        case .medium: return 34
+        case .large: return 42
+        }
+    }
+
+    public var postureRiseTravelDistance: CGFloat {
+        switch self {
+        case .small: return 120
+        case .medium: return 140
+        case .large: return 160
+        }
+    }
+}
+
 // MARK: - Contrast-Safe RGBA Color Pair (Testable Without UI Window Host)
 public struct RGBAColorSpec: Equatable, Sendable {
     public let r: Double
