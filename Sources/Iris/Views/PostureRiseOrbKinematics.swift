@@ -43,6 +43,18 @@ public struct OrbVisualPalette: Sendable {
                 : Color(.sRGB, red: 0.08, green: 0.095, blue: 0.125, opacity: 0.46))
 
         if preset == .reference {
+            if kind == "blink" {
+                return OrbVisualPalette(
+                    orbGradientStops: [
+                        Color(.sRGB, red: 0.906, green: 0.349, blue: 0.776, opacity: 1.0), // #E759C6 orchid (bottom-left)
+                        Color(.sRGB, red: 0.910, green: 0.333, blue: 0.729, opacity: 1.0), // #E855BA hot pink mid
+                        Color(.sRGB, red: 0.922, green: 0.443, blue: 0.188, opacity: 1.0)  // #EB7130 warm orange (top-right)
+                    ],
+                    iconInk: Color(.sRGB, red: 0.204, green: 0.078, blue: 0.306, opacity: 1.0), // #34144E very dark indigo
+                    darkGlassOverlayColor: darkGlassTint,
+                    glassHairlineBorder: Color.white.opacity(hairlineAlpha)
+                )
+            }
             return OrbVisualPalette(
                 orbGradientStops: [
                     Color(.sRGB, red: 0.914, green: 0.333, blue: 0.718, opacity: 1.0), // #E955B7 orchid magenta (bottom-left)
@@ -93,6 +105,7 @@ public struct PostureRiseOrbState: Equatable, Sendable {
     public let waterFillLevel: CGFloat          // 0.24 -> 0.92 for water reminders
     public let breathScale: CGFloat             // ~0.88...1.14 for breath reminders
     public let stretchReach: CGFloat            // 0...1 for stretch reminders
+    public let blinkState: BlinkOrbEyeState     // blink icon scene state (chevron -> squash -> double-blink -> happy arcs)
     public let isFinished: Bool
 }
 
@@ -106,14 +119,15 @@ public enum PostureRiseOrbKinematics {
     public static let preferredLiveTravelDistance: CGFloat = 140.0
     public static let settledOrbDiameter: CGFloat = 34.0
 
-    /// Evaluates complete storyboard state from a single monotonic clock `t`.
+    /// Evaluates complete storyboard state from a single monotonic clock `t` across all pluggable icon scenes.
     /// Relative scales are normalized against settled orb diameter `d = 1.0`.
     public static func state(at t: TimeInterval, kind: String = "posture", reduceMotion: Bool = false) -> PostureRiseOrbState {
         let clampedT = max(0.0, t)
-        let isPosture = (kind == "posture")
+        let sceneKind = OrbIconSceneKind.from(kind: kind)
+        let isPosture = (sceneKind == .posture)
 
         if reduceMotion {
-            // Reduce Motion: simple fade-in (0.18s), hold final arrow at resting position, simple fade-out (2.82..3.00s).
+            // Reduce Motion: simple fade-in (0.18s), hold settled icon (happy arcs for Blink, up-arrow for Posture), simple fade-out (2.82..3.00s).
             if clampedT >= totalDuration {
                 return PostureRiseOrbState(
                     time: clampedT,
@@ -128,6 +142,7 @@ public enum PostureRiseOrbKinematics {
                     waterFillLevel: 0.72,
                     breathScale: 1.0,
                     stretchReach: 1.0,
+                    blinkState: .restingHappyArcs,
                     isFinished: true
                 )
             }
@@ -147,21 +162,22 @@ public enum PostureRiseOrbKinematics {
                 waterFillLevel: 0.72,
                 breathScale: 1.0,
                 stretchReach: 1.0,
+                blinkState: .restingHappyArcs,
                 isFinished: false
             )
         }
 
-        // 1. Outer Dark Glass Disc Scale & Opacity (0.07..0.40s grow; 2.25..2.40s swell; 2.40..3.00s shrink ease-out)
+        // 1. Outer Dark Glass Disc Scale & Opacity (0.03..0.40s tiny speck grow; 2.24..2.42s swell; 2.42..3.00s shrink ease-out)
         let discScale: Double
         let discOpacity: Double
-        if clampedT < 0.07 {
+        if clampedT < 0.03 {
             discScale = 0.0
             discOpacity = 0.0
         } else if clampedT < 0.40 {
-            let u = (clampedT - 0.07) / 0.33
-            let e = 1.0 - pow(1.0 - u, 3.0)
-            discScale = 0.14 + 1.02 * e // reaches 1.16d at 0.40s (leaves visible glass halo around orb pop)
-            discOpacity = smoothstep(0.07, 0.14, clampedT)
+            let u = (clampedT - 0.03) / 0.37
+            let e = 1.0 - pow(1.0 - u, 1.85)
+            discScale = 0.04 + 1.12 * e // ~0.40d at 0.10s, settling at 1.16d by 0.40s
+            discOpacity = smoothstep(0.03, 0.10, clampedT)
         } else if clampedT < 2.24 {
             let popHalo = (clampedT < 0.90) ? 0.04 * smoothstep(0.50, 0.72, clampedT) : 0.03
             discScale = 1.16 + popHalo
@@ -271,9 +287,13 @@ public enum PostureRiseOrbKinematics {
         }()
 
         let stretchReach: Double = {
-            guard kind == "stretch" else { return 0.0 }
+            guard sceneKind == .stretch else { return 0.0 }
             return smoothstep(0.92, 1.60, clampedT)
         }()
+
+        let blinkState = (sceneKind == .blink)
+            ? BlinkOrbKinematics.sample(at: clampedT, reduceMotion: false)
+            : .restingHappyArcs
 
         return PostureRiseOrbState(
             time: clampedT,
@@ -288,6 +308,7 @@ public enum PostureRiseOrbKinematics {
             waterFillLevel: CGFloat(waterFill),
             breathScale: CGFloat(breathScale),
             stretchReach: CGFloat(stretchReach),
+            blinkState: blinkState,
             isFinished: clampedT >= totalDuration
         )
     }

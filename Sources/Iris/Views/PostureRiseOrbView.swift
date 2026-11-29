@@ -458,12 +458,11 @@ public struct PostureRiseOrbView: View {
                 .frame(width: iconBoxSide, height: iconBoxSide)
 
         case "blink":
-            OrbAnimatedGlyphView(
-                kind: "blink",
-                size: orbDiameter * 0.54,
-                tintColor: palette.iconInk,
-                pupilCutoutColor: palette.orbGradientStops.last ?? .white,
-                isActive: (fixedTime == nil) && !reduceMotion && state.time >= 0.62
+            BlinkOrbIconView(
+                eyeState: state.blinkState,
+                orbDiameter: orbDiameter,
+                inkColor: palette.iconInk,
+                reduceMotion: reduceMotion
             )
 
         case "water":
@@ -546,24 +545,49 @@ private struct PostureRiseOrbScrubberPreviewCanvas: View {
     @StateObject private var preview = PostureOrbPreviewScrubberState()
     @StateObject private var clock = PostureRiseOrbClockController()
 
-    private static let keyTimestamps: [Double] = [0.50, 0.67, 1.00, 1.17, 1.20, 1.40, 2.00, 2.40]
+    private static let postureTimestamps: [Double] = [0.50, 0.67, 1.00, 1.17, 1.20, 1.40, 2.00, 2.40]
+    private static let blinkTimestamps: [Double] = [0.50, 0.70, 0.90, 1.10, 1.20, 1.40, 2.00]
 
-    private var warmReferenceBackdrop: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(.sRGB, red: 0.46, green: 0.06, blue: 0.10, opacity: 1.0),
-                    Color(.sRGB, red: 0.86, green: 0.18, blue: 0.05, opacity: 1.0),
-                    Color(.sRGB, red: 0.60, green: 0.12, blue: 0.16, opacity: 1.0)
-                ],
-                startPoint: .topTrailing,
-                endPoint: .bottomLeading
-            )
-            Ellipse()
-                .fill(Color(.sRGB, red: 0.94, green: 0.25, blue: 0.18, opacity: 0.35))
-                .frame(width: 420, height: 260)
-                .rotationEffect(.degrees(-22))
-                .offset(x: 40, y: -40)
+    private var activeTimestamps: [Double] {
+        preview.kind == "blink" ? Self.blinkTimestamps : Self.postureTimestamps
+    }
+
+    @ViewBuilder
+    private var sceneBackdrop: some View {
+        if preview.kind == "blink" {
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(.sRGB, red: 0.24, green: 0.08, blue: 0.56, opacity: 1.0),
+                        Color(.sRGB, red: 0.48, green: 0.14, blue: 0.68, opacity: 1.0),
+                        Color(.sRGB, red: 0.16, green: 0.06, blue: 0.36, opacity: 1.0)
+                    ],
+                    startPoint: .topTrailing,
+                    endPoint: .bottomLeading
+                )
+                Ellipse()
+                    .fill(Color(.sRGB, red: 0.55, green: 0.18, blue: 0.78, opacity: 0.34))
+                    .frame(width: 420, height: 260)
+                    .rotationEffect(.degrees(-22))
+                    .offset(x: 40, y: -40)
+            }
+        } else {
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(.sRGB, red: 0.46, green: 0.06, blue: 0.10, opacity: 1.0),
+                        Color(.sRGB, red: 0.86, green: 0.18, blue: 0.05, opacity: 1.0),
+                        Color(.sRGB, red: 0.60, green: 0.12, blue: 0.16, opacity: 1.0)
+                    ],
+                    startPoint: .topTrailing,
+                    endPoint: .bottomLeading
+                )
+                Ellipse()
+                    .fill(Color(.sRGB, red: 0.94, green: 0.25, blue: 0.18, opacity: 0.35))
+                    .frame(width: 420, height: 260)
+                    .rotationEffect(.degrees(-22))
+                    .offset(x: 40, y: -40)
+            }
         }
     }
 
@@ -598,9 +622,9 @@ private struct PostureRiseOrbScrubberPreviewCanvas: View {
             HStack(spacing: 16) {
                 VStack(spacing: 8) {
                     ZStack {
-                        warmReferenceBackdrop
+                        sceneBackdrop
                         PostureRiseOrbView(
-                            item: WellnessReminderItem(title: "Drop shoulders & sit tall", icon: "figure.walk", kind: preview.kind),
+                            item: WellnessReminderItem(title: "Signature Orb", icon: "figure.walk", kind: preview.kind),
                             orbDiameter: 48,
                             travelDistance: 120,
                             preset: preview.preset,
@@ -624,25 +648,31 @@ private struct PostureRiseOrbScrubberPreviewCanvas: View {
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
                         let st = PostureRiseOrbKinematics.state(at: preview.scrubbedTime, kind: preview.kind)
-                        Text(String(format: "disc:%.2f orb:%.2f y:%.2f cap:%.2f p:%.2f", st.discScale, st.orbScale, st.orbYNormalized, st.capsuleLengthFactor, st.iconMorphProgress))
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundColor(.secondary)
+                        if preview.kind == "blink" {
+                            Text(String(format: "disc:%.2f orb:%.2f open:%.2f arc:%.2f sqY:%.2f", st.discScale, st.orbScale, st.blinkState.openness, st.blinkState.arcBlend, st.blinkState.squashScaleY))
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        } else {
+                            Text(String(format: "disc:%.2f orb:%.2f y:%.2f cap:%.2f p:%.2f", st.discScale, st.orbScale, st.orbYNormalized, st.capsuleLengthFactor, st.iconMorphProgress))
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
                     }
 
                     Slider(value: $preview.scrubbedTime, in: 0.0...3.10, step: 0.01)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(Self.keyTimestamps, id: \.self) { ts in
+                            ForEach(activeTimestamps, id: \.self) { ts in
                                 Button(action: {
                                     preview.stop()
                                     preview.scrubbedTime = ts
                                 }) {
                                     VStack(spacing: 4) {
                                         ZStack {
-                                            warmReferenceBackdrop
+                                            sceneBackdrop
                                             PostureRiseOrbView(
-                                                item: WellnessReminderItem(title: "Posture", icon: "figure.walk", kind: preview.kind),
+                                                item: WellnessReminderItem(title: "Preview", icon: "eye.fill", kind: preview.kind),
                                                 orbDiameter: 38,
                                                 travelDistance: 74,
                                                 preset: preview.preset,
@@ -680,28 +710,39 @@ private struct PostureRiseOrbScrubberPreviewCanvas: View {
 }
 
 struct PostureRiseOrb_Previews: PreviewProvider {
-    private static let storyboardSnapshots: [Double] = [0.50, 0.67, 1.00, 1.17, 1.20, 1.40, 2.00, 2.40]
+    private static let postureSnapshots: [Double] = [0.50, 0.67, 1.00, 1.17, 1.20, 1.40, 2.00, 2.40]
+    private static let blinkSnapshots: [Double] = [0.50, 0.70, 0.90, 1.10, 1.20, 1.40, 2.00]
 
-    private static func snapshotStrip(preset: OrbColorPreset, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private static func snapshotStrip(kind: String, timestamps: [Double], preset: OrbColorPreset, title: String) -> some View {
+        let isBlink = (kind == "blink")
+        return VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.system(size: 12, weight: .bold))
             HStack(spacing: 8) {
-                ForEach(storyboardSnapshots, id: \.self) { ts in
+                ForEach(timestamps, id: \.self) { ts in
                     VStack(spacing: 4) {
                         ZStack {
                             LinearGradient(
-                                colors: [
-                                    Color(.sRGB, red: 0.46, green: 0.06, blue: 0.10, opacity: 1.0),
-                                    Color(.sRGB, red: 0.86, green: 0.18, blue: 0.05, opacity: 1.0)
-                                ],
+                                colors: isBlink
+                                    ? [
+                                        Color(.sRGB, red: 0.24, green: 0.08, blue: 0.56, opacity: 1.0),
+                                        Color(.sRGB, red: 0.48, green: 0.14, blue: 0.68, opacity: 1.0)
+                                    ]
+                                    : [
+                                        Color(.sRGB, red: 0.46, green: 0.06, blue: 0.10, opacity: 1.0),
+                                        Color(.sRGB, red: 0.86, green: 0.18, blue: 0.05, opacity: 1.0)
+                                    ],
                                 startPoint: .topTrailing,
                                 endPoint: .bottomLeading
                             )
                             PostureRiseOrbView(
-                                item: WellnessReminderItem(title: "Drop shoulders & sit tall", icon: "figure.walk", kind: "posture"),
-                                orbDiameter: 40,
-                                travelDistance: 78,
+                                item: WellnessReminderItem(
+                                    title: isBlink ? "Blink your eyes gently" : "Drop shoulders & sit tall",
+                                    icon: isBlink ? "eye.fill" : "figure.walk",
+                                    kind: kind
+                                ),
+                                orbDiameter: 44,
+                                travelDistance: isBlink ? 0 : 78,
                                 preset: preset,
                                 colorTheme: .biophilicSage,
                                 fixedTime: ts,
@@ -709,7 +750,7 @@ struct PostureRiseOrb_Previews: PreviewProvider {
                                 clock: PostureRiseOrbClockController()
                             )
                         }
-                        .frame(width: 74, height: 148)
+                        .frame(width: 78, height: isBlink ? 96 : 148)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                         Text(String(format: "t=%.2fs", ts))
@@ -724,13 +765,19 @@ struct PostureRiseOrb_Previews: PreviewProvider {
     static var previews: some View {
         Group {
             PostureRiseOrbScrubberPreviewCanvas()
-                .previewDisplayName("Posture Orb Interactive Time Scrubber")
+                .previewDisplayName("Signature Orb Interactive Time Scrubber")
 
-            snapshotStrip(preset: .reference, title: "Storyboard Reference Snapshots (0.50 – 2.40s)")
-                .previewDisplayName("Snapshots · Reference Palette")
+            snapshotStrip(kind: "blink", timestamps: blinkSnapshots, preset: .reference, title: "Blink Reference Snapshots (0.50 – 2.00s)")
+                .previewDisplayName("Blink Snapshots · Reference Palette")
 
-            snapshotStrip(preset: .irisTheme, title: "Iris Theme Snapshots (0.50 – 2.40s)")
-                .previewDisplayName("Snapshots · Iris Theme")
+            snapshotStrip(kind: "blink", timestamps: blinkSnapshots, preset: .irisTheme, title: "Blink Iris Theme Snapshots (0.50 – 2.00s)")
+                .previewDisplayName("Blink Snapshots · Iris Theme")
+
+            snapshotStrip(kind: "posture", timestamps: postureSnapshots, preset: .reference, title: "Posture Reference Snapshots (0.50 – 2.40s)")
+                .previewDisplayName("Posture Snapshots · Reference Palette")
+
+            snapshotStrip(kind: "posture", timestamps: postureSnapshots, preset: .irisTheme, title: "Posture Iris Theme Snapshots (0.50 – 2.40s)")
+                .previewDisplayName("Posture Snapshots · Iris Theme")
         }
     }
 }
