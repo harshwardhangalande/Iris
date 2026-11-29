@@ -19,6 +19,8 @@ final class IPCReceiver: NSObject {
             ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.setOrbPreset", #selector(handleSetOrbPreset)),
             ("com.iris.setPopupSize", #selector(handleSetPopupSize)),
+            ("com.iris.setPopupScale", #selector(handleSetPopupScale)),
+            ("com.iris.setPopupDuration", #selector(handleSetPopupDuration)),
             ("com.iris.togglePreview", #selector(handleTogglePreview)),
             ("com.iris.resetWellnessPosition", #selector(handleResetWellnessPosition)),
             ("com.iris.setWellnessPosition", #selector(handleSetWellnessPosition)),
@@ -149,9 +151,26 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleSetPopupSize(_ notification: Notification) {
         DispatchQueue.main.async {
-            if let raw = notification.object as? String,
-               let size = WellnessPopupSize(rawValue: raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
-                AppSettings.shared.wellnessPopupSize = size
+            guard let raw = notification.object as? String else { return }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let size = WellnessPopupSize(rawValue: trimmed) {
+                AppSettings.shared.wellnessPopupScale = Double(size.scaleFactor)
+            } else if let scale = Double(trimmed), scale.isFinite {
+                AppSettings.shared.wellnessPopupScale = scale
+            }
+        }
+    }
+    @objc private func handleSetPopupScale(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String, let scale = Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)), scale.isFinite {
+                AppSettings.shared.wellnessPopupScale = scale
+            }
+        }
+    }
+    @objc private func handleSetPopupDuration(_ notification: Notification) {
+        DispatchQueue.main.async {
+            if let raw = notification.object as? String, let secs = Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)), secs.isFinite {
+                AppSettings.shared.wellnessPopupDuration = secs
             }
         }
     }

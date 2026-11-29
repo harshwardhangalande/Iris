@@ -126,7 +126,68 @@ public enum WellnessPopupVisualVariant: Equatable, Sendable {
     }
 }
 
-// MARK: - User-Selectable Popup Size Presets (Small / Medium / Large Across All 3 Styles)
+// MARK: - Continuous Popup Size Metrics & Legacy 3-Stop Presets (Scale 0.75...2.00 Across All 3 Styles)
+public struct WellnessPopupMetrics: Equatable, Sendable {
+    public static let minScale: Double = 0.75
+    public static let maxScale: Double = 2.00
+    public static let defaultScale: Double = 1.00
+
+    public static let minDuration: TimeInterval = 3.0
+    public static let maxDuration: TimeInterval = 30.0
+    public static let defaultDuration: TimeInterval = 6.0
+
+    public let scaleFactor: CGFloat
+    public let cardWidth: CGFloat
+    public let cardCornerRadius: CGFloat
+    public let cardPaddingH: CGFloat
+    public let cardPaddingV: CGFloat
+    public let cardRowSpacing: CGFloat
+    public let avatarDiscSize: CGFloat
+    public let mascotSize: CGFloat
+    public let categoryFontSize: CGFloat
+    public let headlineFontSize: CGFloat
+    public let cardActionMinHeight: CGFloat
+    public let cardActionFontSize: CGFloat
+    public let pillMaxWidth: CGFloat
+    public let pillHeight: CGFloat
+    public let pillIconCircleSize: CGFloat
+    public let pillPaddingH: CGFloat
+    public let pillPaddingV: CGFloat
+    public let confirmButtonDiameter: CGFloat
+    public let stackShadowPillWidth: CGFloat
+    public let orbDiameter: CGFloat
+    public let postureRiseTravelDistance: CGFloat
+
+    public init(scale rawScale: Double) {
+        let clamped = CGFloat(min(max(rawScale.isFinite ? rawScale : Self.defaultScale, Self.minScale), Self.maxScale))
+        self.scaleFactor = clamped
+        let typographyFactor = min(max(0.28 + 0.72 * clamped, 0.82), 1.72)
+
+        self.cardWidth = round(352 * clamped)
+        self.cardCornerRadius = round(20 * min(max(0.85, clamped * 0.95), 1.45))
+        self.cardPaddingH = max(9, round(12 * clamped))
+        self.cardPaddingV = max(9, round(12 * clamped))
+        self.cardRowSpacing = max(8, round(12 * clamped))
+        self.avatarDiscSize = round(40 * clamped)
+        self.mascotSize = round(31 * clamped)
+        self.categoryFontSize = (round(10.5 * typographyFactor * 2.0) / 2.0)
+        self.headlineFontSize = (round(13.0 * typographyFactor * 2.0) / 2.0)
+        self.cardActionMinHeight = max(28, round(28 * max(1.0, clamped)))
+        self.cardActionFontSize = (round(11.5 * typographyFactor * 2.0) / 2.0)
+
+        self.pillMaxWidth = round(296 * clamped)
+        self.pillHeight = round(42 * clamped)
+        self.pillIconCircleSize = round(26 * clamped)
+        self.pillPaddingH = max(10, round(13 * clamped))
+        self.pillPaddingV = max(6, round(9 * clamped))
+        self.confirmButtonDiameter = max(28, round(38 * clamped))
+        self.stackShadowPillWidth = round(268 * clamped)
+
+        self.orbDiameter = round(34 * clamped)
+        self.postureRiseTravelDistance = round(min(220.0, max(96.0, 140.0 * clamped)))
+    }
+}
+
 public enum WellnessPopupSize: String, CaseIterable, Identifiable, Equatable, Sendable {
     case small = "small"
     case medium = "medium"
@@ -143,183 +204,48 @@ public enum WellnessPopupSize: String, CaseIterable, Identifiable, Equatable, Se
     }
 
     public var descriptionText: String {
-        switch self {
-        case .small: return "Compact footprint (28pt orb · 312pt card)"
-        case .medium: return "Balanced default (34pt orb · 352pt card)"
-        case .large: return "Spacious layout (42pt orb · 412pt card)"
-        }
+        let m = metrics
+        return "\(title) (\(Int(round(m.orbDiameter)))pt orb · \(Int(round(m.cardWidth)))pt card)"
     }
 
     public var scaleFactor: CGFloat {
         switch self {
-        case .small: return 0.86
+        case .small: return 0.85
         case .medium: return 1.00
-        case .large: return 1.18
+        case .large: return 1.35
         }
     }
 
-    // Mascot Card Metrics
-    public var cardWidth: CGFloat {
-        switch self {
-        case .small: return 312
-        case .medium: return 352
-        case .large: return 412
-        }
+    public var metrics: WellnessPopupMetrics {
+        WellnessPopupMetrics(scale: Double(scaleFactor))
     }
 
-    public var cardCornerRadius: CGFloat {
-        switch self {
-        case .small: return 18
-        case .medium: return 20
-        case .large: return 23
-        }
+    public static func nearest(toScale scale: Double) -> WellnessPopupSize {
+        if scale < 0.93 { return .small }
+        if scale > 1.15 { return .large }
+        return .medium
     }
 
-    public var cardPaddingH: CGFloat {
-        switch self {
-        case .small: return 10
-        case .medium: return 12
-        case .large: return 14
-        }
-    }
-
-    public var cardPaddingV: CGFloat {
-        switch self {
-        case .small: return 10
-        case .medium: return 12
-        case .large: return 14
-        }
-    }
-
-    public var cardRowSpacing: CGFloat {
-        switch self {
-        case .small: return 10
-        case .medium: return 12
-        case .large: return 14
-        }
-    }
-
-    public var avatarDiscSize: CGFloat {
-        switch self {
-        case .small: return 34
-        case .medium: return 40
-        case .large: return 46
-        }
-    }
-
-    public var mascotSize: CGFloat {
-        switch self {
-        case .small: return 26
-        case .medium: return 31
-        case .large: return 36
-        }
-    }
-
-    public var categoryFontSize: CGFloat {
-        switch self {
-        case .small: return 9.5
-        case .medium: return 10.5
-        case .large: return 11.5
-        }
-    }
-
-    public var headlineFontSize: CGFloat {
-        switch self {
-        case .small: return 12.0
-        case .medium: return 13.0
-        case .large: return 14.5
-        }
-    }
-
-    public var cardActionMinHeight: CGFloat {
-        switch self {
-        case .small: return 28
-        case .medium: return 28
-        case .large: return 32
-        }
-    }
-
-    public var cardActionFontSize: CGFloat {
-        switch self {
-        case .small: return 11.0
-        case .medium: return 11.5
-        case .large: return 12.5
-        }
-    }
-
-    // Glass Pill Metrics
-    public var pillMaxWidth: CGFloat {
-        switch self {
-        case .small: return 256
-        case .medium: return 296
-        case .large: return 350
-        }
-    }
-
-    public var pillHeight: CGFloat {
-        switch self {
-        case .small: return 36
-        case .medium: return 42
-        case .large: return 48
-        }
-    }
-
-    public var pillIconCircleSize: CGFloat {
-        switch self {
-        case .small: return 22
-        case .medium: return 26
-        case .large: return 31
-        }
-    }
-
-    public var pillPaddingH: CGFloat {
-        switch self {
-        case .small: return 11
-        case .medium: return 13
-        case .large: return 16
-        }
-    }
-
-    public var pillPaddingV: CGFloat {
-        switch self {
-        case .small: return 7
-        case .medium: return 9
-        case .large: return 11
-        }
-    }
-
-    public var confirmButtonDiameter: CGFloat {
-        switch self {
-        case .small: return 34
-        case .medium: return 38
-        case .large: return 44
-        }
-    }
-
-    public var stackShadowPillWidth: CGFloat {
-        switch self {
-        case .small: return 232
-        case .medium: return 268
-        case .large: return 318
-        }
-    }
-
-    // Glass Orb Metrics
-    public var orbDiameter: CGFloat {
-        switch self {
-        case .small: return 28
-        case .medium: return 34
-        case .large: return 42
-        }
-    }
-
-    public var postureRiseTravelDistance: CGFloat {
-        switch self {
-        case .small: return 120
-        case .medium: return 140
-        case .large: return 160
-        }
-    }
+    public var cardWidth: CGFloat { metrics.cardWidth }
+    public var cardCornerRadius: CGFloat { metrics.cardCornerRadius }
+    public var cardPaddingH: CGFloat { metrics.cardPaddingH }
+    public var cardPaddingV: CGFloat { metrics.cardPaddingV }
+    public var cardRowSpacing: CGFloat { metrics.cardRowSpacing }
+    public var avatarDiscSize: CGFloat { metrics.avatarDiscSize }
+    public var mascotSize: CGFloat { metrics.mascotSize }
+    public var categoryFontSize: CGFloat { metrics.categoryFontSize }
+    public var headlineFontSize: CGFloat { metrics.headlineFontSize }
+    public var cardActionMinHeight: CGFloat { metrics.cardActionMinHeight }
+    public var cardActionFontSize: CGFloat { metrics.cardActionFontSize }
+    public var pillMaxWidth: CGFloat { metrics.pillMaxWidth }
+    public var pillHeight: CGFloat { metrics.pillHeight }
+    public var pillIconCircleSize: CGFloat { metrics.pillIconCircleSize }
+    public var pillPaddingH: CGFloat { metrics.pillPaddingH }
+    public var pillPaddingV: CGFloat { metrics.pillPaddingV }
+    public var confirmButtonDiameter: CGFloat { metrics.confirmButtonDiameter }
+    public var stackShadowPillWidth: CGFloat { metrics.stackShadowPillWidth }
+    public var orbDiameter: CGFloat { metrics.orbDiameter }
+    public var postureRiseTravelDistance: CGFloat { metrics.postureRiseTravelDistance }
 }
 
 // MARK: - Contrast-Safe RGBA Color Pair (Testable Without UI Window Host)

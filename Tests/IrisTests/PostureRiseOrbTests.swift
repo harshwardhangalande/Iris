@@ -164,6 +164,13 @@ struct PostureRiseOrbTests {
         let tEnd = clock.clockTime(at: start.addingTimeInterval(3.01), allowHaptics: false)
         #expect(tEnd == PostureRiseOrbKinematics.totalDuration)
 
+        // Extended on-screen duration (e.g. 8s timeout) parks at 0% CPU after entrance until closing exit
+        let extendedClock = PostureRiseOrbClockController()
+        let extStart = Date()
+        extendedClock.startEntrance(kind: "posture", reduceMotion: false, continuousOneShot: true, totalDuration: 8.0)
+        let holdSample = extendedClock.clockTime(at: extStart.addingTimeInterval(4.5), allowHaptics: false)
+        #expect(abs(holdSample - PostureRiseOrbKinematics.parkHoldTime) < 0.01)
+
         clock.pauseForExpansion()
         #expect(!clock.isTimelineActive)
     }

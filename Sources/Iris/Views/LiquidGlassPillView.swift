@@ -280,7 +280,7 @@ public struct LiquidGlassPillView: View {
     let batchTotal: Int
     let holdToConfirm: Bool
     let startsCollapsedAsOrb: Bool
-    let popupSize: WellnessPopupSize
+    let metrics: WellnessPopupMetrics
     let countdownProgress: Double
     let isPreview: Bool
     let entranceEdgeOffset: CGSize
@@ -294,6 +294,7 @@ public struct LiquidGlassPillView: View {
         holdToConfirm: Bool,
         startsCollapsedAsOrb: Bool = false,
         popupSize: WellnessPopupSize = .medium,
+        popupScale: Double? = nil,
         countdownProgress: Double = 1.0,
         isPreview: Bool = false,
         entranceEdgeOffset: CGSize = CGSize(width: 0, height: -34),
@@ -305,7 +306,7 @@ public struct LiquidGlassPillView: View {
         self.batchTotal = max(1, batchTotal)
         self.holdToConfirm = holdToConfirm
         self.startsCollapsedAsOrb = startsCollapsedAsOrb
-        self.popupSize = popupSize
+        self.metrics = WellnessPopupMetrics(scale: popupScale ?? Double(popupSize.scaleFactor))
         self.countdownProgress = countdownProgress
         self.isPreview = isPreview
         self.entranceEdgeOffset = entranceEdgeOffset
@@ -357,8 +358,8 @@ public struct LiquidGlassPillView: View {
                     Capsule(style: .continuous)
                         .stroke(Color.white.opacity(vm.ripplePhases[index] ? 0.0 : 0.26), lineWidth: 1.0)
                         .frame(
-                            width: vm.showSplitButton ? (popupSize.pillMaxWidth * 0.96) : (popupSize.pillMaxWidth * 0.83),
-                            height: popupSize.pillHeight
+                            width: vm.showSplitButton ? (metrics.pillMaxWidth * 0.96) : (metrics.pillMaxWidth * 0.83),
+                            height: metrics.pillHeight
                         )
                         .scaleEffect(vm.ripplePhases[index] ? (1.14 + CGFloat(index) * 0.07) : 0.94)
                         .allowsHitTesting(false)
@@ -371,9 +372,9 @@ public struct LiquidGlassPillView: View {
                     Capsule(style: .continuous)
                         .fill(Color(.sRGB, red: 0.075, green: 0.085, blue: 0.115, opacity: 0.72))
                         .overlay(Capsule(style: .continuous).strokeBorder(borderInk.opacity(0.65), lineWidth: 0.5))
-                        .frame(width: popupSize.stackShadowPillWidth, height: popupSize.pillHeight)
+                        .frame(width: metrics.stackShadowPillWidth, height: metrics.pillHeight)
                         .scaleEffect(1.0 - CGFloat(layer) * 0.045)
-                        .offset(y: CGFloat(layer) * 5.5 * popupSize.scaleFactor)
+                        .offset(y: CGFloat(layer) * 5.5 * metrics.scaleFactor)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                         .allowsHitTesting(false)
                 }
@@ -475,7 +476,7 @@ public struct LiquidGlassPillView: View {
         borderWidth: CGFloat,
         usesNativeGlass: Bool
     ) -> some View {
-        let dropDiameter = popupSize.orbDiameter
+        let dropDiameter = metrics.orbDiameter
         let dropletCore = Button(action: {
             vm.expandFromOrb(reduceMotion: reduceMotion)
         }) {
@@ -517,14 +518,14 @@ public struct LiquidGlassPillView: View {
                 performConfirmAction()
             }
         }) {
-            HStack(spacing: max(8, 10 * popupSize.scaleFactor)) {
+            HStack(spacing: max(8, 10 * metrics.scaleFactor)) {
                 Circle()
                     .fill(Color.white.opacity(reduceTransparency && colorScheme == .light ? 0.12 : 0.11))
-                    .frame(width: popupSize.pillIconCircleSize, height: popupSize.pillIconCircleSize)
-                    .overlay(dropletIconGlyph(fgInk: fgInk, size: popupSize.pillIconCircleSize * 0.5))
+                    .frame(width: metrics.pillIconCircleSize, height: metrics.pillIconCircleSize)
+                    .overlay(dropletIconGlyph(fgInk: fgInk, size: metrics.pillIconCircleSize * 0.5))
 
                 Text(item.title)
-                    .font(.system(size: popupSize.headlineFontSize, weight: .semibold, design: .rounded))
+                    .font(.system(size: metrics.headlineFontSize, weight: .semibold, design: .rounded))
                     .foregroundColor(fgInk)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -541,16 +542,16 @@ public struct LiquidGlassPillView: View {
                 if items.count > 1 {
                     let currentStep = max(1, batchTotal - items.count + 1)
                     Text("\(currentStep)/\(max(batchTotal, items.count))")
-                        .font(.system(size: max(9, 10 * popupSize.scaleFactor), weight: .bold, design: .rounded))
+                        .font(.system(size: max(9, 10 * min(1.35, metrics.scaleFactor)), weight: .bold, design: .rounded))
                         .foregroundColor(fgInk.opacity(0.70))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(fgInk.opacity(0.14)))
                 }
             }
-            .padding(.horizontal, popupSize.pillPaddingH)
-            .padding(.vertical, popupSize.pillPaddingV)
-            .frame(maxWidth: popupSize.pillMaxWidth)
+            .padding(.horizontal, metrics.pillPaddingH)
+            .padding(.vertical, metrics.pillPaddingV)
+            .frame(maxWidth: metrics.pillMaxWidth)
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
@@ -646,7 +647,7 @@ public struct LiquidGlassPillView: View {
         let spec = WellnessPopupCategorySpec.forKind(frontItem.kind)
         let ringColor = Color(.sRGB, red: 0.24, green: 0.88, blue: 0.72, opacity: 1.0)
 
-        let btnDiameter = popupSize.confirmButtonDiameter
+        let btnDiameter = metrics.confirmButtonDiameter
         let ringDiameter = btnDiameter - 6
         let baseBtn = Button(action: {
             if !holdToConfirm {
@@ -656,17 +657,17 @@ public struct LiquidGlassPillView: View {
             ZStack {
                 if holdToConfirm {
                     Circle()
-                        .stroke(fgInk.opacity(0.18), lineWidth: 2.2)
+                        .stroke(fgInk.opacity(0.18), lineWidth: max(2.0, 2.2 * min(1.4, metrics.scaleFactor)))
                         .frame(width: ringDiameter, height: ringDiameter)
                     Circle()
                         .trim(from: 0, to: CGFloat(vm.holdProgress))
-                        .stroke(ringColor, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                        .stroke(ringColor, style: StrokeStyle(lineWidth: max(2.2, 2.4 * min(1.4, metrics.scaleFactor)), lineCap: .round))
                         .frame(width: ringDiameter, height: ringDiameter)
                         .rotationEffect(.degrees(-90))
                 }
 
                 Image(systemName: "checkmark")
-                    .font(.system(size: max(11, 13 * popupSize.scaleFactor), weight: .bold))
+                    .font(.system(size: max(11, min(20, 13 * metrics.scaleFactor)), weight: .bold))
                     .foregroundColor(vm.isHoldingConfirm ? ringColor : fgInk)
             }
             .frame(width: btnDiameter, height: btnDiameter)

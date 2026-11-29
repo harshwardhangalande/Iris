@@ -1460,24 +1460,72 @@ public struct SettingsView: View {
 
                         Divider().opacity(0.35)
 
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
+                        let currentMetrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
                                 Text("Popup size")
                                     .font(.system(size: 13, weight: .medium))
-                                Text(settings.wellnessPopupSize.descriptionText)
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                Text("\(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb · \(Int(round(currentMetrics.cardWidth)))pt card")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.teal)
                             }
-                            Spacer()
-                            Picker("", selection: $settings.wellnessPopupSize) {
-                                ForEach(WellnessPopupSize.allCases) { size in
-                                    Text(size.title).tag(size)
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "square")
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.secondary)
+
+                                Slider(
+                                    value: $settings.wellnessPopupScale,
+                                    in: WellnessPopupMetrics.minScale...WellnessPopupMetrics.maxScale,
+                                    step: 0.05
+                                )
+
+                                Image(systemName: "square")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundColor(.secondary)
+
+                                if abs(settings.wellnessPopupScale - 1.0) > 0.01 {
+                                    Button("Reset") {
+                                        settings.wellnessPopupScale = 1.0
+                                    }
+                                    .font(.system(size: 11, weight: .medium))
                                 }
                             }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .frame(width: 210)
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("On-screen time")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                                let secs = Int(round(settings.wellnessPopupDuration))
+                                Text(secs == 3 ? "3s (Storyboard)" : "\(secs)s")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.teal)
+                            }
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+
+                                Slider(
+                                    value: $settings.wellnessPopupDuration,
+                                    in: WellnessPopupMetrics.minDuration...WellnessPopupMetrics.maxDuration,
+                                    step: 1.0
+                                )
+
+                                Text("30s")
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Text("How long reminders stay on screen before auto-hiding (pauses while hovered)")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
 
                         Divider().opacity(0.35)

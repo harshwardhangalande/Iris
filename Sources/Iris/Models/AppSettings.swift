@@ -162,6 +162,8 @@ public final class AppSettings: ObservableObject {
         static let orbColorPreset = "iris_orbColorPreset"
         static let orbPopHapticEnabled = "iris_orbPopHapticEnabled"
         static let wellnessPopupSize = "iris_wellnessPopupSize"
+        static let wellnessPopupScale = "iris_wellnessPopupScale"
+        static let wellnessPopupDuration = "iris_wellnessPopupDuration"
         static let waterReminderEnabled = "iris_waterReminderEnabled"
         static let waterReminderInterval = "iris_waterReminderInterval"
         static let stretchReminderEnabled = "iris_stretchReminderEnabled"
@@ -528,7 +530,29 @@ public final class AppSettings: ObservableObject {
     }
 
     @Published public var wellnessPopupSize: WellnessPopupSize {
-        didSet { defaults.set(wellnessPopupSize.rawValue, forKey: Keys.wellnessPopupSize) }
+        didSet {
+            defaults.set(wellnessPopupSize.rawValue, forKey: Keys.wellnessPopupSize)
+            let presetScale = Double(wellnessPopupSize.scaleFactor)
+            if abs(wellnessPopupScale - presetScale) > 0.04 {
+                wellnessPopupScale = presetScale
+            }
+        }
+    }
+
+    @Published public var wellnessPopupScale: Double {
+        didSet {
+            let clamped = Self.clamp(wellnessPopupScale, min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
+            if clamped != wellnessPopupScale { wellnessPopupScale = clamped; return }
+            defaults.set(wellnessPopupScale, forKey: Keys.wellnessPopupScale)
+        }
+    }
+
+    @Published public var wellnessPopupDuration: TimeInterval {
+        didSet {
+            let clamped = Self.clamp(wellnessPopupDuration, min: WellnessPopupMetrics.minDuration, max: WellnessPopupMetrics.maxDuration, fallback: WellnessPopupMetrics.defaultDuration)
+            if clamped != wellnessPopupDuration { wellnessPopupDuration = clamped; return }
+            defaults.set(wellnessPopupDuration, forKey: Keys.wellnessPopupDuration)
+        }
     }
 
     @Published public var isCrunchPauseEnabled: Bool {
@@ -661,12 +685,27 @@ public final class AppSettings: ObservableObject {
         }
         self.orbPopHapticEnabled = d.object(forKey: Keys.orbPopHapticEnabled) != nil ? d.bool(forKey: Keys.orbPopHapticEnabled) : true
 
+        let resolvedPopupSize: WellnessPopupSize
         if let rawPopupSize = d.string(forKey: Keys.wellnessPopupSize),
            let parsedSize = WellnessPopupSize(rawValue: rawPopupSize.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
-            self.wellnessPopupSize = parsedSize
+            resolvedPopupSize = parsedSize
         } else {
-            self.wellnessPopupSize = .medium
+            resolvedPopupSize = .medium
         }
+        self.wellnessPopupSize = resolvedPopupSize
+        let initialScale: Double
+        if d.object(forKey: Keys.wellnessPopupScale) != nil {
+            initialScale = Self.clamp(d.double(forKey: Keys.wellnessPopupScale), min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
+        } else {
+            initialScale = Double(resolvedPopupSize.scaleFactor)
+        }
+        self.wellnessPopupScale = initialScale
+        self.wellnessPopupDuration = Self.clamp(
+            d.object(forKey: Keys.wellnessPopupDuration) != nil ? d.double(forKey: Keys.wellnessPopupDuration) : WellnessPopupMetrics.defaultDuration,
+            min: WellnessPopupMetrics.minDuration,
+            max: WellnessPopupMetrics.maxDuration,
+            fallback: WellnessPopupMetrics.defaultDuration
+        )
         self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
         self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
         self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true

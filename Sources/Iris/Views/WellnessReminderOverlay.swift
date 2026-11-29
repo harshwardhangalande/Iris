@@ -161,7 +161,7 @@ private struct WellnessActionPillButtonStyle: ButtonStyle {
     let variant: WellnessPopupVisualVariant
     let palette: WellnessPopupPalette
     let increaseContrast: Bool
-    let popupSize: WellnessPopupSize
+    let metrics: WellnessPopupMetrics
     let onPressedChanged: (Bool) -> Void
 
     func makeBody(configuration: Configuration) -> some View {
@@ -169,12 +169,12 @@ private struct WellnessActionPillButtonStyle: ButtonStyle {
         let isPlayful = (variant == .playful)
         let travelY: CGFloat = (!reduceMotion && pressed && isPlayful) ? 1.5 : 0.0
         let bevelOffset: CGFloat = (pressed && !reduceMotion) ? 1.0 : 2.5
-        let cornerRadius: CGFloat = max(8, 10 * popupSize.scaleFactor)
+        let cornerRadius: CGFloat = max(8, 10 * metrics.scaleFactor)
 
         configuration.label
             .foregroundColor(palette.buttonTextInk)
-            .padding(.horizontal, max(9, round(10 * popupSize.scaleFactor)))
-            .frame(minHeight: popupSize.cardActionMinHeight)
+            .padding(.horizontal, max(9, round(10 * metrics.scaleFactor)))
+            .frame(minHeight: metrics.cardActionMinHeight)
             .offset(y: travelY)
             .background(
                 ZStack {
@@ -216,12 +216,16 @@ public struct WellnessReminderFloatingView: View {
     public static var panelWidth: CGFloat { cardWidth + (horizontalInset * 2) }
 
     public static func panelWidth(for style: ReminderAnimationStyle, popupSize: WellnessPopupSize) -> CGFloat {
+        panelWidth(for: style, metrics: popupSize.metrics)
+    }
+
+    public static func panelWidth(for style: ReminderAnimationStyle, metrics: WellnessPopupMetrics) -> CGFloat {
         let contentWidth: CGFloat
         switch style {
         case .mascotCard:
-            contentWidth = popupSize.cardWidth
+            contentWidth = metrics.cardWidth
         case .glassPill, .glassOrb:
-            contentWidth = max(popupSize.cardWidth, popupSize.pillMaxWidth + popupSize.confirmButtonDiameter + 20)
+            contentWidth = max(metrics.cardWidth, metrics.pillMaxWidth + metrics.confirmButtonDiameter + 20)
         }
         return contentWidth + (horizontalInset * 2)
     }
@@ -351,6 +355,9 @@ public struct WellnessReminderFloatingView: View {
         let item = items.first ?? WellnessReminderItem(title: "Drop shoulders & relax jaw", icon: "figure.walk", kind: "posture")
         let hasMoreInSequence = items.count > 1
 
+        let metrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
+        let activeDuration = settings.wellnessPopupDuration
+
         func finishOrAdvance() {
             if hasMoreInSequence {
                 onComplete(item)
@@ -366,7 +373,7 @@ public struct WellnessReminderFloatingView: View {
                     batchTotal: batchTotal,
                     holdToConfirm: settings.holdToConfirmEnabled,
                     startsCollapsedAsOrb: false,
-                    popupSize: settings.wellnessPopupSize,
+                    popupScale: settings.wellnessPopupScale,
                     countdownProgress: countdown.remainingFraction,
                     isPreview: isPreview,
                     entranceEdgeOffset: .zero,
@@ -418,7 +425,7 @@ public struct WellnessReminderFloatingView: View {
             } else {
                 PostureRiseOrbView(
                     item: item,
-                    orbDiameter: settings.wellnessPopupSize.orbDiameter,
+                    orbDiameter: metrics.orbDiameter,
                     travelDistance: orbTravelDistance,
                     preset: settings.orbColorPreset,
                     colorTheme: settings.colorTheme,
@@ -429,8 +436,7 @@ public struct WellnessReminderFloatingView: View {
                         vm.glassOrbCollapseWorkItem?.cancel()
                         orbClock.pauseForExpansion()
                         if !isPositionPinned {
-                            let expandedDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
-                            countdown.start(duration: expandedDuration, initialPause: true) {
+                            countdown.start(duration: activeDuration, initialPause: true) {
                                 finishOrAdvance()
                             }
                         }
@@ -449,9 +455,9 @@ public struct WellnessReminderFloatingView: View {
             vm?.glassOrbCollapseWorkItem?.cancel()
             countdown?.stop()
             if isPositionPinned {
-                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false)
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false, totalDuration: activeDuration)
             } else {
-                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true) {
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true, totalDuration: activeDuration) {
                     finishOrAdvance()
                 }
             }
@@ -460,9 +466,9 @@ public struct WellnessReminderFloatingView: View {
             vm?.isGlassOrbExpanded = false
             countdown?.stop()
             if isPositionPinned {
-                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false)
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: false, totalDuration: activeDuration)
             } else {
-                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true) {
+                orbClock?.startEntrance(kind: item.kind, reduceMotion: reduceMotion, continuousOneShot: true, totalDuration: activeDuration) {
                     finishOrAdvance()
                 }
             }
@@ -478,17 +484,18 @@ public struct WellnessReminderFloatingView: View {
     private func glassPillHost(startsCollapsedAsOrb: Bool) -> some View {
         let item = items.first ?? WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink")
         let hasMoreInSequence = items.count > 1
+        let activeDuration = settings.wellnessPopupDuration
         return LiquidGlassPillView(
             items: items,
             batchTotal: batchTotal,
             holdToConfirm: settings.holdToConfirmEnabled,
             startsCollapsedAsOrb: startsCollapsedAsOrb,
-            popupSize: settings.wellnessPopupSize,
+            popupScale: settings.wellnessPopupScale,
             countdownProgress: countdown.remainingFraction,
             isPreview: isPreview,
             entranceEdgeOffset: entranceEdgeOffset,
             onHoverChanged: { hovering in
-                if !(isPreview && !hasMoreInSequence) {
+                if !isPositionPinned {
                     countdown.setPaused(hovering || vm.isSwipingHorizontally)
                 }
             },
@@ -511,13 +518,12 @@ public struct WellnessReminderFloatingView: View {
         .padding(.vertical, Self.verticalInset)
         .onChange(of: items.first?.id) { _ in
             if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
+                let stepDuration: TimeInterval = isPreview ? min(activeDuration, 4.2) : activeDuration
                 countdown.start(duration: stepDuration, initialPause: false) {
                     onComplete(item)
                 }
-            } else if !isPreview {
-                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
-                countdown.start(duration: singleDuration, initialPause: false) {
+            } else if !isPositionPinned {
+                countdown.start(duration: activeDuration, initialPause: false) {
                     onAutoDismiss()
                 }
             } else {
@@ -526,13 +532,12 @@ public struct WellnessReminderFloatingView: View {
         }
         .onAppear { [weak countdown] in
             if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
+                let stepDuration: TimeInterval = isPreview ? min(activeDuration, 4.2) : activeDuration
                 countdown?.start(duration: stepDuration, initialPause: false) {
                     onComplete(item)
                 }
-            } else if !isPreview {
-                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
-                countdown?.start(duration: singleDuration, initialPause: false) {
+            } else if !isPositionPinned {
+                countdown?.start(duration: activeDuration, initialPause: false) {
                     onAutoDismiss()
                 }
             } else {
@@ -566,6 +571,7 @@ public struct WellnessReminderFloatingView: View {
             variant: variant,
             colorTheme: settings.colorTheme,
             popupSize: settings.wellnessPopupSize,
+            popupScale: settings.wellnessPopupScale,
             deckBadge: stepBadge,
             countdownProgress: countdown.remainingFraction,
             isHovered: vm.isHovered,
@@ -619,15 +625,16 @@ public struct WellnessReminderFloatingView: View {
             withAnimation(hoverAnim) {
                 vm.isHovered = hovering
             }
-            if !(isPreview && !hasMoreInSequence) {
+            if !isPositionPinned {
                 countdown.setPaused(hovering || vm.isSwipingHorizontally)
             }
         }
         .onAppear { [weak vm, weak countdown] in
             guard let vm = vm else { return }
             vm.startCardEntrance(variant: variant, reduceMotion: reduceMotion)
+            let activeDuration = settings.wellnessPopupDuration
             if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? 4.2 : 10.0
+                let stepDuration: TimeInterval = isPreview ? min(activeDuration, 4.2) : activeDuration
                 countdown?.start(duration: stepDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
                     guard let vm = vm, !vm.isDismissing else { return }
                     countdown?.stop()
@@ -635,9 +642,8 @@ public struct WellnessReminderFloatingView: View {
                         onComplete(item)
                     }
                 }
-            } else if !isPreview {
-                let singleDuration: TimeInterval = (item.kind == "blink" || item.kind == "posture") ? 10.0 : 14.0
-                countdown?.start(duration: singleDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
+            } else if !isPositionPinned {
+                countdown?.start(duration: activeDuration, initialPause: vm.isHovered) { [weak vm, weak countdown] in
                     guard let vm = vm, !vm.isDismissing else { return }
                     countdown?.stop()
                     vm.triggerCardDismissal(reduceMotion: reduceMotion) {
@@ -666,7 +672,7 @@ public struct WellnessReminderCardView: View {
     let showCompanion: Bool
     let variant: WellnessPopupVisualVariant
     let colorTheme: IrisColorTheme
-    let popupSize: WellnessPopupSize
+    let metrics: WellnessPopupMetrics
     let deckBadge: String?
     let countdownProgress: Double
     let isHovered: Bool
@@ -688,6 +694,7 @@ public struct WellnessReminderCardView: View {
         variant: WellnessPopupVisualVariant,
         colorTheme: IrisColorTheme = .biophilicSage,
         popupSize: WellnessPopupSize = .medium,
+        popupScale: Double? = nil,
         deckBadge: String? = nil,
         countdownProgress: Double = 1.0,
         isHovered: Bool = false,
@@ -707,7 +714,7 @@ public struct WellnessReminderCardView: View {
         self.showCompanion = showCompanion
         self.variant = variant
         self.colorTheme = colorTheme
-        self.popupSize = popupSize
+        self.metrics = WellnessPopupMetrics(scale: popupScale ?? Double(popupSize.scaleFactor))
         self.deckBadge = deckBadge
         self.countdownProgress = countdownProgress
         self.isHovered = isHovered
@@ -724,7 +731,7 @@ public struct WellnessReminderCardView: View {
     }
 
     public var body: some View {
-        let cornerRadius: CGFloat = popupSize.cardCornerRadius
+        let cornerRadius: CGFloat = metrics.cardCornerRadius
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let isDark = colorScheme == .dark
         let spec = WellnessPopupCategorySpec.forKind(item.kind)
@@ -811,37 +818,37 @@ public struct WellnessReminderCardView: View {
             )
 
             // Single Horizontal Row on 4/8pt Grid: Centered Left Avatar + Text Block + Trailing CTA
-            HStack(alignment: .center, spacing: popupSize.cardRowSpacing) {
+            HStack(alignment: .center, spacing: metrics.cardRowSpacing) {
                 Button(action: onCardTap) {
                     ZStack {
                         if showCompanion {
                             Circle()
                                 .fill(palette.avatarDiscFill)
-                                .frame(width: popupSize.avatarDiscSize, height: popupSize.avatarDiscSize)
+                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
 
                             Circle()
                                 .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 1.25)
-                                .frame(width: popupSize.avatarDiscSize, height: popupSize.avatarDiscSize)
+                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
 
                             // actionKind: nil preserves natural 3.2-5.8s idle blink loop inside IrisMascotView
                             IrisMascotView(
-                                size: popupSize.mascotSize,
+                                size: metrics.mascotSize,
                                 mood: isAnyPressed ? .celebrating : .idle,
                                 character: character,
                                 actionKind: nil
                             )
-                            .frame(width: popupSize.mascotSize + 1, height: popupSize.mascotSize + 1)
+                            .frame(width: metrics.mascotSize + 1, height: metrics.mascotSize + 1)
                         } else {
                             Circle()
                                 .fill(palette.categoryInk.color.opacity(isDark ? 0.16 : 0.12))
-                                .frame(width: popupSize.avatarDiscSize, height: popupSize.avatarDiscSize)
+                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
 
                             Circle()
                                 .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 0.75)
-                                .frame(width: popupSize.avatarDiscSize, height: popupSize.avatarDiscSize)
+                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
 
                             Image(systemName: spec.actionSymbol)
-                                .font(.system(size: round(16 * popupSize.scaleFactor), weight: .semibold))
+                                .font(.system(size: round(16 * min(1.5, metrics.scaleFactor)), weight: .semibold))
                                 .foregroundColor(palette.categoryInk.color)
                         }
                     }
@@ -851,16 +858,16 @@ public struct WellnessReminderCardView: View {
                 .accessibilityHidden(true)
 
                 Button(action: onCardTap) {
-                    VStack(alignment: .leading, spacing: max(2, round(3 * popupSize.scaleFactor))) {
+                    VStack(alignment: .leading, spacing: max(2, round(3 * metrics.scaleFactor))) {
                         HStack(alignment: .center, spacing: 5) {
                             Text(spec.categoryLabel)
-                                .font(.system(size: popupSize.categoryFontSize, weight: .semibold, design: .rounded))
+                                .font(.system(size: metrics.categoryFontSize, weight: .semibold, design: .rounded))
                                 .tracking(0.8)
                                 .foregroundColor(palette.categoryInk.color)
 
                             if let badge = deckBadge {
                                 Text(badge)
-                                    .font(.system(size: max(8.5, popupSize.categoryFontSize - 1), weight: .semibold, design: .rounded))
+                                    .font(.system(size: max(8.5, metrics.categoryFontSize - 1), weight: .semibold, design: .rounded))
                                     .foregroundColor(palette.secondaryText)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
@@ -872,7 +879,7 @@ public struct WellnessReminderCardView: View {
                         }
 
                         Text(balancedHeadline)
-                            .font(.system(size: popupSize.headlineFontSize, weight: .medium, design: .rounded))
+                            .font(.system(size: metrics.headlineFontSize, weight: .medium, design: .rounded))
                             .foregroundColor(palette.primaryText)
                             .lineLimit(2)
                             .truncationMode(.tail)
@@ -889,10 +896,10 @@ public struct WellnessReminderCardView: View {
                 Button(action: onActionTap) {
                     HStack(spacing: 5) {
                         Image(systemName: spec.actionSymbol)
-                            .font(.system(size: max(10, round(11 * popupSize.scaleFactor)), weight: .semibold))
+                            .font(.system(size: max(10, round(11 * min(1.5, metrics.scaleFactor))), weight: .semibold))
                             .foregroundColor(palette.buttonIconInk)
                         Text(spec.actionVerb)
-                            .font(.system(size: popupSize.cardActionFontSize, weight: .semibold, design: .rounded))
+                            .font(.system(size: metrics.cardActionFontSize, weight: .semibold, design: .rounded))
                     }
                     .fixedSize(horizontal: true, vertical: false)
                 }
@@ -901,17 +908,17 @@ public struct WellnessReminderCardView: View {
                         variant: variant,
                         palette: palette,
                         increaseContrast: increaseContrastOverride,
-                        popupSize: popupSize,
+                        metrics: metrics,
                         onPressedChanged: onActionPressedChanged
                     )
                 )
                 .accessibilityLabel("\(spec.actionVerb), \(spec.categoryLabel.lowercased())")
                 .accessibilityHint(spec.accessibilityHint)
             }
-            .padding(.horizontal, popupSize.cardPaddingH)
-            .padding(.vertical, popupSize.cardPaddingV)
+            .padding(.horizontal, metrics.cardPaddingH)
+            .padding(.vertical, metrics.cardPaddingV)
         }
-        .frame(width: popupSize.cardWidth)
+        .frame(width: metrics.cardWidth)
         .fixedSize(horizontal: false, vertical: true)
         .withPowBurst(isTriggered: isCompletionTriggered)
         .withPowRipple(isTriggered: isCompletionTriggered)

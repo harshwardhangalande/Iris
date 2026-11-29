@@ -153,16 +153,28 @@ struct WellnessStyleMigrationTests {
         #expect(WellnessPopupSize.medium.pillMaxWidth < WellnessPopupSize.large.pillMaxWidth)
         #expect(WellnessPopupSize.small.orbDiameter < WellnessPopupSize.medium.orbDiameter)
         #expect(WellnessPopupSize.medium.orbDiameter < WellnessPopupSize.large.orbDiameter)
-        #expect(WellnessPopupSize.small.postureRiseTravelDistance == 120)
-        #expect(WellnessPopupSize.medium.postureRiseTravelDistance == 140)
-        #expect(WellnessPopupSize.large.postureRiseTravelDistance == 160)
+
+        // Continuous slider scale 0.75x ... 2.00x (reaching 68pt orb and 704pt card) + clamping
+        let compact = WellnessPopupMetrics(scale: 0.75)
+        let standard = WellnessPopupMetrics(scale: 1.00)
+        let xl = WellnessPopupMetrics(scale: 2.00)
+        let clampedLow = WellnessPopupMetrics(scale: -5.0)
+        let clampedHigh = WellnessPopupMetrics(scale: 99.0)
+
+        #expect(clampedLow == compact)
+        #expect(clampedHigh == xl)
+        #expect(compact.orbDiameter == 26)
+        #expect(standard.orbDiameter == 34)
+        #expect(xl.orbDiameter == 68)
+        #expect(xl.cardWidth > 650)
 
         let secondaryDisplay = NSRect(x: -1920, y: 0, width: 1920, height: 1055)
-        for size in WellnessPopupSize.allCases {
-            #expect(size.cardActionMinHeight >= 28)
-            #expect(size.confirmButtonDiameter >= 28)
+        for scale in [0.75, 1.00, 1.45, 2.00] {
+            let m = WellnessPopupMetrics(scale: scale)
+            #expect(m.cardActionMinHeight >= 28)
+            #expect(m.confirmButtonDiameter >= 28)
             for style in ReminderAnimationStyle.allCases {
-                let width = WellnessReminderFloatingView.panelWidth(for: style, popupSize: size)
+                let width = WellnessReminderFloatingView.panelWidth(for: style, metrics: m)
                 let frame = WellnessManager.computeWindowFrame(
                     visibleFrame: secondaryDisplay,
                     windowSize: NSSize(width: width, height: 102),

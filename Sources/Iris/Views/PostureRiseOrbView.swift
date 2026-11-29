@@ -15,6 +15,8 @@ public final class PostureRiseOrbClockController: ObservableObject {
 
     private var hasFiredPopHaptic: Bool = false
     private var isContinuousOneShot: Bool = true
+    private var onScreenDuration: TimeInterval = PostureRiseOrbKinematics.totalDuration
+    private var holdWakeWork: DispatchWorkItem?
     private var oneShotFinishWork: DispatchWorkItem?
     private var oneShotCompletion: (() -> Void)?
     private var resumeAutoHideWork: DispatchWorkItem?
@@ -41,12 +43,14 @@ public final class PostureRiseOrbClockController: ObservableObject {
         kind: String,
         reduceMotion: Bool,
         continuousOneShot: Bool = true,
+        totalDuration: TimeInterval = PostureRiseOrbKinematics.totalDuration,
         onOneShotFinished: (() -> Void)? = nil
     ) {
         stopAll()
         lastKind = kind
         lastReduceMotion = reduceMotion
         isContinuousOneShot = continuousOneShot
+        onScreenDuration = max(PostureRiseOrbKinematics.totalDuration, totalDuration)
         oneShotCompletion = onOneShotFinished
         isPausedByInteraction = false
         hasFiredPopHaptic = false
@@ -57,7 +61,24 @@ public final class PostureRiseOrbClockController: ObservableObject {
                 self?.finishOneShotIfNeeded()
             }
             oneShotFinishWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + PostureRiseOrbKinematics.totalDuration + 0.04, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + onScreenDuration + 0.05, execute: work)
+
+            let extraHold = onScreenDuration - PostureRiseOrbKinematics.totalDuration
+            if extraHold > 0.05 {
+                let exitStartAfter = max(PostureRiseOrbKinematics.parkHoldTime, onScreenDuration - 0.80)
+                let wake = DispatchWorkItem { [weak self] in
+                    guard let self, !self.isPausedByInteraction else { return }
+                    let finishCb = self.oneShotCompletion
+                    self.oneShotFinishWork?.cancel()
+                    self.oneShotFinishWork = nil
+                    self.oneShotCompletion = nil
+                    self.beginExitSequence(reduceMotion: reduceMotion) {
+                        finishCb?()
+                    }
+                }
+                holdWakeWork = wake
+                DispatchQueue.main.asyncAfter(deadline: .now() + exitStartAfter, execute: wake)
+            }
         }
     }
 
@@ -66,6 +87,8 @@ public final class PostureRiseOrbClockController: ObservableObject {
             completion()
             return
         }
+        holdWakeWork?.cancel()
+        holdWakeWork = nil
         oneShotFinishWork?.cancel()
         oneShotFinishWork = nil
         oneShotCompletion = nil
@@ -87,6 +110,8 @@ public final class PostureRiseOrbClockController: ObservableObject {
 
     public func pauseForExpansion() {
         isPausedByInteraction = true
+        holdWakeWork?.cancel()
+        holdWakeWork = nil
         oneShotFinishWork?.cancel()
         oneShotFinishWork = nil
         oneShotCompletion = nil
@@ -114,6 +139,8 @@ public final class PostureRiseOrbClockController: ObservableObject {
     }
 
     public func stopAll() {
+        holdWakeWork?.cancel()
+        holdWakeWork = nil
         oneShotFinishWork?.cancel()
         oneShotFinishWork = nil
         oneShotCompletion = nil
@@ -136,7 +163,8 @@ public final class PostureRiseOrbClockController: ObservableObject {
                     HapticFeedbackService.shared.orbPopTick()
                 }
             }
-            if !effectiveOneShot && elapsed >= PostureRiseOrbKinematics.parkHoldTime {
+            let needsExtendedHold = effectiveOneShot && (onScreenDuration > PostureRiseOrbKinematics.totalDuration + 0.05)
+            if (!effectiveOneShot || needsExtendedHold) && elapsed >= PostureRiseOrbKinematics.parkHoldTime {
                 DispatchQueue.main.async { [weak self] in
                     if case .entering = self?.phase {
                         self?.phase = .parked
@@ -144,7 +172,7 @@ public final class PostureRiseOrbClockController: ObservableObject {
                 }
                 return PostureRiseOrbKinematics.parkHoldTime
             }
-            if effectiveOneShot && elapsed >= PostureRiseOrbKinematics.totalDuration {
+            if effectiveOneShot && !needsExtendedHold && elapsed >= PostureRiseOrbKinematics.totalDuration {
                 DispatchQueue.main.async { [weak self] in
                     self?.finishOneShotIfNeeded()
                 }
@@ -253,11 +281,12 @@ public struct PostureRiseOrbView: View {
 
     private var frameHeight: CGFloat {
         let headRoom = orbDiameter * 1.44
-        return headRoom + activeTravel
+        let raw = headRoom + activeTravel
+        return activeTravel > 0 ? max(raw, orbDiameter * 2.68) : raw
     }
 
     private var frameWidth: CGFloat {
-        max(48.0, orbDiameter * 1.45)
+        max(48.0, orbDiameter * 1.48)
     }
 
     public var body: some View {

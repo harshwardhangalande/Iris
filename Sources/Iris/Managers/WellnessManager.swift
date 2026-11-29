@@ -82,6 +82,15 @@ public final class WellnessManager: ObservableObject {
                 self.showFloatingWindow()
             }
             .store(in: &positionCancellables)
+
+        AppSettings.shared.$wellnessPopupScale
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.reminderWindow != nil, !self.activeReminders.isEmpty else { return }
+                self.showFloatingWindow()
+            }
+            .store(in: &positionCancellables)
     }
 
     public func restartTimers() {
@@ -595,16 +604,16 @@ public final class WellnessManager: ObservableObject {
         guard let win = reminderWindow,
               let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
         let anim = AppSettings.shared.reminderAnimation
-        let popupSize = AppSettings.shared.wellnessPopupSize
+        let metrics = WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale)
         let insets = Self.frameInsets(for: anim)
         let activeKind = activeReminders.first?.kind ?? "blink"
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: anim, popupSize: popupSize)
+        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: anim, scale: AppSettings.shared.wellnessPopupScale)
 
         let style = ReminderAnimationStyle.fromStoredValue(anim) ?? .glassPill
         let targetFrame: NSRect
-        if style == .glassOrb && activeKind == "posture" && !reduceMotion && panelSize.height > 110 {
-            let settledSize = NSSize(width: panelSize.width, height: max(84, WellnessReminderFloatingView.verticalInset * 2 + popupSize.orbDiameter * 1.44))
+        if style == .glassOrb && activeKind == "posture" && !reduceMotion && panelSize.height > (metrics.orbDiameter * 1.5 + 36) {
+            let settledSize = NSSize(width: panelSize.width, height: max(84, WellnessReminderFloatingView.verticalInset * 2 + metrics.orbDiameter * 1.44))
             let settledFrame = Self.computeWindowFrame(
                 visibleFrame: screen.visibleFrame,
                 windowSize: settledSize,
@@ -617,7 +626,7 @@ public final class WellnessManager: ObservableObject {
                 visibleFrame: screen.visibleFrame,
                 kind: activeKind,
                 reduceMotion: reduceMotion,
-                desiredTravelDistance: popupSize.postureRiseTravelDistance,
+                desiredTravelDistance: metrics.postureRiseTravelDistance,
                 cardInsets: insets
             )
             targetFrame = NSRect(
@@ -788,13 +797,14 @@ public final class WellnessManager: ObservableObject {
     private static func panelSize(
         for contentView: NSView?,
         reminderAnimation: String,
-        popupSize: WellnessPopupSize = .medium
+        scale: Double = AppSettings.shared.wellnessPopupScale
     ) -> NSSize {
         let style = ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassPill
-        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, popupSize: popupSize)
+        let metrics = WellnessPopupMetrics(scale: scale)
+        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
         if let hosting = contentView {
             let fitting = hosting.fittingSize
-            let targetHeight: CGFloat = max(78, ceil(fitting.height))
+            let targetHeight: CGFloat = max(72, ceil(fitting.height))
             if fitting.height > 20 {
                 return NSSize(width: targetWidth, height: targetHeight)
             }
@@ -808,13 +818,14 @@ public final class WellnessManager: ObservableObject {
 
         let anim = AppSettings.shared.reminderAnimation
         let style = ReminderAnimationStyle.fromStoredValue(anim) ?? .glassPill
-        let popupSize = AppSettings.shared.wellnessPopupSize
+        let popupScale = AppSettings.shared.wellnessPopupScale
+        let metrics = WellnessPopupMetrics(scale: popupScale)
         let insets = Self.frameInsets(for: anim)
         let activeKind = activeReminders.first?.kind ?? "blink"
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let baseOrbHeight = ceil(WellnessReminderFloatingView.verticalInset * 2 + popupSize.orbDiameter * 1.44)
+        let baseOrbHeight = ceil(WellnessReminderFloatingView.verticalInset * 2 + metrics.orbDiameter * 1.44)
         let settledProbeHeight: CGFloat = (style == .glassOrb) ? max(84, baseOrbHeight) : 102
-        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, popupSize: popupSize)
+        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
         let settledProbeFrame = Self.computeWindowFrame(
             visibleFrame: screen.visibleFrame,
             windowSize: NSSize(width: targetWidth, height: settledProbeHeight),
@@ -828,7 +839,7 @@ public final class WellnessManager: ObservableObject {
                 visibleFrame: screen.visibleFrame,
                 kind: activeKind,
                 reduceMotion: reduceMotion,
-                desiredTravelDistance: popupSize.postureRiseTravelDistance,
+                desiredTravelDistance: metrics.postureRiseTravelDistance,
                 cardInsets: insets
             )
             : 0.0
@@ -859,7 +870,7 @@ public final class WellnessManager: ObservableObject {
 
         let hostingView = NSHostingView(rootView: contentView)
         hostingView.layoutSubtreeIfNeeded()
-        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: anim, popupSize: popupSize)
+        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: anim, scale: popupScale)
         let targetFrame: NSRect
         if style == .glassOrb && orbTravel > 0 {
             let settledHeight = max(84, panelSize.height - orbTravel)
