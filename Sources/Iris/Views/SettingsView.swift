@@ -134,6 +134,7 @@ public struct SettingsView: View {
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @ObservedObject var wellness = WellnessManager.shared
+    @ObservedObject var parkedOrbs = ParkedOrbWindowController.shared
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
     @ObservedObject var glowController = ScreenEdgeGlowController.shared
@@ -1396,7 +1397,7 @@ public struct SettingsView: View {
 
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Glass Orb palette")
+                                Text("Glass Pill & Orb palette")
                                     .font(.system(size: 13, weight: .medium))
                                 Text("Uses your Iris color theme by default, or switch to Reference for side-by-side comparison")
                                     .font(.system(size: 11))
@@ -1527,6 +1528,13 @@ public struct SettingsView: View {
                                 }
                                 Button("🌬️ Breath") {
                                     wellness.triggerDeepBreathReminder(isPreview: true)
+                                }
+                                if !parkedOrbs.entries.isEmpty {
+                                    Spacer()
+                                    Button("Clear Parked (\(parkedOrbs.entries.count))") {
+                                        parkedOrbs.dismissAll()
+                                    }
+                                    .font(.system(size: 11, weight: .medium))
                                 }
                             }
                         }

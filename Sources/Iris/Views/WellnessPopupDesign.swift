@@ -170,7 +170,7 @@ public struct WellnessPopupMetrics: Equatable, Sendable {
         self.pillIconCircleSize = round(26 * clamped)
         self.pillPaddingH = max(10, round(13 * clamped))
         self.pillPaddingV = max(6, round(9 * clamped))
-        self.confirmButtonDiameter = max(28, round(38 * clamped))
+        self.confirmButtonDiameter = max(28, round(42 * clamped))
         self.stackShadowPillWidth = round(268 * clamped)
 
         self.orbDiameter = round(34 * clamped)

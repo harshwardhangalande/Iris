@@ -315,7 +315,7 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleDismissReminders() {
         DispatchQueue.main.async {
-            WellnessManager.shared.dismissAll()
+            WellnessManager.shared.dismissAll(clearAllParked: true)
         }
     }
     @objc private func handleToggleMenuBarTimer() {

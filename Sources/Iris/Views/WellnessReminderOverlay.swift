@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-public struct WellnessReminderItem: Identifiable, Equatable {
+public struct WellnessReminderItem: Identifiable, Equatable, Sendable {
     public let id = UUID()
     public let title: String
     public let icon: String
@@ -516,12 +516,20 @@ public struct WellnessReminderFloatingView: View {
                 }
             } else if !pinned {
                 countdown.start(duration: duration, initialPause: false) {
-                    onAutoDismiss()
+                    if !startsCollapsedAsOrb {
+                        WellnessManager.shared.parkUnattendedPillAndAdvanceQueue(item)
+                    } else {
+                        onAutoDismiss()
+                    }
                 }
             } else {
                 countdown.stop()
             }
         }
+
+        let pillTravel = (pinned || reduceMotion)
+            ? 0
+            : GlassPillGeometry(metrics: WellnessPopupMetrics(scale: settings.wellnessPopupScale)).riseTravel
 
         return LiquidGlassPillView(
             items: items,
@@ -532,20 +540,27 @@ public struct WellnessReminderFloatingView: View {
             onScreenDuration: activeDuration,
             countdownProgress: countdown.remainingFraction,
             isPreview: isPreview,
+            isPositionPinned: pinned,
             entranceEdgeOffset: entranceEdgeOffset,
+            riseTravelDistance: pillTravel,
             onHoverChanged: { hovering in
                 if !pinned {
                     countdown.setPaused(hovering || vm.isSwipingHorizontally)
                 }
+            },
+            onConfirmBegin: {
+                if !hasMoreInSequence {
+                    countdown.stop()
+                }
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
+                HapticFeedbackService.shared.buttonTap()
             },
             onConfirmCurrent: { confirmed in
                 guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
                 if !hasMoreInSequence {
                     countdown.stop()
                 }
-                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                HapticFeedbackService.shared.buttonTap()
-                WellnessManager.shared.completeTinyWin(confirmed)
+                WellnessManager.shared.completeTinyWin(confirmed, immediateWindowClose: !hasMoreInSequence)
             },
             onDismissAll: {
                 guard !vm.isDismissing else { return }

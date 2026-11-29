@@ -1,7 +1,97 @@
 import AppKit
 import SwiftUI
 
-// MARK: - macOS 13-25 Liquid Bridge Shape During Pill -> Button Droplet Split
+// MARK: - Unified macOS 13+ Parametric Metaball Shape (Smooth C1 Pill <-> Check Circle Liquid Union)
+struct PillMetaballShape: InsettableShape {
+    var pillWidth: CGFloat
+    var pillHeight: CGFloat
+    var pillCenterOffsetX: CGFloat
+    var circleCenterOffsetX: CGFloat
+    var circleRadius: CGFloat
+    var waistPinch: CGFloat
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> Self {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let r1 = max(1.5, pillHeight * 0.5 - insetAmount)
+        let w = max(r1 * 2.0, pillWidth - insetAmount * 2.0)
+        let r2 = max(1.5, min(r1, circleRadius - insetAmount))
+        let midY = rect.midY
+        let cLeft = rect.midX + pillCenterOffsetX - w * 0.5 + r1
+        let cRight = rect.midX + pillCenterOffsetX + w * 0.5 - r1
+        let cCircle = rect.midX + circleCenterOffsetX
+
+        let segments = 18
+        if cCircle <= cRight + 0.75 {
+            path.move(to: CGPoint(x: cLeft, y: midY + r1))
+            for i in 1...segments {
+                let theta = (.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
+                path.addLine(to: CGPoint(x: cLeft + r1 * cos(theta), y: midY + r1 * sin(theta)))
+            }
+            path.addLine(to: CGPoint(x: cRight, y: midY - r1))
+            for i in 1...segments {
+                let theta = (-.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
+                path.addLine(to: CGPoint(x: cRight + r1 * cos(theta), y: midY + r1 * sin(theta)))
+            }
+            path.closeSubpath()
+            return path
+        }
+
+        let lerp = { (a: CGFloat, b: CGFloat, t: CGFloat) -> CGFloat in a + (b - a) * t }
+        let clampedPinch = min(max(waistPinch, 0), 1)
+        let waistX = (cRight + cCircle) * 0.5
+        let rWaist = max(r2 * 0.42, min(r1, r2) * (1.0 - 0.54 * clampedPinch))
+
+        path.move(to: CGPoint(x: cLeft, y: midY + r1))
+        for i in 1...segments {
+            let theta = (.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
+            path.addLine(to: CGPoint(x: cLeft + r1 * cos(theta), y: midY + r1 * sin(theta)))
+        }
+        path.addLine(to: CGPoint(x: cRight, y: midY - r1))
+
+        // C1 continuous concave top metaball fillet
+        path.addCurve(
+            to: CGPoint(x: waistX, y: midY - rWaist),
+            control1: CGPoint(x: lerp(cRight, waistX, 0.52), y: midY - r1),
+            control2: CGPoint(x: lerp(cRight, waistX, 0.48), y: midY - rWaist)
+        )
+        path.addCurve(
+            to: CGPoint(x: cCircle, y: midY - r2),
+            control1: CGPoint(x: lerp(waistX, cCircle, 0.52), y: midY - rWaist),
+            control2: CGPoint(x: lerp(waistX, cCircle, 0.48), y: midY - r2)
+        )
+
+        // Right semicircle of merging check button
+        for i in 1...segments {
+            let theta = (-.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
+            path.addLine(to: CGPoint(x: cCircle + r2 * cos(theta), y: midY + r2 * sin(theta)))
+        }
+
+        // C1 continuous concave bottom metaball fillet
+        path.addCurve(
+            to: CGPoint(x: waistX, y: midY + rWaist),
+            control1: CGPoint(x: lerp(cCircle, waistX, 0.52), y: midY + r2),
+            control2: CGPoint(x: lerp(cCircle, waistX, 0.48), y: midY + rWaist)
+        )
+        path.addCurve(
+            to: CGPoint(x: cRight, y: midY + r1),
+            control1: CGPoint(x: lerp(waistX, cRight, 0.52), y: midY + rWaist),
+            control2: CGPoint(x: lerp(waistX, cRight, 0.48), y: midY + r1)
+        )
+
+        path.addLine(to: CGPoint(x: cLeft, y: midY + r1))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - macOS 13-25 Liquid Bridge Shape During Pill <-> Check Circle Morph
 struct PillDropletBridgeShape: Shape {
     var progress: CGFloat // 0 = joined, 1 = detached
 
@@ -12,7 +102,6 @@ struct PillDropletBridgeShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        // Neck pinches and vanishes cleanly as separation exceeds ~65%
         let pinch = max(0, 1.0 - progress * 1.45)
         guard pinch > 0.02, rect.width > 1, rect.height > 1 else { return path }
 
@@ -35,7 +124,7 @@ struct PillDropletBridgeShape: Shape {
     }
 }
 
-// MARK: - Smoky Dark Liquid Glass Tokens & Surface Decorations
+// MARK: - Smoky Dark Liquid Glass Tokens (Preserved Public Test Compatibility Wrapper)
 struct GlassPillStyleTokens {
     static let darkSmokyTint = RGBAColorSpec(0.14, 0.155, 0.195, 0.82)
     static let darkSolidFallback = Color(.sRGB, red: 0.14, green: 0.155, blue: 0.195, opacity: 1.0)
@@ -60,149 +149,595 @@ struct GlassPillStyleTokens {
         }
         return Color.white.opacity(colorScheme == .light ? 0.26 : 0.18)
     }
+}
 
-    static func rainbowStreakGradient(phase: Double) -> LinearGradient {
-        let shift = CGFloat(phase) * 0.35
-        return LinearGradient(
-            colors: [
-                Color.clear,
-                Color(.sRGB, red: 0.96, green: 0.44, blue: 0.56, opacity: 0.58),
-                Color(.sRGB, red: 0.98, green: 0.78, blue: 0.34, opacity: 0.52),
-                Color(.sRGB, red: 0.35, green: 0.85, blue: 0.82, opacity: 0.58),
-                Color(.sRGB, red: 0.54, green: 0.46, blue: 0.98, opacity: 0.58),
-                Color.clear
-            ],
-            startPoint: UnitPoint(x: -0.25 + shift, y: 0.5),
-            endPoint: UnitPoint(x: 1.05 + shift, y: 0.5)
+// MARK: - Deterministic Shared Glass Pill Renderer (Shared Across Live Overlay & Storyboard Previews)
+
+public struct GlassPillSurfaceView: View {
+    let item: WellnessReminderItem
+    let frameState: GlassPillFrameState
+    let geometry: GlassPillGeometry
+    let palette: GlassPillPalette
+    let fullPillWidth: CGFloat
+    let riseTravelDistance: CGFloat
+    let holdToConfirm: Bool
+    let holdProgress: Double
+    let isConfirmPressed: Bool
+    let isConfirmHovered: Bool
+    let reduceMotion: Bool
+    let reduceTransparency: Bool
+    let increaseContrast: Bool
+    let usesNativeGlass: Bool
+    let glassNamespace: Namespace.ID
+    let stepBadge: String?
+    let onPillTap: () -> Void
+    let onCheckTap: () -> Void
+    let onCheckPressChanged: (Bool) -> Void
+
+    public var body: some View {
+        let baseH = geometry.h
+        let scaledH = max(geometry.parkedOrbDiameter * 0.5, baseH * frameState.heightScale)
+        let currentWidth = max(scaledH, fullPillWidth * frameState.widthFraction)
+        let collapsedScale = max(0.14, 1.0 - frameState.dropletCollapseProgress * 0.86)
+        let activeScaleY = max(0.16, 1.0 - frameState.dropletCollapseProgress * 0.82)
+        let pillCenterX = frameState.pillOffsetX * baseH
+        let detachedOffset = (fullPillWidth * 0.5) + geometry.checkGap + (geometry.checkDiameter * 0.5) + pillCenterX
+        let mergedOffset = pillCenterX + (currentWidth * 0.5) - (geometry.checkDiameter * 0.35)
+        let checkCenterX = mergedOffset + (detachedOffset - mergedOffset) * frameState.checkEmergeProgress
+        let verticalOffset = (1.0 - frameState.riseProgress) * riseTravelDistance + frameState.holdFloatOffsetY
+
+        // Split emergence liquid neck during early 0-42% of button split when native glass is unavailable
+        let splitNeckProgress: CGFloat = (!usesNativeGlass && frameState.checkEmergeProgress > 0.02 && frameState.checkEmergeProgress < 0.48)
+            ? CGFloat(frameState.checkEmergeProgress / 0.48)
+            : 1.0
+        let activeNeckProgress = min(splitNeckProgress, frameState.mergeBridgeProgress > 0.01 ? (1.0 - frameState.mergeBridgeProgress) : 1.0)
+
+        ZStack {
+            // Faint lower-left expanding ripple rings during entrance (0-0.82s)
+            if !reduceMotion && !frameState.ripples.isEmpty {
+                ForEach(Array(frameState.ripples.enumerated()), id: \.offset) { _, sample in
+                    Ellipse()
+                        .stroke(palette.rippleColor.opacity(sample.opacity), lineWidth: max(0.75, 1.15 * geometry.scaleFactor))
+                        .frame(
+                            width: currentWidth * (0.44 + 0.54 * sample.progress),
+                            height: baseH * (0.55 + 1.25 * sample.progress)
+                        )
+                        .offset(
+                            x: pillCenterX - (currentWidth * 0.26) - (sample.progress * 10 * geometry.scaleFactor),
+                            y: (baseH * 0.28) + (sample.progress * 14 * geometry.scaleFactor)
+                        )
+                        .allowsHitTesting(false)
+                }
+            }
+
+            if !usesNativeGlass && activeNeckProgress < 0.96 && frameState.checkEmergeProgress > 0.02 {
+                let bridgeCenterX = (pillCenterX + currentWidth * 0.5 + checkCenterX) * 0.5
+                PillDropletBridgeShape(progress: activeNeckProgress)
+                    .fill(palette.pillBodyColor)
+                    .frame(width: max(12, geometry.checkGap + geometry.checkDiameter * 0.55), height: scaledH * 0.82)
+                    .offset(x: bridgeCenterX)
+                    .allowsHitTesting(false)
+            }
+
+            morphableLayer(
+                h: scaledH,
+                currentWidth: currentWidth,
+                pillCenterX: pillCenterX,
+                checkCenterX: checkCenterX,
+                collapsedScale: collapsedScale,
+                activeScaleY: activeScaleY
+            )
+        }
+        .offset(y: verticalOffset)
+        .opacity(frameState.pillOpacity)
+    }
+
+    @ViewBuilder
+    private func morphableLayer(
+        h: CGFloat,
+        currentWidth: CGFloat,
+        pillCenterX: CGFloat,
+        checkCenterX: CGFloat,
+        collapsedScale: CGFloat,
+        activeScaleY: CGFloat
+    ) -> some View {
+        let isMergingMetaball = !reduceMotion && frameState.mergeBridgeProgress > 0.02
+        if isMergingMetaball {
+            let scaledH = max(6.0, h * activeScaleY)
+            let scaledPillW = max(scaledH, currentWidth * collapsedScale)
+            let checkRadius = (geometry.checkDiameter * 0.5) * max(0.30, 1.0 - frameState.dropletCollapseProgress * 0.72)
+            let metaballShape = PillMetaballShape(
+                pillWidth: scaledPillW,
+                pillHeight: scaledH,
+                pillCenterOffsetX: pillCenterX,
+                circleCenterOffsetX: checkCenterX,
+                circleRadius: checkRadius,
+                waistPinch: max(0.05, 1.0 - frameState.dropletCollapseProgress * 1.25)
+            )
+            let totalCanvasW = fullPillWidth + geometry.checkGap + geometry.checkDiameter + 24
+
+            ZStack {
+                opticalSurfaceShell(
+                    in: metaballShape,
+                    cornerRadius: scaledH * 0.5,
+                    glowWidth: scaledPillW,
+                    glowHeight: scaledH,
+                    skipBehindWindowBlur: false
+                )
+                .frame(width: totalCanvasW, height: h)
+
+                pillLabelRow(width: scaledPillW, height: scaledH)
+                    .offset(x: pillCenterX)
+
+                if frameState.checkGlyphOpacity > 0.02 {
+                    checkGlyphPathView()
+                        .opacity(frameState.checkGlyphOpacity * (isConfirmPressed ? 0.60 : 1.0))
+                        .scaleEffect(max(0.4, 1.0 - frameState.dropletCollapseProgress * 0.6))
+                        .offset(x: checkCenterX)
+                }
+            }
+            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
+            .allowsHitTesting(false)
+        } else {
+            let content = ZStack {
+                pillCapsuleBody(width: currentWidth, height: h)
+                    .scaleEffect(x: collapsedScale, y: activeScaleY, anchor: .center)
+                    .offset(x: pillCenterX)
+
+                if frameState.checkEmergeProgress > 0.01 && frameState.dropletCollapseProgress < 0.72 {
+                    checkButtonView(diameter: geometry.checkDiameter)
+                        .scaleEffect(
+                            max(0.28, frameState.checkEmergeProgress)
+                                * (isConfirmPressed ? 0.94 : (isConfirmHovered ? 1.03 : 1.0))
+                                * (1.0 - frameState.dropletCollapseProgress * 0.65)
+                        )
+                        .opacity(min(1.0, Double(frameState.checkEmergeProgress) * 1.4))
+                        .offset(x: checkCenterX)
+                }
+            }
+
+            if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
+                GlassEffectContainer(spacing: geometry.checkGap) {
+                    content
+                }
+            } else {
+                content
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pillLabelRow(width: CGFloat, height: CGFloat) -> some View {
+        let spec = WellnessPopupCategorySpec.forKind(item.kind)
+        if frameState.iconCenterBlend > 0.35 {
+            Image(systemName: spec.actionSymbol)
+                .font(.system(size: geometry.iconWidth, weight: .semibold))
+                .foregroundColor(palette.textInk)
+                .shadow(color: palette.innerGlowSecondaryColor.opacity(0.75), radius: 3.5 * geometry.scaleFactor, x: 0, y: 0)
+                .frame(width: geometry.iconWidth, height: geometry.iconWidth)
+                .scaleEffect(frameState.iconScale)
+                .opacity(frameState.iconOpacity)
+                .frame(width: width, height: height, alignment: .center)
+                .clipShape(Capsule(style: .continuous))
+        } else {
+            HStack(spacing: geometry.iconToTextGap) {
+                Image(systemName: spec.actionSymbol)
+                    .font(.system(size: geometry.iconWidth, weight: .semibold))
+                    .foregroundColor(palette.textInk)
+                    .shadow(color: palette.innerGlowSecondaryColor.opacity(0.65), radius: 3.5 * geometry.scaleFactor, x: 0, y: 0)
+                    .frame(width: geometry.iconWidth, height: geometry.iconWidth)
+                    .scaleEffect(frameState.iconScale)
+                    .opacity(frameState.iconOpacity)
+
+                Text(item.title)
+                    .font(.system(size: geometry.textFontSize, weight: .semibold))
+                    .foregroundColor(palette.textInk)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .blur(radius: reduceMotion ? 0 : frameState.textBlurRadius)
+                    .scaleEffect(x: frameState.textScaleX, y: 1.0, anchor: .center)
+                    .opacity(frameState.textOpacity)
+                    .mask(
+                        GeometryReader { geo in
+                            let reveal = reduceMotion ? 1.0 : frameState.textRevealProgress
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .white, location: 0.0),
+                                    .init(color: .white, location: max(0.0, reveal - 0.14)),
+                                    .init(color: .clear, location: min(1.0, max(0.02, reveal)))
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: geo.size.width, height: geo.size.height)
+                        }
+                    )
+
+                if let stepBadge {
+                    Text(stepBadge)
+                        .font(.system(size: max(9, geometry.textFontSize * 0.78), weight: .bold, design: .rounded))
+                        .foregroundColor(palette.textInk.opacity(0.74))
+                        .padding(.horizontal, max(5, 6 * geometry.scaleFactor))
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(palette.textInk.opacity(0.14)))
+                }
+            }
+            .padding(.horizontal, geometry.sidePadding)
+            .frame(width: width, height: height, alignment: .center)
+            .clipShape(Capsule(style: .continuous))
+            .contentShape(Capsule(style: .continuous))
+        }
+    }
+
+    @ViewBuilder
+    private func pillCapsuleBody(width: CGFloat, height: CGFloat) -> some View {
+        let cornerRadius = height * 0.5
+        let spec = WellnessPopupCategorySpec.forKind(item.kind)
+
+        let clickablePill = Button(action: onPillTap) {
+            pillLabelRow(width: width, height: height)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
+        .accessibilityHint(holdToConfirm ? "Hold the confirm button to complete, or press Return" : "Click to confirm or swipe right to dismiss")
+
+        if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
+            clickablePill
+                .background(
+                    opticalSurfaceShell(
+                        in: Capsule(style: .continuous),
+                        cornerRadius: cornerRadius,
+                        glowWidth: width,
+                        glowHeight: height,
+                        skipBehindWindowBlur: true
+                    )
+                )
+                .glassEffect(.clear.tint(palette.liquidGlassTint).interactive(), in: .capsule)
+                .glassEffectID("glass_pill_main_\(item.id.uuidString)", in: glassNamespace)
+                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
+        } else {
+            clickablePill
+                .background(
+                    opticalSurfaceShell(
+                        in: Capsule(style: .continuous),
+                        cornerRadius: cornerRadius,
+                        glowWidth: width,
+                        glowHeight: height,
+                        skipBehindWindowBlur: false
+                    )
+                )
+                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
+        }
+    }
+
+    @ViewBuilder
+    private func opticalSurfaceShell<S: InsettableShape>(
+        in shape: S,
+        cornerRadius: CGFloat,
+        glowWidth: CGFloat,
+        glowHeight: CGFloat,
+        skipBehindWindowBlur: Bool
+    ) -> some View {
+        let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.85
+
+        ZStack {
+            if !reduceTransparency && !skipBehindWindowBlur {
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: cornerRadius, alpha: 1.0)
+                    .clipShape(shape)
+            }
+
+            shape.fill(palette.pillBodyColor)
+
+            if !reduceTransparency {
+                shape.fill(
+                    RadialGradient(
+                        stops: [
+                            .init(color: palette.innerGlowSecondaryColor, location: 0.0),
+                            .init(color: palette.innerGlowColor, location: 0.42),
+                            .init(color: .clear, location: 1.0)
+                        ],
+                        center: UnitPoint(x: 0.44, y: 0.78),
+                        startRadius: 2,
+                        endRadius: max(glowWidth * 0.48, glowHeight * 1.1)
+                    )
+                )
+            }
+
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [palette.topSpecularRimColor, palette.topSpecularRimColor.opacity(0.08), .clear],
+                    startPoint: .top,
+                    endPoint: .center
+                ),
+                lineWidth: borderWidth
+            )
+
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [.clear, .clear, palette.lowerLavenderRimColor.opacity(0.65), palette.lowerLavenderRimColor],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: increaseContrast ? 1.75 : 1.15
+            )
+
+            if !reduceTransparency {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: palette.rainbowColors,
+                        startPoint: UnitPoint(x: 0.14, y: 0.90),
+                        endPoint: UnitPoint(x: 0.86, y: 0.90)
+                    ),
+                    lineWidth: max(1.1, 1.5 * geometry.scaleFactor)
+                )
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.68),
+                            .init(color: .white.opacity(0.7), location: 0.88),
+                            .init(color: .white, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .blendMode(.screen)
+            }
+
+            shape.strokeBorder(palette.hairlineBorderColor, lineWidth: borderWidth * 0.75)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func checkGlyphPathView() -> some View {
+        Path { p in
+            let w = geometry.checkGlyphWidth
+            let ch = w * 0.78
+            let ox = -w * 0.5
+            let oy = -ch * 0.5
+            p.move(to: CGPoint(x: ox + w * 0.08, y: oy + ch * 0.54))
+            p.addLine(to: CGPoint(x: ox + w * 0.39, y: oy + ch * 0.88))
+            p.addLine(to: CGPoint(x: ox + w * 0.94, y: oy + ch * 0.14))
+        }
+        .stroke(
+            palette.checkInk,
+            style: StrokeStyle(lineWidth: max(1.7, geometry.checkStrokeWidth), lineCap: .round, lineJoin: .round)
         )
+        .frame(width: geometry.checkGlyphWidth, height: geometry.checkGlyphWidth * 0.78)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func checkButtonView(diameter: CGFloat) -> some View {
+        let shape = Circle()
+        let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.85
+        let ringDiameter = diameter - max(5.0, 5.5 * geometry.scaleFactor)
+        let glyphScale = geometry.checkGlyphWidth / 12.0
+        let spec = WellnessPopupCategorySpec.forKind(item.kind)
+
+        let buttonBody = Button(action: {
+            if !holdToConfirm {
+                onCheckTap()
+            }
+        }) {
+            ZStack {
+                if holdToConfirm {
+                    Circle()
+                        .stroke(palette.checkInk.opacity(0.16), lineWidth: max(1.5, 1.8 * geometry.scaleFactor))
+                        .frame(width: ringDiameter, height: ringDiameter)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(min(max(holdProgress, 0), 1)))
+                        .stroke(
+                            palette.holdProgressColor,
+                            style: StrokeStyle(lineWidth: max(1.75, 2.1 * geometry.scaleFactor), lineCap: .round)
+                        )
+                        .frame(width: ringDiameter, height: ringDiameter)
+                        .rotationEffect(.degrees(-90))
+                }
+
+                    checkGlyphPathView()
+                        .opacity(frameState.checkGlyphOpacity * (isConfirmPressed ? 0.60 : 1.0))
+                let _ = glyphScale
+            }
+            .frame(width: diameter, height: diameter)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    onCheckPressChanged(true)
+                }
+                .onEnded { _ in
+                    onCheckPressChanged(false)
+                }
+        )
+        .accessibilityLabel(holdToConfirm ? "Hold to confirm \(spec.categoryLabel.lowercased())" : "Confirm \(spec.actionVerb.lowercased())")
+        .accessibilityHint(holdToConfirm ? "Press and hold briefly, or press Return to confirm immediately" : spec.accessibilityHint)
+
+        let opticalCircleBg = ZStack {
+            if !reduceTransparency && !usesNativeGlass {
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: diameter * 0.5, alpha: 1.0)
+                    .clipShape(shape)
+            }
+            shape.fill(palette.checkBodyColor)
+            if !reduceTransparency && holdProgress > 0.01 {
+                shape.fill(palette.holdProgressColor.opacity(0.14 * holdProgress))
+            }
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [palette.topSpecularRimColor.opacity(0.85), .clear],
+                    startPoint: .top,
+                    endPoint: .center
+                ),
+                lineWidth: borderWidth
+            )
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [.clear, .clear, palette.lowerLavenderRimColor.opacity(0.85)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: increaseContrast ? 1.65 : 1.05
+            )
+            shape.strokeBorder(palette.hairlineBorderColor, lineWidth: borderWidth * 0.75)
+        }
+        .allowsHitTesting(false)
+
+        if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
+            buttonBody
+                .background(opticalCircleBg)
+                .glassEffect(.clear.tint(palette.checkBodyColor).interactive(), in: .circle)
+                .glassEffectID("glass_pill_confirm_\(item.id.uuidString)", in: glassNamespace)
+                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+        } else {
+            buttonBody
+                .background(opticalCircleBg)
+                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+        }
     }
 }
 
-// MARK: - ViewModel Owning Lifecycle, Hold-to-Confirm & Droplet Split State
+// MARK: - Hold-to-Confirm & Interactive Stack Host Coordinator
+
+struct GlassPillLeavingRow: Identifiable, Equatable {
+    let id: UUID
+    let item: WellnessReminderItem
+    let slotY: CGFloat
+    let startedAt: Date
+    let hadCheck: Bool
+}
+
 final class LiquidGlassPillViewModel: ObservableObject {
-    @Published var isAppeared: Bool = false
-    @Published var showSplitButton: Bool = false
-    @Published var textRevealProgress: CGFloat = 0.0
-    @Published var isCollapsedToDroplet: Bool = false
     @Published var holdProgress: Double = 0.0
     @Published var isHoldingConfirm: Bool = false
     @Published var isConfirmPressed: Bool = false
+    @Published var isConfirmHovered: Bool = false
     @Published var isHovered: Bool = false
-    @Published var hoverPointerNormalized: CGSize = .zero
-    @Published var isStackTransitioning: Bool = false
-    @Published var ripplePhases: [Bool] = [false, false, false]
+    @Published var isExiting: Bool = false
+    @Published var hoveredRowId: UUID? = nil
+    @Published var pressedRowId: UUID? = nil
+    @Published var leavingRows: [GlassPillLeavingRow] = []
+    @Published var stackCollapseMinCount: Int = 1
 
-    private var scheduledWork: [DispatchWorkItem] = []
+    var trackedVisibleItems: [WellnessReminderItem] = []
+    private var survivorSlideFromDeltaY: CGFloat = 0
+    private var survivorSlideStartedAt: Date? = nil
+    private var collapseResetWork: DispatchWorkItem?
+
     private var holdTimer: Timer?
-    private let holdDuration: TimeInterval = 1.05
+    private var keyMonitor: Any?
+    private let holdDuration: TimeInterval = 0.55
 
     deinit {
-        cancelAll()
+        cancelHoldTimer()
+        removeKeyboardMonitor()
+        collapseResetWork?.cancel()
     }
 
-    func startLifecycle(reduceMotion: Bool, startCollapsed: Bool, quickSplit: Bool = false, shortDuration: Bool = false) {
-        cancelAll()
-        isCollapsedToDroplet = startCollapsed
-        isHoldingConfirm = false
-        isConfirmPressed = false
-        holdProgress = 0.0
-        ripplePhases = [false, false, false]
-
-        if reduceMotion {
-            isAppeared = true
-            showSplitButton = !startCollapsed
-            textRevealProgress = startCollapsed ? 0.0 : 1.0
-            return
+    func activeSlideOffsetY(at date: Date, reduceMotion: Bool) -> CGFloat {
+        guard let startedAt = survivorSlideStartedAt else { return 0 }
+        let elapsed = max(0, date.timeIntervalSince(startedAt))
+        if elapsed >= GlassPillKinematics.stackCollapseSlideDuration {
+            return 0
         }
+        return GlassPillKinematics.stackSurvivorSlideOffsetY(
+            fromDeltaY: survivorSlideFromDeltaY,
+            elapsed: elapsed,
+            reduceMotion: reduceMotion
+        )
+    }
 
-        if quickSplit && !startCollapsed {
-            isAppeared = true
-            showSplitButton = false
-            textRevealProgress = 0.0
-            triggerExpandedReveal(delaySplit: 0.10)
-            return
-        }
+    func syncVisibleItems(
+        _ newVisible: [WellnessReminderItem],
+        geometry: GlassPillGeometry,
+        reduceMotion: Bool,
+        clock: GlassPillClockController
+    ) {
+        let oldVisible = trackedVisibleItems
+        trackedVisibleItems = newVisible
+        guard !oldVisible.isEmpty, oldVisible != newVisible else { return }
 
-        isAppeared = false
-        showSplitButton = false
-        textRevealProgress = 0.0
+        let oldCount = oldVisible.count
+        let newCount = newVisible.count
+        let newIds = Set(newVisible.map(\.id))
 
-        // 1. Edge-rise appear spring
-        DispatchQueue.main.async { [weak self] in
-            withAnimation(.spring(response: 0.46, dampingFraction: 0.78)) {
-                self?.isAppeared = true
+        let now = Date()
+        for (oldIdx, oldItem) in oldVisible.enumerated() where !newIds.contains(oldItem.id) {
+            let slotY = GlassPillKinematics.stackRowOffsetY(index: oldIdx, count: oldCount, geometry: geometry)
+            let row = GlassPillLeavingRow(
+                id: oldItem.id,
+                item: oldItem,
+                slotY: slotY,
+                startedAt: now,
+                hadCheck: (oldCount == 1)
+            )
+            leavingRows.append(row)
+            let leavingId = row.id
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+                self?.leavingRows.removeAll { $0.id == leavingId }
             }
         }
 
-        // 2. Staggered 3 faint expanding ripple rings on appear
-        for index in 0..<3 {
-            let rippleWork = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                withAnimation(.easeOut(duration: 0.48)) {
-                    self.ripplePhases[index] = true
+        if oldCount > newCount, let survivor = newVisible.first,
+           let oldIdx = oldVisible.firstIndex(where: { $0.id == survivor.id }) {
+            let oldSlotY = GlassPillKinematics.stackRowOffsetY(index: oldIdx, count: oldCount, geometry: geometry)
+            let newSlotY = GlassPillKinematics.stackRowOffsetY(index: 0, count: newCount, geometry: geometry)
+            let delta = oldSlotY - newSlotY
+            // If 2-row stack had slotPitch 1.55h (delta ~0.775h) or 3-row had >0, align clean 0.85h minimum visual sweep when 2->1
+            let adjustedDelta: CGFloat
+            if oldCount == 2 && newCount == 1 && abs(delta) > 1 {
+                adjustedDelta = (delta >= 0 ? 1 : -1) * max(abs(delta), geometry.stackCollapseSlide)
+            } else {
+                adjustedDelta = delta
+            }
+
+            if !reduceMotion && abs(adjustedDelta) > 1 {
+                stackCollapseMinCount = max(stackCollapseMinCount, oldCount)
+                survivorSlideFromDeltaY = adjustedDelta
+                survivorSlideStartedAt = now
+                clock.beginStackTransitionWindow()
+                collapseResetWork?.cancel()
+                let reset = DispatchWorkItem { [weak self] in
+                    self?.survivorSlideFromDeltaY = 0
+                    self?.survivorSlideStartedAt = nil
+                    self?.stackCollapseMinCount = 1
                 }
+                collapseResetWork = reset
+                DispatchQueue.main.asyncAfter(deadline: .now() + GlassPillKinematics.stackCollapseSlideDuration + 0.05, execute: reset)
             }
-            scheduledWork.append(rippleWork)
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(index) * 0.09, execute: rippleWork)
-        }
 
-        if !startCollapsed {
-            triggerExpandedReveal(delaySplit: shortDuration ? 0.14 : 0.48)
+            if newCount == 1 {
+                clock.beginSplit()
+            }
         }
     }
 
-    func expandFromOrb(reduceMotion: Bool) {
-        guard isCollapsedToDroplet else { return }
-        if reduceMotion {
-            isCollapsedToDroplet = false
-            showSplitButton = true
-            textRevealProgress = 1.0
-            return
-        }
-        withAnimation(.spring(response: 0.40, dampingFraction: 0.76)) {
-            isCollapsedToDroplet = false
-        }
-        triggerExpandedReveal(delaySplit: 0.14)
-    }
-
-    func collapseToDroplet(reduceMotion: Bool) {
-        guard !isCollapsedToDroplet, !isHovered, !isHoldingConfirm else { return }
-        if reduceMotion {
-            // Reduce Motion avoids morphing shapes; stays cleanly expanded until crossfade dismiss.
-            return
-        }
-        withAnimation(.easeOut(duration: 0.18)) {
-            textRevealProgress = 0.0
-        }
-        withAnimation(.spring(response: 0.46, dampingFraction: 0.80)) {
-            showSplitButton = false
-            isCollapsedToDroplet = true
+    func installHoverConfirmShortcut(onConfirm: @escaping () -> Void) {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.isHovered, !self.isExiting else { return event }
+            if let firstResponder = event.window?.firstResponder,
+               firstResponder is NSTextView || firstResponder is NSTextField {
+                return event
+            }
+            // Return (36), Keypad Enter (76), or Space (49) confirms immediately without needing to hold
+            if event.keyCode == 36 || event.keyCode == 76 || event.keyCode == 49 {
+                DispatchQueue.main.async {
+                    onConfirm()
+                }
+                return nil
+            }
+            return event
         }
     }
 
-    func animateStackAdvance(reduceMotion: Bool, commitPop: @escaping () -> Void) {
-        if reduceMotion {
-            isStackTransitioning = true
-            commitPop()
-            withAnimation(.easeOut(duration: 0.15)) {
-                isStackTransitioning = false
-            }
-            return
+    func removeKeyboardMonitor() {
+        if let keyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+            self.keyMonitor = nil
         }
-        withAnimation(.easeOut(duration: 0.16)) {
-            isStackTransitioning = true
-            textRevealProgress = 0.0
-        }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            commitPop()
-            self.isStackTransitioning = false
-            withAnimation(.easeOut(duration: 0.28)) {
-                self.textRevealProgress = 1.0
-            }
-        }
-        scheduledWork.append(work)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: work)
     }
 
     func beginHold(reduceMotion: Bool, onComplete: @escaping () -> Void) {
@@ -212,7 +747,7 @@ final class LiquidGlassPillViewModel: ObservableObject {
         holdTimer?.invalidate()
         HapticFeedbackService.shared.buttonTap()
 
-        let tickInterval = 0.02
+        let tickInterval = 1.0 / 60.0
         holdTimer = Timer.scheduledTimer(withTimeInterval: tickInterval, repeats: true) { [weak self] timer in
             guard let self else {
                 timer.invalidate()
@@ -239,33 +774,14 @@ final class LiquidGlassPillViewModel: ObservableObject {
         }
     }
 
-    func cancelAll() {
+    func cancelHoldTimer() {
         holdTimer?.invalidate()
         holdTimer = nil
-        scheduledWork.forEach { $0.cancel() }
-        scheduledWork.removeAll()
-    }
-
-    private func triggerExpandedReveal(delaySplit: TimeInterval) {
-        let revealWork = DispatchWorkItem { [weak self] in
-            withAnimation(.easeOut(duration: 0.42)) {
-                self?.textRevealProgress = 1.0
-            }
-        }
-        scheduledWork.append(revealWork)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.10, execute: revealWork)
-
-        let splitWork = DispatchWorkItem { [weak self] in
-            withAnimation(.spring(response: 0.44, dampingFraction: 0.72)) {
-                self?.showSplitButton = true
-            }
-        }
-        scheduledWork.append(splitWork)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delaySplit, execute: splitWork)
     }
 }
 
-// MARK: - Iris-Inspired Liquid Glass Pill (Interactive Split, Edge Rise & Timed Collapse)
+// MARK: - Live Iris Glass Pill View (Single Clock, Zero CPU When Idle)
+
 public struct LiquidGlassPillView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -273,8 +789,10 @@ public struct LiquidGlassPillView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Namespace private var glassMorphNamespace
 
+    @ObservedObject var settings = AppSettings.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @StateObject private var vm = LiquidGlassPillViewModel()
+    @StateObject private var clock = GlassPillClockController()
 
     let items: [WellnessReminderItem]
     let batchTotal: Int
@@ -284,8 +802,11 @@ public struct LiquidGlassPillView: View {
     let onScreenDuration: TimeInterval
     let countdownProgress: Double
     let isPreview: Bool
+    let isPositionPinned: Bool
     let entranceEdgeOffset: CGSize
+    let riseTravelDistance: CGFloat
     let onHoverChanged: (Bool) -> Void
+    let onConfirmBegin: () -> Void
     let onConfirmCurrent: (WellnessReminderItem) -> Void
     let onDismissAll: () -> Void
 
@@ -299,8 +820,11 @@ public struct LiquidGlassPillView: View {
         onScreenDuration: TimeInterval = WellnessPopupMetrics.defaultDuration,
         countdownProgress: Double = 1.0,
         isPreview: Bool = false,
+        isPositionPinned: Bool = false,
         entranceEdgeOffset: CGSize = CGSize(width: 0, height: -34),
+        riseTravelDistance: CGFloat? = nil,
         onHoverChanged: @escaping (Bool) -> Void = { _ in },
+        onConfirmBegin: @escaping () -> Void = {},
         onConfirmCurrent: @escaping (WellnessReminderItem) -> Void,
         onDismissAll: @escaping () -> Void = {}
     ) {
@@ -308,12 +832,16 @@ public struct LiquidGlassPillView: View {
         self.batchTotal = max(1, batchTotal)
         self.holdToConfirm = holdToConfirm
         self.startsCollapsedAsOrb = startsCollapsedAsOrb
-        self.metrics = WellnessPopupMetrics(scale: popupScale ?? Double(popupSize.scaleFactor))
+        let resolvedMetrics = WellnessPopupMetrics(scale: popupScale ?? Double(popupSize.scaleFactor))
+        self.metrics = resolvedMetrics
         self.onScreenDuration = max(WellnessPopupMetrics.minDuration, onScreenDuration)
         self.countdownProgress = countdownProgress
         self.isPreview = isPreview
+        self.isPositionPinned = isPositionPinned
         self.entranceEdgeOffset = entranceEdgeOffset
+        self.riseTravelDistance = riseTravelDistance ?? GlassPillGeometry(metrics: resolvedMetrics).riseTravel
         self.onHoverChanged = onHoverChanged
+        self.onConfirmBegin = onConfirmBegin
         self.onConfirmCurrent = onConfirmCurrent
         self.onDismissAll = onDismissAll
     }
@@ -327,436 +855,305 @@ public struct LiquidGlassPillView: View {
     }
 
     private var frontItem: WellnessReminderItem {
-        items.first ?? WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink")
+        items.first ?? WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water")
     }
 
-    private var stackCount: Int {
-        min(3, items.count)
+    private var geometry: GlassPillGeometry {
+        GlassPillGeometry(metrics: metrics)
+    }
+
+    private var timingConfig: GlassPillTimingConfig {
+        GlassPillTimingConfig.resolved(forOnScreenDuration: onScreenDuration)
     }
 
     public var body: some View {
-        let fgInk = GlassPillStyleTokens.foregroundInk(
-            colorScheme: colorScheme,
-            reduceTransparency: reduceTransparency,
-            increaseContrast: increaseContrast
-        )
-        let borderInk = GlassPillStyleTokens.pillBorderColor(
-            colorScheme: colorScheme,
-            reduceTransparency: reduceTransparency,
-            increaseContrast: increaseContrast
-        )
-        let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.75
+        let geom = geometry
+        let visibleItems = Array(items.prefix(GlassPillKinematics.maxVisibleStackCount))
+        let displayItems = visibleItems.isEmpty ? [frontItem] : visibleItems
+        let displayRowCount = max(displayItems.count, vm.stackCollapseMinCount)
+        let maxComputedPillWidth = displayItems
+            .map { geom.pillWidth(for: $0.title) }
+            .max() ?? geom.pillWidth(for: frontItem.title)
 
-        let safeTimeoutProgress = startsCollapsedAsOrb ? 1.0 : countdownProgress
-        let allowIdleCollapse = onScreenDuration > 2.5
-        let shouldAutoCollapse = allowIdleCollapse && !isPreview && !startsCollapsedAsOrb && !vm.isHovered && !vm.isHoldingConfirm && safeTimeoutProgress <= 0.50
+        let reservedCheckWidth = geom.checkGap + geom.checkDiameter
+        let totalRowWidth = maxComputedPillWidth + reservedCheckWidth + (22 * geom.scaleFactor)
+        let activeTravel = (reduceMotion || isPositionPinned) ? 0 : riseTravelDistance
+        let settledStackHeight = GlassPillKinematics.settledStackContentHeight(visibleCount: displayRowCount, geometry: geom)
+        let isTimelineRunning = clock.isTimelineActive
 
-        let innerSlideX: CGFloat = min(max(entranceEdgeOffset.width * 0.35, -16), 16)
-        let innerSlideY: CGFloat = min(max(entranceEdgeOffset.height * 0.42, -16), 16)
+        return TimelineView(.animation(minimumInterval: nil, paused: !isTimelineRunning)) { timeline in
+            let now = timeline.date
+            let slideDeltaY = vm.activeSlideOffsetY(at: now, reduceMotion: reduceMotion)
 
-        let startsQuickFromOrb = !startsCollapsedAsOrb && entranceEdgeOffset == .zero
-        return ZStack {
-            // Faint 2-3 expanding concentric ripple rings during initial appear only
-            if !reduceMotion && !startsCollapsedAsOrb && !startsQuickFromOrb {
-                ForEach(0..<3, id: \.self) { index in
-                    Capsule(style: .continuous)
-                        .stroke(Color.white.opacity(vm.ripplePhases[index] ? 0.0 : 0.26), lineWidth: 1.0)
-                        .frame(
-                            width: vm.showSplitButton ? (metrics.pillMaxWidth * 0.96) : (metrics.pillMaxWidth * 0.83),
-                            height: metrics.pillHeight
+            ZStack(alignment: .center) {
+                // Departing stacked row blurs text & droplet-collapses in place over 0.25s while survivor slides
+                ForEach(vm.leavingRows) { leaving in
+                    let leaveElapsed = max(0, now.timeIntervalSince(leaving.startedAt))
+                    let rawLeaveState = GlassPillKinematics.frameState(
+                        phase: .confirmExiting(startedAt: leaving.startedAt),
+                        elapsed: leaveElapsed,
+                        config: timingConfig,
+                        isHovered: false,
+                        isPressed: leaving.hadCheck,
+                        reduceMotion: reduceMotion
+                    )
+                    let adjustedLeaveState = leaving.hadCheck
+                        ? rawLeaveState
+                        : GlassPillFrameState(
+                            phase: rawLeaveState.phase,
+                            elapsed: rawLeaveState.elapsed,
+                            widthFraction: rawLeaveState.widthFraction,
+                            riseProgress: 1.0,
+                            holdFloatOffsetY: 0,
+                            pillOffsetX: 0,
+                            pillOpacity: rawLeaveState.pillOpacity,
+                            textRevealProgress: 1.0,
+                            textBlurRadius: rawLeaveState.textBlurRadius,
+                            textOpacity: rawLeaveState.textOpacity,
+                            textScaleX: rawLeaveState.textScaleX,
+                            iconOpacity: rawLeaveState.iconOpacity,
+                            iconScale: rawLeaveState.iconScale,
+                            checkEmergeProgress: 0,
+                            checkGlyphOpacity: 0,
+                            mergeBridgeProgress: 0,
+                            dropletCollapseProgress: rawLeaveState.dropletCollapseProgress,
+                            parkedFlightProgress: 0,
+                            wakeProgress: 1.0,
+                            ripples: []
                         )
-                        .scaleEffect(vm.ripplePhases[index] ? (1.14 + CGFloat(index) * 0.07) : 0.94)
-                        .allowsHitTesting(false)
+                    let leaveWidth = geom.pillWidth(for: leaving.item.title)
+                    let leavePalette = GlassPillPalette.resolve(
+                        preset: settings.orbColorPreset,
+                        colorTheme: settings.colorTheme,
+                        kind: leaving.item.kind,
+                        colorScheme: colorScheme,
+                        reduceTransparency: reduceTransparency,
+                        increaseContrast: increaseContrast
+                    )
+
+                    GlassPillSurfaceView(
+                        item: leaving.item,
+                        frameState: adjustedLeaveState,
+                        geometry: geom,
+                        palette: leavePalette,
+                        fullPillWidth: leaveWidth,
+                        riseTravelDistance: 0,
+                        holdToConfirm: false,
+                        holdProgress: 0,
+                        isConfirmPressed: false,
+                        isConfirmHovered: false,
+                        reduceMotion: reduceMotion,
+                        reduceTransparency: reduceTransparency,
+                        increaseContrast: increaseContrast,
+                        usesNativeGlass: false,
+                        glassNamespace: glassMorphNamespace,
+                        stepBadge: nil,
+                        onPillTap: {},
+                        onCheckTap: {},
+                        onCheckPressChanged: { _ in }
+                    )
+                    .offset(y: leaving.slotY)
+                    .allowsHitTesting(false)
+                }
+
+                // Active live pill(s): 1 pill uses full split/merge flow; 2-3 stack uses staggered 1.55h layout
+                ForEach(Array(displayItems.enumerated()), id: \.element.id) { index, rowItem in
+                    let isStacked = displayItems.count >= 2
+                    let rowWidth = geom.pillWidth(for: rowItem.title)
+                    let rowPalette = GlassPillPalette.resolve(
+                        preset: settings.orbColorPreset,
+                        colorTheme: settings.colorTheme,
+                        kind: rowItem.kind,
+                        colorScheme: colorScheme,
+                        reduceTransparency: reduceTransparency,
+                        increaseContrast: increaseContrast
+                    )
+                    let rowSlotY = GlassPillKinematics.stackRowOffsetY(index: index, count: displayItems.count, geometry: geom)
+                    let isRowHovered = (vm.hoveredRowId == rowItem.id)
+                    let isRowPressed = (isStacked ? (vm.pressedRowId == rowItem.id) : (vm.isConfirmPressed || vm.isHoldingConfirm))
+                    let rowHoldProgress = isStacked ? ((vm.hoveredRowId == rowItem.id && vm.isHoldingConfirm) ? vm.holdProgress : 0.0) : vm.holdProgress
+
+                    let rowState: GlassPillFrameState = {
+                        if !isStacked {
+                            return GlassPillKinematics.state(
+                                phase: clock.phase,
+                                at: now,
+                                config: timingConfig,
+                                isHovered: vm.isHovered,
+                                isPressed: isRowPressed,
+                                reduceMotion: reduceMotion
+                            )
+                        }
+
+                        switch clock.phase {
+                        case .entering(let startedAt):
+                            let rawElapsed = max(0, now.timeIntervalSince(startedAt))
+                            let staggered = GlassPillKinematics.stackRowStaggerElapsed(globalElapsed: rawElapsed, rowIndex: index)
+                            return GlassPillKinematics.frameState(
+                                phase: .entering(startedAt: startedAt),
+                                elapsed: staggered,
+                                config: timingConfig,
+                                isHovered: isRowHovered,
+                                isPressed: isRowPressed,
+                                reduceMotion: reduceMotion
+                            )
+                        default:
+                            let base = GlassPillKinematics.state(
+                                phase: clock.phase,
+                                at: now,
+                                config: timingConfig,
+                                isHovered: vm.isHovered,
+                                isPressed: isRowPressed,
+                                reduceMotion: reduceMotion
+                            )
+                            let showRowCheck = isRowHovered && (holdToConfirm || !reduceMotion)
+                            return GlassPillFrameState(
+                                phase: base.phase,
+                                elapsed: base.elapsed,
+                                widthFraction: 1.0,
+                                riseProgress: 1.0,
+                                holdFloatOffsetY: 0,
+                                pillOffsetX: showRowCheck ? -0.585 : 0.0,
+                                pillOpacity: base.pillOpacity,
+                                textRevealProgress: 1.0,
+                                textBlurRadius: 0,
+                                textOpacity: 1.0,
+                                textScaleX: 1.0,
+                                iconOpacity: 1.0,
+                                iconScale: 1.0,
+                                checkEmergeProgress: showRowCheck ? 1.0 : 0.0,
+                                checkGlyphOpacity: showRowCheck ? (isRowPressed ? 0.60 : 1.0) : 0.0,
+                                mergeBridgeProgress: 0,
+                                dropletCollapseProgress: 0,
+                                parkedFlightProgress: 0,
+                                wakeProgress: 1.0,
+                                ripples: []
+                            )
+                        }
+                    }()
+
+                    GlassPillSurfaceView(
+                        item: rowItem,
+                        frameState: rowState,
+                        geometry: geom,
+                        palette: rowPalette,
+                        fullPillWidth: rowWidth,
+                        riseTravelDistance: activeTravel,
+                        holdToConfirm: holdToConfirm,
+                        holdProgress: rowHoldProgress,
+                        isConfirmPressed: isRowPressed,
+                        isConfirmHovered: isRowHovered,
+                        reduceMotion: reduceMotion,
+                        reduceTransparency: reduceTransparency,
+                        increaseContrast: increaseContrast,
+                        usesNativeGlass: {
+                            if isStacked { return false }
+                            if #available(macOS 26.0, *) { return !reduceTransparency }
+                            return false
+                        }(),
+                        glassNamespace: glassMorphNamespace,
+                        stepBadge: nil,
+                        onPillTap: {
+                            if !holdToConfirm {
+                                triggerConfirm(item: rowItem, stackedCount: displayItems.count)
+                            }
+                        },
+                        onCheckTap: {
+                            if !holdToConfirm {
+                                triggerConfirm(item: rowItem, stackedCount: displayItems.count)
+                            }
+                        },
+                        onCheckPressChanged: { pressed in
+                            if isStacked {
+                                vm.pressedRowId = pressed ? rowItem.id : nil
+                            } else {
+                                vm.isConfirmPressed = pressed
+                            }
+                            if pressed {
+                                if holdToConfirm && !vm.isHoldingConfirm {
+                                    vm.beginHold(reduceMotion: reduceMotion) {
+                                        triggerConfirm(item: rowItem, stackedCount: displayItems.count)
+                                    }
+                                }
+                            } else if holdToConfirm {
+                                vm.cancelHold(reduceMotion: reduceMotion)
+                            }
+                        }
+                    )
+                    .offset(y: rowSlotY + (index == 0 ? slideDeltaY : 0))
+                    .onHover { inside in
+                        withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.24, dampingFraction: 0.78)) {
+                            vm.hoveredRowId = inside ? rowItem.id : (vm.hoveredRowId == rowItem.id ? nil : vm.hoveredRowId)
+                        }
+                    }
                 }
             }
-
-            // Stack Depth Cards Peeking Beneath (automatically shown when 2+ co-due reminders stack)
-            if stackCount > 1 && !vm.isCollapsedToDroplet {
-                ForEach((1..<stackCount).reversed(), id: \.self) { layer in
-                    Capsule(style: .continuous)
-                        .fill(Color(.sRGB, red: 0.075, green: 0.085, blue: 0.115, opacity: 0.72))
-                        .overlay(Capsule(style: .continuous).strokeBorder(borderInk.opacity(0.65), lineWidth: 0.5))
-                        .frame(width: metrics.stackShadowPillWidth, height: metrics.pillHeight)
-                        .scaleEffect(1.0 - CGFloat(layer) * 0.045)
-                        .offset(y: CGFloat(layer) * 5.5 * metrics.scaleFactor)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                        .allowsHitTesting(false)
-                }
-            }
-
-            mainMorphContainer(fgInk: fgInk, borderInk: borderInk, borderWidth: borderWidth)
+            .frame(width: totalRowWidth, height: settledStackHeight, alignment: .center)
+            .frame(width: totalRowWidth, height: settledStackHeight + activeTravel, alignment: .top)
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 0.80), value: items.count)
-        .offset(x: vm.isAppeared ? 0 : innerSlideX, y: vm.isAppeared ? 0 : innerSlideY)
-        .opacity(vm.isAppeared ? 1.0 : 0.0)
         .onAppear {
-            let startsQuickFromOrb = !startsCollapsedAsOrb && entranceEdgeOffset == .zero
-            vm.startLifecycle(
+            clock.isWindowHidden = false
+            vm.isExiting = false
+            vm.trackedVisibleItems = visibleItems
+            clock.startEntrance(
+                config: timingConfig,
                 reduceMotion: reduceMotion,
-                startCollapsed: startsCollapsedAsOrb,
-                quickSplit: startsQuickFromOrb,
-                shortDuration: onScreenDuration <= 2.2
+                autoAdvanceToSplit: true,
+                stackCount: visibleItems.count
             )
+            vm.installHoverConfirmShortcut {
+                triggerConfirm(item: frontItem, stackedCount: visibleItems.count)
+            }
+        }
+        .onChange(of: items.map(\.id)) { _ in
+            let nextVisible = Array(items.prefix(GlassPillKinematics.maxVisibleStackCount))
+            vm.syncVisibleItems(nextVisible, geometry: geom, reduceMotion: reduceMotion, clock: clock)
         }
         .onDisappear {
-            vm.cancelAll()
-        }
-        .onContinuousHover(coordinateSpace: .local) { phase in
-            switch phase {
-            case .active(let loc):
-                let normX = (loc.x - 160.0) / 160.0
-                let normY = (loc.y - 32.0) / 32.0
-                vm.hoverPointerNormalized = CGSize(width: normX, height: normY)
-            case .ended:
-                vm.hoverPointerNormalized = .zero
-            }
+            clock.isWindowHidden = true
+            clock.stopAll()
+            vm.cancelHoldTimer()
+            vm.removeKeyboardMonitor()
         }
         .onHover { hovering in
             vm.isHovered = hovering
+            clock.isPausedByHover = hovering
             onHoverChanged(hovering)
-            if !hovering && startsCollapsedAsOrb && !vm.isCollapsedToDroplet {
-                vm.collapseToDroplet(reduceMotion: reduceMotion)
-            }
         }
-        .onChange(of: shouldAutoCollapse) { collapseNow in
-            if collapseNow {
-                vm.collapseToDroplet(reduceMotion: reduceMotion)
+        .background(
+            Group {
+                Button(action: { triggerConfirm(item: frontItem, stackedCount: visibleItems.count) }) { EmptyView() }
+                    .keyboardShortcut(.defaultAction)
+                Button(action: { triggerConfirm(item: frontItem, stackedCount: visibleItems.count) }) { EmptyView() }
+                    .keyboardShortcut(.space, modifiers: [])
             }
-        }
+            .labelsHidden()
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .accessibilityHidden(true)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: Text("Confirm reminder")) {
-            performConfirmAction()
+            triggerConfirm(item: frontItem, stackedCount: visibleItems.count)
         }
         .accessibilityAction(named: Text("Dismiss reminder")) {
             onDismissAll()
         }
     }
 
-    @ViewBuilder
-    private func mainMorphContainer(fgInk: Color, borderInk: Color, borderWidth: CGFloat) -> some View {
-        if #available(macOS 26.0, *), !reduceTransparency {
-            GlassEffectContainer(spacing: 10) {
-                morphContentRow(fgInk: fgInk, borderInk: borderInk, borderWidth: borderWidth, usesNativeGlass: true)
-            }
-        } else {
-            morphContentRow(fgInk: fgInk, borderInk: borderInk, borderWidth: borderWidth, usesNativeGlass: false)
+    private func triggerConfirm(item: WellnessReminderItem, stackedCount: Int) {
+        if stackedCount > 1 {
+            vm.cancelHoldTimer()
+            vm.pressedRowId = nil
+            onConfirmBegin()
+            onConfirmCurrent(item)
+            return
         }
-    }
-
-    @ViewBuilder
-    private func morphContentRow(
-        fgInk: Color,
-        borderInk: Color,
-        borderWidth: CGFloat,
-        usesNativeGlass: Bool
-    ) -> some View {
-        let isDroplet = vm.isCollapsedToDroplet
-        let splitGap: CGFloat = (!isDroplet && vm.showSplitButton) ? 10 : 0
-
-        HStack(spacing: splitGap) {
-            if isDroplet {
-                collapsedDropletView(fgInk: fgInk, borderInk: borderInk, borderWidth: borderWidth, usesNativeGlass: usesNativeGlass)
-            } else {
-                expandedPillBody(fgInk: fgInk, borderInk: borderInk, borderWidth: borderWidth, usesNativeGlass: usesNativeGlass)
-                    .overlay(alignment: .trailing) {
-                        if !usesNativeGlass && vm.showSplitButton {
-                            PillDropletBridgeShape(progress: 1.0)
-                                .fill(Color(.sRGB, red: 0.08, green: 0.09, blue: 0.12, opacity: 0.72))
-                                .frame(width: 12, height: 22)
-                                .offset(x: 11)
-                                .allowsHitTesting(false)
-                        }
-                    }
-
-                if vm.showSplitButton {
-                    confirmDropletButton(fgInk: fgInk, borderInk: borderInk, borderWidth: borderWidth, usesNativeGlass: usesNativeGlass)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func collapsedDropletView(
-        fgInk: Color,
-        borderInk: Color,
-        borderWidth: CGFloat,
-        usesNativeGlass: Bool
-    ) -> some View {
-        let dropDiameter = metrics.orbDiameter
-        let dropletCore = Button(action: {
-            vm.expandFromOrb(reduceMotion: reduceMotion)
-        }) {
-            ZStack {
-                dropletIconGlyph(fgInk: fgInk, size: dropDiameter * 0.47)
-            }
-            .frame(width: dropDiameter, height: dropDiameter)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(WellnessPopupCategorySpec.forKind(frontItem.kind).categoryLabel): \(frontItem.title)")
-        .accessibilityHint("Click to expand reminder")
-
-        if #available(macOS 26.0, *), usesNativeGlass {
-            dropletCore
-                .overlay(Circle().strokeBorder(borderInk, lineWidth: borderWidth))
-                .glassEffect(.clear.tint(GlassPillStyleTokens.darkSmokyTint.color).interactive(), in: .circle)
-                .glassEffectID("glass_pill_main", in: glassMorphNamespace)
-                .shadow(color: Color.black.opacity(0.32), radius: 6, x: 0, y: 2.5)
-        } else {
-            dropletCore
-                .background(fallbackGlassBackground(in: Circle(), borderInk: borderInk, borderWidth: borderWidth))
-                .shadow(color: Color.black.opacity(0.32), radius: 6, x: 0, y: 2.5)
-        }
-    }
-
-    @ViewBuilder
-    private func expandedPillBody(
-        fgInk: Color,
-        borderInk: Color,
-        borderWidth: CGFloat,
-        usesNativeGlass: Bool
-    ) -> some View {
-        let item = frontItem
-        let spec = WellnessPopupCategorySpec.forKind(item.kind)
-        let shouldAnimateStreak = !reduceMotion && !vm.isCollapsedToDroplet
-
-        let pillInner = Button(action: {
-            if !holdToConfirm {
-                performConfirmAction()
-            }
-        }) {
-            HStack(spacing: max(8, 10 * metrics.scaleFactor)) {
-                Circle()
-                    .fill(Color.white.opacity(reduceTransparency && colorScheme == .light ? 0.12 : 0.11))
-                    .frame(width: metrics.pillIconCircleSize, height: metrics.pillIconCircleSize)
-                    .overlay(dropletIconGlyph(fgInk: fgInk, size: metrics.pillIconCircleSize * 0.5))
-
-                Text(item.title)
-                    .font(.system(size: metrics.headlineFontSize, weight: .semibold, design: .rounded))
-                    .foregroundColor(fgInk)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .blur(radius: reduceMotion ? 0 : max(0, (1.0 - vm.textRevealProgress) * 4.5))
-                    .offset(x: reduceMotion ? 0 : (1.0 - vm.textRevealProgress) * -5.0)
-                    .opacity(Double(max(0.05, vm.textRevealProgress)))
-                    .mask(
-                        GeometryReader { geo in
-                            Rectangle()
-                                .frame(width: max(0, geo.size.width * (reduceMotion ? 1.0 : vm.textRevealProgress)))
-                        }
-                    )
-
-                if items.count > 1 {
-                    let currentStep = max(1, batchTotal - items.count + 1)
-                    Text("\(currentStep)/\(max(batchTotal, items.count))")
-                        .font(.system(size: max(9, 10 * min(1.35, metrics.scaleFactor)), weight: .bold, design: .rounded))
-                        .foregroundColor(fgInk.opacity(0.70))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(fgInk.opacity(0.14)))
-                }
-            }
-            .padding(.horizontal, metrics.pillPaddingH)
-            .padding(.vertical, metrics.pillPaddingV)
-            .frame(maxWidth: metrics.pillMaxWidth)
-            .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
-        .accessibilityHint(holdToConfirm ? "Hold the confirm button to complete, or swipe right to dismiss" : "Click to confirm, or swipe right to dismiss")
-
-        let decoratedPill = pillInner
-            .background(smokyInteriorDecorations(borderInk: borderInk, borderWidth: borderWidth, animateStreak: shouldAnimateStreak))
-
-        if #available(macOS 26.0, *), usesNativeGlass {
-            decoratedPill
-                .glassEffect(.clear.tint(GlassPillStyleTokens.darkSmokyTint.color).interactive(), in: .capsule)
-                .glassEffectID("glass_pill_main", in: glassMorphNamespace)
-                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.14 : 0.34), radius: 7, x: 0, y: 2.5)
-        } else {
-            decoratedPill
-                .background(fallbackGlassBackground(in: Capsule(style: .continuous), borderInk: borderInk, borderWidth: borderWidth))
-                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.14 : 0.34), radius: 7, x: 0, y: 2.5)
-        }
-    }
-
-    @ViewBuilder
-    private func smokyInteriorDecorations(borderInk: Color, borderWidth: CGFloat, animateStreak: Bool) -> some View {
-        ZStack {
-            // Soft warm-rose inner glow near the lower-left corner
-            Capsule(style: .continuous)
-                .fill(
-                    RadialGradient(
-                        colors: [GlassPillStyleTokens.warmRoseGlow, .clear],
-                        center: UnitPoint(x: 0.15, y: 0.88),
-                        startRadius: 2,
-                        endRadius: 96
-                    )
-                )
-
-            // Crisp hairline top inner specular highlight
-            Capsule(style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Color.white.opacity(increaseContrast ? 0.45 : 0.28), Color.white.opacity(0.05), .clear],
-                        startPoint: .top,
-                        endPoint: .center
-                    ),
-                    lineWidth: 0.75
-                )
-
-            // Slowly drifting lower-edge rainbow streak (strictly stopped when hidden or Reduce Motion)
-            if animateStreak {
-                TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !animateStreak)) { timeline in
-                    let t = timeline.date.timeIntervalSinceReferenceDate
-                    let phase = (sin(t * 0.9) + 1.0) * 0.5
-                    Capsule(style: .continuous)
-                        .strokeBorder(GlassPillStyleTokens.rainbowStreakGradient(phase: phase), lineWidth: 1.35)
-                        .mask(
-                            LinearGradient(colors: [.clear, .clear, .white], startPoint: .top, endPoint: .bottom)
-                        )
-                }
-            } else {
-                Capsule(style: .continuous)
-                    .strokeBorder(GlassPillStyleTokens.rainbowStreakGradient(phase: 0.25), lineWidth: 1.2)
-                    .mask(
-                        LinearGradient(colors: [.clear, .clear, .white], startPoint: .top, endPoint: .bottom)
-                    )
-            }
-
-            Capsule(style: .continuous)
-                .strokeBorder(borderInk, lineWidth: borderWidth)
-        }
-        .allowsHitTesting(false)
-    }
-
-    @ViewBuilder
-    private func fallbackGlassBackground<S: InsettableShape>(in shape: S, borderInk: Color, borderWidth: CGFloat) -> some View {
-        ZStack {
-            if !reduceTransparency {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: 22, alpha: 1.0)
-                    .clipShape(shape)
-                shape.fill(Color(.sRGB, red: 0.14, green: 0.155, blue: 0.195, opacity: increaseContrast ? 0.94 : 0.84))
-            } else {
-                shape.fill(colorScheme == .light ? GlassPillStyleTokens.lightSolidFallback : GlassPillStyleTokens.darkSolidFallback)
-            }
-            shape.strokeBorder(borderInk, lineWidth: borderWidth)
-        }
-    }
-
-    @ViewBuilder
-    private func confirmDropletButton(
-        fgInk: Color,
-        borderInk: Color,
-        borderWidth: CGFloat,
-        usesNativeGlass: Bool
-    ) -> some View {
-        let spec = WellnessPopupCategorySpec.forKind(frontItem.kind)
-        let ringColor = Color(.sRGB, red: 0.24, green: 0.88, blue: 0.72, opacity: 1.0)
-
-        let btnDiameter = metrics.confirmButtonDiameter
-        let ringDiameter = btnDiameter - 6
-        let baseBtn = Button(action: {
-            if !holdToConfirm {
-                performConfirmAction()
-            }
-        }) {
-            ZStack {
-                if holdToConfirm {
-                    Circle()
-                        .stroke(fgInk.opacity(0.18), lineWidth: max(2.0, 2.2 * min(1.4, metrics.scaleFactor)))
-                        .frame(width: ringDiameter, height: ringDiameter)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(vm.holdProgress))
-                        .stroke(ringColor, style: StrokeStyle(lineWidth: max(2.2, 2.4 * min(1.4, metrics.scaleFactor)), lineCap: .round))
-                        .frame(width: ringDiameter, height: ringDiameter)
-                        .rotationEffect(.degrees(-90))
-                }
-
-                Image(systemName: "checkmark")
-                    .font(.system(size: max(11, min(20, 13 * metrics.scaleFactor)), weight: .bold))
-                    .foregroundColor(vm.isHoldingConfirm ? ringColor : fgInk)
-            }
-            .frame(width: btnDiameter, height: btnDiameter)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .scaleEffect(!reduceMotion && (vm.isConfirmPressed || vm.isHoldingConfirm) ? 0.92 : 1.0)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if holdToConfirm {
-                        if !vm.isHoldingConfirm {
-                            vm.beginHold(reduceMotion: reduceMotion) {
-                                performConfirmAction()
-                            }
-                        }
-                    } else if !vm.isConfirmPressed {
-                        vm.isConfirmPressed = true
-                    }
-                }
-                .onEnded { _ in
-                    if holdToConfirm {
-                        vm.cancelHold(reduceMotion: reduceMotion)
-                    } else {
-                        vm.isConfirmPressed = false
-                    }
-                }
-        )
-        .accessibilityLabel(holdToConfirm ? "Hold to confirm \(spec.categoryLabel.lowercased())" : "Confirm \(spec.actionVerb.lowercased())")
-        .accessibilityHint(holdToConfirm ? "Press and hold or activate via VoiceOver to complete" : spec.accessibilityHint)
-
-        let actionHost = Group {
-            if holdToConfirm {
-                ZStack {
-                    baseBtn
-                    Button(action: performConfirmAction) {
-                        EmptyView()
-                    }
-                    .labelsHidden()
-                    .frame(width: 0, height: 0)
-                    .opacity(0)
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityHidden(true)
-                }
-            } else {
-                baseBtn
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-
-        if #available(macOS 26.0, *), usesNativeGlass {
-            actionHost
-                .overlay(Circle().strokeBorder(borderInk, lineWidth: borderWidth))
-                .glassEffect(.clear.tint(GlassPillStyleTokens.darkSmokyTint.color).interactive(), in: .circle)
-                .glassEffectID("glass_pill_confirm", in: glassMorphNamespace)
-                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.14 : 0.34), radius: 6, x: 0, y: 2.5)
-        } else {
-            actionHost
-                .background(fallbackGlassBackground(in: Circle(), borderInk: borderInk, borderWidth: borderWidth))
-                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.14 : 0.34), radius: 6, x: 0, y: 2.5)
-        }
-    }
-
-    @ViewBuilder
-    private func dropletIconGlyph(fgInk: Color, size: CGFloat) -> some View {
-        OrbAnimatedGlyphView(
-            kind: frontItem.kind,
-            size: size * 1.15,
-            tintColor: fgInk,
-            isActive: vm.isAppeared,
-            isHovered: vm.isHovered,
-            hoverPointerNormalized: vm.hoverPointerNormalized
-        )
-    }
-
-    private func performConfirmAction() {
-        let item = frontItem
-        if items.count > 1 {
-            vm.animateStackAdvance(reduceMotion: reduceMotion) {
-                onConfirmCurrent(item)
-            }
-        } else {
+        guard !vm.isExiting else { return }
+        vm.isExiting = true
+        vm.cancelHoldTimer()
+        onConfirmBegin()
+        clock.beginConfirmExit {
             onConfirmCurrent(item)
         }
     }
