@@ -25,14 +25,7 @@ public final class PopoverViewModel: ObservableObject {
     @Published public var openCount: Int = 0
     @Published public var breakCompletionBlinkToken: Int = 0
     @Published public var lastBreakCompletedAt: Date? = nil
-    @Published public var petReactionText: String? = nil
-    @Published public var isPetCelebrating: Bool = false
-    @Published public var petSceneMood: MascotMood? = nil
-    @Published public var petSceneActionKind: String? = nil
-    private var petResetWorkItem: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
-    private var sceneWorkItems: [DispatchWorkItem] = []
-    private var hasShownSessionArrivalSpeech: Bool = false
 
     private static let monthDayFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -50,114 +43,6 @@ public final class PopoverViewModel: ObservableObject {
                 self?.breakCompletionBlinkToken &+= 1
             }
             .store(in: &cancellables)
-    }
-
-    public func triggerPetReaction(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
-        guard AppSettings.shared.companionEnabled else {
-            petReactionText = nil
-            isPetCelebrating = false
-            return
-        }
-        HapticFeedbackService.shared.buttonTap()
-        AudioPlayerService.shared.playTactilePop()
-        MascotAudioCuePlayer.shared.playIfAllowed(event: .tapPet, character: character)
-        let delivery = ContextualCopyEngine.shared.deliverPetReaction(
-            character: character,
-            eyeScore: eyeScore,
-            streakDays: streakDays
-        )
-        presentSpeechDelivery(delivery, character: character, celebrateOnSingleLine: true)
-    }
-
-    public func triggerArrivalSpeechIfNeeded(character: MascotCharacter, isWorkModeActive: Bool) {
-        guard AppSettings.shared.companionEnabled else { return }
-        guard petReactionText == nil else { return }
-        guard StatsManager.shared.lastShieldNotice == nil else { return }
-        guard !hasShownSessionArrivalSpeech else { return }
-        hasShownSessionArrivalSpeech = true
-
-        let stats = StatsManager.shared
-        let situation: DialogueSituation
-        if stats.daysSinceLastActiveDay >= 2 {
-            situation = .returnAfterAbsence
-        } else if stats.todayContinuousWorkMinutes >= 40 && isWorkModeActive {
-            situation = .longContinuousWork
-        } else if DialogueTimeBucket.current() == .lateNightOwl && isWorkModeActive {
-            situation = .lateNight
-        } else {
-            situation = .idleChatter
-        }
-
-        if let delivery = ContextualCopyEngine.shared.deliverEvent(situation: situation, character: character, forceSpeak: false) {
-            presentSpeechDelivery(delivery, character: character, celebrateOnSingleLine: false)
-        }
-    }
-
-    public func handleBreakLifecycleSpeech(situation: DialogueSituation, character: MascotCharacter) {
-        if let delivery = ContextualCopyEngine.shared.deliverEvent(situation: situation, character: character, forceSpeak: false) {
-            presentSpeechDelivery(delivery, character: character, celebrateOnSingleLine: false)
-        }
-    }
-
-    public func clearTransientSpeech() {
-        petResetWorkItem?.cancel()
-        petResetWorkItem = nil
-        for item in sceneWorkItems { item.cancel() }
-        sceneWorkItems.removeAll()
-        isPetCelebrating = false
-        petReactionText = nil
-        petSceneMood = nil
-        petSceneActionKind = nil
-        hasShownSessionArrivalSpeech = false
-    }
-
-    private func presentSpeechDelivery(_ delivery: DialogueDelivery, character: MascotCharacter, celebrateOnSingleLine: Bool) {
-        petResetWorkItem?.cancel()
-        for item in sceneWorkItems { item.cancel() }
-        sceneWorkItems.removeAll()
-
-        let style = CompanionVoiceStyle.forCharacter(character)
-
-        switch delivery {
-        case .line(_, let text, _):
-            petSceneMood = nil
-            petSceneActionKind = nil
-            petReactionText = text
-            isPetCelebrating = celebrateOnSingleLine
-            let work = DispatchWorkItem { [weak self] in
-                withAnimation(.easeOut(duration: 0.25)) {
-                    self?.isPetCelebrating = false
-                    self?.petReactionText = nil
-                }
-            }
-            petResetWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + style.displayDuration, execute: work)
-
-        case .scene(_, let steps):
-            isPetCelebrating = false
-            var elapsed: TimeInterval = 0
-            for (index, step) in steps.enumerated() {
-                elapsed += (index == 0 ? 0 : max(0.8, step.delaySeconds))
-                let item = DispatchWorkItem { [weak self] in
-                    guard let self else { return }
-                    self.petReactionText = step.text
-                    self.petSceneMood = CompanionVoiceStyle.mood(for: step.emote)
-                    self.petSceneActionKind = step.actionKind
-                }
-                sceneWorkItems.append(item)
-                DispatchQueue.main.asyncAfter(deadline: .now() + elapsed, execute: item)
-            }
-            let clearWork = DispatchWorkItem { [weak self] in
-                withAnimation(.easeOut(duration: 0.25)) {
-                    self?.isPetCelebrating = false
-                    self?.petReactionText = nil
-                    self?.petSceneMood = nil
-                    self?.petSceneActionKind = nil
-                }
-            }
-            petResetWorkItem = clearWork
-            DispatchQueue.main.asyncAfter(deadline: .now() + elapsed + style.displayDuration, execute: clearWork)
-        }
     }
 
     public func dateTitle(for offset: Int) -> String {
@@ -362,8 +247,7 @@ public final class RainbowGaugeViewModel: ObservableObject {
         targetScore: Double,
         openCount: Int,
         dateOffset: Int,
-        reduceMotion: Bool,
-        isPlayful: Bool
+        reduceMotion: Bool
     ) {
         if reduceMotion {
             outerProgress = targetOuter
@@ -377,9 +261,7 @@ public final class RainbowGaugeViewModel: ObservableObject {
         let isEntrance = (openCount != lastSeenOpenCount)
         lastSeenOpenCount = openCount
 
-        let spring = isPlayful
-            ? Animation.spring(response: 0.68, dampingFraction: 0.74)
-            : Animation.easeInOut(duration: 0.55)
+        let spring = Animation.easeInOut(duration: 0.55)
 
         if isEntrance {
             outerProgress = 0.0
@@ -479,10 +361,6 @@ public struct AnimatedRainbowGaugeView: View {
                     ),
                     style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
                 )
-                .shadow(
-                    color: (settings.uiStyle == .playful && vm.outerProgress > 0.05) ? PlayfulColor.grape.opacity(isDark ? 0.35 : 0.20) : Color.clear,
-                    radius: 4, x: 0, y: 0
-                )
                 .opacity((vm.outerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
             // Middle Amber Arc (Break compliance trim - Option A Warm Hearth Amber)
@@ -496,10 +374,6 @@ public struct AnimatedRainbowGaugeView: View {
                     ),
                     style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
                 )
-                .shadow(
-                    color: (settings.uiStyle == .playful && vm.middleProgress > 0.05) ? PlayfulColor.secondary.opacity(isDark ? 0.30 : 0.15) : Color.clear,
-                    radius: 3, x: 0, y: 0
-                )
                 .opacity((vm.middleProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
             // Inner Sage Emerald Arc (Wellness micro-habits trim - Option A Biophilic Primary)
@@ -512,10 +386,6 @@ public struct AnimatedRainbowGaugeView: View {
                         endPoint: .trailing
                     ),
                     style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
-                )
-                .shadow(
-                    color: (settings.uiStyle == .playful && vm.innerProgress > 0.05) ? Color(red: 0.10, green: 0.85, blue: 0.80).opacity(isDark ? 0.30 : 0.15) : Color.clear,
-                    radius: 3, x: 0, y: 0
                 )
                 .opacity((vm.innerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
 
@@ -553,8 +423,7 @@ public struct AnimatedRainbowGaugeView: View {
             targetScore: targetScore,
             openCount: openCount,
             dateOffset: dateOffset,
-            reduceMotion: reduceMotion,
-            isPlayful: settings.uiStyle == .playful
+            reduceMotion: reduceMotion
         )
     }
 }
@@ -653,89 +522,6 @@ private struct MenuBarPopoverContentView: View {
         }
     }
 
-    private var nowMetricsShelf: some View {
-        let hasStreak = stats.currentStreakDays > 0
-        let streakBg = hasStreak
-            ? PlayfulColor.secondary.opacity(isDark ? 0.12 : 0.09)
-            : (isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-        let streakStroke = hasStreak
-            ? PlayfulColor.secondary.opacity(0.28)
-            : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-
-        return HStack(spacing: 7) {
-            HStack(spacing: 5) {
-                Image(systemName: "hourglass")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(PlayfulColor.primary)
-                Text(stats.todayStats.formattedWorkTime)
-                    .font(.system(size: 11.5, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5.5)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Focus time today: \(stats.todayStats.formattedWorkTime)")
-
-            HStack(spacing: 4) {
-                AnimatedStreakFlameView(
-                    streakDays: stats.currentStreakDays,
-                    isAnimating: vm.isPanelOpen,
-                    isDark: isDark
-                )
-                .scaleEffect(0.74)
-                .frame(width: 20, height: 20)
-
-                Text(hasStreak ? "\(stats.currentStreakDays)d Streak" : "Start")
-                    .font(.system(size: 11.5, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5.5)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(streakBg)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(streakStroke, lineWidth: 0.6)
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Daily streak: \(stats.currentStreakDays) days")
-
-            HStack(spacing: 5) {
-                Image(systemName: "bell.badge")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(PlayfulColor.primary)
-                Text("\(stats.remainingSnoozesToday) snoozes")
-                    .font(.system(size: 11.5, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5.5)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Remaining snoozes today: \(stats.remainingSnoozesToday)")
-        }
-    }
-
     public var body: some View {
         VStack(spacing: 0) {
             // Top Navigation Bar (Fixed in place)
@@ -745,7 +531,7 @@ private struct MenuBarPopoverContentView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 2)
 
-            // Tab Content Area (Sliding carousel — extra top mask headroom prevents clipping mascot jumps/ears)
+            // Tab Content Area (Sliding carousel)
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     Group {
@@ -781,31 +567,6 @@ private struct MenuBarPopoverContentView: View {
         }
         .frame(width: 384, height: 316, alignment: .top)
         .background(Color.clear)
-        .onAppear {
-            if vm.selectedTab == "Now" {
-                vm.triggerArrivalSpeechIfNeeded(
-                    character: settings.activeMascot,
-                    isWorkModeActive: timerManager.isWorkModeActive
-                )
-            }
-        }
-        .onChange(of: vm.openCount) { _ in
-            if vm.selectedTab == "Now" {
-                vm.triggerArrivalSpeechIfNeeded(
-                    character: settings.activeMascot,
-                    isWorkModeActive: timerManager.isWorkModeActive
-                )
-            }
-        }
-        .onDisappear {
-            vm.clearTransientSpeech()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .irisBreakSkipped)) { _ in
-            vm.handleBreakLifecycleSpeech(situation: .breakSkipped, character: settings.activeMascot)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .irisBreakSnoozed)) { _ in
-            vm.handleBreakLifecycleSpeech(situation: .breakSnoozed, character: settings.activeMascot)
-        }
     }
 
     // MARK: - Top Navigation Bar
@@ -945,107 +706,15 @@ private struct MenuBarPopoverContentView: View {
     private var nowTabView: some View {
         VStack(spacing: 0) {
             if !timerManager.isWorkModeActive {
-                if settings.uiStyle == .playful {
-                    stoppedPlayfulNowView
-                } else {
-                    stoppedClassicNowView
-                }
+                stoppedClassicNowView
             } else {
-                if settings.uiStyle == .playful {
-                    runningPlayfulNowView
-                } else {
-                    runningClassicNowView
-                }
+                runningClassicNowView
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 2)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var stoppedPlayfulNowView: some View {
-        VStack(spacing: 10) {
-            Spacer(minLength: 8)
-
-            if settings.companionEnabled {
-                Button(action: {
-                    vm.triggerPetReaction(
-                        character: settings.activeMascot,
-                        eyeScore: stats.todayStats.eyeScore,
-                        streakDays: stats.currentStreakDays
-                    )
-                }) {
-                    IrisMascotView(
-                        size: 64,
-                        mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
-                        actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind,
-                        isAnimationActive: vm.isPanelOpen
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
-            } else {
-                ZStack {
-                    Circle()
-                        .fill(PlayfulColor.primary.opacity(0.14))
-                        .frame(width: 64, height: 64)
-                    Image(systemName: "eye.fill")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(PlayfulColor.primary)
-                }
-                .accessibilityHidden(true)
-            }
-
-            VStack(spacing: 3) {
-                let activeQuip = settings.companionEnabled ? vm.petReactionText : nil
-                let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
-                Text(activeQuip ?? "Ready for your workday?")
-                    .font(.system(size: activeQuip != nil ? 12.5 : 14, weight: .black, design: .rounded))
-                    .foregroundColor(activeQuip != nil ? PlayfulColor.secondary : primaryText)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .padding(.horizontal, 16)
-                    .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
-                    .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: activeQuip)
-                    .accessibilityLabel(activeQuip.map { "\(settings.activeMascot.name) says: \($0)" } ?? "Ready for your workday?")
-
-                Text("Start Iris to keep your eyes rested with automated breaks, streaks, and posture check-ins.")
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .padding(.horizontal, 16)
-            }
-
-            Button(action: {
-                timerManager.startWorkMode()
-            }) {
-                HStack(spacing: 6) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 11, weight: .black))
-                    Text("START IRIS WORKDAY")
-                        .font(.system(size: 13, weight: .black, design: .rounded))
-                        .tracking(0.6)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5, horizontalPadding: 16, verticalPadding: 10)
-            .padding(.horizontal, 8)
-
-            HStack(spacing: 6) {
-                featureBadge(icon: "eye.fill", text: "20-20-20 Rule")
-                if settings.companionEnabled {
-                    featureBadge(icon: "sparkles", text: "5 Mascots")
-                } else {
-                    featureBadge(icon: "pause.circle.fill", text: "Smart Pause")
-                }
-                featureBadge(icon: "hand.tap.fill", text: "Haptics")
-            }
-            .padding(.top, 2)
-
-            Spacer(minLength: 8)
-        }
     }
 
     private var stoppedClassicNowView: some View {
@@ -1086,362 +755,6 @@ private struct MenuBarPopoverContentView: View {
 
             Spacer(minLength: 10)
         }
-    }
-
-    private var runningPlayfulNowView: some View {
-        VStack(spacing: 0) {
-            Spacer().frame(height: 6)
-
-            playfulNowHeroCard
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 10) {
-                Button(action: {
-                    timerManager.triggerBreak(type: timerManager.nextBreakType)
-                }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "cup.and.saucer.fill")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("Take Break Now")
-                            .font(.system(size: 12.5, weight: .black, design: .rounded))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
-
-                Button(action: {
-                    timerManager.snoozeBreak(seconds: 300)
-                }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "moon.zzz.fill")
-                            .font(.system(size: 11, weight: .bold))
-                        Text(stats.remainingSnoozesToday > 0 ? "Snooze 5m" : "No Snoozes Left")
-                            .font(.system(size: 12.5, weight: .black, design: .rounded))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .pressable3D(variant: .secondary, cornerRadius: PlayfulRadius.medium, depth: 3.5, horizontalPadding: 8, verticalPadding: 9.5)
-                .disabled(stats.remainingSnoozesToday <= 0)
-                .opacity(stats.remainingSnoozesToday > 0 ? 1.0 : 0.45)
-            }
-
-            Spacer(minLength: 8)
-
-            nowMetricsShelf
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 14) {
-                Button(action: {
-                    timerManager.advanceSkipUpcomingBreak()
-                }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 8.5))
-                        Text("Skip upcoming (-4 pts)")
-                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    }
-                    .foregroundColor(mutedText)
-                }
-                .buttonStyle(.plain)
-
-                Text("•")
-                    .font(.system(size: 8))
-                    .foregroundColor(mutedText.opacity(0.4))
-
-                Button(action: {
-                    HapticFeedbackService.shared.buttonTap()
-                    timerManager.stopWorkMode()
-                }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "stop.fill")
-                            .font(.system(size: 8.5))
-                        Text("Stop Iris")
-                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    }
-                    .foregroundColor(mutedText)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var playfulNowSpeechRow: some View {
-        if settings.companionEnabled, let quip = vm.petReactionText {
-            let voiceStyle = CompanionVoiceStyle.forCharacter(settings.activeMascot)
-            HStack(spacing: 4) {
-                Image(systemName: "bubble.left.fill")
-                    .font(.system(size: 9, weight: .bold))
-                Text(quip)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundColor(PlayfulColor.secondary)
-            .transition(voiceStyle.bubbleTransition(reduceMotion: reduceMotion))
-            .animation(voiceStyle.bubbleAnimation(reduceMotion: reduceMotion), value: quip)
-            .accessibilityLabel("\(settings.activeMascot.name) says: \(quip)")
-        } else if let shieldMsg = stats.lastShieldNotice {
-            HStack(spacing: 4) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.system(size: 9.5, weight: .bold))
-                Text(shieldMsg)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            .foregroundColor(PlayfulColor.primary)
-        } else if timerManager.isGraceWaitingForTyping {
-            HStack(spacing: 4) {
-                Image(systemName: "keyboard.badge.ellipsis")
-                    .font(.system(size: 9.5, weight: .bold))
-                Text("Finishing your thought...")
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-            }
-            .foregroundColor(PlayfulColor.secondary)
-        } else if settings.companionEnabled && settings.contextualCopyEnabled,
-                  let dailyTip = DialogueEngine.shared.tipOfTheDay(
-                      for: settings.activeMascot,
-                      context: DialogueContext.live(character: settings.activeMascot)
-                  ) {
-            HStack(spacing: 4) {
-                Image(systemName: settings.activeMascot.specialty.iconName)
-                    .font(.system(size: 9, weight: .bold))
-                Text(dailyTip.text)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.88)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundColor(secondaryText)
-            .accessibilityLabel("Tip of the day from \(settings.activeMascot.name): \(dailyTip.text)")
-        }
-    }
-
-    private var playfulNowHeroCard: some View {
-        let nowGoal = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
-        return VStack(spacing: 7) {
-        HStack(spacing: 12) {
-            if settings.companionEnabled {
-                Button(action: {
-                    vm.triggerPetReaction(
-                        character: settings.activeMascot,
-                        eyeScore: stats.todayStats.eyeScore,
-                        streakDays: stats.currentStreakDays
-                    )
-                }) {
-                    IrisMascotView(
-                        size: 58,
-                        mood: vm.isPetCelebrating ? .celebrating : (vm.petSceneMood ?? .idle),
-                        actionKind: vm.isPetCelebrating ? nil : vm.petSceneActionKind,
-                        isAnimationActive: vm.isPanelOpen
-                    )
-                }
-                .buttonStyle(.plain)
-                .help("Tap to pet \(settings.activeMascot.name)")
-                .accessibilityLabel("\(settings.activeMascot.name), tap to pet")
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .center, spacing: 6) {
-                    countdownDigitsText(formattedRemainingTime, size: 32, weight: .black)
-
-                    Spacer(minLength: 4)
-
-                    // Clickable Identity Rank + Rest Shield Chips (Cohesive 6pt Squircles)
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Button(action: {
-                            HapticFeedbackService.shared.buttonTap()
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                vm.showIdentityRankChart = true
-                            }
-                        }) {
-                            HStack(spacing: 3) {
-                                Image(systemName: stats.currentIdentityRank.badgeIcon)
-                                    .font(.system(size: 8.5, weight: .bold))
-                                Text(stats.currentIdentityRank.rawValue)
-                                    .font(.system(size: 9, weight: .heavy, design: .rounded))
-                                    .lineLimit(1)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 7, weight: .bold))
-                                    .opacity(0.65)
-                            }
-                            .foregroundColor(PlayfulColor.primary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                    .fill(PlayfulColor.primary.opacity(0.14))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                    .strokeBorder(PlayfulColor.primary.opacity(0.24), lineWidth: 0.6)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .satisfyingPopOnHover()
-                        .help("Tap to view full Identity Rank chart (\(stats.lifetimeRestActionsCount) rests & habits)")
-
-                        if stats.restShieldsCount > 0 {
-                            HStack(spacing: 3) {
-                                Image(systemName: "shield.lefthalf.filled")
-                                    .font(.system(size: 8.5, weight: .bold))
-                                    .foregroundColor(PlayfulColor.primary)
-                                Text("\(stats.restShieldsCount) Shield\(stats.restShieldsCount == 1 ? "" : "s")")
-                                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                                    .foregroundColor(secondaryText)
-                            }
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.045))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07), lineWidth: 0.5)
-                            )
-                            .help("\(stats.restShieldsCount) Rest Shield\(stats.restShieldsCount == 1 ? "" : "s") ready — protects streak if you miss a day")
-                        }
-
-                        if settings.isCrunchPauseEnabled {
-                            Text("Crunch Pause")
-                                .font(.system(size: 8, weight: .bold, design: .rounded))
-                                .foregroundColor(PlayfulColor.secondary)
-                        }
-                    }
-                }
-
-                playfulNowSpeechRow
-            }
-        }
-        .padding(.horizontal, 2)
-
-        Spacer(minLength: 6)
-
-        // Goal Progress & 4-Node Wellness Constellation Strip (Two spacious rows so zero labels clip)
-        VStack(spacing: 4.5) {
-            HStack(spacing: 6) {
-                HStack(spacing: 4) {
-                    Image(systemName: nowGoal.isGoalHit ? "checkmark.seal.fill" : "target")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(nowGoal.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
-                    Text(nowGoal.primaryLabel)
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(primaryText.opacity(0.92))
-                        .lineLimit(1)
-                    if nowGoal.extraBreaksCount > 0 {
-                        Text(nowGoal.badgeLabel)
-                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                            .foregroundColor(PlayfulColor.primary)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(PlayfulColor.primary.opacity(0.16)))
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Daily break goal: \(nowGoal.primaryLabel), \(nowGoal.badgeLabel)")
-
-                Spacer(minLength: 4)
-
-                Text("\(stats.completedPillarsToday.count)/\(WellnessPillar.allCases.count) habits")
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundColor(stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? PlayfulColor.primary : secondaryText)
-            }
-
-            HStack(spacing: 5) {
-                ForEach(WellnessPillar.allCases) { pillar in
-                    let isDone = stats.completedPillarsToday.contains(pillar)
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        let chimeStep = isDone
-                            ? max(1, stats.completedPillarsToday.count)
-                            : min(WellnessPillar.allCases.count, stats.completedPillarsToday.count + 1)
-                        AudioPlayerService.shared.playTinyWinChime(step: chimeStep)
-                        stats.markPillarCompleted(pillar)
-                    }) {
-                        HStack(spacing: 3.5) {
-                            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                .fill(isDone ? PlayfulColor.primary : Color.clear)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                        .stroke(isDone ? PlayfulColor.primary : secondaryText.opacity(0.40), lineWidth: 1.1)
-                                )
-                                .frame(width: 6.5, height: 6.5)
-
-                            Text(pillar.title)
-                                .font(.system(size: 9, weight: isDone ? .heavy : .semibold, design: .rounded))
-                                .foregroundColor(isDone ? PlayfulColor.primary : secondaryText.opacity(0.84))
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 2)
-                        .background(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                .fill(isDone ? PlayfulColor.primary.opacity(0.14) : Color.clear)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .help(isDone ? "\(pillar.title) logged today" : "Tap to log quick \(pillar.title) win")
-                }
-            }
-
-            GeometryReader { barGeo in
-                let ratio = min(1.0, max(0.0, CGFloat(stats.todayStats.breaksCompleted) / max(1.0, CGFloat(settings.dailyBreakGoal))))
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-                        .frame(height: 4.5)
-
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: stats.isDailyGoalAchieved
-                                    ? [PlayfulColor.primary, PlayfulColor.secondary]
-                                    : [PlayfulColor.primary.opacity(0.78), PlayfulColor.primary],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(5, barGeo.size.width * ratio), height: 4.5)
-                        .animation(reduceMotion ? .none : .spring(response: 0.45, dampingFraction: 0.78), value: ratio)
-                }
-            }
-            .frame(height: 4.5)
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                .strokeBorder(
-                    stats.completedPillarsToday.count >= WellnessPillar.allCases.count
-                        ? AnyShapeStyle(LinearGradient(colors: [PlayfulColor.primary.opacity(0.55), PlayfulColor.secondary.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
-                        : AnyShapeStyle(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)),
-                    lineWidth: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? 1.0 : 0.5
-                )
-        )
-        .shadow(color: stats.completedPillarsToday.count >= WellnessPillar.allCases.count ? PlayfulColor.primary.opacity(0.18) : .clear, radius: 6)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07), lineWidth: 0.6)
-        )
-
     }
 
     private var runningClassicNowView: some View {
@@ -2117,9 +1430,14 @@ private struct MenuBarPopoverContentView: View {
                         vm.selectedTab = "Now"
                     }) {
                         Text("Start Iris")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(primaryButtonFg)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 5.5)
+                            .background(Capsule().fill(primaryButtonBg))
                     }
-                    .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 2.5, horizontalPadding: 14, verticalPadding: 5.5)
+                    .buttonStyle(.plain)
+                    .satisfyingPopOnHover()
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
@@ -2220,7 +1538,7 @@ private struct MenuBarPopoverContentView: View {
     }
 
     private var effectiveStatsFlankStyle: StatsFlankStyle {
-        (!settings.companionEnabled && settings.statsFlankStyle == .companion) ? .breakdown : settings.statsFlankStyle
+        settings.statsFlankStyle
     }
 
     // MARK: - Flanked Living Iris Gauge Section
@@ -2297,29 +1615,6 @@ private struct MenuBarPopoverContentView: View {
                     .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
             )
             .accessibilityElement(children: .combine)
-
-        case .companion:
-            // 2. Active Mascot Companion
-            HStack(spacing: 6) {
-                let mood: MascotMood = {
-                    if currentDisplayStats.eyeScore >= 90 { return .celebrating }
-                    if currentDisplayStats.eyeScore >= 75 { return .idle }
-                    if currentDisplayStats.eyeScore >= 60 { return .encouraging }
-                    return .sleepy
-                }()
-                IrisMascotView(size: 38, mood: mood, character: settings.activeMascot, isAnimationActive: vm.isPanelOpen)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(settings.activeMascot.name)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(primaryText)
-                    Text(currentDisplayStats.indexLevel.title)
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(currentDisplayStats.indexLevel.accentColor)
-                        .lineLimit(1)
-                }
-            }
-            .frame(width: 96, height: 64, alignment: .leading)
 
         case .sparkline:
             // 3. 7-Day Rhythm Bars (Larger readable numerals & bars)
@@ -2445,53 +1740,6 @@ private struct MenuBarPopoverContentView: View {
                     .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
             )
             .accessibilityElement(children: .combine)
-
-        case .companion:
-            // 2. Active Mascot Reaction: Live Next Rest / Quick Start
-            VStack(alignment: .trailing, spacing: 5) {
-                if timerManager.isWorkModeActive {
-                    HStack(spacing: 4) {
-                        Image(systemName: "timer")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(PlayfulColor.mintGreen)
-                        Text(formattedRemainingTime)
-                            .font(.system(size: 13.5, weight: .black, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(primaryText)
-                    }
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        timerManager.triggerBreak(type: timerManager.nextBreakType)
-                    }) {
-                        Text("Rest Now")
-                            .font(.system(size: 10, weight: .heavy, design: .rounded))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(PlayfulColor.primary))
-                    }
-                    .buttonStyle(.plain)
-                    .satisfyingPopOnHover()
-                } else {
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        timerManager.startWorkMode()
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 9, weight: .black))
-                            Text("Start")
-                                .font(.system(size: 10, weight: .black, design: .rounded))
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5)
-                        .background(Capsule().fill(PlayfulColor.primary))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .frame(width: 96, height: 64, alignment: .trailing)
 
         case .sparkline:
             // 3. Weekly Rhythm: Distinct 7-Day Peak & Active Days (Replaces redundant Week Avg!)
@@ -2743,12 +1991,6 @@ private struct MenuBarPopoverContentView: View {
         showTimerItem.state = AppSettings.shared.showMenuBarTimer ? .on : .off
         showTimerItem.target = MenuBarManager.shared
         menu.addItem(showTimerItem)
-
-        // Notch Whisper toggle item
-        let notchWhisperItem = NSMenuItem(title: "Notch Whisper", action: #selector(MenuBarManager.shared.toggleNotchWhisperFromMenu), keyEquivalent: "")
-        notchWhisperItem.state = AppSettings.shared.notchWhisperEnabled ? .on : .off
-        notchWhisperItem.target = MenuBarManager.shared
-        menu.addItem(notchWhisperItem)
 
         // Crunch / Weekend Pause toggle item (Protects Streak)
         let crunchPauseItem = NSMenuItem(title: "Crunch Pause (Protect Streak)", action: #selector(MenuBarManager.shared.toggleCrunchPauseFromMenu), keyEquivalent: "")

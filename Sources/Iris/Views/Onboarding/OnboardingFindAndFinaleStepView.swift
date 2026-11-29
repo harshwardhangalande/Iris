@@ -118,7 +118,7 @@ public struct OnboardingFindAndFinaleStepView: View {
                             }
                             .frame(minWidth: 128)
                         }
-                        .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5)
+                        .glassPrimaryButton(cornerRadius: PlayfulRadius.pill, horizontalPadding: 18, verticalPadding: 9)
                         .accessibilityLabel("Finish setup and start first countdown")
                     }
                 }

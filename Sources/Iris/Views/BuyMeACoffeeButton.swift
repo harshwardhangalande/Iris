@@ -368,13 +368,12 @@ public struct BuyMeACoffeeButton: View {
                     .clipShape(Capsule())
                 )
             }
-            .pressable3D(
-                variant: .custom(fill: bmacYellow, bevel: bmacBevel, foreground: espressoInk),
-                cornerRadius: PlayfulRadius.pill,
-                depth: 3.5,
-                horizontalPadding: 20,
-                verticalPadding: 10
-            )
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .foregroundColor(espressoInk)
+            .background(Capsule().fill(bmacYellow))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75))
         }
         .padding(16)
         .frame(maxWidth: 460)

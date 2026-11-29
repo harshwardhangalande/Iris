@@ -65,7 +65,7 @@ public struct OnboardingShellView: View {
         .frame(width: 580, height: 500)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill((isDark ? palette.darkSurface : palette.lightSurface).opacity(settings.uiStyle == .classic ? 0.56 : 0.72))
+                .fill((isDark ? palette.darkSurface : palette.lightSurface).opacity(0.56))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -225,8 +225,6 @@ public struct OnboardingShellView: View {
                 OnboardingExplainerStepView(palette: palette)
             case .chooseLook:
                 OnboardingLookStepView(manager: manager, draft: manager.draft)
-            case .companion:
-                OnboardingCompanionStepView(draft: manager.draft, palette: palette)
             case .rhythm:
                 OnboardingRhythmStepView(draft: manager.draft, palette: palette)
             case .findIris:
@@ -273,7 +271,7 @@ public struct OnboardingShellView: View {
                     }
                     .frame(minWidth: 112)
                 }
-                .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5)
+                .glassPrimaryButton(cornerRadius: PlayfulRadius.pill, horizontalPadding: 18, verticalPadding: 9)
                 .disabled(!manager.canAdvanceFromCurrentStep)
                 .opacity(manager.canAdvanceFromCurrentStep ? 1.0 : 0.5)
                 .accessibilityLabel("Continue to next step")

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// MARK: - Shared Eye Aperture Primitive (Used by Both Living Iris & Mascot Companions)
+// MARK: - Shared Eye Aperture Primitive (Living Iris)
 /// Renders a clipped inner eye aperture with pupil, specular catchlights, closed blink arc,
 /// upper eyelid droop aperture, and optional celebration star/sparkle state.
 /// Because the eyelid and pupil are clipped cleanly inside the aperture boundary, outer concentric
@@ -216,8 +216,7 @@ public final class LivingIrisGaugeViewModel: ObservableObject {
         targetInner: CGFloat,
         targetScore: Double,
         openCount: Int,
-        reduceMotion: Bool,
-        isPlayful: Bool
+        reduceMotion: Bool
     ) {
         if reduceMotion {
             outerProgress = targetOuter
@@ -231,9 +230,7 @@ public final class LivingIrisGaugeViewModel: ObservableObject {
         let isEntrance = (openCount != lastSeenOpenCount)
         lastSeenOpenCount = openCount
 
-        let spring = isPlayful
-            ? Animation.spring(response: 0.65, dampingFraction: 0.76)
-            : Animation.easeInOut(duration: 0.50)
+        let spring = Animation.easeInOut(duration: 0.50)
 
         if isEntrance {
             outerProgress = 0.0
@@ -347,6 +344,105 @@ private struct LivingIrisPupilScoreText: View, Animatable {
 /// Turns the 3-ring eye health telemetry gauge into an expressive iris & pupil:
 /// - Outer ring (`r = 44`): Screen Score % (Violet)
 /// - Middle ring (`r = 37.5`): Break Compliance (Amber)
+private final class LivingEyeMotionModel: ObservableObject {
+    @Published var isBlinking: Bool = false
+    @Published var pupilOffset: CGSize = .zero
+
+    private var blinkTimer: Timer?
+    private var lookTimer: Timer?
+    private var blinkResetWork: DispatchWorkItem?
+    private var isPointerHovering: Bool = false
+
+    deinit {
+        stopAnimations()
+    }
+
+    func resetPose(animated: Bool = false) {
+        let updates = {
+            self.isBlinking = false
+            self.pupilOffset = .zero
+        }
+        if animated {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { updates() }
+        } else {
+            updates()
+        }
+    }
+
+    func startAnimations(size: CGFloat, isEncouraging: Bool, reduceMotion: Bool) {
+        stopAnimations()
+        resetPose(animated: false)
+        guard !reduceMotion else { return }
+
+        scheduleNextBlink()
+
+        lookTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+            guard let self = self, !self.isPointerHovering else { return }
+            if isEncouraging {
+                let randomX = CGFloat.random(in: -size * 0.08...size * 0.08)
+                let randomY = CGFloat.random(in: -size * 0.04...size * 0.04)
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
+                    self.pupilOffset = CGSize(width: randomX, height: randomY)
+                }
+            } else {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                    self.pupilOffset = .zero
+                }
+            }
+        }
+    }
+
+    func stopAnimations() {
+        blinkTimer?.invalidate()
+        blinkTimer = nil
+        lookTimer?.invalidate()
+        lookTimer = nil
+        blinkResetWork?.cancel()
+        blinkResetWork = nil
+        isPointerHovering = false
+    }
+
+    func updatePointerGaze(location: CGPoint?, size: CGFloat, reduceMotion: Bool) {
+        guard !reduceMotion else { return }
+        guard let point = location else {
+            isPointerHovering = false
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.75)) {
+                pupilOffset = .zero
+            }
+            return
+        }
+        isPointerHovering = true
+        let frameSpan = max(1.0, size * 1.3)
+        let normX = max(-1.0, min(1.0, ((point.x / frameSpan) - 0.5) * 2.0))
+        let normY = max(-1.0, min(1.0, ((point.y / frameSpan) - 0.5) * 2.0))
+        withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.82)) {
+            pupilOffset = CGSize(width: normX * size * 0.085, height: normY * size * 0.045)
+        }
+    }
+
+    private func scheduleNextBlink() {
+        blinkTimer?.invalidate()
+        let nextDelay = Double.random(in: 3.2...5.8)
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: nextDelay, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            withAnimation(.easeInOut(duration: 0.08)) {
+                self.isBlinking = true
+            }
+            let reset = DispatchWorkItem { [weak self] in
+                withAnimation(.easeInOut(duration: 0.10)) {
+                    self?.isBlinking = false
+                }
+                self?.scheduleNextBlink()
+            }
+            self.blinkResetWork = reset
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: reset)
+        }
+    }
+}
+
+/// Outer radial ring + LivingEyeAperture eye core used in the menu bar popover Stats tab.
+/// - Outer ring (`r = 45.5`): Screen Score 0–100 (Teal/Emerald/Amber/Coral)
+/// - Middle ring (`r = 38.5`): Break Compliance 0–100% (Warm Amber)
 /// - Inner ring (`r = 31.5`): Micro-Habits 0–8 (Teal)
 /// - Radial fibers (`Canvas`): Subtle low-opacity iris stroma texture behind rings
 /// - Central pupil & eyelid aperture: Strict `Circle()` clip (`r = 25`) inside all 3 rings so
@@ -355,7 +451,7 @@ public struct LivingIrisGaugeView: View {
     @ObservedObject var timerManager = TimerManager.shared
     @ObservedObject var settings = AppSettings.shared
     @StateObject private var vm = LivingIrisGaugeViewModel()
-    @StateObject private var eyeMotion = MascotViewModel()
+    @StateObject private var eyeMotion = LivingEyeMotionModel()
 
     let displayStats: DailyStats
     let isDark: Bool
@@ -406,14 +502,6 @@ public struct LivingIrisGaugeView: View {
         LivingIrisMood.from(stats: displayStats)
     }
 
-    private var effectiveMoodForMascotTimer: MascotMood {
-        if !displayStats.hasEnoughScreenTime { return .idle }
-        if displayStats.eyeScore >= 90 { return .celebrating }
-        if displayStats.eyeScore >= 75 { return .idle }
-        if displayStats.eyeScore >= 60 { return .encouraging }
-        return .sleepy
-    }
-
     private var trackColor: Color {
         isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.08)
     }
@@ -425,7 +513,6 @@ public struct LivingIrisGaugeView: View {
             width: min(2.2, max(-2.2, eyeMotion.pupilOffset.width * 0.25)),
             height: min(1.8, max(-1.8, eyeMotion.pupilOffset.height * 0.25))
         )
-        let isPlayful = settings.uiStyle == .playful
         let totalDiameter: CGFloat = 100
 
         Button(action: {
@@ -453,7 +540,7 @@ public struct LivingIrisGaugeView: View {
                     .allowsHitTesting(false)
 
                 // 3. Three Concentric Rings (Outer Violet Score, Middle Amber Compliance, Inner Teal Habits)
-                concentricRingsLayer(diameter: 94, isPlayful: isPlayful)
+                concentricRingsLayer(diameter: 94)
 
                 // 4. Inner Pupil & Eyelid Aperture (Strictly Clipped Inside Inner Ring -> Rings Always 100% Visible)
                 ZStack {
@@ -543,9 +630,9 @@ public struct LivingIrisGaugeView: View {
             guard isPanelOpen && !reduceMotion else { return }
             switch phase {
             case .active(let point):
-                eyeMotion.updatePointerGaze(location: point, size: totalDiameter, allowBodyTilt: false, reduceMotion: reduceMotion)
+                eyeMotion.updatePointerGaze(location: point, size: totalDiameter, reduceMotion: reduceMotion)
             case .ended:
-                eyeMotion.updatePointerGaze(location: nil, size: totalDiameter, allowBodyTilt: false, reduceMotion: reduceMotion)
+                eyeMotion.updatePointerGaze(location: nil, size: totalDiameter, reduceMotion: reduceMotion)
             }
         }
         .help("Tap eye to inspect what each iris ring measures")
@@ -581,11 +668,10 @@ public struct LivingIrisGaugeView: View {
     private func syncStateAndMotion() {
         triggerGaugeUpdate()
         if isPanelOpen && !reduceMotion {
+            let encouraging = displayStats.hasEnoughScreenTime && displayStats.eyeScore >= 60 && displayStats.eyeScore < 75
             eyeMotion.startAnimations(
                 size: 100,
-                character: settings.activeMascot,
-                actionKind: nil,
-                getMood: { self.effectiveMoodForMascotTimer },
+                isEncouraging: encouraging,
                 reduceMotion: reduceMotion
             )
             vm.triggerBreakCompletionReactionIfNeeded(
@@ -607,8 +693,7 @@ public struct LivingIrisGaugeView: View {
             targetInner: targetInner,
             targetScore: targetScore,
             openCount: openCount,
-            reduceMotion: reduceMotion,
-            isPlayful: settings.uiStyle == .playful
+            reduceMotion: reduceMotion
         )
     }
 
@@ -666,7 +751,7 @@ public struct LivingIrisGaugeView: View {
         }
     }
 
-    private func concentricRingsLayer(diameter: CGFloat, isPlayful: Bool) -> some View {
+    private func concentricRingsLayer(diameter: CGFloat) -> some View {
         let inactiveDim: Double = (!timerManager.isWorkModeActive && !displayStats.hasEnoughScreenTime) ? 0.40 : 1.0
         return ZStack {
             // Outer Violet Ring (Overall Screen Score %)
@@ -675,7 +760,7 @@ public struct LivingIrisGaugeView: View {
                 lineWidth: 5.0,
                 progress: vm.outerProgress,
                 colors: [PlayfulColor.grape, PlayfulColor.grapeBevel],
-                glowColor: isPlayful ? PlayfulColor.grape.opacity(isDark ? 0.34 : 0.18) : .clear,
+                glowColor: .clear,
                 opacity: (vm.outerProgress > 0.005 ? 1.0 : 0.0) * inactiveDim
             )
 
@@ -685,7 +770,7 @@ public struct LivingIrisGaugeView: View {
                 lineWidth: 4.2,
                 progress: vm.middleProgress,
                 colors: [PlayfulColor.secondary, PlayfulColor.secondaryBevel],
-                glowColor: isPlayful ? PlayfulColor.secondary.opacity(isDark ? 0.28 : 0.14) : .clear,
+                glowColor: .clear,
                 opacity: (vm.middleProgress > 0.005 ? 1.0 : 0.0) * inactiveDim
             )
 
@@ -695,7 +780,7 @@ public struct LivingIrisGaugeView: View {
                 lineWidth: 3.8,
                 progress: vm.innerProgress,
                 colors: [PlayfulColor.primary, PlayfulColor.skyBlue],
-                glowColor: isPlayful ? PlayfulColor.primary.opacity(isDark ? 0.28 : 0.14) : .clear,
+                glowColor: .clear,
                 opacity: (vm.innerProgress > 0.005 ? 1.0 : 0.0) * inactiveDim
             )
         }

@@ -12,7 +12,6 @@ struct WellnessPopupTests {
     func accentLabelContrastMeetsAA() {
         for theme in IrisColorTheme.allCases {
             for scheme in [ColorScheme.dark, ColorScheme.light] {
-                let playfulSurface = WellnessPopupPalette.surfaceReferenceRGB(colorScheme: scheme, variant: .playful)
                 let classicSurface = WellnessPopupPalette.surfaceReferenceRGB(colorScheme: scheme, variant: .classic)
 
                 for kind in allKinds {
@@ -22,14 +21,10 @@ struct WellnessPopupTests {
                         colorScheme: scheme,
                         increaseContrast: false
                     )
-                    let playfulContrast = ink.contrastRatio(against: playfulSurface)
                     let classicContrast = ink.contrastRatio(against: classicSurface)
-                    #expect(playfulContrast >= 5.0, "Playful \(theme.rawValue) \(scheme) \(kind) contrast \(playfulContrast) < 5.0")
                     #expect(classicContrast >= 5.0, "Classic \(theme.rawValue) \(scheme) \(kind) contrast \(classicContrast) < 5.0")
 
-                    let worstPlayful = WellnessPopupPalette.worstCaseCompositeSurfaceRGB(colorScheme: scheme, variant: .playful)
                     let worstClassic = WellnessPopupPalette.worstCaseCompositeSurfaceRGB(colorScheme: scheme, variant: .classic)
-                    #expect(ink.contrastRatio(against: worstPlayful) >= 4.5, "Worst-case frosted Playful \(theme.rawValue) \(scheme) \(kind) < 4.5")
                     #expect(ink.contrastRatio(against: worstClassic) >= 4.5, "Worst-case frosted Classic \(theme.rawValue) \(scheme) \(kind) < 4.5")
 
                     let highContrastInk = WellnessPopupPalette.accessibleInkSpec(
@@ -38,7 +33,6 @@ struct WellnessPopupTests {
                         colorScheme: scheme,
                         increaseContrast: true
                     )
-                    #expect(highContrastInk.contrastRatio(against: playfulSurface) >= 7.0)
                     #expect(highContrastInk.contrastRatio(against: classicSurface) >= 7.0)
                 }
             }
@@ -63,12 +57,11 @@ struct WellnessPopupTests {
         #expect(seenVerbs.count == 5)
     }
 
-    @Test("Visual variant resolution follows uiStyle when Adaptive and honors explicit overrides")
+    @Test("Visual variant resolution returns unified Liquid Glass classic variant")
     func visualVariantResolution() {
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "auto", uiStyle: .playful) == .playful)
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "auto", uiStyle: .classic) == .classic)
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "playful", uiStyle: .classic) == .playful)
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "pill", uiStyle: .playful) == .classic)
+        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "auto") == .classic)
+        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "glassCard") == .classic)
+        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "pill") == .classic)
     }
 
     @Test("Notch and multi-display computeWindowFrame stays strictly inside visibleFrame")

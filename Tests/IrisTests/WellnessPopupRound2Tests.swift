@@ -5,29 +5,26 @@ import Testing
 
 @Suite("Wellness Floating Popup Round 2 Layout, Button Contrast & Margin Tests")
 struct WellnessPopupRound2Tests {
-    @Test("Playful filled CTA button foreground-on-fill contrast meets WCAG AA (>= 4.5:1) for all kinds")
-    func playfulFilledButtonContrast() {
+    @Test("Liquid Glass CTA button foreground text contrast meets WCAG AA (>= 4.5:1) for all kinds")
+    func classicButtonContrast() {
         let kinds = ["water", "blink", "posture", "stretch", "breath", "custom"]
         for scheme in [ColorScheme.dark, ColorScheme.light] {
             for increaseContrast in [false, true] {
                 for kind in kinds {
                     let palette = WellnessPopupPalette.resolve(
                         kind: kind,
-                        variant: .playful,
+                        variant: .classic,
                         colorTheme: .biophilicSage,
                         colorScheme: scheme,
                         reduceTransparency: false,
                         increaseContrast: increaseContrast
                     )
-                    let fillSpec = palette.buttonFillSpec
-                    #expect(fillSpec != nil, "Playful button should expose an opaque fill color spec")
-                    if let fill = fillSpec {
-                        let ratio = palette.buttonTextInkSpec.contrastRatio(against: fill)
-                        #expect(
-                            ratio >= 4.5,
-                            "Playful CTA button contrast too low for \(kind) (\(scheme), ic=\(increaseContrast)): \(ratio)"
-                        )
-                    }
+                    let surface = WellnessPopupPalette.worstCaseCompositeSurfaceRGB(colorScheme: scheme, variant: .classic)
+                    let ratio = palette.buttonTextInkSpec.contrastRatio(against: surface)
+                    #expect(
+                        ratio >= 4.5,
+                        "Liquid Glass CTA contrast too low for \(kind) (\(scheme), ic=\(increaseContrast)): \(ratio)"
+                    )
                 }
             }
         }
@@ -102,11 +99,9 @@ struct WellnessPopupRound2Tests {
     @Test("Dark translucent surface remains clearly separated from pure black backdrops")
     func darkSurfaceSeparatesFromPureBlack() {
         let pureBlack = RGBAColorSpec(0, 0, 0)
-        for variant in [WellnessPopupVisualVariant.playful, .classic] {
-            let darkRef = WellnessPopupPalette.surfaceReferenceRGB(colorScheme: .dark, variant: variant)
-            let darkOverBlack = RGBAColorSpec(darkRef.r * 0.78, darkRef.g * 0.78, darkRef.b * 0.78)
-            #expect(darkOverBlack.relativeLuminance > 0.018)
-            #expect(darkOverBlack.contrastRatio(against: pureBlack) >= 1.35)
-        }
+        let darkRef = WellnessPopupPalette.surfaceReferenceRGB(colorScheme: .dark, variant: .classic)
+        let darkOverBlack = RGBAColorSpec(darkRef.r * 0.78, darkRef.g * 0.78, darkRef.b * 0.78)
+        #expect(darkOverBlack.relativeLuminance > 0.018)
+        #expect(darkOverBlack.contrastRatio(against: pureBlack) >= 1.35)
     }
 }

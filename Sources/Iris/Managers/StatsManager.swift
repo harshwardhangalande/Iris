@@ -451,7 +451,6 @@ public final class StatsManager: ObservableObject {
         if let kind = kind {
             completedPillarsToday.insert(WellnessPillar.from(reminderKind: kind))
             saveTodayPillars()
-            SpecialtyMasteryStore.shared.recordWellnessCompletion(kind: kind)
         }
         saveImmediate()
     }
@@ -517,7 +516,6 @@ public final class StatsManager: ObservableObject {
             let savedStreak = currentStreakDays
             if savedStreak > 0 {
                 lastShieldNotice = ContextualCopyEngine.shared.restShieldNotice(
-                    character: AppSettings.shared.activeMascot,
                     streakDays: savedStreak
                 )
             }
@@ -589,11 +587,6 @@ public final class StatsManager: ObservableObject {
 
     public var currentIdentityRank: IrisIdentityRank {
         IrisIdentityRank.forLifetimeActions(lifetimeRestActionsCount)
-    }
-
-    public var unlockedSanctuaryProps: [SanctuaryProp] {
-        let total = lifetimeRestActionsCount
-        return SanctuaryProp.allCases.filter { $0.isUnlocked(lifetimeActions: total) }
     }
 
     public var todayContinuousWorkMinutes: Int {

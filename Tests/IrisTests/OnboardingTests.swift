@@ -55,13 +55,13 @@ struct OnboardingTests {
         firstLaunch.goNext() // step 2
         firstLaunch.goNext() // step 3
         firstLaunch.goNext() // step 4
-        #expect(firstLaunch.currentStep == .companion)
+        #expect(firstLaunch.currentStep == .rhythm)
         #expect(defaults.integer(forKey: OnboardingManager.Keys.lastStep) == 4)
 
         // Simulate quitting and relaunching
         let secondLaunch = OnboardingManager(defaults: defaults, commitToSystemServices: false)
         #expect(secondLaunch.handleAppLaunch(arguments: []) == true)
-        #expect(secondLaunch.currentStep == .companion)
+        #expect(secondLaunch.currentStep == .rhythm)
 
         // Finishing clears lastStep and sets completedVersion
         secondLaunch.finishOnboarding()
@@ -91,16 +91,6 @@ struct OnboardingTests {
         #expect(mgr.canAdvanceFromCurrentStep == true)
         mgr.goNext()
         #expect(mgr.currentStep == .findIris)
-    }
-
-    @Test("Companion catalog covers all 5 mascots with concise vibe copy")
-    func companionCatalogMatchesAllCharacters() {
-        let catalog = OnboardingCompanionDescriptor.catalog
-        #expect(catalog.count == MascotCharacter.allCases.count)
-        for item in catalog {
-            #expect(!item.vibeLine.isEmpty)
-            #expect(!item.hintTag.isEmpty)
-        }
     }
 
     @Test("MenuBarManager statusItem visibility detects occluded and off-screen frames cleanly")
@@ -172,62 +162,36 @@ struct OnboardingTests {
 
     @Test("Choice-matched demo break resolver picks optimal fullscreen ambient styles and avoids default tan leather")
     func choiceMatchedBreakRecommendations() {
-        // Playful + Sage + Ollie (default onboarding choices) -> Aurora Glow (never splitScreen/leather/tan)
-        let playfulDefault = OnboardingBreakThemeRecommendation.resolve(
-            uiStyle: .playful,
-            colorTheme: .biophilicSage,
-            mascot: .ollie
+        // Sage -> Liquid Glass + brushedmetal fallback (never splitScreen/leather/tan)
+        let sageDefault = OnboardingBreakThemeRecommendation.resolve(
+            colorTheme: .biophilicSage
         )
-        #expect(playfulDefault.breakStyle == "liquidGlass")
-        #expect(playfulDefault.ambientVisual == "aurora")
-        #expect(playfulDefault.screenTexture == "cuttingmat")
-        #expect(playfulDefault.textureColor == "green")
+        #expect(sageDefault.breakStyle == "liquidGlass")
+        #expect(sageDefault.ambientVisual == "liquid-glass")
+        #expect(sageDefault.screenTexture == "brushedmetal")
+        #expect(sageDefault.textureColor == "gray")
 
-        // Classic + Sage + Koa -> authentic Apple Liquid Glass
-        let classicGlass = OnboardingBreakThemeRecommendation.resolve(
-            uiStyle: .classic,
-            colorTheme: .biophilicSage,
-            mascot: .koa
+        // Indigo -> Aurora Glow
+        let indigoTheme = OnboardingBreakThemeRecommendation.resolve(
+            colorTheme: .indigoApricot
         )
-        #expect(classicGlass.breakStyle == "liquidGlass")
-        #expect(classicGlass.ambientVisual == "liquid-glass")
-        #expect(classicGlass.screenTexture == "brushedmetal")
+        #expect(indigoTheme.breakStyle == "liquidGlass")
+        #expect(indigoTheme.ambientVisual == "aurora")
+        #expect(indigoTheme.textureColor == "blue")
 
-        // Any Finley choice -> Ocean Waves
-        let finleyWaves = OnboardingBreakThemeRecommendation.resolve(
-            uiStyle: .classic,
-            colorTheme: .indigoApricot,
-            mascot: .finley
+        // Matcha -> Liquid Glass + purple cutting mat fallback
+        let matchaTheme = OnboardingBreakThemeRecommendation.resolve(
+            colorTheme: .playfulMatcha
         )
-        #expect(finleyWaves.breakStyle == "liquidGlass")
-        #expect(finleyWaves.ambientVisual == "waves")
-
-        // Playful + Matcha -> Aurora + purple cutting mat fallback
-        let matchaPlayful = OnboardingBreakThemeRecommendation.resolve(
-            uiStyle: .playful,
-            colorTheme: .playfulMatcha,
-            mascot: .barnaby
-        )
-        #expect(matchaPlayful.ambientVisual == "aurora")
-        #expect(matchaPlayful.screenTexture == "cuttingmat")
-        #expect(matchaPlayful.textureColor == "purple")
-
-        // Indigo + Classic + Ollie -> Aurora Glow
-        let classicIndigo = OnboardingBreakThemeRecommendation.resolve(
-            uiStyle: .classic,
-            colorTheme: .indigoApricot,
-            mascot: .ollie
-        )
-        #expect(classicIndigo.ambientVisual == "aurora")
-        #expect(classicIndigo.textureColor == "blue")
+        #expect(matchaTheme.ambientVisual == "liquid-glass")
+        #expect(matchaTheme.screenTexture == "cuttingmat")
+        #expect(matchaTheme.textureColor == "purple")
     }
 
     @Test("Demo break applies choice-matched ambient visuals and cleanly restores previous settings")
     func demoBreakAppliesAndRestoresBreakStyle() {
         let settings = AppSettings.shared
-        let origUIStyle = settings.uiStyle
         let origTheme = settings.colorTheme
-        let origMascot = settings.activeMascot
         let origDisc = settings.discipline
         let origBreakStyle = settings.breakStyle
         let origAmbient = settings.ambientVisual
@@ -235,9 +199,7 @@ struct OnboardingTests {
         let origColor = settings.textureColor
 
         defer {
-            settings.uiStyle = origUIStyle
             settings.colorTheme = origTheme
-            settings.activeMascot = origMascot
             settings.discipline = origDisc
             settings.breakStyle = origBreakStyle
             settings.ambientVisual = origAmbient
@@ -254,9 +216,7 @@ struct OnboardingTests {
         let defaults = makeIsolatedDefaults()
         let mgr = OnboardingManager(defaults: defaults, commitToSystemServices: false)
         mgr.startFlow(at: .findIris, replay: true)
-        mgr.draft.uiStyle = .playful
-        mgr.draft.colorTheme = .biophilicSage
-        mgr.draft.activeMascot = .ollie
+        mgr.draft.colorTheme = .indigoApricot
         mgr.draft.discipline = .firm
 
         mgr.runDemoBreak()

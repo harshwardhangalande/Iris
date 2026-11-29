@@ -13,9 +13,6 @@ final class IPCReceiver: NSObject {
             ("com.iris.triggerPosture", #selector(handleTriggerPosture)),
             ("com.iris.triggerStretch", #selector(handleTriggerStretch)),
             ("com.iris.triggerBreath", #selector(handleTriggerBreath)),
-            ("com.iris.setMascot", #selector(handleSetMascot)),
-            ("com.iris.setCompanionEnabled", #selector(handleSetCompanionEnabled)),
-            ("com.iris.setUIStyle", #selector(handleSetUIStyle)),
             ("com.iris.setReminderAnimation", #selector(handleSetReminderAnimation)),
             ("com.iris.setOrbPreset", #selector(handleSetOrbPreset)),
             ("com.iris.setPopupSize", #selector(handleSetPopupSize)),
@@ -28,7 +25,6 @@ final class IPCReceiver: NSObject {
             ("com.iris.openWellness", #selector(handleOpenWellness)),
             ("com.iris.openStats", #selector(handleOpenStats)),
             ("com.iris.openGeneral", #selector(handleOpenGeneral)),
-            ("com.iris.openCompanion", #selector(handleOpenCompanion)),
             ("com.iris.openSounds", #selector(handleOpenSounds)),
             ("com.iris.openPlannedBreaks", #selector(handleOpenPlannedBreaks)),
             ("com.iris.editFirstPlannedBreak", #selector(handleEditFirstPlannedBreak)),
@@ -57,15 +53,9 @@ final class IPCReceiver: NSObject {
             ("com.iris.testHapticTick", #selector(handleTestHapticTick)),
             ("com.iris.previewGlow", #selector(handlePreviewGlow)),
             ("com.iris.cancelGlow", #selector(handleCancelGlow)),
-            ("com.iris.triggerCelebration", #selector(handleTriggerCelebration)),
             ("com.iris.triggerAllPopups", #selector(handleTriggerAllPopups)),
             ("com.iris.dismissReminders", #selector(handleDismissReminders)),
             ("com.iris.toggleMenuBarTimer", #selector(handleToggleMenuBarTimer)),
-            ("com.iris.previewNotchWhisper", #selector(handlePreviewNotchWhisper)),
-            ("com.iris.previewNotchWhisperExpanded", #selector(handlePreviewNotchWhisperExpanded)),
-            ("com.iris.dismissNotchWhisper", #selector(handleDismissNotchWhisper)),
-            ("com.iris.toggleNotchWhisper", #selector(handleToggleNotchWhisper)),
-            ("com.iris.triggerPetReaction", #selector(handleTriggerPetReaction)),
             ("com.iris.swipeDismissReminders", #selector(handleSwipeDismissReminders)),
             ("com.iris.showRankChart", #selector(handleShowRankChart)),
             ("com.iris.showMonthCalendar", #selector(handleShowMonthCalendar)),
@@ -107,31 +97,6 @@ final class IPCReceiver: NSObject {
     @objc private func handleTriggerAllPopups() {
         DispatchQueue.main.async {
             WellnessManager.shared.triggerAllRemindersPreview()
-        }
-    }
-    @objc private func handleSetMascot(_ notification: Notification) {
-        DispatchQueue.main.async {
-            if let characterStr = notification.object as? String,
-               let character = MascotCharacter(rawValue: characterStr) {
-                AppSettings.shared.activeMascot = character
-                WellnessManager.shared.triggerAllRemindersPreview(character: character)
-            }
-        }
-    }
-    @objc private func handleSetCompanionEnabled(_ notification: Notification) {
-        DispatchQueue.main.async {
-            if let raw = notification.object as? String {
-                let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                AppSettings.shared.companionEnabled = ["true", "1", "yes", "on"].contains(normalized)
-            }
-        }
-    }
-    @objc private func handleSetUIStyle(_ notification: Notification) {
-        DispatchQueue.main.async {
-            if let styleStr = notification.object as? String,
-               let style = IrisUIStyle(rawValue: styleStr.lowercased()) {
-                AppSettings.shared.uiStyle = style
-            }
         }
     }
     @objc private func handleSetReminderAnimation(_ notification: Notification) {
@@ -224,11 +189,6 @@ final class IPCReceiver: NSObject {
     @objc private func handleOpenGeneral() {
         DispatchQueue.main.async {
             MenuBarManager.shared.openSettingsTab(section: .general)
-        }
-    }
-    @objc private func handleOpenCompanion() {
-        DispatchQueue.main.async {
-            MenuBarManager.shared.openSettingsTab(section: .companion)
         }
     }
     @objc private func handleOpenSounds() {
@@ -340,11 +300,6 @@ final class IPCReceiver: NSObject {
             ScreenEdgeGlowController.shared.cancelPreview()
         }
     }
-    @objc private func handleTriggerCelebration() {
-        DispatchQueue.main.async {
-            CelebrationOverlayController.shared.presentCelebration()
-        }
-    }
     @objc private func handleShowRankChart() {
         DispatchQueue.main.async {
             MenuBarManager.shared.showPopover(tab: "Now")
@@ -366,36 +321,6 @@ final class IPCReceiver: NSObject {
     @objc private func handleToggleMenuBarTimer() {
         DispatchQueue.main.async {
             AppSettings.shared.showMenuBarTimer.toggle()
-        }
-    }
-    @objc private func handlePreviewNotchWhisper() {
-        DispatchQueue.main.async {
-            NotchWhisperController.shared.previewWhisper(duration: 12.0, expanded: false)
-        }
-    }
-    @objc private func handlePreviewNotchWhisperExpanded() {
-        DispatchQueue.main.async {
-            NotchWhisperController.shared.previewWhisper(duration: 12.0, expanded: true)
-        }
-    }
-    @objc private func handleDismissNotchWhisper() {
-        DispatchQueue.main.async {
-            NotchWhisperController.shared.cancelPreview()
-        }
-    }
-    @objc private func handleToggleNotchWhisper() {
-        DispatchQueue.main.async {
-            AppSettings.shared.notchWhisperEnabled.toggle()
-        }
-    }
-    @objc private func handleTriggerPetReaction() {
-        DispatchQueue.main.async {
-            PopoverViewModel.shared.triggerPetReaction(
-                character: AppSettings.shared.activeMascot,
-                eyeScore: StatsManager.shared.todayStats.eyeScore,
-                streakDays: StatsManager.shared.currentStreakDays
-            )
-            MenuBarManager.shared.showPopover(tab: "Now")
         }
     }
     @objc private func handleSwipeDismissReminders() {
@@ -429,14 +354,8 @@ final class IPCReceiver: NSObject {
             }
             if let spec = notification.object as? String {
                 let parts = spec.split(separator: "|").map(String.init)
-                if parts.count >= 1, let style = IrisUIStyle(rawValue: parts[0]) {
-                    OnboardingManager.shared.draft.uiStyle = style
-                }
-                if parts.count >= 2, let theme = IrisColorTheme(rawValue: parts[1]) {
+                if let theme = IrisColorTheme(rawValue: String(parts.last ?? "")) {
                     OnboardingManager.shared.draft.colorTheme = theme
-                }
-                if parts.count >= 3, let mascot = MascotCharacter(rawValue: parts[2]) {
-                    OnboardingManager.shared.draft.activeMascot = mascot
                 }
             }
             OnboardingManager.shared.runDemoBreak()
@@ -461,11 +380,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Initialize core services
         _ = MenuBarManager.shared
         _ = BreakOverlayController.shared
-        _ = CelebrationOverlayController.shared
         _ = WellnessManager.shared
         _ = MeetingDetector.shared
         _ = ScreenEdgeGlowController.shared
-        _ = NotchWhisperController.shared
         _ = LockScreenWidgetController.shared
         _ = MediaPlaybackManager.shared
         _ = VideoPlaybackDetector.shared

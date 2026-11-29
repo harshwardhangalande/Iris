@@ -20,14 +20,17 @@ struct WellnessStyleMigrationTests {
     @Test("All legacy 6 reminder styles migrate deterministically to 3 styles")
     func legacyMigrationMatrix() {
         let autoRes = ReminderStyleMigration.migrate(rawValue: "auto", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(autoRes.style == .mascotCard)
+        #expect(autoRes.style == .glassCard)
         #expect(!autoRes.holdToConfirmEnabled)
 
         let playfulRes = ReminderStyleMigration.migrate(rawValue: "playful", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(playfulRes.style == .mascotCard)
+        #expect(playfulRes.style == .glassCard)
 
         let pillRes = ReminderStyleMigration.migrate(rawValue: "pill", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(pillRes.style == .mascotCard)
+        #expect(pillRes.style == .glassCard)
+
+        let legacyMascotCard = ReminderStyleMigration.migrate(rawValue: "mascotCard", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
+        #expect(legacyMascotCard.style == .glassCard)
 
         let orbRes = ReminderStyleMigration.migrate(rawValue: "orb", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
         #expect(orbRes.style == .glassOrb)
@@ -60,8 +63,9 @@ struct WellnessStyleMigrationTests {
 
     @Test("ReminderAnimationStyle exposes exactly 3 user-facing cases")
     func canonicalThreeStyles() {
-        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb, .mascotCard])
-        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .mascotCard)
+        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb, .glassCard])
+        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassCard)
+        #expect(ReminderAnimationStyle.fromStoredValue("mascotCard") == .glassCard)
         #expect(ReminderAnimationStyle.fromStoredValue("held") == .glassPill)
         #expect(ReminderAnimationStyle.fromStoredValue("orb") == .glassOrb)
         #expect(ReminderAnimationStyle.fromStoredValue("unknown") == nil)
@@ -112,20 +116,20 @@ struct WellnessStyleMigrationTests {
         #expect(active.count == 2)
         #expect(active.last?.title == "Blink updated")
 
-        // Mascot Card style still queues sequentially instead of stacking
-        var mascotActive = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
-        var mascotBatch = 1
-        var mascotPending: [WellnessReminderItem] = []
-        let stackedMascot = WellnessManager.enqueueReminder(
+        // Glass Card style queues sequentially instead of stacking
+        var cardActive = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
+        var cardBatch = 1
+        var cardPending: [WellnessReminderItem] = []
+        let stackedCard = WellnessManager.enqueueReminder(
             WellnessReminderItem(title: "Blink", icon: "eye.fill", kind: "blink"),
-            into: &mascotActive,
-            batchTotal: &mascotBatch,
-            pendingQueue: &mascotPending,
+            into: &cardActive,
+            batchTotal: &cardBatch,
+            pendingQueue: &cardPending,
             stackAutomatically: false
         )
-        #expect(!stackedMascot)
-        #expect(mascotActive.count == 1)
-        #expect(mascotPending.count == 1)
+        #expect(!stackedCard)
+        #expect(cardActive.count == 1)
+        #expect(cardPending.count == 1)
     }
 
     @Test("Smoky dark Glass Pill maintains >= 4.5:1 foreground contrast over pure white and clear separation over black")

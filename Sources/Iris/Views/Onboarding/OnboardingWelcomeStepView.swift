@@ -112,7 +112,7 @@ public struct OnboardingWelcomeStepView: View {
                 }
                 .frame(minWidth: 168)
             }
-            .pressable3D(variant: .primary, cornerRadius: PlayfulRadius.pill, depth: 3.5)
+            .glassPrimaryButton(cornerRadius: PlayfulRadius.pill, horizontalPadding: 22, verticalPadding: 10)
             .padding(.top, 6)
             .accessibilityLabel("Get started with Iris setup")
 

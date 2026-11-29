@@ -6,13 +6,11 @@ public struct WellnessReminderItem: Identifiable, Equatable {
     public let title: String
     public let icon: String
     public let kind: String
-    public let character: MascotCharacter?
 
-    public init(title: String, icon: String, kind: String, character: MascotCharacter? = nil) {
+    public init(title: String, icon: String, kind: String) {
         self.title = title
         self.icon = icon
         self.kind = kind
-        self.character = character
     }
 }
 
@@ -86,9 +84,9 @@ final class WellnessReminderViewModel: ObservableObject {
                 self.exitOpacity = 1.0
             }
         } else {
-            entranceOffsetY = variant == .playful ? -12.0 : -8.0
-            cardScale = variant == .playful ? 0.93 : 0.96
-            cardTilt = variant == .playful ? -1.4 : 0.0
+            entranceOffsetY = -8.0
+            cardScale = 0.96
+            cardTilt = 0.0
             contentOpacity = 1.0
             exitOpacity = 0.0
 
@@ -166,41 +164,22 @@ private struct WellnessActionPillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
-        let isPlayful = (variant == .playful)
-        let travelY: CGFloat = (!reduceMotion && pressed && isPlayful) ? 1.5 : 0.0
-        let bevelOffset: CGFloat = (pressed && !reduceMotion) ? 1.0 : 2.5
         let cornerRadius: CGFloat = max(8, 10 * metrics.scaleFactor)
 
         configuration.label
             .foregroundColor(palette.buttonTextInk)
             .padding(.horizontal, max(9, round(10 * metrics.scaleFactor)))
             .frame(minHeight: metrics.cardActionMinHeight)
-            .offset(y: travelY)
             .background(
-                ZStack {
-                    if isPlayful {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(palette.buttonBevel)
-                            .offset(y: bevelOffset)
-                    }
-                    ZStack {
-                        if isPlayful {
-                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                .fill(palette.buttonBacking)
-                        }
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(palette.buttonFill)
-                    }
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(palette.buttonFill)
                     .overlay(
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .strokeBorder(palette.buttonBorder, lineWidth: increaseContrast ? 1.4 : 0.5)
                     )
-                    .offset(y: travelY)
-                }
             )
-            .padding(.bottom, isPlayful ? 2.5 : 0)
-            .opacity(pressed && reduceMotion ? 0.78 : (pressed && !isPlayful ? 0.84 : 1.0))
-            .scaleEffect((!reduceMotion && pressed && !isPlayful) ? 0.97 : 1.0)
+            .opacity(pressed ? (reduceMotion ? 0.78 : 0.84) : 1.0)
+            .scaleEffect((!reduceMotion && pressed) ? 0.97 : 1.0)
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.68), value: pressed)
             .onChange(of: pressed) { newValue in
@@ -222,7 +201,7 @@ public struct WellnessReminderFloatingView: View {
     public static func panelWidth(for style: ReminderAnimationStyle, metrics: WellnessPopupMetrics) -> CGFloat {
         let contentWidth: CGFloat
         switch style {
-        case .mascotCard:
+        case .glassCard:
             contentWidth = metrics.cardWidth
         case .glassPill, .glassOrb:
             contentWidth = max(metrics.cardWidth, metrics.pillMaxWidth + metrics.confirmButtonDiameter + 20)
@@ -287,13 +266,8 @@ public struct WellnessReminderFloatingView: View {
                 glassOrbHost
             case .glassPill:
                 glassPillHost(startsCollapsedAsOrb: false)
-            case .mascotCard:
-                polishedCardHost(
-                    variant: WellnessPopupVisualVariant.resolve(
-                        reminderAnimation: settings.reminderAnimation,
-                        uiStyle: settings.uiStyle
-                    )
-                )
+            case .glassCard:
+                polishedCardHost(variant: .classic)
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
@@ -348,7 +322,7 @@ public struct WellnessReminderFloatingView: View {
                     }
                 }
         )
-        .id(settings.reminderStyle == .mascotCard ? items.map { $0.id.uuidString }.joined() : settings.reminderStyle.rawValue)
+        .id(settings.reminderStyle == .glassCard ? items.map { $0.id.uuidString }.joined() : settings.reminderStyle.rawValue)
     }
 
     private var effectivePositionPinned: Bool {
@@ -416,7 +390,7 @@ public struct WellnessReminderFloatingView: View {
                         if !hasMoreInSequence {
                             countdown.stop()
                         }
-                        AudioPlayerService.shared.playPlayfulCelebration()
+                        AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
                         HapticFeedbackService.shared.buttonTap()
                         WellnessManager.shared.completeTinyWin(confirmed)
                     },
@@ -569,7 +543,7 @@ public struct WellnessReminderFloatingView: View {
                 if !hasMoreInSequence {
                     countdown.stop()
                 }
-                AudioPlayerService.shared.playPlayfulCelebration()
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
                 HapticFeedbackService.shared.buttonTap()
                 WellnessManager.shared.completeTinyWin(confirmed)
             },
@@ -605,7 +579,6 @@ public struct WellnessReminderFloatingView: View {
 
     private func polishedCardHost(variant: WellnessPopupVisualVariant) -> some View {
         let item = items.first ?? WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink")
-        let effectiveCharacter = item.character ?? settings.activeMascot
         let hasMoreInSequence = items.count > 1
         let total = max(batchTotal, items.count)
         let currentIndex = max(1, total - items.count + 1)
@@ -613,15 +586,13 @@ public struct WellnessReminderFloatingView: View {
         let isAnyPressed = vm.isCardPressed || vm.isActionPressed
         let activeTilt: Double = (reduceMotion || isAnyPressed)
             ? 0.0
-            : (vm.cardTilt + (vm.isHovered ? (variant == .playful ? -1.25 : -0.6) : 0.0))
+            : (vm.cardTilt + (vm.isHovered ? -0.6 : 0.0))
         let clampedTilt = max(-2.0, min(2.0, activeTilt))
-        let hoverOffsetY: CGFloat = reduceMotion ? 0.0 : (isAnyPressed ? (variant == .playful ? 1.5 : 0.5) : (vm.isHovered ? -1.5 : 0.0))
+        let hoverOffsetY: CGFloat = reduceMotion ? 0.0 : (isAnyPressed ? 0.5 : (vm.isHovered ? -1.5 : 0.0))
         let hoverScale: CGFloat = reduceMotion ? 1.0 : (vm.cardScale * (isAnyPressed ? 0.985 : (vm.isHovered ? 1.01 : 1.0)))
 
         return WellnessReminderCardView(
             item: item,
-            character: effectiveCharacter,
-            showCompanion: settings.companionEnabled,
             variant: variant,
             colorTheme: settings.colorTheme,
             popupSize: settings.wellnessPopupSize,
@@ -643,11 +614,7 @@ public struct WellnessReminderFloatingView: View {
             onCardTap: {
                 guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
                 countdown.stop()
-                if variant == .playful {
-                    AudioPlayerService.shared.playPlayfulCelebration()
-                } else {
-                    AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                }
+                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
                 HapticFeedbackService.shared.buttonTap()
                 vm.triggerCardCompletion(isLastItem: !hasMoreInSequence, reduceMotion: reduceMotion) {
                     onComplete(item)
@@ -750,8 +717,6 @@ public struct WellnessReminderCardView: View {
     @Environment(\.displayScale) private var displayScale
 
     let item: WellnessReminderItem
-    let character: MascotCharacter
-    let showCompanion: Bool
     let variant: WellnessPopupVisualVariant
     let colorTheme: IrisColorTheme
     let metrics: WellnessPopupMetrics
@@ -771,8 +736,6 @@ public struct WellnessReminderCardView: View {
 
     public init(
         item: WellnessReminderItem,
-        character: MascotCharacter = .ollie,
-        showCompanion: Bool = true,
         variant: WellnessPopupVisualVariant,
         colorTheme: IrisColorTheme = .biophilicSage,
         popupSize: WellnessPopupSize = .medium,
@@ -792,8 +755,6 @@ public struct WellnessReminderCardView: View {
         onSwipeDismissAction: @escaping () -> Void = {}
     ) {
         self.item = item
-        self.character = character
-        self.showCompanion = showCompanion
         self.variant = variant
         self.colorTheme = colorTheme
         self.metrics = WellnessPopupMetrics(scale: popupScale ?? Double(popupSize.scaleFactor))
@@ -828,7 +789,6 @@ public struct WellnessReminderCardView: View {
         )
         let outerBorderWidth: CGFloat = increaseContrastOverride ? 1.5 : 0.5
         let onePixelThickness: CGFloat = 1.0 / max(1.0, displayScale)
-        let isAnyPressed = isCardPressed || isActionPressed
 
         ZStack {
             // Translucent Frosted Card Surface + Faint Accent Wash + 1px Top Highlight + Interior Bottom Countdown Bar
@@ -903,36 +863,17 @@ public struct WellnessReminderCardView: View {
             HStack(alignment: .center, spacing: metrics.cardRowSpacing) {
                 Button(action: onCardTap) {
                     ZStack {
-                        if showCompanion {
-                            Circle()
-                                .fill(palette.avatarDiscFill)
-                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
+                        Circle()
+                            .fill(palette.categoryInk.color.opacity(isDark ? 0.16 : 0.12))
+                            .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
 
-                            Circle()
-                                .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 1.25)
-                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
+                        Circle()
+                            .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 0.75)
+                            .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
 
-                            // actionKind: nil preserves natural 3.2-5.8s idle blink loop inside IrisMascotView
-                            IrisMascotView(
-                                size: metrics.mascotSize,
-                                mood: isAnyPressed ? .celebrating : .idle,
-                                character: character,
-                                actionKind: nil
-                            )
-                            .frame(width: metrics.mascotSize + 1, height: metrics.mascotSize + 1)
-                        } else {
-                            Circle()
-                                .fill(palette.categoryInk.color.opacity(isDark ? 0.16 : 0.12))
-                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
-
-                            Circle()
-                                .strokeBorder(palette.avatarRingColor, lineWidth: increaseContrastOverride ? 1.5 : 0.75)
-                                .frame(width: metrics.avatarDiscSize, height: metrics.avatarDiscSize)
-
-                            Image(systemName: spec.actionSymbol)
-                                .font(.system(size: round(16 * min(1.5, metrics.scaleFactor)), weight: .semibold))
-                                .foregroundColor(palette.categoryInk.color)
-                        }
+                        Image(systemName: spec.actionSymbol)
+                            .font(.system(size: round(16 * min(1.5, metrics.scaleFactor)), weight: .semibold))
+                            .foregroundColor(palette.categoryInk.color)
                     }
                     .accessibilityHidden(true)
                 }
@@ -1014,50 +955,45 @@ public struct WellnessReminderCardView: View {
 #if DEBUG
 // MARK: - SwiftUI Previews Across All 5 Types, Playful/Classic, 1- & 3-Line Copy, Dark/Light & 3 Backdrops
 struct WellnessReminderOverlay_Previews: PreviewProvider {
-    private static let allKinds: [(item: WellnessReminderItem, mascot: MascotCharacter)] = [
-        (WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water", character: .barnaby), .barnaby),
-        (WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink", character: .ollie), .ollie),
-        (WellnessReminderItem(title: "Drop shoulders & jaw", icon: "figure.walk", kind: "posture", character: .koa), .koa),
-        (WellnessReminderItem(title: "Stand & reach 10s", icon: "figure.arms.open", kind: "stretch", character: .pip), .pip),
-        (WellnessReminderItem(title: "Inhale 4s · exhale 6s", icon: "wind", kind: "breath", character: .finley), .finley)
+    private static let allKinds: [WellnessReminderItem] = [
+        WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water"),
+        WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink"),
+        WellnessReminderItem(title: "Drop shoulders & jaw", icon: "figure.walk", kind: "posture"),
+        WellnessReminderItem(title: "Stand & reach 10s", icon: "figure.arms.open", kind: "stretch"),
+        WellnessReminderItem(title: "Inhale 4s · exhale 6s", icon: "wind", kind: "breath")
     ]
 
-    private static func threeLineSample(kind: String, character: MascotCharacter) -> WellnessReminderItem {
+    private static func threeLineSample(kind: String) -> WellnessReminderItem {
         switch kind {
         case "water":
             return WellnessReminderItem(
                 title: "Step away from focus for a moment, take three unhurried sips of cool water, and rest your gaze cleanly.",
                 icon: "drop.fill",
-                kind: "water",
-                character: character
+                kind: "water"
             )
         case "blink":
             return WellnessReminderItem(
                 title: "Look past your display toward a quiet spot 20 feet away and complete three slow blinks to refresh tear film.",
                 icon: "eye.fill",
-                kind: "blink",
-                character: character
+                kind: "blink"
             )
         case "posture":
             return WellnessReminderItem(
                 title: "Notice if your chin drifted forward—un-hunch your shoulders, plant both feet flat, and lengthen your neck tall.",
                 icon: "figure.walk",
-                kind: "posture",
-                character: character
+                kind: "posture"
             )
         case "stretch":
             return WellnessReminderItem(
                 title: "Stand beside your desk, interlace fingers overhead cleanly, roll both wrists gently, and shake out neck tension.",
                 icon: "figure.arms.open",
-                kind: "stretch",
-                character: character
+                kind: "stretch"
             )
         default:
             return WellnessReminderItem(
                 title: "Close your eyes gently for one slow four-second nasal inhale, pause briefly, and release a calm six-second exhale.",
                 icon: "wind",
-                kind: "breath",
-                character: character
+                kind: "breath"
             )
         }
     }
@@ -1113,18 +1049,17 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
         threeLine: Bool
     ) -> some View {
         VStack(spacing: 12) {
-            ForEach(allKinds, id: \.item.kind) { pair in
+            ForEach(allKinds, id: \.kind) { item in
                 let displayItem = threeLine
-                    ? threeLineSample(kind: pair.item.kind, character: pair.mascot)
-                    : pair.item
+                    ? threeLineSample(kind: item.kind)
+                    : item
                 WellnessReminderCardView(
                     item: displayItem,
-                    character: pair.mascot,
                     variant: variant,
                     colorTheme: .biophilicSage,
-                    deckBadge: pair.item.kind == "posture" ? "1 / 5" : nil,
+                    deckBadge: item.kind == "posture" ? "1 / 5" : nil,
                     countdownProgress: 0.68,
-                    isHovered: pair.item.kind == "blink"
+                    isHovered: item.kind == "blink"
                 )
             }
         }
@@ -1156,7 +1091,7 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
     ) -> some View {
         VStack(spacing: 16) {
             LiquidGlassPillView(
-                items: [allKinds[1].item],
+                items: [allKinds[1]],
                 batchTotal: 1,
                 holdToConfirm: holdToConfirm,
                 startsCollapsedAsOrb: startsCollapsed,
@@ -1166,7 +1101,7 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
             )
 
             LiquidGlassPillView(
-                items: [allKinds[0].item, allKinds[2].item, allKinds[4].item],
+                items: [allKinds[0], allKinds[2], allKinds[4]],
                 batchTotal: 3,
                 holdToConfirm: holdToConfirm,
                 startsCollapsedAsOrb: startsCollapsed,
@@ -1184,12 +1119,12 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
 
     private static func glassOrbRow(colorScheme: ColorScheme, backdrop: PreviewBackdrop) -> some View {
         HStack(spacing: 16) {
-            ForEach(allKinds, id: \.item.kind) { pair in
+            ForEach(allKinds, id: \.kind) { item in
                 Circle()
                     .fill(Color(.sRGB, red: 0.08, green: 0.09, blue: 0.12, opacity: 0.88))
                     .frame(width: 34, height: 34)
                     .overlay(
-                        OrbAnimatedGlyphView(kind: pair.item.kind, size: 17, tintColor: .white)
+                        OrbAnimatedGlyphView(kind: item.kind, size: 17, tintColor: .white)
                     )
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75))
                     .shadow(color: Color.black.opacity(0.32), radius: 6, y: 2.5)
@@ -1233,29 +1168,17 @@ struct WellnessReminderOverlay_Previews: PreviewProvider {
             glassPillTriShowcase(colorScheme: .dark, holdToConfirm: false, startsCollapsed: true)
                 .previewDisplayName("Glass Orb Droplets · Dark (Black / White / Busy Photo)")
 
-            triBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: false)
-                .previewDisplayName("Mascot Card Playful · Dark · 1-Line (Black / White / Busy Photo)")
-
-            triBackdropShowcase(variant: .playful, colorScheme: .dark, threeLine: true)
-                .previewDisplayName("Mascot Card Playful · Dark · 3-Line (Black / White / Busy Photo)")
-
-            triBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: false)
-                .previewDisplayName("Mascot Card Playful · Light · 1-Line (Black / White / Busy Photo)")
-
-            triBackdropShowcase(variant: .playful, colorScheme: .light, threeLine: true)
-                .previewDisplayName("Mascot Card Playful · Light · 3-Line (Black / White / Busy Photo)")
-
             triBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: false)
-                .previewDisplayName("Mascot Card Classic · Dark · 1-Line (Black / White / Busy Photo)")
+                .previewDisplayName("Glass Card Classic · Dark · 1-Line (Black / White / Busy Photo)")
 
             triBackdropShowcase(variant: .classic, colorScheme: .dark, threeLine: true)
-                .previewDisplayName("Mascot Card Classic · Dark · 3-Line (Black / White / Busy Photo)")
+                .previewDisplayName("Glass Card Classic · Dark · 3-Line (Black / White / Busy Photo)")
 
             triBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: false)
-                .previewDisplayName("Mascot Card Classic · Light · 1-Line (Black / White / Busy Photo)")
+                .previewDisplayName("Glass Card Classic · Light · 1-Line (Black / White / Busy Photo)")
 
             triBackdropShowcase(variant: .classic, colorScheme: .light, threeLine: true)
-                .previewDisplayName("Mascot Card Classic · Light · 3-Line (Black / White / Busy Photo)")
+                .previewDisplayName("Glass Card Classic · Light · 3-Line (Black / White / Busy Photo)")
         }
     }
 }

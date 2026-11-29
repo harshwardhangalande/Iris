@@ -2,77 +2,8 @@ import Foundation
 import SwiftUI
 import Combine
 
-public enum IrisUIStyle: String, CaseIterable, Identifiable {
-    case playful = "playful"
-    case classic = "classic"
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .playful: return "Playful (Tactile 3D)"
-        case .classic: return "Classic (Liquid Glass)"
-        }
-    }
-
-    public var description: String {
-        switch self {
-        case .playful:
-            return "Chunky 3D buttons, energetic springs, animated Iris mascot, celebrations, and daily streaks."
-        case .classic:
-            return "Original Iris v1.0.0 aesthetic with refined Liquid Glass materials, subtle glows, and minimalist controls."
-        }
-    }
-}
-
-public enum MascotCharacter: String, CaseIterable, Identifiable, Sendable {
-    case ollie = "ollie"
-    case pip = "pip"
-    case koa = "koa"
-    case barnaby = "barnaby"
-    case finley = "finley"
-
-    public var id: String { rawValue }
-
-    public var name: String {
-        switch self {
-        case .ollie: return "Ollie"
-        case .pip: return "Pip"
-        case .koa: return "Koa"
-        case .barnaby: return "Barnaby"
-        case .finley: return "Finley"
-        }
-    }
-
-    public var title: String {
-        switch self {
-        case .ollie: return "Ollie (20/20 Owl)"
-        case .pip: return "Pip (Tree Frog)"
-        case .koa: return "Koa (Zen Koala)"
-        case .barnaby: return "Barnaby (Curious Bunny)"
-        case .finley: return "Finley (Sea Otter)"
-        }
-    }
-
-    public var description: String {
-        switch self {
-        case .ollie:
-            return "Wise nocturnal owl with 20/20 vision goggles, feather tufts, and flapping wing celebrations."
-        case .pip:
-            return "Vibrant tree frog with huge golden eyes and suction-pad paws, reminding you to blink and stay hydrated."
-        case .koa:
-            return "Peaceful eucalyptus koala with fuzzy ears and a leafy snack, champion of slow pauses and posture relaxation."
-        case .barnaby:
-            return "Alert meadow bunny with tall twitching ears, encouraging you to look 20 feet into the distance."
-        case .finley:
-            return "Playful river otter with cozy face-rubbing paws and water splashes, relieving eye strain and tension."
-        }
-    }
-}
-
 public enum StatsFlankStyle: String, CaseIterable, Identifiable {
     case breakdown = "breakdown"
-    case companion = "companion"
     case sparkline = "sparkline"
     case legend = "legend"
     case minimal = "minimal"
@@ -82,7 +13,6 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .breakdown: return "Ring Breakdown"
-        case .companion: return "Mascot Companion"
         case .sparkline: return "7-Day Sparkline"
         case .legend: return "Activity Legend"
         case .minimal: return "Minimal (None)"
@@ -92,7 +22,6 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
     public var subtitle: String {
         switch self {
         case .breakdown: return "Compliance & Habit counts"
-        case .companion: return "Reactive mascot & next rest"
         case .sparkline: return "7-day bars & weekly peak"
         case .legend: return "Shape & color ring key"
         case .minimal: return "Centered Living Iris only"
@@ -103,8 +32,6 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
         switch self {
         case .breakdown:
             return "Flanks the Living Iris with large Break Compliance (%) and Micro-Habit counter cards."
-        case .companion:
-            return "Flanks the Living Iris with your reactive mascot companion and a live next rest countdown / Rest Now action."
         case .sparkline:
             return "Flanks the Living Iris with a 7-day trend bar chart and your weekly peak score & active-day summary."
         case .legend:
@@ -117,7 +44,6 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
     public var icon: String {
         switch self {
         case .breakdown: return "chart.bar.xaxis"
-        case .companion: return "sparkles"
         case .sparkline: return "waveform.path.ecg"
         case .legend: return "list.bullet.rectangle"
         case .minimal: return "circle"
@@ -156,7 +82,7 @@ public final class AppSettings: ObservableObject {
         static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
         static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
         static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
-        static let reminderAnimation = "iris_reminderAnimation" // "glassPill", "glassOrb", "mascotCard"
+        static let reminderAnimation = "iris_reminderAnimation" // "glassPill", "glassOrb", "glassCard"
         static let reminderAnimationMigratedV2 = "iris_reminderAnimationMigratedV2"
         static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
         static let orbColorPreset = "iris_orbColorPreset"
@@ -187,23 +113,12 @@ public final class AppSettings: ObservableObject {
         static let autoMuteAudioOnBreak = "iris_autoMuteAudioOnBreak"
         static let wellnessVerticalPosition = "iris_wellnessVerticalPosition"
         static let wellnessHorizontalPosition = "iris_wellnessHorizontalPosition"
-        static let uiStyle = "iris_uiStyle"
-        static let companionEnabled = "iris_companionEnabled"
-        static let activeMascot = "iris_activeMascot"
-        static let playfulSoundsEnabled = "iris_playfulSoundsEnabled"
         static let dailyBreakGoal = "iris_dailyBreakGoal"
         static let statsFlankStyle = "iris_statsFlankStyle"
         static let showMenuBarTimer = "iris_showMenuBarTimer"
-        static let notchWhisperEnabled = "iris_notchWhisperEnabled"
-        static let notchWhisperLeadTime = "iris_notchWhisperLeadTime"
         static let colorTheme = "iris_colorTheme"
         static let isCrunchPauseEnabled = "iris_crunchPauseEnabled"
         static let tactileSoundDelightsEnabled = "iris_tactileSoundDelightsEnabled"
-        static let contextualCopyEnabled = "iris_contextualCopyEnabled"
-        static let companionChattiness = "iris_companionChattiness_v1"
-        static let companionTone = "iris_companionTone_v1"
-        static let mascotSoundsEnabled = "iris_mascotSoundsEnabled_v1"
-        static let squadModeEnabled = "iris_squadModeEnabled_v1"
     }
 
     public static func clamp(_ value: Double, min minVal: Double, max maxVal: Double, fallback: Double) -> Double {
@@ -477,22 +392,6 @@ public final class AppSettings: ObservableObject {
         }
     }
 
-    @Published public var uiStyle: IrisUIStyle {
-        didSet { defaults.set(uiStyle.rawValue, forKey: Keys.uiStyle) }
-    }
-
-    @Published public var companionEnabled: Bool {
-        didSet { defaults.set(companionEnabled, forKey: Keys.companionEnabled) }
-    }
-
-    @Published public var activeMascot: MascotCharacter {
-        didSet { defaults.set(activeMascot.rawValue, forKey: Keys.activeMascot) }
-    }
-
-    @Published public var playfulSoundsEnabled: Bool {
-        didSet { defaults.set(playfulSoundsEnabled, forKey: Keys.playfulSoundsEnabled) }
-    }
-
     @Published public var dailyBreakGoal: Int {
         didSet {
             let clamped = Self.clampInt(dailyBreakGoal, min: 1, max: 50)
@@ -507,18 +406,6 @@ public final class AppSettings: ObservableObject {
 
     @Published public var showMenuBarTimer: Bool {
         didSet { defaults.set(showMenuBarTimer, forKey: Keys.showMenuBarTimer) }
-    }
-
-    @Published public var notchWhisperEnabled: Bool {
-        didSet { defaults.set(notchWhisperEnabled, forKey: Keys.notchWhisperEnabled) }
-    }
-
-    @Published public var notchWhisperLeadTime: Int {
-        didSet {
-            let clamped = Self.clampInt(notchWhisperLeadTime, min: 5, max: 120)
-            if clamped != notchWhisperLeadTime { notchWhisperLeadTime = clamped; return }
-            defaults.set(notchWhisperLeadTime, forKey: Keys.notchWhisperLeadTime)
-        }
     }
 
     @Published public var colorTheme: IrisColorTheme {
@@ -565,30 +452,6 @@ public final class AppSettings: ObservableObject {
 
     @Published public var tactileSoundDelightsEnabled: Bool {
         didSet { defaults.set(tactileSoundDelightsEnabled, forKey: Keys.tactileSoundDelightsEnabled) }
-    }
-
-    @Published public var contextualCopyEnabled: Bool {
-        didSet { defaults.set(contextualCopyEnabled, forKey: Keys.contextualCopyEnabled) }
-    }
-
-    @Published public var companionChattiness: CompanionChattiness {
-        didSet { defaults.set(companionChattiness.rawValue, forKey: Keys.companionChattiness) }
-    }
-
-    @Published public var companionTone: DialogueTone {
-        didSet { defaults.set(companionTone.rawValue, forKey: Keys.companionTone) }
-    }
-
-    @Published public var mascotSoundsEnabled: Bool {
-        didSet { defaults.set(mascotSoundsEnabled, forKey: Keys.mascotSoundsEnabled) }
-    }
-
-    @Published public var squadModeEnabled: Bool {
-        didSet { defaults.set(squadModeEnabled, forKey: Keys.squadModeEnabled) }
-    }
-
-    public var isPlayful: Bool {
-        uiStyle == .playful
     }
 
     private init() {
@@ -667,21 +530,6 @@ public final class AppSettings: ObservableObject {
         self.autoMuteAudioOnBreak = d.object(forKey: Keys.autoMuteAudioOnBreak) != nil ? d.bool(forKey: Keys.autoMuteAudioOnBreak) : true
         self.wellnessVerticalPosition = Self.clamp(d.object(forKey: Keys.wellnessVerticalPosition) != nil ? d.double(forKey: Keys.wellnessVerticalPosition) : 0.0625, min: 0.02, max: 0.90, fallback: 0.0625)
         self.wellnessHorizontalPosition = Self.clamp(d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : 0.50, min: 0.05, max: 0.95, fallback: 0.50)
-
-        if let rawStyle = d.string(forKey: Keys.uiStyle), let style = IrisUIStyle(rawValue: rawStyle) {
-            self.uiStyle = style
-        } else {
-            self.uiStyle = .playful
-        }
-
-        self.companionEnabled = d.object(forKey: Keys.companionEnabled) != nil ? d.bool(forKey: Keys.companionEnabled) : true
-
-        if let rawMascot = d.string(forKey: Keys.activeMascot), let mascot = MascotCharacter(rawValue: rawMascot) {
-            self.activeMascot = mascot
-        } else {
-            self.activeMascot = .ollie
-        }
-        self.playfulSoundsEnabled = d.object(forKey: Keys.playfulSoundsEnabled) != nil ? d.bool(forKey: Keys.playfulSoundsEnabled) : true
         self.dailyBreakGoal = Self.clampInt(d.object(forKey: Keys.dailyBreakGoal) != nil ? d.integer(forKey: Keys.dailyBreakGoal) : 8, min: 1, max: 50)
 
         if let rawFlank = d.string(forKey: Keys.statsFlankStyle), let flank = StatsFlankStyle(rawValue: rawFlank) {
@@ -690,8 +538,6 @@ public final class AppSettings: ObservableObject {
             self.statsFlankStyle = .breakdown
         }
         self.showMenuBarTimer = d.object(forKey: Keys.showMenuBarTimer) != nil ? d.bool(forKey: Keys.showMenuBarTimer) : true
-        self.notchWhisperEnabled = d.object(forKey: Keys.notchWhisperEnabled) != nil ? d.bool(forKey: Keys.notchWhisperEnabled) : true
-        self.notchWhisperLeadTime = Self.clampInt(d.object(forKey: Keys.notchWhisperLeadTime) != nil ? d.integer(forKey: Keys.notchWhisperLeadTime) : 15, min: 5, max: 120)
 
         if let rawTheme = d.string(forKey: Keys.colorTheme), let parsedTheme = IrisColorTheme(rawValue: rawTheme) {
             self.colorTheme = parsedTheme
@@ -728,21 +574,6 @@ public final class AppSettings: ObservableObject {
         )
         self.isCrunchPauseEnabled = d.object(forKey: Keys.isCrunchPauseEnabled) != nil ? d.bool(forKey: Keys.isCrunchPauseEnabled) : false
         self.tactileSoundDelightsEnabled = d.object(forKey: Keys.tactileSoundDelightsEnabled) != nil ? d.bool(forKey: Keys.tactileSoundDelightsEnabled) : true
-        self.contextualCopyEnabled = d.object(forKey: Keys.contextualCopyEnabled) != nil ? d.bool(forKey: Keys.contextualCopyEnabled) : true
-        if let rawChattiness = d.string(forKey: Keys.companionChattiness),
-           let parsedChattiness = CompanionChattiness(rawValue: rawChattiness) {
-            self.companionChattiness = parsedChattiness
-        } else {
-            self.companionChattiness = .balanced
-        }
-        if let rawTone = d.string(forKey: Keys.companionTone),
-           let parsedTone = DialogueTone(rawValue: rawTone) {
-            self.companionTone = parsedTone
-        } else {
-            self.companionTone = .gentle
-        }
-        self.mascotSoundsEnabled = d.object(forKey: Keys.mascotSoundsEnabled) != nil ? d.bool(forKey: Keys.mascotSoundsEnabled) : true
-        self.squadModeEnabled = d.object(forKey: Keys.squadModeEnabled) != nil ? d.bool(forKey: Keys.squadModeEnabled) : false
 
         if let data = d.data(forKey: Keys.plannedBreaksData),
            let decoded = try? JSONDecoder().decode([PlannedBreak].self, from: data) {

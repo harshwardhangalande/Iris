@@ -322,10 +322,6 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         AppSettings.shared.showMenuBarTimer.toggle()
     }
 
-    @objc public func toggleNotchWhisperFromMenu() {
-        AppSettings.shared.notchWhisperEnabled.toggle()
-    }
-
     @objc public func toggleCrunchPauseFromMenu() {
         AppSettings.shared.isCrunchPauseEnabled.toggle()
     }

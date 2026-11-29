@@ -32,7 +32,7 @@ public enum IrisColorTheme: String, CaseIterable, Identifiable {
         case .indigoApricot:
             return "Circadian twilight indigo (#4C7BF4) paired with warm sunset apricot (#FF9666) for deep focus."
         case .playfulMatcha:
-            return "High-spirit fresh matcha (#34C77B) and electric lavender-iris (#8B6BFF) companion energy."
+            return "High-spirit fresh matcha (#34C77B) and electric lavender-iris (#8B6BFF) contrast."
         }
     }
 
@@ -202,33 +202,54 @@ public enum PlayfulRadius {
     public static let pill: CGFloat = 999
 }
 
-// MARK: - Playful Card ViewModifier
-public struct PlayfulCardModifier: ViewModifier {
-    @Environment(\.colorScheme) var colorScheme
+// MARK: - Clean Liquid Glass Primary Button Style
+public struct IrisPrimaryButtonStyle: ButtonStyle {
     let cornerRadius: CGFloat
-    let bevelDepth: CGFloat
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
 
-    public init(cornerRadius: CGFloat = PlayfulRadius.card, bevelDepth: CGFloat = 4) {
+    public init(
+        cornerRadius: CGFloat = PlayfulRadius.pill,
+        horizontalPadding: CGFloat = 18,
+        verticalPadding: CGFloat = 10
+    ) {
         self.cornerRadius = cornerRadius
-        self.bevelDepth = bevelDepth
+        self.horizontalPadding = horizontalPadding
+        self.verticalPadding = verticalPadding
     }
 
-    public func body(content: Content) -> some View {
-        content
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+            .foregroundColor(.white)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(PlayfulColor.cardBackground(for: colorScheme))
+                    .fill(PlayfulColor.primary)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(PlayfulColor.cardBorder(for: colorScheme), lineWidth: 1.5)
+                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
             )
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.08), radius: 20, x: 0, y: 10)
+            .opacity(configuration.isPressed ? 0.84 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
 public extension View {
-    func playfulCard(cornerRadius: CGFloat = PlayfulRadius.card, bevelDepth: CGFloat = 4) -> some View {
-        self.modifier(PlayfulCardModifier(cornerRadius: cornerRadius, bevelDepth: bevelDepth))
+    func glassPrimaryButton(
+        cornerRadius: CGFloat = PlayfulRadius.pill,
+        horizontalPadding: CGFloat = 18,
+        verticalPadding: CGFloat = 10
+    ) -> some View {
+        self.buttonStyle(
+            IrisPrimaryButtonStyle(
+                cornerRadius: cornerRadius,
+                horizontalPadding: horizontalPadding,
+                verticalPadding: verticalPadding
+            )
+        )
     }
 }

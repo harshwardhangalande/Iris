@@ -1,13 +1,12 @@
 import SwiftUI
 
-// MARK: - Onboarding Steps (6 Screens + Integrated Finale Action on Step 6)
+// MARK: - Onboarding Steps (5 Screens + Integrated Finale Action on Step 5)
 public enum OnboardingStep: Int, CaseIterable, Identifiable, Sendable {
     case welcome = 1
     case howItWorks = 2
     case chooseLook = 3
-    case companion = 4
-    case rhythm = 5
-    case findIris = 6
+    case rhythm = 4
+    case findIris = 5
 
     public var id: Int { rawValue }
 
@@ -24,7 +23,6 @@ public enum OnboardingStep: Int, CaseIterable, Identifiable, Sendable {
         case .welcome: return OnboardingStrings.stepWelcome
         case .howItWorks: return OnboardingStrings.stepExplainer
         case .chooseLook: return OnboardingStrings.stepLook
-        case .companion: return OnboardingStrings.stepCompanion
         case .rhythm: return OnboardingStrings.stepRhythm
         case .findIris: return OnboardingStrings.stepFindIris
         }
@@ -51,55 +49,9 @@ public enum OnboardingMotionTokens {
     }
 }
 
-// MARK: - Data-Driven Companion Descriptor (Ready for Future Personality/Specialty Packs)
-public struct OnboardingCompanionDescriptor: Identifiable {
-    public let character: MascotCharacter
-    public let vibeLine: String
-    public let hintTag: String
-
-    public var id: MascotCharacter { character }
-
-    public static let catalog: [OnboardingCompanionDescriptor] = MascotCharacter.allCases.map { char in
-        switch char {
-        case .ollie:
-            return OnboardingCompanionDescriptor(
-                character: .ollie,
-                vibeLine: OnboardingStrings.vibeOllie,
-                hintTag: OnboardingStrings.tagOllie
-            )
-        case .pip:
-            return OnboardingCompanionDescriptor(
-                character: .pip,
-                vibeLine: OnboardingStrings.vibePip,
-                hintTag: OnboardingStrings.tagPip
-            )
-        case .koa:
-            return OnboardingCompanionDescriptor(
-                character: .koa,
-                vibeLine: OnboardingStrings.vibeKoa,
-                hintTag: OnboardingStrings.tagKoa
-            )
-        case .barnaby:
-            return OnboardingCompanionDescriptor(
-                character: .barnaby,
-                vibeLine: OnboardingStrings.vibeBarnaby,
-                hintTag: OnboardingStrings.tagBarnaby
-            )
-        case .finley:
-            return OnboardingCompanionDescriptor(
-                character: .finley,
-                vibeLine: OnboardingStrings.vibeFinley,
-                hintTag: OnboardingStrings.tagFinley
-            )
-        }
-    }
-}
-
 // MARK: - Draft Configuration (Previewed Live for Aesthetics, Committed Atomically on Finish)
 public final class OnboardingDraftSettings: ObservableObject {
-    @Published public var uiStyle: IrisUIStyle
     @Published public var colorTheme: IrisColorTheme
-    @Published public var activeMascot: MascotCharacter
     @Published public var discipline: DisciplineLevel
     @Published public var dailyBreakGoal: Int
     @Published public var smartPauseEnabled: Bool
@@ -107,18 +59,14 @@ public final class OnboardingDraftSettings: ObservableObject {
     @Published public var strictModeAcknowledged: Bool
 
     public init(
-        uiStyle: IrisUIStyle = .playful,
         colorTheme: IrisColorTheme = .biophilicSage,
-        activeMascot: MascotCharacter = .ollie,
         discipline: DisciplineLevel = .firm,
         dailyBreakGoal: Int = 8,
         smartPauseEnabled: Bool = true,
         startAtLogin: Bool = false,
         strictModeAcknowledged: Bool = false
     ) {
-        self.uiStyle = uiStyle
         self.colorTheme = colorTheme
-        self.activeMascot = activeMascot
         self.discipline = discipline
         self.dailyBreakGoal = dailyBreakGoal
         self.smartPauseEnabled = smartPauseEnabled
@@ -150,18 +98,16 @@ public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
     }
 
     public static func resolve(for draft: OnboardingDraftSettings) -> OnboardingBreakThemeRecommendation {
-        resolve(uiStyle: draft.uiStyle, colorTheme: draft.colorTheme, mascot: draft.activeMascot)
+        resolve(colorTheme: draft.colorTheme)
     }
 
-    /// Picks the strongest full-screen ambient break backdrop and matching palette texture
-    /// for the user's Look (Style + Palette) and Companion choices.
+    /// Picks the full-screen ambient break backdrop and matching palette texture
+    /// for the user's chosen Color Theme.
     public static func resolve(
-        uiStyle: IrisUIStyle,
-        colorTheme: IrisColorTheme,
-        mascot: MascotCharacter
+        colorTheme: IrisColorTheme
     ) -> OnboardingBreakThemeRecommendation {
-        let fallbackTexture = matchedTactileFallback(for: uiStyle, colorTheme: colorTheme)
-        let ambient = matchedAmbientVisual(uiStyle: uiStyle, colorTheme: colorTheme, mascot: mascot)
+        let fallbackTexture = matchedTactileFallback(for: colorTheme)
+        let ambient = matchedAmbientVisual(colorTheme: colorTheme)
 
         return OnboardingBreakThemeRecommendation(
             breakStyle: "liquidGlass",
@@ -173,42 +119,26 @@ public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
     }
 
     private static func matchedAmbientVisual(
-        uiStyle: IrisUIStyle,
-        colorTheme: IrisColorTheme,
-        mascot: MascotCharacter
+        colorTheme: IrisColorTheme
     ) -> (id: String, label: String) {
-        if mascot == .finley {
-            return ("waves", "Ocean Waves")
-        }
-
-        switch uiStyle {
-        case .classic:
-            if colorTheme == .indigoApricot {
-                return ("aurora", "Aurora Glow")
-            }
-            return ("liquid-glass", "Liquid Glass")
-
-        case .playful:
-            if mascot == .pip && colorTheme == .biophilicSage {
-                return ("waves", "Pond Waves")
-            }
+        switch colorTheme {
+        case .indigoApricot:
             return ("aurora", "Aurora Glow")
+        case .biophilicSage, .playfulMatcha:
+            return ("liquid-glass", "Liquid Glass")
         }
     }
 
     private static func matchedTactileFallback(
-        for uiStyle: IrisUIStyle,
-        colorTheme: IrisColorTheme
+        for colorTheme: IrisColorTheme
     ) -> (texture: String, color: String) {
-        switch (uiStyle, colorTheme) {
-        case (.classic, .indigoApricot), (.playful, .indigoApricot):
+        switch colorTheme {
+        case .indigoApricot:
             return ("leather", "blue")
-        case (.classic, _):
-            return ("brushedmetal", "gray")
-        case (.playful, .playfulMatcha):
+        case .playfulMatcha:
             return ("cuttingmat", "purple")
-        case (.playful, .biophilicSage):
-            return ("cuttingmat", "green")
+        case .biophilicSage:
+            return ("brushedmetal", "gray")
         }
     }
 }
@@ -235,7 +165,6 @@ public enum OnboardingStrings {
     public static var stepWelcome: String { l("onboarding.step.welcome", "Welcome") }
     public static var stepExplainer: String { l("onboarding.step.explainer", "20-20-20") }
     public static var stepLook: String { l("onboarding.step.look", "Look") }
-    public static var stepCompanion: String { l("onboarding.step.companion", "Companion") }
     public static var stepRhythm: String { l("onboarding.step.rhythm", "Rhythm") }
     public static var stepFindIris: String { l("onboarding.step.find_iris", "Menu Bar") }
 
@@ -257,21 +186,7 @@ public enum OnboardingStrings {
     public static var lookTitle: String { l("onboarding.look.title", "Choose your look") }
     public static var lookSubtitle: String { l("onboarding.look.subtitle", "Preview styles and palettes live—adjust them anytime in Settings.") }
 
-    // Screen 4
-    public static var companionTitle: String { l("onboarding.companion.title", "Meet your companion") }
-    public static var companionSubtitle: String { l("onboarding.companion.subtitle", "Hover to say hello. Your companion cheers small rests without noisy alerts.") }
-    public static var vibeOllie: String { l("onboarding.companion.vibe.ollie", "Calm nocturnal owl who nudges blinks and horizon gazes.") }
-    public static var vibePip: String { l("onboarding.companion.vibe.pip", "Bouncy pond frog rooting for lively stretches and streaks.") }
-    public static var vibeKoa: String { l("onboarding.companion.vibe.koa", "Easygoing eucalyptus koala tuned for posture and slow breaths.") }
-    public static var vibeBarnaby: String { l("onboarding.companion.vibe.barnaby", "Spirited meadow bunny cheering crisp focus breaks and water sips.") }
-    public static var vibeFinley: String { l("onboarding.companion.vibe.finley", "Warm sea otter bringing cozy face-rubs and steady pacing.") }
-    public static var tagOllie: String { l("onboarding.companion.tag.ollie", "Calm Sight") }
-    public static var tagPip: String { l("onboarding.companion.tag.pip", "Fresh Bounce") }
-    public static var tagKoa: String { l("onboarding.companion.tag.koa", "Zen Pace") }
-    public static var tagBarnaby: String { l("onboarding.companion.tag.barnaby", "Sharp Focus") }
-    public static var tagFinley: String { l("onboarding.companion.tag.finley", "Steady Flow") }
-
-    // Screen 5
+    // Screen 4 & Finale
     public static var rhythmTitle: String { l("onboarding.rhythm.title", "Set your rhythm") }
     public static var rhythmSubtitle: String { l("onboarding.rhythm.subtitle", "Pick how gently or firmly Iris guards your rests.") }
     public static var gentlePlain: String { l("onboarding.rhythm.gentle", "Skip anytime with a tap or Esc.") }

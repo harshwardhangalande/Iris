@@ -19,7 +19,6 @@ public final class OnboardingManager: ObservableObject {
         "iris_shortBreakInterval",
         "iris_discipline",
         "iris_uiStyle",
-        "iris_activeMascot",
         "iris_dailyBreakGoal",
         "iris_colorTheme",
         "iris_start_at_login"
@@ -35,13 +34,10 @@ public final class OnboardingManager: ObservableObject {
 
     private let defaults: UserDefaults
     private let commitToSystemServices: Bool
-    private var snapshotUIStyle: IrisUIStyle?
     private var snapshotColorTheme: IrisColorTheme?
     private var snapshotShowMenuBarTimer: Bool?
-    private var demoSnapshotUIStyle: IrisUIStyle?
     private var demoSnapshotColorTheme: IrisColorTheme?
     private var demoSnapshotDiscipline: DisciplineLevel?
-    private var demoSnapshotMascot: MascotCharacter?
     private var demoSnapshotBreakStyle: String?
     private var demoSnapshotAmbientVisual: String?
     private var demoSnapshotScreenTexture: String?
@@ -119,15 +115,12 @@ public final class OnboardingManager: ObservableObject {
 
     public func startFlow(at step: OnboardingStep = .welcome, replay: Bool = true) {
         let settings = AppSettings.shared
-        snapshotUIStyle = settings.uiStyle
         snapshotColorTheme = settings.colorTheme
         snapshotShowMenuBarTimer = settings.showMenuBarTimer
         isReplaySession = replay
 
         draft = OnboardingDraftSettings(
-            uiStyle: replay ? settings.uiStyle : .playful,
             colorTheme: replay ? settings.colorTheme : .biophilicSage,
-            activeMascot: replay ? settings.activeMascot : .ollie,
             discipline: replay ? settings.discipline : .firm,
             dailyBreakGoal: replay ? settings.dailyBreakGoal : 8,
             smartPauseEnabled: replay ? (settings.pauseOnCameraMic || settings.pauseOnScreenShare) : true,
@@ -199,11 +192,7 @@ public final class OnboardingManager: ObservableObject {
 
     // MARK: - Live Look Preview (Step 3 Only)
 
-    public func previewLook(style: IrisUIStyle? = nil, theme: IrisColorTheme? = nil) {
-        if let style {
-            draft.uiStyle = style
-            AppSettings.shared.uiStyle = style
-        }
+    public func previewLook(theme: IrisColorTheme? = nil) {
         if let theme {
             draft.colorTheme = theme
             AppSettings.shared.colorTheme = theme
@@ -221,7 +210,6 @@ public final class OnboardingManager: ObservableObject {
         if commitToSystemServices {
             if !isReplaySession {
                 let settings = AppSettings.shared
-                settings.uiStyle = draft.uiStyle
                 settings.colorTheme = draft.colorTheme
                 settings.discipline = .firm
                 settings.dailyBreakGoal = 8
@@ -243,9 +231,7 @@ public final class OnboardingManager: ObservableObject {
             AudioPlayerService.shared.playTinyWinChime(step: 4)
 
             let settings = AppSettings.shared
-            settings.uiStyle = draft.uiStyle
             settings.colorTheme = draft.colorTheme
-            settings.activeMascot = draft.activeMascot
             settings.discipline = draft.discipline
             settings.dailyBreakGoal = draft.dailyBreakGoal
             settings.pauseOnScreenShare = draft.smartPauseEnabled
@@ -274,7 +260,6 @@ public final class OnboardingManager: ObservableObject {
         }
         isPresenting = false
         isRunningDemoBreak = false
-        snapshotUIStyle = nil
         snapshotColorTheme = nil
         snapshotShowMenuBarTimer = nil
 
@@ -292,7 +277,6 @@ public final class OnboardingManager: ObservableObject {
         defaults.removeObject(forKey: Keys.lastStep)
         isPresenting = false
         isRunningDemoBreak = false
-        snapshotUIStyle = nil
         snapshotColorTheme = nil
         snapshotShowMenuBarTimer = nil
 
@@ -311,20 +295,16 @@ public final class OnboardingManager: ObservableObject {
     public func runDemoBreak() {
         guard !isRunningDemoBreak else { return }
         let settings = AppSettings.shared
-        demoSnapshotUIStyle = settings.uiStyle
         demoSnapshotColorTheme = settings.colorTheme
         demoSnapshotDiscipline = settings.discipline
-        demoSnapshotMascot = settings.activeMascot
         demoSnapshotBreakStyle = settings.breakStyle
         demoSnapshotAmbientVisual = settings.ambientVisual
         demoSnapshotScreenTexture = settings.screenTexture
         demoSnapshotTextureColor = settings.textureColor
 
-        // Apply chosen look/discipline/companion + best-matched fullscreen ambient look for preview
+        // Apply chosen look/discipline + best-matched fullscreen ambient look for preview
         let recommendation = OnboardingBreakThemeRecommendation.resolve(for: draft)
-        settings.uiStyle = draft.uiStyle
         settings.colorTheme = draft.colorTheme
-        settings.activeMascot = draft.activeMascot
         settings.discipline = draft.discipline
         applyRecommendedBreakVisuals(recommendation, to: settings)
 
@@ -356,10 +336,6 @@ public final class OnboardingManager: ObservableObject {
 
     private func restoreDemoBreakSnapshotIfNeeded() {
         let settings = AppSettings.shared
-        if let style = demoSnapshotUIStyle {
-            settings.uiStyle = style
-            demoSnapshotUIStyle = nil
-        }
         if let theme = demoSnapshotColorTheme {
             settings.colorTheme = theme
             demoSnapshotColorTheme = nil
@@ -367,10 +343,6 @@ public final class OnboardingManager: ObservableObject {
         if let disc = demoSnapshotDiscipline {
             settings.discipline = disc
             demoSnapshotDiscipline = nil
-        }
-        if let mascot = demoSnapshotMascot {
-            settings.activeMascot = mascot
-            demoSnapshotMascot = nil
         }
         if let breakStyle = demoSnapshotBreakStyle {
             settings.breakStyle = breakStyle
@@ -391,9 +363,6 @@ public final class OnboardingManager: ObservableObject {
     }
 
     private func restoreAppearanceSnapshotIfNeeded() {
-        if let style = snapshotUIStyle {
-            AppSettings.shared.uiStyle = style
-        }
         if let theme = snapshotColorTheme {
             AppSettings.shared.colorTheme = theme
         }
@@ -407,8 +376,8 @@ public final class OnboardingManager: ObservableObject {
         didPlayFinaleCelebration = true
         guard commitToSystemServices else { return }
         HapticFeedbackService.shared.celebrationBurst()
-        if AppSettings.shared.soundEnabled && AppSettings.shared.playfulSoundsEnabled {
-            AudioPlayerService.shared.playPlayfulCelebration()
+        if AppSettings.shared.soundEnabled {
+            AudioPlayerService.shared.playTinyWinChime(step: 5)
         }
     }
 }

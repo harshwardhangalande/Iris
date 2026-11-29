@@ -145,22 +145,18 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    public func triggerAllRemindersPreview(character: MascotCharacter? = nil) {
+    public func triggerAllRemindersPreview() {
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak self] in
-                self?.triggerAllRemindersPreview(character: character)
+                self?.triggerAllRemindersPreview()
             }
             return
         }
-        let targetChar = character ?? AppSettings.shared.activeMascot
-        let squadOn = (character == nil) && AppSettings.shared.squadModeEnabled
-        let continuousMins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
         isPositionPreviewPinned = false
         gracefulOrbExitToken = nil
         isPreviewActive = true
         activeReminders.removeAll()
 
-        let now = Date()
         let kindsAndIcons: [(kind: String, icon: String)] = [
             ("posture", "figure.walk"),
             ("water", "drop.fill"),
@@ -169,30 +165,17 @@ public final class WellnessManager: ObservableObject {
             ("breath", "wind")
         ]
         let allItems: [WellnessReminderItem] = kindsAndIcons.map { entry in
-            let itemChar = DialogueEngine.shared.resolvedPopupCharacter(
-                forKind: entry.kind,
-                homeCharacter: targetChar,
-                squadEnabled: squadOn,
-                date: now
-            )
-            let headline = ContextualCopyEngine.shared.wellnessHeadline(
-                kind: entry.kind,
-                character: itemChar,
-                date: now,
-                continuousWorkMinutes: continuousMins
-            )
-            return WellnessReminderItem(title: headline, icon: entry.icon, kind: entry.kind, character: itemChar)
+            let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: entry.kind)
+            return WellnessReminderItem(title: headline, icon: entry.icon, kind: entry.kind)
         }
 
         pendingQueue.removeAll()
         queueWorkItem?.cancel()
         batchTotalCount = allItems.count
-        AudioPlayerService.shared.playPlayfulCelebration()
+        AudioPlayerService.shared.playBreakEnd(theme: AppSettings.shared.soundTheme, force: true)
         HapticFeedbackService.shared.wellnessAlert()
         activeReminders = allItems
-        activeMicroNotification = AppSettings.shared.companionEnabled
-            ? "All \(targetChar.name) popups"
-            : "All wellness popups"
+        activeMicroNotification = "All wellness popups"
 
         showFloatingWindow()
 
@@ -219,88 +202,58 @@ public final class WellnessManager: ObservableObject {
         presentReminder(item: item)
     }
 
-    public func triggerBlinkReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
+    public func triggerBlinkReminder(isPreview: Bool = false) {
         if !isPreview {
             guard TimerManager.shared.isWorkModeActive,
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
-            forKind: "blink",
-            homeCharacter: AppSettings.shared.activeMascot,
-            squadEnabled: AppSettings.shared.squadModeEnabled
-        )
-        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
-        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "blink", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "eye.fill", kind: "blink", character: ch)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "blink")
+        let item = WellnessReminderItem(title: headline, icon: "eye.fill", kind: "blink")
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
-    public func triggerPostureReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
+    public func triggerPostureReminder(isPreview: Bool = false) {
         if !isPreview {
             guard TimerManager.shared.isWorkModeActive,
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
-            forKind: "posture",
-            homeCharacter: AppSettings.shared.activeMascot,
-            squadEnabled: AppSettings.shared.squadModeEnabled
-        )
-        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
-        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "posture", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "figure.walk", kind: "posture", character: ch)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "posture")
+        let item = WellnessReminderItem(title: headline, icon: "figure.walk", kind: "posture")
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
-    public func triggerWaterReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
+    public func triggerWaterReminder(isPreview: Bool = false) {
         if !isPreview {
             guard TimerManager.shared.isWorkModeActive,
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
-            forKind: "water",
-            homeCharacter: AppSettings.shared.activeMascot,
-            squadEnabled: AppSettings.shared.squadModeEnabled
-        )
-        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
-        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "water", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "drop.fill", kind: "water", character: ch)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "water")
+        let item = WellnessReminderItem(title: headline, icon: "drop.fill", kind: "water")
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
-    public func triggerStretchReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
+    public func triggerStretchReminder(isPreview: Bool = false) {
         if !isPreview {
             guard TimerManager.shared.isWorkModeActive,
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
-            forKind: "stretch",
-            homeCharacter: AppSettings.shared.activeMascot,
-            squadEnabled: AppSettings.shared.squadModeEnabled
-        )
-        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
-        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "figure.stand", kind: "stretch", character: ch)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "stretch")
+        let item = WellnessReminderItem(title: headline, icon: "figure.stand", kind: "stretch")
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
-    public func triggerDeepBreathReminder(isPreview: Bool = false, character: MascotCharacter? = nil) {
+    public func triggerDeepBreathReminder(isPreview: Bool = false) {
         if !isPreview {
             guard TimerManager.shared.isWorkModeActive,
                   case .working = TimerManager.shared.state,
                   !MeetingDetector.shared.isMeetingOrRecordingActive else { return }
         }
-        let ch = character ?? DialogueEngine.shared.resolvedPopupCharacter(
-            forKind: "breath",
-            homeCharacter: AppSettings.shared.activeMascot,
-            squadEnabled: AppSettings.shared.squadModeEnabled
-        )
-        let mins = Int(StatsManager.shared.todayStats.continuousWorkSeconds / 60.0)
-        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "breath", character: ch, continuousWorkMinutes: mins)
-        let item = WellnessReminderItem(title: headline, icon: "wind", kind: "breath", character: ch)
+        let headline = ContextualCopyEngine.shared.wellnessHeadline(kind: "breath")
+        let item = WellnessReminderItem(title: headline, icon: "wind", kind: "breath")
         if isPreview { triggerSinglePreview(item) } else { presentReminder(item: item) }
     }
 
@@ -320,7 +273,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     /// Pure, testable queue/stack insertion helper: Glass Pill & Glass Orb stack co-due reminders automatically;
-    /// Mascot Card or overflow > 5 queues sequentially behind `pendingQueue`.
+    /// Glass Card or overflow > 5 queues sequentially behind `pendingQueue`.
     public static func enqueueReminder(
         _ item: WellnessReminderItem,
         into active: inout [WellnessReminderItem],
@@ -371,7 +324,7 @@ public final class WellnessManager: ObservableObject {
             if MeetingDetector.shared.isMeetingOrRecordingActive { return }
 
             if !activeReminders.isEmpty {
-                let autoStack = (AppSettings.shared.reminderStyle != .mascotCard)
+                let autoStack = (AppSettings.shared.reminderStyle != .glassCard)
                 let didAppendToActive = Self.enqueueReminder(
                     item,
                     into: &activeReminders,
