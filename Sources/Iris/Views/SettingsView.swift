@@ -1370,7 +1370,7 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
 
-                // 3-Style Reminder Animation Selector (Glass Pill, Glass Orb, Glass Card)
+                // 2-Style Reminder Animation Selector (Glass Pill, Glass Orb)
                 settingsCard(title: "Reminder Animation Style") {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 10) {
@@ -1436,7 +1436,7 @@ public struct SettingsView: View {
                                 Text("Popup size")
                                     .font(.system(size: 13, weight: .medium))
                                 Spacer()
-                                Text("\(Int(round(currentMetrics.pillHeight)))pt pill · \(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.cardWidth)))pt card")
+                                Text("\(Int(round(currentMetrics.pillHeight)))pt pill · \(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb")
                                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                                     .foregroundColor(.teal)
                             }
@@ -1899,26 +1899,6 @@ public struct SettingsView: View {
                 )
                 .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.75))
                 .shadow(color: Color.black.opacity(0.25), radius: 3, y: 1.5)
-
-        case .glassCard:
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color(red: 0.18, green: 0.20, blue: 0.24))
-                .frame(width: 82, height: 26)
-                .overlay(
-                    HStack(spacing: 5) {
-                        Image(systemName: "eye.fill")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.teal)
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color.white.opacity(0.55))
-                            .frame(width: 28, height: 4)
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.white.opacity(0.20))
-                            .frame(width: 16, height: 10)
-                    }
-                    .padding(.horizontal, 5)
-                )
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.75))
         }
     }
 

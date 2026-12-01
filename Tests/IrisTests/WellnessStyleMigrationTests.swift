@@ -17,20 +17,25 @@ struct WellnessStyleMigrationTests {
         #expect(result.shouldPersistMigration)
     }
 
-    @Test("All legacy 6 reminder styles migrate deterministically to 3 styles")
+    @Test("All legacy reminder styles migrate deterministically to 2 canonical styles")
     func legacyMigrationMatrix() {
         let autoRes = ReminderStyleMigration.migrate(rawValue: "auto", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(autoRes.style == .glassCard)
+        #expect(autoRes.style == .glassPill)
         #expect(!autoRes.holdToConfirmEnabled)
 
         let playfulRes = ReminderStyleMigration.migrate(rawValue: "playful", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(playfulRes.style == .glassCard)
+        #expect(playfulRes.style == .glassPill)
 
         let pillRes = ReminderStyleMigration.migrate(rawValue: "pill", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(pillRes.style == .glassCard)
+        #expect(pillRes.style == .glassPill)
+
+        let legacyCardRes = ReminderStyleMigration.migrate(rawValue: "glassCard", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
+        #expect(legacyCardRes.style == .glassPill)
+        #expect(legacyCardRes.shouldPersistMigration)
 
         let legacyMascotCard = ReminderStyleMigration.migrate(rawValue: "mascotCard", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
-        #expect(legacyMascotCard.style == .glassCard)
+        #expect(legacyMascotCard.style == .glassPill)
+        #expect(legacyMascotCard.shouldPersistMigration)
 
         let orbRes = ReminderStyleMigration.migrate(rawValue: "orb", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
         #expect(orbRes.style == .glassOrb)
@@ -61,11 +66,12 @@ struct WellnessStyleMigrationTests {
         #expect(emptyRes.shouldPersistMigration)
     }
 
-    @Test("ReminderAnimationStyle exposes exactly 3 user-facing cases")
-    func canonicalThreeStyles() {
-        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb, .glassCard])
-        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassCard)
-        #expect(ReminderAnimationStyle.fromStoredValue("mascotCard") == .glassCard)
+    @Test("ReminderAnimationStyle exposes exactly 2 user-facing cases")
+    func canonicalTwoStyles() {
+        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb])
+        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassPill)
+        #expect(ReminderAnimationStyle.fromStoredValue("mascotCard") == .glassPill)
+        #expect(ReminderAnimationStyle.fromStoredValue("glassCard") == .glassPill)
         #expect(ReminderAnimationStyle.fromStoredValue("held") == .glassPill)
         #expect(ReminderAnimationStyle.fromStoredValue("orb") == .glassOrb)
         #expect(ReminderAnimationStyle.fromStoredValue("unknown") == nil)
@@ -116,20 +122,20 @@ struct WellnessStyleMigrationTests {
         #expect(active.count == 2)
         #expect(active.last?.title == "Blink updated")
 
-        // Glass Card style queues sequentially instead of stacking
-        var cardActive = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
-        var cardBatch = 1
-        var cardPending: [WellnessReminderItem] = []
-        let stackedCard = WellnessManager.enqueueReminder(
+        // Non-stacking presentation queues sequentially instead of stacking
+        var queuedActive = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
+        var queuedBatch = 1
+        var queuedPending: [WellnessReminderItem] = []
+        let stackedQueue = WellnessManager.enqueueReminder(
             WellnessReminderItem(title: "Blink", icon: "eye.fill", kind: "blink"),
-            into: &cardActive,
-            batchTotal: &cardBatch,
-            pendingQueue: &cardPending,
+            into: &queuedActive,
+            batchTotal: &queuedBatch,
+            pendingQueue: &queuedPending,
             stackAutomatically: false
         )
-        #expect(!stackedCard)
-        #expect(cardActive.count == 1)
-        #expect(cardPending.count == 1)
+        #expect(!stackedQueue)
+        #expect(queuedActive.count == 1)
+        #expect(queuedPending.count == 1)
     }
 
     @Test("Smoky dark Glass Pill maintains >= 4.5:1 foreground contrast over pure white and clear separation over black")
@@ -148,17 +154,17 @@ struct WellnessStyleMigrationTests {
         #expect(overBlack.contrastRatio(against: pureBlack) >= 1.25)
     }
 
-    @Test("Popup size presets scale monotonically across Card, Pill & Orb while preserving 28pt hit targets and 18pt screen margins")
+    @Test("Popup size presets scale monotonically across Pill & Orb while preserving 28pt hit targets and 18pt screen margins")
     func popupSizeScalingAndMargins() {
         #expect(WellnessPopupSize.allCases == [.small, .medium, .large])
-        #expect(WellnessPopupSize.small.cardWidth < WellnessPopupSize.medium.cardWidth)
-        #expect(WellnessPopupSize.medium.cardWidth < WellnessPopupSize.large.cardWidth)
+        #expect(WellnessPopupSize.small.pillHeight < WellnessPopupSize.medium.pillHeight)
+        #expect(WellnessPopupSize.medium.pillHeight < WellnessPopupSize.large.pillHeight)
         #expect(WellnessPopupSize.small.pillMaxWidth < WellnessPopupSize.medium.pillMaxWidth)
         #expect(WellnessPopupSize.medium.pillMaxWidth < WellnessPopupSize.large.pillMaxWidth)
         #expect(WellnessPopupSize.small.orbDiameter < WellnessPopupSize.medium.orbDiameter)
         #expect(WellnessPopupSize.medium.orbDiameter < WellnessPopupSize.large.orbDiameter)
 
-        // Continuous slider scale 0.75x ... 2.00x (reaching 68pt orb and 704pt card) + clamping
+        // Continuous slider scale 0.75x ... 2.00x (reaching 68pt orb and 104pt pill) + clamping
         #expect(WellnessPopupMetrics.minDuration == 1.0)
         #expect(WellnessPopupMetrics.maxDuration == 30.0)
         #expect(WellnessPopupMetrics.defaultDuration == 6.0)
@@ -173,12 +179,11 @@ struct WellnessStyleMigrationTests {
         #expect(compact.orbDiameter == 26)
         #expect(standard.orbDiameter == 34)
         #expect(xl.orbDiameter == 68)
-        #expect(xl.cardWidth > 650)
+        #expect(xl.pillMaxWidth > 800)
 
         let secondaryDisplay = NSRect(x: -1920, y: 0, width: 1920, height: 1055)
         for scale in [0.75, 1.00, 1.45, 2.00] {
             let m = WellnessPopupMetrics(scale: scale)
-            #expect(m.cardActionMinHeight >= 28)
             #expect(m.confirmButtonDiameter >= 28)
             for style in ReminderAnimationStyle.allCases {
                 let width = WellnessReminderFloatingView.panelWidth(for: style, metrics: m)
@@ -188,10 +193,10 @@ struct WellnessStyleMigrationTests {
                     horizontalPosition: 1.0,
                     verticalPosition: 0.0
                 )
-                let visibleCardRight = frame.maxX - WellnessReminderFloatingView.horizontalInset
-                let visibleCardTop = frame.maxY - WellnessReminderFloatingView.verticalInset
-                #expect(secondaryDisplay.maxX - visibleCardRight >= 17.5)
-                #expect(secondaryDisplay.maxY - visibleCardTop >= 17.5)
+                let visiblePopupRight = frame.maxX - WellnessReminderFloatingView.horizontalInset
+                let visiblePopupTop = frame.maxY - WellnessReminderFloatingView.verticalInset
+                #expect(secondaryDisplay.maxX - visiblePopupRight >= 17.5)
+                #expect(secondaryDisplay.maxY - visiblePopupTop >= 17.5)
                 #expect(frame.minX >= secondaryDisplay.minX)
             }
         }

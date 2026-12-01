@@ -294,7 +294,7 @@ public final class WellnessManager: ObservableObject {
     }
 
     /// Pure, testable queue/stack insertion helper: Glass Pill & Glass Orb stack co-due reminders automatically;
-    /// Glass Card or overflow > 5 queues sequentially behind `pendingQueue`.
+    /// overflow > 5 or non-stacking presentation queues sequentially behind `pendingQueue`.
     public static func enqueueReminder(
         _ item: WellnessReminderItem,
         into active: inout [WellnessReminderItem],
@@ -345,13 +345,12 @@ public final class WellnessManager: ObservableObject {
             if MeetingDetector.shared.isMeetingOrRecordingActive { return }
 
             if !activeReminders.isEmpty {
-                let autoStack = (AppSettings.shared.reminderStyle != .glassCard)
                 let didAppendToActive = Self.enqueueReminder(
                     item,
                     into: &activeReminders,
                     batchTotal: &batchTotalCount,
                     pendingQueue: &pendingQueue,
-                    stackAutomatically: autoStack
+                    stackAutomatically: true
                 )
                 if didAppendToActive {
                     activeMicroNotification = item.title

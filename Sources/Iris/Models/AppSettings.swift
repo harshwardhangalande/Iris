@@ -82,7 +82,7 @@ public final class AppSettings: ObservableObject {
         static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
         static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
         static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
-        static let reminderAnimation = "iris_reminderAnimation" // "glassPill", "glassOrb", "glassCard"
+        static let reminderAnimation = "iris_reminderAnimation" // "glassPill" or "glassOrb"
         static let reminderAnimationMigratedV2 = "iris_reminderAnimationMigratedV2"
         static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
         static let orbColorPreset = "iris_orbColorPreset"

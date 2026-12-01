@@ -1,11 +1,10 @@
 import SwiftUI
 import AppKit
 
-// MARK: - Canonical 3-Style Reminder Architecture & Legacy Migration
+// MARK: - Canonical 2-Style Reminder Architecture & Legacy Migration
 public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatable, Sendable {
     case glassPill = "glassPill"
     case glassOrb = "glassOrb"
-    case glassCard = "glassCard"
 
     public var id: String { rawValue }
 
@@ -13,7 +12,6 @@ public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatabl
         switch self {
         case .glassPill: return "Glass Pill"
         case .glassOrb: return "Glass Orb"
-        case .glassCard: return "Glass Card"
         }
     }
 
@@ -21,7 +19,6 @@ public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatabl
         switch self {
         case .glassPill: return "Smoky droplet pill & auto-stack"
         case .glassOrb: return "Tiny blinking droplet that expands"
-        case .glassCard: return "Clean card matching Iris Look"
         }
     }
 
@@ -31,12 +28,12 @@ public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatabl
             return nil
         }
         switch normalized {
-        case "glasspill", "glass_pill", "glass-pill", "held", "combined":
+        case "glasspill", "glass_pill", "glass-pill", "held", "combined",
+             "glasscard", "glass_card", "glass-card", "mascotcard", "mascot_card", "mascot-card",
+             "auto", "playful", "pill":
             return .glassPill
         case "glassorb", "glass_orb", "glass-orb", "orb":
             return .glassOrb
-        case "glasscard", "glass_card", "glass-card", "mascotcard", "mascot_card", "mascot-card", "auto", "playful", "pill":
-            return .glassCard
         default:
             return nil
         }
@@ -67,17 +64,18 @@ public struct ReminderStyleMigration: Equatable, Sendable {
 
         if alreadyMigrated {
             let parsed = ReminderAnimationStyle.fromStoredValue(normalized)
+            let resolved = parsed ?? .glassPill
             return ReminderStyleMigration(
-                style: parsed ?? .glassPill,
+                style: resolved,
                 holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: parsed == nil
+                shouldPersistMigration: parsed == nil || resolved.rawValue.lowercased() != normalized
             )
         }
 
         switch normalized {
         case "auto", "playful", "pill", "mascotcard", "glasscard":
             return ReminderStyleMigration(
-                style: .glassCard,
+                style: .glassPill,
                 holdToConfirmEnabled: currentHoldToConfirm,
                 shouldPersistMigration: true
             )
@@ -109,16 +107,7 @@ public struct ReminderStyleMigration: Equatable, Sendable {
     }
 }
 
-// MARK: - Unified Liquid Glass Variant
-public enum WellnessPopupVisualVariant: Equatable, Sendable {
-    case classic
-
-    public static func resolve(reminderAnimation: String = "") -> WellnessPopupVisualVariant {
-        .classic
-    }
-}
-
-// MARK: - Continuous Popup Size Metrics & Legacy 3-Stop Presets (Scale 0.75...2.00 Across All 3 Styles)
+// MARK: - Continuous Popup Size Metrics & Legacy 3-Stop Presets (Scale 0.75...2.00 Across Pill & Orb)
 public struct WellnessPopupMetrics: Equatable, Sendable {
     public static let minScale: Double = 0.75
     public static let maxScale: Double = 2.00
@@ -129,16 +118,6 @@ public struct WellnessPopupMetrics: Equatable, Sendable {
     public static let defaultDuration: TimeInterval = 6.0
 
     public let scaleFactor: CGFloat
-    public let cardWidth: CGFloat
-    public let cardCornerRadius: CGFloat
-    public let cardPaddingH: CGFloat
-    public let cardPaddingV: CGFloat
-    public let cardRowSpacing: CGFloat
-    public let avatarDiscSize: CGFloat
-    public let categoryFontSize: CGFloat
-    public let headlineFontSize: CGFloat
-    public let cardActionMinHeight: CGFloat
-    public let cardActionFontSize: CGFloat
     public let pillMaxWidth: CGFloat
     public let pillHeight: CGFloat
     public let pillIconCircleSize: CGFloat
@@ -152,18 +131,6 @@ public struct WellnessPopupMetrics: Equatable, Sendable {
     public init(scale rawScale: Double) {
         let clamped = CGFloat(min(max(rawScale.isFinite ? rawScale : Self.defaultScale, Self.minScale), Self.maxScale))
         self.scaleFactor = clamped
-        let typographyFactor = min(max(0.28 + 0.72 * clamped, 0.82), 1.72)
-
-        self.cardWidth = round(352 * clamped)
-        self.cardCornerRadius = round(20 * min(max(0.85, clamped * 0.95), 1.45))
-        self.cardPaddingH = max(9, round(12 * clamped))
-        self.cardPaddingV = max(9, round(12 * clamped))
-        self.cardRowSpacing = max(8, round(12 * clamped))
-        self.avatarDiscSize = round(40 * clamped)
-        self.categoryFontSize = (round(10.5 * typographyFactor * 2.0) / 2.0)
-        self.headlineFontSize = (round(13.0 * typographyFactor * 2.0) / 2.0)
-        self.cardActionMinHeight = max(28, round(28 * max(1.0, clamped)))
-        self.cardActionFontSize = (round(11.5 * typographyFactor * 2.0) / 2.0)
 
         self.pillMaxWidth = round(420 * clamped)
         self.pillHeight = round(52 * clamped)
@@ -172,7 +139,6 @@ public struct WellnessPopupMetrics: Equatable, Sendable {
         self.pillPaddingV = max(6, round(9 * clamped))
         self.confirmButtonDiameter = max(28, round(52 * clamped))
         self.stackShadowPillWidth = round(360 * clamped)
-
         self.orbDiameter = round(34 * clamped)
         self.postureRiseTravelDistance = round(min(220.0, max(96.0, 140.0 * clamped)))
     }
@@ -195,7 +161,7 @@ public enum WellnessPopupSize: String, CaseIterable, Identifiable, Equatable, Se
 
     public var descriptionText: String {
         let m = metrics
-        return "\(title) (\(Int(round(m.pillHeight)))pt pill · \(Int(round(m.cardWidth)))pt card)"
+        return "\(title) (\(Int(round(m.pillHeight)))pt pill · \(Int(round(m.orbDiameter)))pt orb)"
     }
 
     public var scaleFactor: CGFloat {
@@ -216,16 +182,6 @@ public enum WellnessPopupSize: String, CaseIterable, Identifiable, Equatable, Se
         return .medium
     }
 
-    public var cardWidth: CGFloat { metrics.cardWidth }
-    public var cardCornerRadius: CGFloat { metrics.cardCornerRadius }
-    public var cardPaddingH: CGFloat { metrics.cardPaddingH }
-    public var cardPaddingV: CGFloat { metrics.cardPaddingV }
-    public var cardRowSpacing: CGFloat { metrics.cardRowSpacing }
-    public var avatarDiscSize: CGFloat { metrics.avatarDiscSize }
-    public var categoryFontSize: CGFloat { metrics.categoryFontSize }
-    public var headlineFontSize: CGFloat { metrics.headlineFontSize }
-    public var cardActionMinHeight: CGFloat { metrics.cardActionMinHeight }
-    public var cardActionFontSize: CGFloat { metrics.cardActionFontSize }
     public var pillMaxWidth: CGFloat { metrics.pillMaxWidth }
     public var pillHeight: CGFloat { metrics.pillHeight }
     public var pillIconCircleSize: CGFloat { metrics.pillIconCircleSize }
@@ -344,262 +300,6 @@ public struct WellnessPopupCategorySpec: Equatable, Sendable {
                 accessibilityHint: "Complete reminder"
             )
         }
-    }
-}
-
-// MARK: - Accessible Theme Surface & Accent Ink Palette (WCAG AA >= 4.5:1 Verified)
-public struct WellnessPopupPalette: Sendable {
-    public let accentBorder: Color
-    public let accentBevel: Color
-    public let accentWash: Color
-    public let categoryInk: RGBAColorSpec
-    public let avatarDiscFill: Color
-    public let avatarRingColor: Color
-    public let buttonBacking: Color
-    public let buttonBevel: Color
-    public let buttonTextInk: Color
-    public let buttonTextInkSpec: RGBAColorSpec
-    public let buttonIconInk: Color
-    public let buttonFill: Color
-    public let buttonFillSpec: RGBAColorSpec?
-    public let buttonBorder: Color
-    public let progressTrack: Color
-    public let progressFill: Color
-    public let surfaceBase: Color
-    public let innerTopHighlight: Color
-    public let outerBorder: Color
-    public let primaryText: Color
-    public let secondaryText: Color
-    public let contactShadowColor: Color
-    public let dropShadowColor: Color
-
-    /// Worst-case translucent composite surface accounting for system HUD material clamping behind the scrim.
-    public static func worstCaseCompositeSurfaceRGB(colorScheme: ColorScheme, variant: WellnessPopupVisualVariant) -> RGBAColorSpec {
-        let alpha: Double
-        let base: (Double, Double, Double)
-        let opposing: (Double, Double, Double)
-
-        switch colorScheme {
-        case .dark:
-            alpha = 0.78; base = (0.185, 0.205, 0.245); opposing = (0.35, 0.35, 0.38)
-        case .light:
-            alpha = 0.86; base = (0.975, 0.975, 0.985); opposing = (0.0, 0.0, 0.0)
-        @unknown default:
-            alpha = 0.78; base = (0.185, 0.205, 0.245); opposing = (0.35, 0.35, 0.38)
-        }
-        return RGBAColorSpec(
-            alpha * base.0 + (1.0 - alpha) * opposing.0,
-            alpha * base.1 + (1.0 - alpha) * opposing.1,
-            alpha * base.2 + (1.0 - alpha) * opposing.2
-        )
-    }
-
-    public static func surfaceReferenceRGB(colorScheme: ColorScheme, variant: WellnessPopupVisualVariant) -> RGBAColorSpec {
-        switch colorScheme {
-        case .dark:
-            return RGBAColorSpec(0.185, 0.205, 0.245)
-        case .light:
-            return RGBAColorSpec(0.975, 0.975, 0.985)
-        @unknown default:
-            return RGBAColorSpec(0.185, 0.205, 0.245)
-        }
-    }
-
-    public static func accessibleInkSpec(
-        kind: String,
-        colorTheme: IrisColorTheme,
-        colorScheme: ColorScheme,
-        increaseContrast: Bool = false
-    ) -> RGBAColorSpec {
-        if increaseContrast {
-            return colorScheme == .dark
-                ? RGBAColorSpec(0.97, 0.98, 1.00)
-                : RGBAColorSpec(0.05, 0.07, 0.11)
-        }
-
-        switch (kind, colorTheme, colorScheme) {
-        // Light mode deepened ink tones (>= 5.9:1 on frosted porcelain surface)
-        case ("water", _, .light):
-            return RGBAColorSpec(0.030, 0.280, 0.490)
-        case ("posture", .indigoApricot, .light):
-            return RGBAColorSpec(0.520, 0.180, 0.030)
-        case ("posture", _, .light):
-            return RGBAColorSpec(0.450, 0.220, 0.000)
-        case ("blink", .indigoApricot, .light):
-            return RGBAColorSpec(0.090, 0.210, 0.580)
-        case ("blink", _, .light):
-            return RGBAColorSpec(0.030, 0.340, 0.230)
-        case ("stretch", _, .light):
-            return RGBAColorSpec(0.540, 0.120, 0.110)
-        case ("breath", .playfulMatcha, .light):
-            return RGBAColorSpec(0.420, 0.230, 0.000)
-        case ("breath", _, .light):
-            return RGBAColorSpec(0.260, 0.150, 0.580)
-
-        // Dark mode lifted luminous tones (>= 6.6:1 on translucent slate surface)
-        case ("water", _, .dark):
-            return RGBAColorSpec(0.560, 0.870, 1.000)
-        case ("posture", .indigoApricot, .dark):
-            return RGBAColorSpec(1.000, 0.780, 0.640)
-        case ("posture", _, .dark):
-            return RGBAColorSpec(1.000, 0.810, 0.460)
-        case ("blink", .indigoApricot, .dark):
-            return RGBAColorSpec(0.720, 0.840, 1.000)
-        case ("blink", _, .dark):
-            return RGBAColorSpec(0.460, 0.930, 0.740)
-        case ("stretch", _, .dark):
-            return RGBAColorSpec(1.000, 0.720, 0.690)
-        case ("breath", .playfulMatcha, .dark):
-            return RGBAColorSpec(1.000, 0.840, 0.460)
-        case ("breath", _, .dark):
-            return RGBAColorSpec(0.860, 0.800, 1.000)
-
-        default:
-            return colorScheme == .dark
-                ? RGBAColorSpec(0.460, 0.930, 0.740)
-                : RGBAColorSpec(0.030, 0.340, 0.230)
-        }
-    }
-
-    public static func resolve(
-        kind: String,
-        variant: WellnessPopupVisualVariant = .classic,
-        colorTheme: IrisColorTheme,
-        colorScheme: ColorScheme,
-        reduceTransparency: Bool,
-        increaseContrast: Bool
-    ) -> WellnessPopupPalette {
-        let palette = colorTheme.palette
-        let accent: Color
-        let bevel: Color
-
-        switch kind {
-        case "water":
-            accent = palette.sky
-            bevel = palette.skyBevel
-        case "posture":
-            accent = palette.secondary
-            bevel = palette.secondaryBevel
-        case "blink":
-            accent = palette.primary
-            bevel = palette.primaryBevel
-        case "stretch":
-            accent = palette.softAlert
-            bevel = palette.softAlertBevel
-        case "breath":
-            accent = palette.grape
-            bevel = palette.grapeBevel
-        default:
-            accent = palette.primary
-            bevel = palette.primaryBevel
-        }
-
-        let isDark = colorScheme == .dark
-        let inkSpec = accessibleInkSpec(
-            kind: kind,
-            colorTheme: colorTheme,
-            colorScheme: colorScheme,
-            increaseContrast: increaseContrast
-        )
-
-        // Round 2 translucent surface stays visibly lighter than pure black and clearly separated from white.
-        let surfaceBase: Color
-        if reduceTransparency {
-            surfaceBase = isDark
-                ? Color(.sRGB, red: 0.19, green: 0.21, blue: 0.25, opacity: 1.0)
-                : Color(nsColor: .windowBackgroundColor)
-        } else if isDark {
-            surfaceBase = Color(.sRGB, red: 0.185, green: 0.205, blue: 0.245, opacity: increaseContrast ? 0.94 : 0.78)
-        } else {
-            surfaceBase = Color(.sRGB, red: 0.975, green: 0.975, blue: 0.985, opacity: increaseContrast ? 0.94 : 0.86)
-        }
-
-        let washOpacity: Double
-        if reduceTransparency {
-            washOpacity = isDark ? 0.08 : 0.06
-        } else if increaseContrast {
-            washOpacity = 0.07
-        } else {
-            washOpacity = isDark ? 0.10 : 0.08
-        }
-        let accentWash = accent.opacity(washOpacity)
-
-        let innerTopHighlight = isDark
-            ? Color.white.opacity(increaseContrast ? 0.36 : 0.22)
-            : Color.white.opacity(increaseContrast ? 0.92 : 0.80)
-
-        let outerBorder = isDark
-            ? Color.white.opacity(increaseContrast ? 0.56 : 0.15)
-            : Color.black.opacity(increaseContrast ? 0.42 : 0.12)
-
-        let contactShadowColor = isDark
-            ? Color.black.opacity(0.36)
-            : Color.black.opacity(0.07)
-
-        let dropShadowColor = isDark
-            ? Color.black.opacity(0.32)
-            : Color.black.opacity(0.11)
-
-        let avatarDiscFill = isDark
-            ? Color(.sRGB, red: 0.105, green: 0.115, blue: 0.145, opacity: 1.0)
-            : Color(.sRGB, red: 0.135, green: 0.145, blue: 0.175, opacity: 1.0)
-        let avatarRingColor = increaseContrast
-            ? inkSpec.color
-            : accent.opacity(isDark ? 0.54 : 0.62)
-
-        let progressTrack = isDark
-            ? Color.white.opacity(0.07)
-            : Color.black.opacity(0.05)
-        let progressFill = isDark ? Color.white.opacity(0.40) : Color.black.opacity(0.28)
-
-        let primaryText = isDark
-            ? (increaseContrast ? Color.white : Color(.sRGB, red: 0.955, green: 0.965, blue: 0.985, opacity: 1.0))
-            : (increaseContrast ? Color.black : Color(.sRGB, red: 0.08, green: 0.10, blue: 0.13, opacity: 1.0))
-        let secondaryText = isDark
-            ? Color.white.opacity(increaseContrast ? 0.86 : 0.65)
-            : Color.black.opacity(increaseContrast ? 0.82 : 0.60)
-
-        let classicInk = isDark
-            ? RGBAColorSpec(0.955, 0.965, 0.985)
-            : RGBAColorSpec(0.08, 0.10, 0.13)
-        let buttonBacking = Color.clear
-        let buttonBevel = Color.clear
-        let buttonFill = isDark
-            ? Color.white.opacity(increaseContrast ? 0.24 : 0.14)
-            : Color.black.opacity(increaseContrast ? 0.14 : 0.065)
-        let buttonFillSpec: RGBAColorSpec? = nil
-        let buttonBorder = isDark
-            ? Color.white.opacity(increaseContrast ? 0.54 : 0.20)
-            : Color.black.opacity(increaseContrast ? 0.40 : 0.13)
-        let buttonTextInk = classicInk.color
-        let buttonTextInkSpec = classicInk
-        let buttonIconInk = inkSpec.color
-
-        return WellnessPopupPalette(
-            accentBorder: accent,
-            accentBevel: bevel,
-            accentWash: accentWash,
-            categoryInk: inkSpec,
-            avatarDiscFill: avatarDiscFill,
-            avatarRingColor: avatarRingColor,
-            buttonBacking: buttonBacking,
-            buttonBevel: buttonBevel,
-            buttonTextInk: buttonTextInk,
-            buttonTextInkSpec: buttonTextInkSpec,
-            buttonIconInk: buttonIconInk,
-            buttonFill: buttonFill,
-            buttonFillSpec: buttonFillSpec,
-            buttonBorder: buttonBorder,
-            progressTrack: progressTrack,
-            progressFill: progressFill,
-            surfaceBase: surfaceBase,
-            innerTopHighlight: innerTopHighlight,
-            outerBorder: outerBorder,
-            primaryText: primaryText,
-            secondaryText: secondaryText,
-            contactShadowColor: contactShadowColor,
-            dropShadowColor: dropShadowColor
-        )
     }
 }
 

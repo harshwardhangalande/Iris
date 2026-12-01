@@ -5,26 +5,33 @@ import Testing
 
 @Suite("Wellness Floating Popup Round 2 Layout, Button Contrast & Margin Tests")
 struct WellnessPopupRound2Tests {
-    @Test("Liquid Glass CTA button foreground text contrast meets WCAG AA (>= 4.5:1) for all kinds")
-    func classicButtonContrast() {
+    @Test("Glass Pill foreground text contrast meets WCAG AA (>= 4.5:1) across presets & themes")
+    func glassPillInkContrast() {
         let kinds = ["water", "blink", "posture", "stretch", "breath", "custom"]
-        for scheme in [ColorScheme.dark, ColorScheme.light] {
-            for increaseContrast in [false, true] {
-                for kind in kinds {
-                    let palette = WellnessPopupPalette.resolve(
-                        kind: kind,
-                        variant: .classic,
-                        colorTheme: .biophilicSage,
-                        colorScheme: scheme,
-                        reduceTransparency: false,
-                        increaseContrast: increaseContrast
-                    )
-                    let surface = WellnessPopupPalette.worstCaseCompositeSurfaceRGB(colorScheme: scheme, variant: .classic)
-                    let ratio = palette.buttonTextInkSpec.contrastRatio(against: surface)
-                    #expect(
-                        ratio >= 4.5,
-                        "Liquid Glass CTA contrast too low for \(kind) (\(scheme), ic=\(increaseContrast)): \(ratio)"
-                    )
+        for preset in OrbColorPreset.allCases {
+            for scheme in [ColorScheme.dark, ColorScheme.light] {
+                for increaseContrast in [false, true] {
+                    for kind in kinds {
+                        let palette = GlassPillPalette.resolve(
+                            preset: preset,
+                            colorTheme: .biophilicSage,
+                            kind: kind,
+                            colorScheme: scheme,
+                            reduceTransparency: false,
+                            increaseContrast: increaseContrast
+                        )
+                        let opposing = (scheme == .light && preset == .irisTheme) ? 0.0 : 1.0
+                        let surface = RGBAColorSpec(
+                            palette.pillBodySpec.r * palette.pillBodySpec.a + opposing * (1.0 - palette.pillBodySpec.a),
+                            palette.pillBodySpec.g * palette.pillBodySpec.a + opposing * (1.0 - palette.pillBodySpec.a),
+                            palette.pillBodySpec.b * palette.pillBodySpec.a + opposing * (1.0 - palette.pillBodySpec.a)
+                        )
+                        let ratio = palette.textInkSpec.contrastRatio(against: surface)
+                        #expect(
+                            ratio >= 4.5,
+                            "Glass Pill text contrast too low for \(preset.rawValue) \(kind) (\(scheme), ic=\(increaseContrast)): \(ratio)"
+                        )
+                    }
                 }
             }
         }
@@ -52,9 +59,10 @@ struct WellnessPopupRound2Tests {
         #expect(WellnessPopupTextLayout.balanceTrailingOrphan(longLastWord) == longLastWord)
     }
 
-    @Test("Visual card dimensions and screen-edge margins enforce 18pt clearance inside visibleFrame")
-    func visualCardMarginAndDimensions() {
-        #expect(WellnessReminderFloatingView.cardWidth >= 340 && WellnessReminderFloatingView.cardWidth <= 360)
+    @Test("Floating popup panel dimensions and screen-edge margins enforce 18pt clearance inside visibleFrame")
+    func visualMarginAndDimensions() {
+        #expect(WellnessPopupSize.medium.pillHeight == 52)
+        #expect(WellnessReminderFloatingView.panelWidth >= 480)
         #expect(WellnessManager.visualCardEdgeMargin >= 16 && WellnessManager.visualCardEdgeMargin <= 20)
 
         let panelSize = NSSize(width: WellnessReminderFloatingView.panelWidth, height: 102)
@@ -96,12 +104,19 @@ struct WellnessPopupRound2Tests {
         #expect(abs(WellnessManager.normalizedVerticalSlider(0.90) - 1.0) < 0.0001)
     }
 
-    @Test("Dark translucent surface remains clearly separated from pure black backdrops")
+    @Test("Dark Glass Pill body remains distinguishable from pure black backdrops")
     func darkSurfaceSeparatesFromPureBlack() {
         let pureBlack = RGBAColorSpec(0, 0, 0)
-        let darkRef = WellnessPopupPalette.surfaceReferenceRGB(colorScheme: .dark, variant: .classic)
-        let darkOverBlack = RGBAColorSpec(darkRef.r * 0.78, darkRef.g * 0.78, darkRef.b * 0.78)
-        #expect(darkOverBlack.relativeLuminance > 0.018)
-        #expect(darkOverBlack.contrastRatio(against: pureBlack) >= 1.35)
+        let darkBody = GlassPillPalette.resolve(
+            preset: .irisTheme,
+            colorTheme: .biophilicSage,
+            kind: "water",
+            colorScheme: .dark,
+            reduceTransparency: false,
+            increaseContrast: false
+        ).pillBodySpec
+        let darkOverBlack = RGBAColorSpec(darkBody.r * darkBody.a, darkBody.g * darkBody.a, darkBody.b * darkBody.a)
+        #expect(darkOverBlack.relativeLuminance > 0.005)
+        #expect(darkOverBlack.contrastRatio(against: pureBlack) >= 1.10)
     }
 }

@@ -8,32 +8,40 @@ struct WellnessPopupTests {
 
     private let allKinds = ["water", "blink", "posture", "stretch", "breath"]
 
-    @Test("All 5 reminder category and action inks meet WCAG AA (>= 4.5:1) in Light & Dark across all themes")
-    func accentLabelContrastMeetsAA() {
-        for theme in IrisColorTheme.allCases {
-            for scheme in [ColorScheme.dark, ColorScheme.light] {
-                let classicSurface = WellnessPopupPalette.surfaceReferenceRGB(colorScheme: scheme, variant: .classic)
+    @Test("Glass Pill text ink meets WCAG AA (>= 4.5:1) in Light & Dark across all themes & presets")
+    func pillInkContrastMeetsAA() {
+        for preset in OrbColorPreset.allCases {
+            for theme in IrisColorTheme.allCases {
+                for scheme in [ColorScheme.dark, ColorScheme.light] {
+                    for kind in allKinds {
+                        let normal = GlassPillPalette.resolve(
+                            preset: preset,
+                            colorTheme: theme,
+                            kind: kind,
+                            colorScheme: scheme,
+                            reduceTransparency: false,
+                            increaseContrast: false
+                        )
+                        let opposing = (scheme == .light && preset == .irisTheme) ? 0.0 : 1.0
+                        let worstSurface = RGBAColorSpec(
+                            normal.pillBodySpec.r * normal.pillBodySpec.a + opposing * (1.0 - normal.pillBodySpec.a),
+                            normal.pillBodySpec.g * normal.pillBodySpec.a + opposing * (1.0 - normal.pillBodySpec.a),
+                            normal.pillBodySpec.b * normal.pillBodySpec.a + opposing * (1.0 - normal.pillBodySpec.a)
+                        )
+                        let ratio = normal.textInkSpec.contrastRatio(against: worstSurface)
+                        #expect(ratio >= 4.5, "\(preset.rawValue) \(theme.rawValue) \(scheme) \(kind) contrast \(ratio) < 4.5")
 
-                for kind in allKinds {
-                    let ink = WellnessPopupPalette.accessibleInkSpec(
-                        kind: kind,
-                        colorTheme: theme,
-                        colorScheme: scheme,
-                        increaseContrast: false
-                    )
-                    let classicContrast = ink.contrastRatio(against: classicSurface)
-                    #expect(classicContrast >= 5.0, "Classic \(theme.rawValue) \(scheme) \(kind) contrast \(classicContrast) < 5.0")
-
-                    let worstClassic = WellnessPopupPalette.worstCaseCompositeSurfaceRGB(colorScheme: scheme, variant: .classic)
-                    #expect(ink.contrastRatio(against: worstClassic) >= 4.5, "Worst-case frosted Classic \(theme.rawValue) \(scheme) \(kind) < 4.5")
-
-                    let highContrastInk = WellnessPopupPalette.accessibleInkSpec(
-                        kind: kind,
-                        colorTheme: theme,
-                        colorScheme: scheme,
-                        increaseContrast: true
-                    )
-                    #expect(highContrastInk.contrastRatio(against: classicSurface) >= 7.0)
+                        let highContrast = GlassPillPalette.resolve(
+                            preset: preset,
+                            colorTheme: theme,
+                            kind: kind,
+                            colorScheme: scheme,
+                            reduceTransparency: true,
+                            increaseContrast: true
+                        )
+                        let highContrastRatio = highContrast.textInkSpec.contrastRatio(against: highContrast.pillBodySpec)
+                        #expect(highContrastRatio >= 7.0, "High-contrast \(preset.rawValue) \(theme.rawValue) \(scheme) \(kind) \(highContrastRatio) < 7.0")
+                    }
                 }
             }
         }
@@ -57,11 +65,12 @@ struct WellnessPopupTests {
         #expect(seenVerbs.count == 5)
     }
 
-    @Test("Visual variant resolution returns unified Liquid Glass classic variant")
-    func visualVariantResolution() {
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "auto") == .classic)
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "glassCard") == .classic)
-        #expect(WellnessPopupVisualVariant.resolve(reminderAnimation: "pill") == .classic)
+    @Test("Removed Glass Card style aliases normalize cleanly to Glass Pill")
+    func removedCardAliasesResolveToPill() {
+        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassPill)
+        #expect(ReminderAnimationStyle.fromStoredValue("glassCard") == .glassPill)
+        #expect(ReminderAnimationStyle.fromStoredValue("pill") == .glassPill)
+        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb])
     }
 
     @Test("Notch and multi-display computeWindowFrame stays strictly inside visibleFrame")
