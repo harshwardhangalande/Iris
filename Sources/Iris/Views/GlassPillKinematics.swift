@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Single-Clock State Machine Phases for Iris Glass Pill Choreography
+// MARK: - Single-Clock State Machine Phases for Glass Pill Choreography
 
 public enum GlassPillPhase: Equatable, Sendable {
     case hidden

@@ -3,10 +3,10 @@ import SwiftUI
 import Testing
 @testable import Iris
 
-@Suite("Iris Glass Pill Choreography, Metaball, Parked Orb & Stack Tests")
+@Suite("Glass Pill Choreography, Metaball, Parked Orb & Stack Tests")
 struct GlassPillChoreographyTests {
 
-    @Test("Measured h-relative geometry matches Iris capsule, check button, orb & stack specs")
+    @Test("Measured h-relative geometry matches Glass Pill capsule, check button, orb & stack specs")
     func measuredGeometryRatiosMatchSpec() {
         let metrics = WellnessPopupMetrics(scale: 1.0)
         let geom = GlassPillGeometry(metrics: metrics)

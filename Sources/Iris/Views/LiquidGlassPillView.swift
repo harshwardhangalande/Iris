@@ -793,7 +793,7 @@ final class LiquidGlassPillViewModel: ObservableObject {
     }
 }
 
-// MARK: - Live Iris Glass Pill View (Single Clock, Zero CPU When Idle)
+// MARK: - Live Glass Pill View (Single Clock, Zero CPU When Idle)
 
 public struct LiquidGlassPillView: View {
     @Environment(\.colorScheme) private var colorScheme

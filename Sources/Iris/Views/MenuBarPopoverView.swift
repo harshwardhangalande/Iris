@@ -2023,14 +2023,7 @@ private struct MenuBarPopoverContentView: View {
 
         menu.addItem(NSMenuItem.separator())
 
-        // 3. Pro / License status
-        let licenseItem = NSMenuItem(title: "Iris", action: nil, keyEquivalent: "")
-        licenseItem.isEnabled = false
-        menu.addItem(licenseItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        // 4. Version info
+        // 3. Version info
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
         let versionItem = NSMenuItem(title: "Version \(appVersion)", action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
@@ -2050,7 +2043,7 @@ private struct MenuBarPopoverContentView: View {
 
         menu.addItem(NSMenuItem.separator())
 
-        // 5. Quit
+        // 4. Quit
         let quitItem = NSMenuItem(title: "Quit", action: #selector(MenuBarManager.shared.quitApp), keyEquivalent: "q")
         quitItem.target = MenuBarManager.shared
         menu.addItem(quitItem)

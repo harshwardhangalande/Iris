@@ -34,7 +34,7 @@ struct GlassPillStoryboardBackdrop: View {
                 )
             }
 
-            // Diagonal glass bands matching glass-pill-appear-closeup backdrop, with wake bend near lower-left
+            // Diagonal glass bands for studio backdrop preview, with subtle wake bend near lower-left
             Canvas { ctx, size in
                 let bandColor = (preset == .reference || colorScheme == .dark)
                     ? Color(.sRGB, red: 0.45, green: 0.44, blue: 0.65, opacity: 0.42)
@@ -241,7 +241,7 @@ struct GlassPillStoryboardScrubberCanvas: View {
     }
 }
 
-// MARK: - Fixed Phase 1 Entrance Snapshots (Compare Against glass-pill-appear-closeup)
+// MARK: - Fixed Phase 1 Entrance Snapshots
 
 struct GlassPillPhase1SnapshotsView: View {
     let preset: OrbColorPreset
