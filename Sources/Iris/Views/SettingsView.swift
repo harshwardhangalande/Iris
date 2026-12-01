@@ -1431,15 +1431,23 @@ public struct SettingsView: View {
                         Divider().opacity(0.35)
 
                         let currentMetrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Text("Popup size")
                                     .font(.system(size: 13, weight: .medium))
                                 Spacer()
-                                Text("\(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb · \(Int(round(currentMetrics.cardWidth)))pt card")
+                                Text("\(Int(round(currentMetrics.pillHeight)))pt pill · \(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.cardWidth)))pt card")
                                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                                     .foregroundColor(.teal)
                             }
+
+                            Picker("Preset", selection: $settings.wellnessPopupSize) {
+                                Text("Small (44)").tag(WellnessPopupSize.small)
+                                Text("Medium (52)").tag(WellnessPopupSize.medium)
+                                Text("Large (64)").tag(WellnessPopupSize.large)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
 
                             HStack(spacing: 10) {
                                 Image(systemName: "square")
@@ -2007,9 +2015,9 @@ public struct SettingsView: View {
 
                     Spacer()
 
-                    Button("Reset to Default (6.25% Top, Center)") {
-                        settings.wellnessVerticalPosition = 0.0625
-                        settings.wellnessHorizontalPosition = 0.50
+                    Button("Reset to Default (Top Right)") {
+                        settings.wellnessVerticalPosition = 0.02
+                        settings.wellnessHorizontalPosition = 0.95
                     }
                     .font(.system(size: 11, design: .rounded))
                     .foregroundColor(.secondary)

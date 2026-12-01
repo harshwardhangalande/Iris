@@ -270,7 +270,7 @@ public struct WellnessReminderFloatingView: View {
                 polishedCardHost(variant: .classic)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(maxWidth: settings.reminderStyle == .glassPill ? nil : .infinity, alignment: .center)
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: WellnessPanelHeightPreferenceKey.self, value: ceil(geo.size.height))

@@ -159,6 +159,7 @@ public struct GlassPillSurfaceView: View {
     let geometry: GlassPillGeometry
     let palette: GlassPillPalette
     let fullPillWidth: CGFloat
+    var fullPillHeight: CGFloat? = nil
     let riseTravelDistance: CGFloat
     let holdToConfirm: Bool
     let holdProgress: Double
@@ -175,12 +176,12 @@ public struct GlassPillSurfaceView: View {
     let onCheckPressChanged: (Bool) -> Void
 
     public var body: some View {
-        let baseH = geometry.h
+        let baseH = max(geometry.h, fullPillHeight ?? geometry.h)
         let scaledH = max(geometry.parkedOrbDiameter * 0.5, baseH * frameState.heightScale)
         let currentWidth = max(scaledH, fullPillWidth * frameState.widthFraction)
         let collapsedScale = max(0.14, 1.0 - frameState.dropletCollapseProgress * 0.86)
         let activeScaleY = max(0.16, 1.0 - frameState.dropletCollapseProgress * 0.82)
-        let pillCenterX = frameState.pillOffsetX * baseH
+        let pillCenterX = frameState.pillOffsetX * geometry.h
         let detachedOffset = (fullPillWidth * 0.5) + geometry.checkGap + (geometry.checkDiameter * 0.5) + pillCenterX
         let mergedOffset = pillCenterX + (currentWidth * 0.5) - (geometry.checkDiameter * 0.35)
         let checkCenterX = mergedOffset + (detachedOffset - mergedOffset) * frameState.checkEmergeProgress
@@ -264,7 +265,7 @@ public struct GlassPillSurfaceView: View {
                     glowHeight: scaledH,
                     skipBehindWindowBlur: false
                 )
-                .frame(width: totalCanvasW, height: h)
+                .frame(width: totalCanvasW, height: scaledH)
 
                 pillLabelRow(width: scaledPillW, height: scaledH)
                     .offset(x: pillCenterX)
@@ -320,6 +321,18 @@ public struct GlassPillSurfaceView: View {
                 .frame(width: width, height: height, alignment: .center)
                 .clipShape(Capsule(style: .continuous))
         } else {
+            let needsMask = !reduceMotion && frameState.textRevealProgress < 0.999
+            let textView = Text(item.title)
+                .font(.system(size: geometry.textFontSize, weight: .semibold))
+                .foregroundColor(palette.textInk)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+                .blur(radius: reduceMotion ? 0 : frameState.textBlurRadius)
+                .scaleEffect(x: frameState.textScaleX, y: 1.0, anchor: .center)
+                .opacity(frameState.textOpacity)
+
             HStack(spacing: geometry.iconToTextGap) {
                 Image(systemName: spec.actionSymbol)
                     .font(.system(size: geometry.iconWidth, weight: .semibold))
@@ -329,23 +342,15 @@ public struct GlassPillSurfaceView: View {
                     .scaleEffect(frameState.iconScale)
                     .opacity(frameState.iconOpacity)
 
-                Text(item.title)
-                    .font(.system(size: geometry.textFontSize, weight: .semibold))
-                    .foregroundColor(palette.textInk)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .blur(radius: reduceMotion ? 0 : frameState.textBlurRadius)
-                    .scaleEffect(x: frameState.textScaleX, y: 1.0, anchor: .center)
-                    .opacity(frameState.textOpacity)
-                    .mask(
+                if needsMask {
+                    textView.mask(
                         GeometryReader { geo in
-                            let reveal = reduceMotion ? 1.0 : frameState.textRevealProgress
+                            let reveal = frameState.textRevealProgress
                             LinearGradient(
                                 stops: [
                                     .init(color: .white, location: 0.0),
-                                    .init(color: .white, location: max(0.0, reveal - 0.14)),
-                                    .init(color: .clear, location: min(1.0, max(0.02, reveal)))
+                                    .init(color: .white, location: min(1.0, reveal)),
+                                    .init(color: .clear, location: min(1.0, reveal + 0.14))
                                 ],
                                 startPoint: .leading,
                                 endPoint: .trailing
@@ -353,6 +358,9 @@ public struct GlassPillSurfaceView: View {
                             .frame(width: geo.size.width, height: geo.size.height)
                         }
                     )
+                } else {
+                    textView
+                }
 
                 if let stepBadge {
                     Text(stepBadge)
@@ -494,11 +502,9 @@ public struct GlassPillSurfaceView: View {
         Path { p in
             let w = geometry.checkGlyphWidth
             let ch = w * 0.78
-            let ox = -w * 0.5
-            let oy = -ch * 0.5
-            p.move(to: CGPoint(x: ox + w * 0.08, y: oy + ch * 0.54))
-            p.addLine(to: CGPoint(x: ox + w * 0.39, y: oy + ch * 0.88))
-            p.addLine(to: CGPoint(x: ox + w * 0.94, y: oy + ch * 0.14))
+            p.move(to: CGPoint(x: w * 0.08, y: ch * 0.54))
+            p.addLine(to: CGPoint(x: w * 0.39, y: ch * 0.88))
+            p.addLine(to: CGPoint(x: w * 0.94, y: ch * 0.14))
         }
         .stroke(
             palette.checkInk,
@@ -513,7 +519,6 @@ public struct GlassPillSurfaceView: View {
         let shape = Circle()
         let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.85
         let ringDiameter = diameter - max(5.0, 5.5 * geometry.scaleFactor)
-        let glyphScale = geometry.checkGlyphWidth / 12.0
         let spec = WellnessPopupCategorySpec.forKind(item.kind)
 
         let buttonBody = Button(action: {
@@ -536,11 +541,10 @@ public struct GlassPillSurfaceView: View {
                         .rotationEffect(.degrees(-90))
                 }
 
-                    checkGlyphPathView()
-                        .opacity(frameState.checkGlyphOpacity * (isConfirmPressed ? 0.60 : 1.0))
-                let _ = glyphScale
+                checkGlyphPathView()
+                    .opacity(frameState.checkGlyphOpacity * (isConfirmPressed ? 0.60 : 1.0))
             }
-            .frame(width: diameter, height: diameter)
+            .frame(width: diameter, height: diameter, alignment: .center)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -871,14 +875,17 @@ public struct LiquidGlassPillView: View {
         let visibleItems = Array(items.prefix(GlassPillKinematics.maxVisibleStackCount))
         let displayItems = visibleItems.isEmpty ? [frontItem] : visibleItems
         let displayRowCount = max(displayItems.count, vm.stackCollapseMinCount)
-        let maxComputedPillWidth = displayItems
-            .map { geom.pillWidth(for: $0.title) }
-            .max() ?? geom.pillWidth(for: frontItem.title)
+        let rowSizes = displayItems.map { geom.pillSize(for: $0.title) }
+        let maxComputedPillWidth = rowSizes.map(\.width).max() ?? geom.pillWidth(for: frontItem.title)
+        let maxComputedPillHeight = rowSizes.map(\.height).max() ?? geom.h
 
         let reservedCheckWidth = geom.checkGap + geom.checkDiameter
         let totalRowWidth = maxComputedPillWidth + reservedCheckWidth + (22 * geom.scaleFactor)
         let activeTravel = (reduceMotion || isPositionPinned) ? 0 : riseTravelDistance
-        let settledStackHeight = GlassPillKinematics.settledStackContentHeight(visibleCount: displayRowCount, geometry: geom)
+        let settledStackHeight = max(
+            GlassPillKinematics.settledStackContentHeight(visibleCount: displayRowCount, geometry: geom),
+            maxComputedPillHeight + 16
+        )
         let isTimelineRunning = clock.isTimelineActive
 
         return TimelineView(.animation(minimumInterval: nil, paused: !isTimelineRunning)) { timeline in
@@ -921,7 +928,7 @@ public struct LiquidGlassPillView: View {
                             wakeProgress: 1.0,
                             ripples: []
                         )
-                    let leaveWidth = geom.pillWidth(for: leaving.item.title)
+                    let leaveSize = geom.pillSize(for: leaving.item.title)
                     let leavePalette = GlassPillPalette.resolve(
                         preset: settings.orbColorPreset,
                         colorTheme: settings.colorTheme,
@@ -936,7 +943,8 @@ public struct LiquidGlassPillView: View {
                         frameState: adjustedLeaveState,
                         geometry: geom,
                         palette: leavePalette,
-                        fullPillWidth: leaveWidth,
+                        fullPillWidth: leaveSize.width,
+                        fullPillHeight: leaveSize.height,
                         riseTravelDistance: 0,
                         holdToConfirm: false,
                         holdProgress: 0,
@@ -959,7 +967,9 @@ public struct LiquidGlassPillView: View {
                 // Active live pill(s): 1 pill uses full split/merge flow; 2-3 stack uses staggered 1.55h layout
                 ForEach(Array(displayItems.enumerated()), id: \.element.id) { index, rowItem in
                     let isStacked = displayItems.count >= 2
-                    let rowWidth = geom.pillWidth(for: rowItem.title)
+                    let rowSize = geom.pillSize(for: rowItem.title)
+                    let rowWidth = rowSize.width
+                    let rowHeight = rowSize.height
                     let rowPalette = GlassPillPalette.resolve(
                         preset: settings.orbColorPreset,
                         colorTheme: settings.colorTheme,
@@ -1038,6 +1048,7 @@ public struct LiquidGlassPillView: View {
                         geometry: geom,
                         palette: rowPalette,
                         fullPillWidth: rowWidth,
+                        fullPillHeight: rowHeight,
                         riseTravelDistance: activeTravel,
                         holdToConfirm: holdToConfirm,
                         holdProgress: rowHoldProgress,

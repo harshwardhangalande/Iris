@@ -658,6 +658,8 @@ public final class WellnessManager: ObservableObject {
             pendingQueue.removeAll()
             queueWorkItem?.cancel()
             presentReminder(item: WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"))
+        } else if reminderWindow != nil {
+            updateWindowPosition(animated: false)
         }
     }
 
@@ -794,6 +796,27 @@ public final class WellnessManager: ObservableObject {
         guard abs(win.frame.height - targetHeight) > 1.0 else { return }
 
         let insets = Self.frameInsets(for: AppSettings.shared.reminderAnimation)
+        if style == .glassPill {
+            let panelW = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation, scale: AppSettings.shared.wellnessPopupScale).width
+            let settledH = max(84, targetHeight - glassPillTravel)
+            let settledFrame = Self.computeWindowFrame(
+                visibleFrame: screen.visibleFrame,
+                windowSize: NSSize(width: panelW, height: settledH),
+                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
+                cardInsets: insets
+            )
+            let updatedFrame = NSRect(
+                x: settledFrame.origin.x,
+                y: settledFrame.origin.y - glassPillTravel,
+                width: panelW,
+                height: settledH + glassPillTravel
+            )
+            baseWindowOrigin = updatedFrame.origin
+            win.setFrame(updatedFrame, display: true, animate: false)
+            return
+        }
+
         let clearLeft = max(0, Self.visualCardEdgeMargin - insets.left)
         let clearRight = max(0, Self.visualCardEdgeMargin - insets.right)
         let clearTop = max(0, Self.visualCardEdgeMargin - insets.top)
@@ -926,15 +949,18 @@ public final class WellnessManager: ObservableObject {
     ) -> NSSize {
         let style = ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassPill
         let metrics = WellnessPopupMetrics(scale: scale)
-        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
+        let maxTargetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
         if let hosting = contentView {
             let fitting = hosting.fittingSize
+            let targetWidth: CGFloat = (style == .glassPill && fitting.width > 40)
+                ? min(maxTargetWidth, max(160, ceil(fitting.width)))
+                : maxTargetWidth
             let targetHeight: CGFloat = max(72, ceil(fitting.height))
             if fitting.height > 20 {
                 return NSSize(width: targetWidth, height: targetHeight)
             }
         }
-        return NSSize(width: targetWidth, height: 102)
+        return NSSize(width: maxTargetWidth, height: 102)
     }
 
     private func showFloatingWindow() {

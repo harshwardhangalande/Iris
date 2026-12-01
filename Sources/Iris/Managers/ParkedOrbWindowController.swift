@@ -139,7 +139,7 @@ public final class ParkedOrbWindowController: ObservableObject {
         activeFlightWork?.cancel()
     }
 
-    /// Pure deterministic queue insertion: deduplicates by `kind`, evicts oldest past `maxCount`, sets expiry.
+    /// Pure deterministic queue insertion: preserves oldest-first order (updates duplicate kind in place; evicts oldest past `maxCount`).
     public static func enqueueParkedEntry(
         item: WellnessReminderItem,
         isPreview: Bool,
@@ -148,7 +148,17 @@ public final class ParkedOrbWindowController: ObservableObject {
         lifetime: TimeInterval = GlassPillKinematics.parkedOrbLifetime,
         into list: inout [ParkedOrbEntry]
     ) {
-        list.removeAll { $0.item.kind == item.kind }
+        if let existingIndex = list.firstIndex(where: { $0.item.kind == item.kind }) {
+            let previous = list[existingIndex]
+            list[existingIndex] = ParkedOrbEntry(
+                id: previous.id,
+                item: item,
+                parkedAt: previous.parkedAt,
+                expiresAt: now.addingTimeInterval(max(1.0, lifetime)),
+                isPreview: isPreview
+            )
+            return
+        }
         while list.count >= max(1, maxCount) {
             list.removeFirst()
         }
@@ -414,7 +424,8 @@ private struct ParkedOrbFlightOverlayView: View {
     let startedAt: Date
 
     var body: some View {
-        let fullW = geometry.pillWidth(for: item.title)
+        let fullSize = geometry.pillSize(for: item.title)
+        let fullW = fullSize.width
         let palette = GlassPillPalette.resolve(
             preset: preset,
             colorTheme: colorTheme,
@@ -447,6 +458,7 @@ private struct ParkedOrbFlightOverlayView: View {
                     geometry: geometry,
                     palette: palette,
                     fullPillWidth: fullW,
+                    fullPillHeight: fullSize.height,
                     riseTravelDistance: 0,
                     holdToConfirm: false,
                     holdProgress: 0,

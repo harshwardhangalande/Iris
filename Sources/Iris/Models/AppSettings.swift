@@ -435,6 +435,10 @@ public final class AppSettings: ObservableObject {
             let clamped = Self.clamp(wellnessPopupScale, min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
             if clamped != wellnessPopupScale { wellnessPopupScale = clamped; return }
             defaults.set(wellnessPopupScale, forKey: Keys.wellnessPopupScale)
+            let nearest = WellnessPopupSize.nearest(toScale: wellnessPopupScale)
+            if wellnessPopupSize != nearest {
+                wellnessPopupSize = nearest
+            }
         }
     }
 
@@ -528,8 +532,19 @@ public final class AppSettings: ObservableObject {
         self.screenEdgeGlowLeadTime = Self.clampInt(d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? d.integer(forKey: Keys.screenEdgeGlowLeadTime) : 30, min: 5, max: 120)
         self.autoMuteSoundWhenVideoPlaying = d.object(forKey: Keys.autoMuteSoundWhenVideoPlaying) != nil ? d.bool(forKey: Keys.autoMuteSoundWhenVideoPlaying) : true
         self.autoMuteAudioOnBreak = d.object(forKey: Keys.autoMuteAudioOnBreak) != nil ? d.bool(forKey: Keys.autoMuteAudioOnBreak) : true
-        self.wellnessVerticalPosition = Self.clamp(d.object(forKey: Keys.wellnessVerticalPosition) != nil ? d.double(forKey: Keys.wellnessVerticalPosition) : 0.0625, min: 0.02, max: 0.90, fallback: 0.0625)
-        self.wellnessHorizontalPosition = Self.clamp(d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : 0.50, min: 0.05, max: 0.95, fallback: 0.50)
+        let hasPassAMigration = d.bool(forKey: "iris_passALayoutDefaultsMigratedV1")
+        let defaultH = 0.95
+        let defaultV = 0.02
+        var initialV = d.object(forKey: Keys.wellnessVerticalPosition) != nil ? d.double(forKey: Keys.wellnessVerticalPosition) : defaultV
+        var initialH = d.object(forKey: Keys.wellnessHorizontalPosition) != nil ? d.double(forKey: Keys.wellnessHorizontalPosition) : defaultH
+        if !hasPassAMigration && abs(initialV - 0.0625) < 0.0001 && abs(initialH - 0.50) < 0.0001 {
+            initialV = defaultV
+            initialH = defaultH
+            d.set(initialV, forKey: Keys.wellnessVerticalPosition)
+            d.set(initialH, forKey: Keys.wellnessHorizontalPosition)
+        }
+        self.wellnessVerticalPosition = Self.clamp(initialV, min: 0.02, max: 0.90, fallback: defaultV)
+        self.wellnessHorizontalPosition = Self.clamp(initialH, min: 0.05, max: 0.95, fallback: defaultH)
         self.dailyBreakGoal = Self.clampInt(d.object(forKey: Keys.dailyBreakGoal) != nil ? d.integer(forKey: Keys.dailyBreakGoal) : 8, min: 1, max: 50)
 
         if let rawFlank = d.string(forKey: Keys.statsFlankStyle), let flank = StatsFlankStyle(rawValue: rawFlank) {
@@ -552,19 +567,29 @@ public final class AppSettings: ObservableObject {
         self.orbPopHapticEnabled = d.object(forKey: Keys.orbPopHapticEnabled) != nil ? d.bool(forKey: Keys.orbPopHapticEnabled) : true
 
         let resolvedPopupSize: WellnessPopupSize
-        if let rawPopupSize = d.string(forKey: Keys.wellnessPopupSize),
-           let parsedSize = WellnessPopupSize(rawValue: rawPopupSize.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
-            resolvedPopupSize = parsedSize
-        } else {
+        let initialScale: Double
+        if !hasPassAMigration && d.object(forKey: Keys.wellnessPopupScale) != nil && d.double(forKey: Keys.wellnessPopupScale) > 1.35 {
             resolvedPopupSize = .medium
+            initialScale = WellnessPopupMetrics.defaultScale
+            d.set(resolvedPopupSize.rawValue, forKey: Keys.wellnessPopupSize)
+            d.set(initialScale, forKey: Keys.wellnessPopupScale)
+        } else {
+            if let rawPopupSize = d.string(forKey: Keys.wellnessPopupSize),
+               let parsedSize = WellnessPopupSize(rawValue: rawPopupSize.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
+                resolvedPopupSize = parsedSize
+            } else {
+                resolvedPopupSize = .medium
+            }
+            if d.object(forKey: Keys.wellnessPopupScale) != nil {
+                initialScale = Self.clamp(d.double(forKey: Keys.wellnessPopupScale), min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
+            } else {
+                initialScale = Double(resolvedPopupSize.scaleFactor)
+            }
+        }
+        if !hasPassAMigration {
+            d.set(true, forKey: "iris_passALayoutDefaultsMigratedV1")
         }
         self.wellnessPopupSize = resolvedPopupSize
-        let initialScale: Double
-        if d.object(forKey: Keys.wellnessPopupScale) != nil {
-            initialScale = Self.clamp(d.double(forKey: Keys.wellnessPopupScale), min: WellnessPopupMetrics.minScale, max: WellnessPopupMetrics.maxScale, fallback: WellnessPopupMetrics.defaultScale)
-        } else {
-            initialScale = Double(resolvedPopupSize.scaleFactor)
-        }
         self.wellnessPopupScale = initialScale
         self.wellnessPopupDuration = Self.clamp(
             d.object(forKey: Keys.wellnessPopupDuration) != nil ? d.double(forKey: Keys.wellnessPopupDuration) : WellnessPopupMetrics.defaultDuration,

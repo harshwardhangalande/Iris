@@ -12,7 +12,9 @@ struct GlassPillChoreographyTests {
         let geom = GlassPillGeometry(metrics: metrics)
         let h = geom.h
 
-        #expect(h == 42)
+        #expect(h == 52)
+        #expect(geom.textFontSize == 16.0)
+        #expect(geom.maxPillWidth == 420.0)
         #expect(abs((geom.sidePadding / h) - 0.43) < 0.02)
         #expect(abs((geom.iconWidth / h) - 0.21) < 0.015)
         #expect(abs((geom.iconToTextGap / h) - 0.15) < 0.015)
@@ -26,10 +28,20 @@ struct GlassPillChoreographyTests {
         #expect(abs((geom.stackPitch / h) - 1.55) < 0.02)
         #expect(abs((geom.stackCollapseSlide / h) - 0.85) < 0.03)
 
-        let waterW = geom.pillWidth(for: "Drink some water")
-        let longerW = geom.pillWidth(for: "Drop your shoulders and relax jaw softly")
-        #expect(waterW >= h * 3.40 - 1.0 && waterW <= h * 3.95)
-        #expect(longerW > waterW)
+        let waterSize = geom.pillSize(for: "Drink some water")
+        let blinkSize = geom.pillSize(for: "Blink your eyes gently")
+        let custom45Size = geom.pillSize(for: "Hydrate and rest your eyes for twenty seconds")
+        let longWrapSize = geom.pillSize(for: "Stand up, look twenty feet away, and roll your shoulders")
+        #expect(waterSize.width >= h * 3.40 - 1.0 && waterSize.width <= 420.0)
+        #expect(waterSize.height == 52)
+        #expect(blinkSize.width <= 420.0)
+        #expect(custom45Size.width <= 420.0)
+        #expect(longWrapSize.width == 420.0)
+        #expect(longWrapSize.height > 52)
+
+        #expect(WellnessPopupMetrics(scale: Double(WellnessPopupSize.small.scaleFactor)).pillHeight == 44)
+        #expect(WellnessPopupMetrics(scale: Double(WellnessPopupSize.medium.scaleFactor)).pillHeight == 52)
+        #expect(WellnessPopupMetrics(scale: Double(WellnessPopupSize.large.scaleFactor)).pillHeight == 64)
     }
 
     @Test("Entrance (0-0.2s) unfolds width 60%->100%, blur-reveals L->R, and fades icon in behind text")
@@ -130,7 +142,7 @@ struct GlassPillChoreographyTests {
         let arcMid = GlassPillKinematics.parkedFlightPoint(from: startPt, to: endPt, progress: 0.5)
         #expect(arcMid.y > startPt.y && arcMid.y < endPt.y)
 
-        // Parked queue deduplicates same kind & evicts oldest past 3
+        // Parked queue preserves oldest-first order (updates matching kind in place without swapping) and evicts oldest past 3
         var dock: [ParkedOrbEntry] = []
         let t0 = Date()
         ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Water", icon: "drop.fill", kind: "water"), isPreview: false, now: t0, into: &dock)
@@ -138,10 +150,14 @@ struct GlassPillChoreographyTests {
         ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Posture", icon: "figure.walk", kind: "posture"), isPreview: false, now: t0.addingTimeInterval(2), into: &dock)
         ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Water 2", icon: "drop.fill", kind: "water"), isPreview: false, now: t0.addingTimeInterval(3), into: &dock)
         #expect(dock.count == 3)
-        #expect(dock.last?.item.title == "Water 2")
+        #expect(dock[0].item.kind == "water" && dock[0].item.title == "Water 2")
+        #expect(dock[1].item.kind == "blink")
+        #expect(dock[2].item.kind == "posture")
         ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Breath", icon: "wind", kind: "breath"), isPreview: false, now: t0.addingTimeInterval(4), into: &dock)
         #expect(dock.count == 3)
-        #expect(!dock.contains(where: { $0.item.kind == "blink" }))
+        #expect(dock[0].item.kind == "blink")
+        #expect(dock[1].item.kind == "posture")
+        #expect(dock[2].item.kind == "breath")
 
         let notchVisible = NSRect(x: 0, y: 74, width: 1512, height: 868)
         let dockRect = ParkedOrbWindowController.dockFrame(forScreenVisible: notchVisible, orbCount: 3, geometry: GlassPillGeometry(metrics: WellnessPopupMetrics(scale: 1.0)))
@@ -201,5 +217,192 @@ struct GlassPillChoreographyTests {
         #expect(!clock.isTimelineActive)
         clock.stopAll()
         #expect(!clock.isTimelineActive)
+    }
+
+    @Test("Snapshot harness renders comparison sheet when IRIS_SNAPSHOT_DIR is set")
+    @MainActor
+    func renderComparisonSheetIfRequested() throws {
+        guard let outDir = ProcessInfo.processInfo.environment["IRIS_SNAPSHOT_DIR"],
+              let outName = ProcessInfo.processInfo.environment["IRIS_SNAPSHOT_NAME"] else {
+            return
+        }
+        let view = GlassPillPassComparisonSheet()
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = CGRect(x: 0, y: 0, width: 1240, height: 920)
+        hosting.layoutSubtreeIfNeeded()
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+            return
+        }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else { return }
+        let url = URL(fileURLWithPath: outDir).appendingPathComponent(outName)
+        try png.write(to: url)
+    }
+}
+
+private struct GlassPillPassComparisonSheet: View {
+    @Namespace private var ns
+
+    var body: some View {
+        let metrics = WellnessPopupMetrics(scale: 1.0)
+        let geom = GlassPillGeometry(metrics: metrics)
+        let messages = [
+            WellnessReminderItem(title: "Drink some water", icon: "drop.fill", kind: "water"),
+            WellnessReminderItem(title: "Blink your eyes gently", icon: "eye.fill", kind: "blink"),
+            WellnessReminderItem(title: "Drop shoulders & relax jaw", icon: "figure.walk", kind: "posture"),
+            WellnessReminderItem(title: "Stretch your arms overhead", icon: "figure.arms.open", kind: "stretch"),
+            WellnessReminderItem(title: "Take a deep breath", icon: "wind", kind: "breath"),
+            WellnessReminderItem(title: "Hydrate and rest your eyes for twenty seconds", icon: "drop.fill", kind: "water"),
+            WellnessReminderItem(title: "Stand up, look twenty feet away, and roll your shoulders", icon: "figure.walk", kind: "posture")
+        ]
+
+        let settledState = GlassPillKinematics.frameState(
+            phase: .holding(startedAt: .distantPast),
+            elapsed: 0.1,
+            config: .standard,
+            isHovered: true,
+            isPressed: false,
+            reduceMotion: false
+        )
+
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Pill h=\(Int(geom.h))pt · font=\(Int(geom.textFontSize))pt · maxW=\(Int(geom.maxPillWidth))pt")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(.white)
+
+            // 3 Wallpapers: Dark, White, Busy
+            HStack(spacing: 12) {
+                backdropPanel(label: "Dark Wallpaper", item: messages[1], state: settledState, geom: geom) {
+                    LinearGradient(colors: [Color(red: 0.08, green: 0.09, blue: 0.12), Color(red: 0.16, green: 0.15, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                backdropPanel(label: "White Wallpaper", item: messages[0], state: settledState, geom: geom) {
+                    Color(red: 0.96, green: 0.97, blue: 0.98)
+                }
+                backdropPanel(label: "Busy Wallpaper", item: messages[2], state: settledState, geom: geom) {
+                    ZStack {
+                        LinearGradient(colors: [.orange, .pink, .purple, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        VStack(spacing: 6) {
+                            ForEach(0..<8, id: \.self) { i in
+                                Text("Window Title · Workspace Line \(i) · Code & Docs")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.65))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // All 5 default messages + 40-char custom + h=104 check glyph
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(messages) { msg in
+                        let pal = GlassPillPalette.resolve(preset: .reference, colorTheme: .biophilicSage, kind: msg.kind, colorScheme: .dark, reduceTransparency: false, increaseContrast: false)
+                        let s = geom.pillSize(for: msg.title)
+                        GlassPillSurfaceView(
+                            item: msg,
+                            frameState: settledState,
+                            geometry: geom,
+                            palette: pal,
+                            fullPillWidth: s.width,
+                            fullPillHeight: s.height,
+                            riseTravelDistance: 0,
+                            holdToConfirm: false,
+                            holdProgress: 0,
+                            isConfirmPressed: false,
+                            isConfirmHovered: false,
+                            reduceMotion: false,
+                            reduceTransparency: false,
+                            increaseContrast: false,
+                            usesNativeGlass: false,
+                            glassNamespace: ns,
+                            stepBadge: nil,
+                            onPillTap: {},
+                            onCheckTap: {},
+                            onCheckPressChanged: { _ in }
+                        )
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.14, green: 0.14, blue: 0.19)))
+
+                let geom104 = GlassPillGeometry(metrics: WellnessPopupMetrics(scale: 2.0))
+                let pal104 = GlassPillPalette.resolve(preset: .reference, colorTheme: .biophilicSage, kind: "water", colorScheme: .dark, reduceTransparency: false, increaseContrast: false)
+                let size104 = geom104.pillSize(for: messages[0].title)
+                VStack(spacing: 10) {
+                    Text("Check Centering h=\(Int(geom104.h))pt")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.8))
+                    GlassPillSurfaceView(
+                        item: messages[0],
+                        frameState: settledState,
+                        geometry: geom104,
+                        palette: pal104,
+                        fullPillWidth: size104.width,
+                        fullPillHeight: size104.height,
+                        riseTravelDistance: 0,
+                        holdToConfirm: false,
+                        holdProgress: 0,
+                        isConfirmPressed: false,
+                        isConfirmHovered: false,
+                        reduceMotion: false,
+                        reduceTransparency: false,
+                        increaseContrast: false,
+                        usesNativeGlass: false,
+                        glassNamespace: ns,
+                        stepBadge: nil,
+                        onPillTap: {},
+                        onCheckTap: {},
+                        onCheckPressChanged: { _ in }
+                    )
+                }
+                .padding(20)
+                .frame(minWidth: 540, alignment: .center)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.14, green: 0.14, blue: 0.19)))
+            }
+        }
+        .padding(18)
+        .background(Color(red: 0.09, green: 0.09, blue: 0.11))
+    }
+
+    @ViewBuilder
+    private func backdropPanel<BG: View>(
+        label: String,
+        item: WellnessReminderItem,
+        state: GlassPillFrameState,
+        geom: GlassPillGeometry,
+        @ViewBuilder bg: () -> BG
+    ) -> some View {
+        let pal = GlassPillPalette.resolve(preset: .reference, colorTheme: .biophilicSage, kind: item.kind, colorScheme: .dark, reduceTransparency: false, increaseContrast: false)
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                bg()
+                GlassPillSurfaceView(
+                    item: item,
+                    frameState: state,
+                    geometry: geom,
+                    palette: pal,
+                    fullPillWidth: geom.pillWidth(for: item.title),
+                    riseTravelDistance: 0,
+                    holdToConfirm: false,
+                    holdProgress: 0,
+                    isConfirmPressed: false,
+                    isConfirmHovered: false,
+                    reduceMotion: false,
+                    reduceTransparency: false,
+                    increaseContrast: false,
+                    usesNativeGlass: false,
+                    glassNamespace: ns,
+                    stepBadge: nil,
+                    onPillTap: {},
+                    onCheckTap: {},
+                    onCheckPressChanged: { _ in }
+                )
+            }
+            .frame(width: 375, height: 128)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(.white.opacity(0.8))
+        }
     }
 }

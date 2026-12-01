@@ -165,13 +165,13 @@ public struct WellnessPopupMetrics: Equatable, Sendable {
         self.cardActionMinHeight = max(28, round(28 * max(1.0, clamped)))
         self.cardActionFontSize = (round(11.5 * typographyFactor * 2.0) / 2.0)
 
-        self.pillMaxWidth = round(296 * clamped)
-        self.pillHeight = round(42 * clamped)
+        self.pillMaxWidth = round(420 * clamped)
+        self.pillHeight = round(52 * clamped)
         self.pillIconCircleSize = round(26 * clamped)
         self.pillPaddingH = max(10, round(13 * clamped))
         self.pillPaddingV = max(6, round(9 * clamped))
-        self.confirmButtonDiameter = max(28, round(42 * clamped))
-        self.stackShadowPillWidth = round(268 * clamped)
+        self.confirmButtonDiameter = max(28, round(52 * clamped))
+        self.stackShadowPillWidth = round(360 * clamped)
 
         self.orbDiameter = round(34 * clamped)
         self.postureRiseTravelDistance = round(min(220.0, max(96.0, 140.0 * clamped)))
@@ -195,14 +195,14 @@ public enum WellnessPopupSize: String, CaseIterable, Identifiable, Equatable, Se
 
     public var descriptionText: String {
         let m = metrics
-        return "\(title) (\(Int(round(m.orbDiameter)))pt orb · \(Int(round(m.cardWidth)))pt card)"
+        return "\(title) (\(Int(round(m.pillHeight)))pt pill · \(Int(round(m.cardWidth)))pt card)"
     }
 
     public var scaleFactor: CGFloat {
         switch self {
-        case .small: return 0.85
+        case .small: return 44.0 / 52.0
         case .medium: return 1.00
-        case .large: return 1.35
+        case .large: return 64.0 / 52.0
         }
     }
 

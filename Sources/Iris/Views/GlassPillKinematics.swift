@@ -39,16 +39,16 @@ public struct GlassPillGeometry: Equatable, Sendable {
         self.h = baseH
         self.scaleFactor = metrics.scaleFactor
         self.sidePadding = round(baseH * 0.43 * 2.0) / 2.0
-        self.iconWidth = max(7.5, baseH * 0.21)
-        self.iconToTextGap = max(4.5, baseH * 0.15)
-        self.textFontSize = (round(baseH * 0.285 * 2.0) / 2.0)
+        self.iconWidth = max(9.0, baseH * 0.21)
+        self.iconToTextGap = max(5.5, baseH * 0.15)
+        self.textFontSize = (round(baseH * (16.0 / 52.0) * 2.0) / 2.0)
         self.basePillWidth = round(baseH * 3.40)
         self.maxPillWidth = max(round(baseH * 3.40), metrics.pillMaxWidth)
         self.checkDiameter = max(28, baseH)
-        self.checkGap = max(5.0, baseH * 0.17)
-        self.checkGlyphWidth = max(9.0, baseH * 0.29)
-        self.checkStrokeWidth = max(1.8, baseH * 0.056)
-        self.pillSplitShiftLeft = (max(28, baseH) + max(5.0, baseH * 0.17)) * 0.5
+        self.checkGap = max(6.0, baseH * 0.17)
+        self.checkGlyphWidth = max(10.0, baseH * 0.29)
+        self.checkStrokeWidth = max(2.0, baseH * 0.056)
+        self.pillSplitShiftLeft = (max(28, baseH) + max(6.0, baseH * 0.17)) * 0.5
         self.riseTravel = round(baseH * 1.50)
         self.parkedOrbDiameter = max(11.0, round(baseH * 0.35 * 2.0) / 2.0)
         self.parkedOrbIconWidth = max(6.0, baseH * 0.14)
@@ -56,13 +56,39 @@ public struct GlassPillGeometry: Equatable, Sendable {
         self.stackCollapseSlide = round(baseH * 0.85)
     }
 
-    public func pillWidth(for title: String, badgeWidth: CGFloat = 0) -> CGFloat {
+    public func pillSize(for title: String, badgeWidth: CGFloat = 0) -> CGSize {
         let font = NSFont.systemFont(ofSize: textFontSize, weight: .semibold)
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
-        let textWidth = ceil((title as NSString).size(withAttributes: attrs).width)
+        let singleLineWidth = ceil((title as NSString).size(withAttributes: attrs).width)
         let extraBadge = badgeWidth > 0 ? (badgeWidth + iconToTextGap) : 0
-        let raw = (sidePadding * 2.0) + iconWidth + iconToTextGap + textWidth + extraBadge
-        return min(maxPillWidth, max(basePillWidth, ceil(raw)))
+        let chromeWidth = (sidePadding * 2.0) + iconWidth + iconToTextGap + extraBadge
+        let rawWidth = chromeWidth + singleLineWidth
+
+        if rawWidth <= maxPillWidth {
+            return CGSize(width: max(basePillWidth, ceil(rawWidth)), height: h)
+        }
+
+        let maxTextWidth = max(60.0, maxPillWidth - chromeWidth)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byWordWrapping
+        let wrappedAttrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .paragraphStyle: paragraph
+        ]
+        let bounding = (title as NSString).boundingRect(
+            with: NSSize(width: maxTextWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: wrappedAttrs
+        )
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        let twoLineMax = ceil(lineHeight * 2.0)
+        let clampedTextH = min(twoLineMax, max(lineHeight, ceil(bounding.height)))
+        let wrappedPillH = max(h, ceil(clampedTextH + max(16.0, h * 0.58)))
+        return CGSize(width: maxPillWidth, height: wrappedPillH)
+    }
+
+    public func pillWidth(for title: String, badgeWidth: CGFloat = 0) -> CGFloat {
+        pillSize(for: title, badgeWidth: badgeWidth).width
     }
 }
 
