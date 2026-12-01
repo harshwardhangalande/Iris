@@ -792,15 +792,15 @@ public final class WellnessManager: ObservableObject {
             : 0
 
         let targetHeight = max(84, ceil(height))
-        guard abs(win.frame.height - targetHeight) > 1.0 else { return }
-
         let insets = Self.frameInsets(for: AppSettings.shared.reminderAnimation)
         if style == .glassPill {
-            let panelW = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation, scale: AppSettings.shared.wellnessPopupScale).width
+            let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation, scale: AppSettings.shared.wellnessPopupScale)
+            let targetWidth = panelSize.width
+            guard abs(win.frame.height - targetHeight) > 1.0 || abs(win.frame.width - targetWidth) > 1.0 else { return }
             let settledH = max(84, targetHeight - glassPillTravel)
             let settledFrame = Self.computeWindowFrame(
                 visibleFrame: screen.visibleFrame,
-                windowSize: NSSize(width: panelW, height: settledH),
+                windowSize: NSSize(width: targetWidth, height: settledH),
                 horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
                 verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
                 cardInsets: insets
@@ -808,13 +808,15 @@ public final class WellnessManager: ObservableObject {
             let updatedFrame = NSRect(
                 x: settledFrame.origin.x,
                 y: settledFrame.origin.y - glassPillTravel,
-                width: panelW,
+                width: targetWidth,
                 height: settledH + glassPillTravel
             )
             baseWindowOrigin = updatedFrame.origin
             win.setFrame(updatedFrame, display: true, animate: false)
             return
         }
+
+        guard abs(win.frame.height - targetHeight) > 1.0 else { return }
 
         let clearLeft = max(0, Self.visualCardEdgeMargin - insets.left)
         let clearRight = max(0, Self.visualCardEdgeMargin - insets.right)
@@ -1093,7 +1095,7 @@ public final class WellnessManager: ObservableObject {
                     self.updateWindowPosition(animated: false)
                 }
             } else {
-                win.setFrame(targetFrame, display: true, animate: !reduceMotion)
+                win.setFrame(targetFrame, display: true, animate: false)
                 win.orderFrontRegardless()
                 win.alphaValue = 1.0
             }
@@ -1106,6 +1108,8 @@ public final class WellnessManager: ObservableObject {
             backing: .buffered,
             defer: false
         )
+        window.isRestorable = false
+        window.setFrameAutosaveName("")
         window.onScrollWheel = { [weak self] event in
             self?.handleTrackpadScroll(event: event)
         }

@@ -452,6 +452,8 @@ private struct ParkedOrbFlightOverlayView: View {
                     progress: state.parkedFlightProgress
                 )
 
+                let reduceTrans = envReduceTransparency || glassManager.systemReduceTransparency
+                let incContrast = (colorSchemeContrast == .increased) || glassManager.systemIncreaseContrast
                 GlassPillSurfaceView(
                     item: item,
                     frameState: state,
@@ -465,9 +467,12 @@ private struct ParkedOrbFlightOverlayView: View {
                     isConfirmPressed: false,
                     isConfirmHovered: false,
                     reduceMotion: false,
-                    reduceTransparency: envReduceTransparency || glassManager.systemReduceTransparency,
-                    increaseContrast: (colorSchemeContrast == .increased) || glassManager.systemIncreaseContrast,
-                    usesNativeGlass: false,
+                    reduceTransparency: reduceTrans,
+                    increaseContrast: incContrast,
+                    usesNativeGlass: {
+                        if #available(macOS 26.0, *) { return !reduceTrans }
+                        return false
+                    }(),
                     glassNamespace: ns,
                     stepBadge: nil,
                     onPillTap: {},

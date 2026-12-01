@@ -4,10 +4,31 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 cd "$DIR"
 
-echo "Building release executable..."
-swift build -c release
+IS_DEV=false
+for arg in "$@"; do
+    if [ "$arg" = "--dev" ]; then
+        IS_DEV=true
+    fi
+done
 
-APP_NAME="Iris.app"
+if [ "$IS_DEV" = true ]; then
+    echo "Building development executable (Iris Dev)..."
+    swift build -c debug
+    BUILD_BIN=".build/debug/Iris"
+    BUNDLE_SEARCH_SUBPATH="debug"
+    APP_NAME="Iris Dev.app"
+    APP_DISPLAY_NAME="Iris Dev"
+    BUNDLE_ID="com.harshwardhan.iris.dev"
+else
+    echo "Building release executable..."
+    swift build -c release
+    BUILD_BIN=".build/release/Iris"
+    BUNDLE_SEARCH_SUBPATH="Release"
+    APP_NAME="Iris.app"
+    APP_DISPLAY_NAME="Iris"
+    BUNDLE_ID="com.harshwardhan.iris"
+fi
+
 APP_DIR="$DIR/$APP_NAME"
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
@@ -19,8 +40,14 @@ echo "Packaging $APP_NAME..."
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS" "$RESOURCES" "$FRAMEWORKS"
 
-cp .build/release/Iris "$MACOS/Iris"
+cp "$BUILD_BIN" "$MACOS/Iris"
 cp Resources/Info.plist "$CONTENTS/Info.plist"
+if [ "$IS_DEV" = true ]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$CONTENTS/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_DISPLAY_NAME" "$CONTENTS/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $APP_DISPLAY_NAME" "$CONTENTS/Info.plist" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_DISPLAY_NAME" "$CONTENTS/Info.plist"
+fi
 echo "APPL????" > "$CONTENTS/PkgInfo"
 
 # Copy Dynamic Frameworks (e.g. Lottie)
@@ -35,8 +62,14 @@ if [ -f "Resources/AppIcon.icns" ]; then
     cp Resources/AppIcon.icns "$RESOURCES/AppIcon.icns"
 fi
 
-# Copy SPM resource bundle
-SPM_BUNDLE=$(find .build -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
+# Copy SPM resource bundle matching build config (avoid index-build cache)
+SPM_BUNDLE=$(find .build -not -path "*/index-build/*" -path "*$BUNDLE_SEARCH_SUBPATH*" -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
+if [ -z "$SPM_BUNDLE" ]; then
+    SPM_BUNDLE=$(find .build -not -path "*/index-build/*" -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
+fi
+if [ -z "$SPM_BUNDLE" ]; then
+    SPM_BUNDLE=$(find .build -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
+fi
 if [ -n "$SPM_BUNDLE" ] && [ -d "$SPM_BUNDLE" ]; then
     echo "Bundling SPM resource bundle: $SPM_BUNDLE"
     cp -R "$SPM_BUNDLE" "$RESOURCES/"

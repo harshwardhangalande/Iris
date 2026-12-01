@@ -22,11 +22,12 @@ struct WellnessPopupTests {
                             reduceTransparency: false,
                             increaseContrast: false
                         )
-                        let opposing = (scheme == .light && preset == .irisTheme) ? 0.0 : 1.0
-                        let worstSurface = RGBAColorSpec(
-                            normal.pillBodySpec.r * normal.pillBodySpec.a + opposing * (1.0 - normal.pillBodySpec.a),
-                            normal.pillBodySpec.g * normal.pillBodySpec.a + opposing * (1.0 - normal.pillBodySpec.a),
-                            normal.pillBodySpec.b * normal.pillBodySpec.a + opposing * (1.0 - normal.pillBodySpec.a)
+                        let worstSurface = GlassPillPalette.worstCaseCompositeSurfaceRGB(
+                            colorScheme: scheme,
+                            preset: preset,
+                            reduceTransparency: false,
+                            increaseContrast: false,
+                            usesNativeGlass: true
                         )
                         let ratio = normal.textInkSpec.contrastRatio(against: worstSurface)
                         #expect(ratio >= 4.5, "\(preset.rawValue) \(theme.rawValue) \(scheme) \(kind) contrast \(ratio) < 4.5")

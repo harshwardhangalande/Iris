@@ -150,8 +150,8 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handleResetWellnessPosition() {
         DispatchQueue.main.async {
-            AppSettings.shared.wellnessVerticalPosition = 0.0625
-            AppSettings.shared.wellnessHorizontalPosition = 0.50
+            AppSettings.shared.wellnessVerticalPosition = 0.02
+            AppSettings.shared.wellnessHorizontalPosition = 0.95
         }
     }
     @objc private func handleSetWellnessPosition(_ notification: Notification) {

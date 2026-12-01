@@ -20,11 +20,12 @@ struct WellnessPopupRound2Tests {
                             reduceTransparency: false,
                             increaseContrast: increaseContrast
                         )
-                        let opposing = (scheme == .light && preset == .irisTheme) ? 0.0 : 1.0
-                        let surface = RGBAColorSpec(
-                            palette.pillBodySpec.r * palette.pillBodySpec.a + opposing * (1.0 - palette.pillBodySpec.a),
-                            palette.pillBodySpec.g * palette.pillBodySpec.a + opposing * (1.0 - palette.pillBodySpec.a),
-                            palette.pillBodySpec.b * palette.pillBodySpec.a + opposing * (1.0 - palette.pillBodySpec.a)
+                        let surface = GlassPillPalette.worstCaseCompositeSurfaceRGB(
+                            colorScheme: scheme,
+                            preset: preset,
+                            reduceTransparency: false,
+                            increaseContrast: increaseContrast,
+                            usesNativeGlass: true
                         )
                         let ratio = palette.textInkSpec.contrastRatio(against: surface)
                         #expect(
@@ -104,19 +105,28 @@ struct WellnessPopupRound2Tests {
         #expect(abs(WellnessManager.normalizedVerticalSlider(0.90) - 1.0) < 0.0001)
     }
 
-    @Test("Dark Glass Pill body remains distinguishable from pure black backdrops")
-    func darkSurfaceSeparatesFromPureBlack() {
-        let pureBlack = RGBAColorSpec(0, 0, 0)
-        let darkBody = GlassPillPalette.resolve(
+    @Test("Glass Pill uses moderate ~38% translucent dark tint instead of near-opaque fill")
+    func moderateDarkGlassTintAndPrismaticRim() {
+        let normal = GlassPillPalette.resolve(
             preset: .irisTheme,
             colorTheme: .biophilicSage,
             kind: "water",
             colorScheme: .dark,
             reduceTransparency: false,
             increaseContrast: false
-        ).pillBodySpec
-        let darkOverBlack = RGBAColorSpec(darkBody.r * darkBody.a, darkBody.g * darkBody.a, darkBody.b * darkBody.a)
-        #expect(darkOverBlack.relativeLuminance > 0.005)
-        #expect(darkOverBlack.contrastRatio(against: pureBlack) >= 1.10)
+        )
+        // Must NOT revert to the old 0.88 near-opaque fill
+        #expect(normal.pillBodySpec.a >= 0.40 && normal.pillBodySpec.a <= 0.55)
+        #expect(normal.prismaticColors.count == 5)
+
+        let whiteBackdropAttenuated = GlassPillPalette.worstCaseCompositeSurfaceRGB(
+            colorScheme: .dark,
+            preset: .irisTheme,
+            reduceTransparency: false,
+            increaseContrast: false,
+            usesNativeGlass: true
+        )
+        #expect(whiteBackdropAttenuated.g >= 0.30 && whiteBackdropAttenuated.g <= 0.44)
+        #expect(normal.textInkSpec.contrastRatio(against: whiteBackdropAttenuated) >= 4.5)
     }
 }

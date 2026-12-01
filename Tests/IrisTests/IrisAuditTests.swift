@@ -52,7 +52,7 @@ struct IrisAuditTests {
         #expect(settings.dailySnoozeLimit == 20)
 
         settings.wellnessVerticalPosition = .nan
-        #expect(abs(settings.wellnessVerticalPosition - 0.0625) < 0.0001)
+        #expect(abs(settings.wellnessVerticalPosition - 0.02) < 0.0001)
         settings.wellnessHorizontalPosition = 2.0
         #expect(abs(settings.wellnessHorizontalPosition - 0.95) < 0.0001)
 
@@ -67,6 +67,36 @@ struct IrisAuditTests {
         #expect(settings.showBreathingGuide == false)
         settings.showBreathingGuide = true
         #expect(settings.showBreathingGuide == true)
+    }
+
+    @Test("Saved wellness popup position defaults to top-right and persists custom values across app restart")
+    func wellnessPositionPersistsAcrossRestart() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let fresh = AppSettings(defaults: isolatedDefaults)
+        #expect(abs(fresh.wellnessHorizontalPosition - 0.95) < 0.0001)
+        #expect(abs(fresh.wellnessVerticalPosition - 0.02) < 0.0001)
+
+        // Update saved popup position (e.g. bottom-left / upper-right custom) and recreate AppSettings simulating quit + reopen
+        fresh.wellnessHorizontalPosition = 0.82
+        fresh.wellnessVerticalPosition = 0.14
+
+        let reopened = AppSettings(defaults: isolatedDefaults)
+        #expect(abs(reopened.wellnessHorizontalPosition - 0.82) < 0.0001)
+        #expect(abs(reopened.wellnessVerticalPosition - 0.14) < 0.0001)
+
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 869)
+        let size = NSSize(width: 316, height: 104)
+        let topRightFrame = WellnessManager.computeWindowFrame(
+            visibleFrame: screen,
+            windowSize: size,
+            horizontalPosition: WellnessManager.normalizedHorizontalSlider(fresh.wellnessHorizontalPosition),
+            verticalPosition: WellnessManager.normalizedVerticalSlider(fresh.wellnessVerticalPosition)
+        )
+        #expect(topRightFrame.midX > screen.midX)
+        #expect(topRightFrame.maxY > screen.midY)
     }
 
     @Test("Empty overall and monthly reports return notEnoughData instead of 100%")

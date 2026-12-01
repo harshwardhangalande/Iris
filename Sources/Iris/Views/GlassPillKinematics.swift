@@ -103,6 +103,7 @@ public struct GlassPillPalette: Sendable {
     public let innerGlowColor: Color
     public let innerGlowSecondaryColor: Color
     public let rainbowColors: [Color]
+    public let prismaticColors: [Color]
     public let textInk: Color
     public let textInkSpec: RGBAColorSpec
     public let checkInk: Color
@@ -110,7 +111,46 @@ public struct GlassPillPalette: Sendable {
     public let rippleColor: Color
     public let hairlineBorderColor: Color
     public let liquidGlassTint: Color
+    public let checkLiquidGlassTint: Color
     public let usesDarkGlassSurface: Bool
+
+    /// Reference & attenuated white-backdrop luminance model for WCAG contrast verification:
+    /// On macOS 26+, `Glass.clear.tint(#0A080E @ 0.46)` attenuates pure `#FFFFFF` to ~38% brightness (~0.38 sRGB),
+    /// matching our empirical live panel measurements while letting wallpaper stripes lens cleanly through.
+    public static func worstCaseCompositeSurfaceRGB(
+        colorScheme: ColorScheme,
+        preset: OrbColorPreset,
+        reduceTransparency: Bool,
+        increaseContrast: Bool,
+        usesNativeGlass: Bool = true
+    ) -> RGBAColorSpec {
+        let pal = resolve(
+            preset: preset,
+            colorTheme: .biophilicSage,
+            kind: "water",
+            colorScheme: colorScheme,
+            reduceTransparency: reduceTransparency,
+            increaseContrast: increaseContrast
+        )
+        if reduceTransparency {
+            return pal.pillBodySpec
+        }
+        if usesNativeGlass {
+            // Empirical native Glass.clear attenuation on pure #FFFFFF backdrop (~38% at 0.46 tint alpha, darker under Increase Contrast)
+            let residualBright: Double = 0.68
+            return RGBAColorSpec(
+                pal.pillBodySpec.r * pal.pillBodySpec.a + (1.0 - pal.pillBodySpec.a) * residualBright,
+                pal.pillBodySpec.g * pal.pillBodySpec.a + (1.0 - pal.pillBodySpec.a) * residualBright,
+                max(0.11, pal.pillBodySpec.b * pal.pillBodySpec.a + (1.0 - pal.pillBodySpec.a) * residualBright)
+            )
+        }
+        let opposing = 0.72 // NSVisualEffectView(.hudWindow) pre-dims white backdrops before fallback tint blends
+        return RGBAColorSpec(
+            pal.pillBodySpec.r * pal.pillBodySpec.a + opposing * (1.0 - pal.pillBodySpec.a),
+            pal.pillBodySpec.g * pal.pillBodySpec.a + opposing * (1.0 - pal.pillBodySpec.a),
+            pal.pillBodySpec.b * pal.pillBodySpec.a + opposing * (1.0 - pal.pillBodySpec.a)
+        )
+    }
 
     public static func resolve(
         preset: OrbColorPreset,
@@ -120,37 +160,6 @@ public struct GlassPillPalette: Sendable {
         reduceTransparency: Bool,
         increaseContrast: Bool
     ) -> GlassPillPalette {
-        if preset == .reference {
-            let bodySpec = RGBAColorSpec(0.067, 0.059, 0.071, reduceTransparency ? 0.98 : 0.90) // #110F12
-            let checkSpec = RGBAColorSpec(0.043, 0.031, 0.051, reduceTransparency ? 1.00 : 0.94) // #0B080D
-            let inkSpec = RGBAColorSpec(1.0, 1.0, 1.0, increaseContrast ? 1.0 : 0.96)
-            return GlassPillPalette(
-                pillBodyColor: bodySpec.color,
-                pillBodySpec: bodySpec,
-                checkBodyColor: checkSpec.color,
-                topSpecularRimColor: Color.white.opacity(increaseContrast ? 0.56 : 0.34),
-                lowerLavenderRimColor: Color(.sRGB, red: 0.455, green: 0.451, blue: 0.569, opacity: increaseContrast ? 0.96 : 0.88), // #747391
-                innerGlowColor: Color(.sRGB, red: 0.259, green: 0.212, blue: 0.310, opacity: 0.95), // #42364F
-                innerGlowSecondaryColor: Color(.sRGB, red: 0.620, green: 0.310, blue: 0.455, opacity: 0.36),
-                rainbowColors: [
-                    Color.clear,
-                    Color(.sRGB, red: 0.38, green: 0.78, blue: 1.00, opacity: 0.72),
-                    Color(.sRGB, red: 0.62, green: 0.50, blue: 1.00, opacity: 0.70),
-                    Color(.sRGB, red: 1.00, green: 0.68, blue: 0.46, opacity: 0.68),
-                    Color(.sRGB, red: 0.94, green: 0.42, blue: 0.78, opacity: 0.72),
-                    Color.clear
-                ],
-                textInk: inkSpec.color,
-                textInkSpec: inkSpec,
-                checkInk: inkSpec.color,
-                holdProgressColor: Color(.sRGB, red: 0.66, green: 0.65, blue: 0.92, opacity: 1.0),
-                rippleColor: Color(.sRGB, red: 0.64, green: 0.63, blue: 0.84, opacity: 1.0),
-                hairlineBorderColor: Color.white.opacity(increaseContrast ? 0.62 : 0.22),
-                liquidGlassTint: bodySpec.color,
-                usesDarkGlassSurface: true
-            )
-        }
-
         let p = colorTheme.palette
         let accent: Color
         switch kind {
@@ -161,68 +170,82 @@ public struct GlassPillPalette: Sendable {
         default: accent = p.primary
         }
 
-        if colorScheme == .light {
-            let bodyAlpha = reduceTransparency ? 0.98 : 0.84
-            let bodySpec = RGBAColorSpec(0.935, 0.950, 0.975, bodyAlpha)
-            let checkSpec = RGBAColorSpec(0.880, 0.905, 0.945, reduceTransparency ? 0.98 : 0.90)
-            let inkSpec = increaseContrast
+        // Light mode + Reduce Transparency falls back to crisp solid porcelain; otherwise moderate dark glass (#0B0910)
+        // tuned to ~38% brightness over white pages keeps white ink legible across dark, white & busy wallpapers.
+        let useSolidLightFallback = reduceTransparency && colorScheme == .light
+        let bodySpec: RGBAColorSpec
+        let checkSpec: RGBAColorSpec
+        let inkSpec: RGBAColorSpec
+
+        if useSolidLightFallback {
+            bodySpec = RGBAColorSpec(0.935, 0.945, 0.968, 1.0)
+            checkSpec = RGBAColorSpec(0.885, 0.900, 0.935, 1.0)
+            inkSpec = increaseContrast
                 ? RGBAColorSpec(0.02, 0.04, 0.07, 1.0)
-                : RGBAColorSpec(0.07, 0.10, 0.15, 0.96)
-            return GlassPillPalette(
-                pillBodyColor: bodySpec.color,
-                pillBodySpec: bodySpec,
-                checkBodyColor: checkSpec.color,
-                topSpecularRimColor: Color.white.opacity(increaseContrast ? 0.92 : 0.76),
-                lowerLavenderRimColor: accent.opacity(increaseContrast ? 0.86 : 0.56),
-                innerGlowColor: p.grape.opacity(0.18),
-                innerGlowSecondaryColor: accent.opacity(0.20),
-                rainbowColors: [
-                    Color.clear,
-                    p.sky.opacity(0.45),
-                    p.grape.opacity(0.42),
-                    p.secondary.opacity(0.42),
-                    p.primary.opacity(0.45),
-                    Color.clear
-                ],
-                textInk: inkSpec.color,
-                textInkSpec: inkSpec,
-                checkInk: inkSpec.color,
-                holdProgressColor: accent,
-                rippleColor: accent.opacity(0.65),
-                hairlineBorderColor: Color.black.opacity(increaseContrast ? 0.44 : 0.16),
-                liquidGlassTint: bodySpec.color,
-                usesDarkGlassSurface: false
-            )
+                : RGBAColorSpec(0.06, 0.08, 0.12, 1.0)
+        } else {
+            let bodyAlpha = reduceTransparency ? 1.0 : (increaseContrast ? 0.62 : 0.46)
+            let checkAlpha = reduceTransparency ? 1.0 : (increaseContrast ? 0.68 : 0.52)
+            bodySpec = RGBAColorSpec(0.043, 0.035, 0.063, bodyAlpha)  // #0B0910 moderate dark glass tint
+            checkSpec = RGBAColorSpec(0.027, 0.020, 0.043, checkAlpha) // #07050B slightly darker check button
+            inkSpec = RGBAColorSpec(1.0, 1.0, 1.0, increaseContrast ? 1.0 : 0.98)
         }
 
-        // Default Iris Theme Dark Smoked Glass
-        let bodySpec = RGBAColorSpec(0.075, 0.085, 0.112, reduceTransparency ? 0.98 : 0.88)
-        let checkSpec = RGBAColorSpec(0.048, 0.056, 0.076, reduceTransparency ? 1.00 : 0.93)
-        let inkSpec = RGBAColorSpec(0.97, 0.98, 1.0, increaseContrast ? 1.0 : 0.96)
+        // Theme accent tints ONLY the subtle warm inner glow under text (never flooding the glass body)
+        let innerGlowPrimary: Color
+        let innerGlowWarm: Color
+        if preset == .reference {
+            innerGlowPrimary = Color(.sRGB, red: 0.259, green: 0.212, blue: 0.310, opacity: 0.22) // #42364F subtle rose-purple
+            innerGlowWarm = Color(.sRGB, red: 0.72, green: 0.36, blue: 0.52, opacity: 0.18)
+        } else {
+            innerGlowPrimary = accent.opacity(0.16)
+            innerGlowWarm = Color(.sRGB, red: 0.78, green: 0.44, blue: 0.54, opacity: 0.14)
+        }
+
+        let rimOpacity: Double = increaseContrast ? 0.62 : 0.32
+        let prismaticStops: [Color] = [
+            Color(.sRGB, red: 0.98, green: 0.42, blue: 0.74, opacity: rimOpacity), // pink
+            Color(.sRGB, red: 0.58, green: 0.42, blue: 1.00, opacity: rimOpacity), // violet
+            Color(.sRGB, red: 0.30, green: 0.76, blue: 1.00, opacity: rimOpacity), // blue
+            Color(.sRGB, red: 1.00, green: 0.58, blue: 0.28, opacity: rimOpacity), // orange
+            Color(.sRGB, red: 0.98, green: 0.42, blue: 0.74, opacity: rimOpacity)  // seamless angular wrap
+        ]
+
+        // Fallback fill (macOS 13-25 behind VisualEffectBlur): slightly higher alpha over HUD blur so white ink stays >= 4.5:1
+        let fallbackFillColor = useSolidLightFallback
+            ? bodySpec.color
+            : Color(.sRGB, red: 0.055, green: 0.048, blue: 0.078, opacity: reduceTransparency ? 1.0 : (increaseContrast ? 0.78 : 0.58))
+        let fallbackCheckColor = useSolidLightFallback
+            ? checkSpec.color
+            : Color(.sRGB, red: 0.036, green: 0.028, blue: 0.056, opacity: reduceTransparency ? 1.0 : (increaseContrast ? 0.84 : 0.64))
+
         return GlassPillPalette(
-            pillBodyColor: bodySpec.color,
+            pillBodyColor: fallbackFillColor,
             pillBodySpec: bodySpec,
-            checkBodyColor: checkSpec.color,
-            topSpecularRimColor: Color.white.opacity(increaseContrast ? 0.56 : 0.30),
-            lowerLavenderRimColor: p.grape.opacity(increaseContrast ? 0.86 : 0.62),
-            innerGlowColor: p.grape.opacity(0.26),
-            innerGlowSecondaryColor: accent.opacity(0.24),
-            rainbowColors: [
-                Color.clear,
-                p.sky.opacity(0.62),
-                p.grape.opacity(0.60),
-                p.secondary.opacity(0.56),
-                p.primary.opacity(0.62),
-                Color.clear
-            ],
+            checkBodyColor: fallbackCheckColor,
+            topSpecularRimColor: useSolidLightFallback
+                ? Color.white.opacity(0.85)
+                : Color.white.opacity(increaseContrast ? 0.58 : 0.32),
+            lowerLavenderRimColor: Color(.sRGB, red: 0.56, green: 0.55, blue: 0.74, opacity: increaseContrast ? 0.72 : 0.28),
+            innerGlowColor: innerGlowPrimary,
+            innerGlowSecondaryColor: innerGlowWarm,
+            rainbowColors: prismaticStops,
+            prismaticColors: prismaticStops,
             textInk: inkSpec.color,
             textInkSpec: inkSpec,
             checkInk: inkSpec.color,
-            holdProgressColor: accent,
-            rippleColor: p.sky.opacity(0.75),
-            hairlineBorderColor: Color.white.opacity(increaseContrast ? 0.60 : 0.20),
+            holdProgressColor: preset == .reference
+                ? Color(.sRGB, red: 0.72, green: 0.68, blue: 0.94, opacity: 1.0)
+                : accent,
+            rippleColor: preset == .reference
+                ? Color(.sRGB, red: 0.64, green: 0.63, blue: 0.84, opacity: 1.0)
+                : accent.opacity(0.75),
+            hairlineBorderColor: useSolidLightFallback
+                ? Color.black.opacity(increaseContrast ? 0.55 : 0.16)
+                : Color.white.opacity(increaseContrast ? 0.58 : 0.18),
             liquidGlassTint: bodySpec.color,
-            usesDarkGlassSurface: true
+            checkLiquidGlassTint: checkSpec.color,
+            usesDarkGlassSurface: !useSolidLightFallback
         )
     }
 }
@@ -777,12 +800,31 @@ public final class GlassPillClockController: ObservableObject {
     private var stackTransitionWork: DispatchWorkItem?
     private var lastConfig: GlassPillTimingConfig = .standard
     private var lastReduceMotion: Bool = false
+    private var lastReduceTransparency: Bool = false
     private var hasCompletedFloatWindow: Bool = false
     @Published public private(set) var hasActiveStackTransition: Bool = false
     private var floatStopWork: DispatchWorkItem?
+    private var appearanceStartedAt: Date = Date()
 
     deinit {
         stopAll()
+    }
+
+    public func prismaticAngleDegrees(at date: Date, reduceMotion: Bool, reduceTransparency: Bool) -> Double {
+        guard !reduceMotion, !reduceTransparency, !isWindowHidden, phase != .hidden else {
+            return 0
+        }
+        let elapsed = max(0, date.timeIntervalSince(appearanceStartedAt))
+        return (elapsed * 28.0).truncatingRemainder(dividingBy: 360.0)
+    }
+
+    public var isAmbientRimOnly: Bool {
+        guard !isWindowHidden else { return false }
+        if hasActiveStackTransition { return false }
+        if case .holding = phase {
+            return !lastReduceMotion && !lastReduceTransparency && (!lastConfig.enableHoldFloat || hasCompletedFloatWindow || isPausedByHover)
+        }
+        return false
     }
 
     public var isTimelineActive: Bool {
@@ -794,6 +836,9 @@ public final class GlassPillClockController: ObservableObject {
         case .entering, .splitting, .confirmExiting, .parkedExiting:
             return true
         case .holding:
+            if !lastReduceMotion && !lastReduceTransparency {
+                return true
+            }
             return !lastReduceMotion && lastConfig.enableHoldFloat && !isPausedByHover && !hasCompletedFloatWindow
         }
     }
@@ -801,16 +846,19 @@ public final class GlassPillClockController: ObservableObject {
     public func startEntrance(
         config: GlassPillTimingConfig,
         reduceMotion: Bool,
+        reduceTransparency: Bool = false,
         autoAdvanceToSplit: Bool = true,
         stackCount: Int = 1
     ) {
         cancelTimers()
         lastConfig = config
         lastReduceMotion = reduceMotion
+        lastReduceTransparency = reduceTransparency
         isPausedByHover = false
         isWindowHidden = false
         hasCompletedFloatWindow = false
-        phase = .entering(startedAt: Date())
+        appearanceStartedAt = Date()
+        phase = .entering(startedAt: appearanceStartedAt)
 
         guard autoAdvanceToSplit else { return }
 

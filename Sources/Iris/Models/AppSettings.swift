@@ -54,7 +54,7 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
 public final class AppSettings: ObservableObject {
     public static let shared = AppSettings()
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     // Keys
     private enum Keys {
@@ -378,7 +378,7 @@ public final class AppSettings: ObservableObject {
 
     @Published public var wellnessVerticalPosition: Double {
         didSet {
-            let clamped = Self.clamp(wellnessVerticalPosition, min: 0.02, max: 0.90, fallback: 0.0625)
+            let clamped = Self.clamp(wellnessVerticalPosition, min: 0.02, max: 0.90, fallback: 0.02)
             if clamped != wellnessVerticalPosition { wellnessVerticalPosition = clamped; return }
             defaults.set(wellnessVerticalPosition, forKey: Keys.wellnessVerticalPosition)
         }
@@ -386,7 +386,7 @@ public final class AppSettings: ObservableObject {
 
     @Published public var wellnessHorizontalPosition: Double {
         didSet {
-            let clamped = Self.clamp(wellnessHorizontalPosition, min: 0.05, max: 0.95, fallback: 0.50)
+            let clamped = Self.clamp(wellnessHorizontalPosition, min: 0.05, max: 0.95, fallback: 0.95)
             if clamped != wellnessHorizontalPosition { wellnessHorizontalPosition = clamped; return }
             defaults.set(wellnessHorizontalPosition, forKey: Keys.wellnessHorizontalPosition)
         }
@@ -458,8 +458,8 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(tactileSoundDelightsEnabled, forKey: Keys.tactileSoundDelightsEnabled) }
     }
 
-    private init() {
-        let d = UserDefaults.standard
+    internal init(defaults d: UserDefaults = .standard) {
+        self.defaults = d
         
         self.shortBreakInterval = Self.clamp(d.object(forKey: Keys.shortBreakInterval) != nil ? d.double(forKey: Keys.shortBreakInterval) : 20 * 60, min: 60, max: 43200, fallback: 1200)
         self.shortBreakDuration = Self.clamp(d.object(forKey: Keys.shortBreakDuration) != nil ? d.double(forKey: Keys.shortBreakDuration) : 20, min: 5, max: 600, fallback: 20)

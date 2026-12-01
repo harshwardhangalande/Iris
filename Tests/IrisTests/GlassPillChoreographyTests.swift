@@ -211,10 +211,16 @@ struct GlassPillChoreographyTests {
 
         let clock = GlassPillClockController()
         #expect(!clock.isTimelineActive)
-        clock.startEntrance(config: .standard, reduceMotion: false)
+        #expect(clock.prismaticAngleDegrees(at: Date(), reduceMotion: false, reduceTransparency: false) == 0)
+        clock.startEntrance(config: .standard, reduceMotion: false, reduceTransparency: false)
         #expect(clock.isTimelineActive)
+        let futureAngle = clock.prismaticAngleDegrees(at: Date().addingTimeInterval(2.5), reduceMotion: false, reduceTransparency: false)
+        #expect(futureAngle > 1.0)
+        #expect(clock.prismaticAngleDegrees(at: Date().addingTimeInterval(2.5), reduceMotion: true, reduceTransparency: false) == 0)
+        #expect(clock.prismaticAngleDegrees(at: Date().addingTimeInterval(2.5), reduceMotion: false, reduceTransparency: true) == 0)
         clock.isWindowHidden = true
         #expect(!clock.isTimelineActive)
+        #expect(clock.prismaticAngleDegrees(at: Date().addingTimeInterval(2.5), reduceMotion: false, reduceTransparency: false) == 0)
         clock.stopAll()
         #expect(!clock.isTimelineActive)
     }

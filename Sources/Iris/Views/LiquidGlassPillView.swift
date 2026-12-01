@@ -171,6 +171,7 @@ public struct GlassPillSurfaceView: View {
     let usesNativeGlass: Bool
     let glassNamespace: Namespace.ID
     let stepBadge: String?
+    var prismaticAngleDegrees: Double = 0
     let onPillTap: () -> Void
     let onCheckTap: () -> Void
     let onCheckPressChanged: (Bool) -> Void
@@ -242,7 +243,7 @@ public struct GlassPillSurfaceView: View {
         collapsedScale: CGFloat,
         activeScaleY: CGFloat
     ) -> some View {
-        let isMergingMetaball = !reduceMotion && frameState.mergeBridgeProgress > 0.02
+        let isMergingMetaball = !usesNativeGlass && !reduceMotion && frameState.mergeBridgeProgress > 0.02
         if isMergingMetaball {
             let scaledH = max(6.0, h * activeScaleY)
             let scaledPillW = max(scaledH, currentWidth * collapsedScale)
@@ -277,16 +278,43 @@ public struct GlassPillSurfaceView: View {
                         .offset(x: checkCenterX)
                 }
             }
-            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
+            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.30 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
             .allowsHitTesting(false)
+        } else if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
+            // Native macOS 26+ Liquid Glass container drives pill <-> button split and merge-into-droplet morphing via layout spacing.
+            let showCheck = frameState.checkEmergeProgress > 0.01 && frameState.dropletCollapseProgress < 0.72
+            let checkScale = max(0.28, frameState.checkEmergeProgress)
+                * (isConfirmPressed ? 0.94 : (isConfirmHovered ? 1.03 : 1.0))
+                * (1.0 - frameState.dropletCollapseProgress * 0.65)
+            let bridgeFactor = max(
+                frameState.mergeBridgeProgress,
+                (showCheck && frameState.checkEmergeProgress < 0.78) ? (1.0 - frameState.checkEmergeProgress / 0.78) : 0
+            )
+            let nativeContainerSpacing = geometry.checkGap * (0.40 + 2.40 * bridgeFactor)
+            let hstackGap = showCheck
+                ? (geometry.checkGap - (1.0 - frameState.checkEmergeProgress) * (geometry.checkGap + geometry.checkDiameter))
+                : 0
+            let rimBridgeFade = Double(max(0, 1.0 - bridgeFactor * 2.2))
+
+            GlassEffectContainer(spacing: nativeContainerSpacing) {
+                HStack(spacing: hstackGap) {
+                    pillCapsuleBody(width: currentWidth * collapsedScale, height: max(6.0, h * activeScaleY), rimFade: rimBridgeFade)
+
+                    if showCheck {
+                        checkButtonView(diameter: geometry.checkDiameter, rimFade: rimBridgeFade)
+                            .scaleEffect(checkScale)
+                            .opacity(min(1.0, Double(frameState.checkEmergeProgress) * 1.4))
+                    }
+                }
+            }
         } else {
-            let content = ZStack {
-                pillCapsuleBody(width: currentWidth, height: h)
+            ZStack {
+                pillCapsuleBody(width: currentWidth, height: h, rimFade: 1.0)
                     .scaleEffect(x: collapsedScale, y: activeScaleY, anchor: .center)
                     .offset(x: pillCenterX)
 
                 if frameState.checkEmergeProgress > 0.01 && frameState.dropletCollapseProgress < 0.72 {
-                    checkButtonView(diameter: geometry.checkDiameter)
+                    checkButtonView(diameter: geometry.checkDiameter, rimFade: 1.0)
                         .scaleEffect(
                             max(0.28, frameState.checkEmergeProgress)
                                 * (isConfirmPressed ? 0.94 : (isConfirmHovered ? 1.03 : 1.0))
@@ -295,14 +323,6 @@ public struct GlassPillSurfaceView: View {
                         .opacity(min(1.0, Double(frameState.checkEmergeProgress) * 1.4))
                         .offset(x: checkCenterX)
                 }
-            }
-
-            if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
-                GlassEffectContainer(spacing: geometry.checkGap) {
-                    content
-                }
-            } else {
-                content
             }
         }
     }
@@ -379,12 +399,31 @@ public struct GlassPillSurfaceView: View {
     }
 
     @ViewBuilder
-    private func pillCapsuleBody(width: CGFloat, height: CGFloat) -> some View {
+    private func pillCapsuleBody(width: CGFloat, height: CGFloat, rimFade: Double) -> some View {
         let cornerRadius = height * 0.5
         let spec = WellnessPopupCategorySpec.forKind(item.kind)
 
         let clickablePill = Button(action: onPillTap) {
-            pillLabelRow(width: width, height: height)
+            ZStack {
+                if !reduceTransparency {
+                    Capsule(style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                stops: [
+                                    .init(color: palette.innerGlowSecondaryColor, location: 0.0),
+                                    .init(color: palette.innerGlowColor, location: 0.45),
+                                    .init(color: .clear, location: 1.0)
+                                ],
+                                center: UnitPoint(x: 0.44, y: 0.80),
+                                startRadius: 2,
+                                endRadius: max(width * 0.46, height * 1.0)
+                            )
+                        )
+                        .allowsHitTesting(false)
+                }
+
+                pillLabelRow(width: width, height: height)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
@@ -392,18 +431,15 @@ public struct GlassPillSurfaceView: View {
 
         if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
             clickablePill
-                .background(
-                    opticalSurfaceShell(
-                        in: Capsule(style: .continuous),
-                        cornerRadius: cornerRadius,
-                        glowWidth: width,
-                        glowHeight: height,
-                        skipBehindWindowBlur: true
-                    )
+                .overlay(
+                    rimOverlay(in: Capsule(style: .continuous))
+                        .opacity(rimFade)
+                        .allowsHitTesting(false)
                 )
                 .glassEffect(.clear.tint(palette.liquidGlassTint).interactive(), in: .capsule)
                 .glassEffectID("glass_pill_main_\(item.id.uuidString)", in: glassNamespace)
-                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
+                .glassEffectTransition(.matchedGeometry)
+                .shadow(color: Color.black.opacity(0.16), radius: 7 * geometry.scaleFactor, x: 0, y: 2.5 * geometry.scaleFactor)
         } else {
             clickablePill
                 .background(
@@ -415,7 +451,35 @@ public struct GlassPillSurfaceView: View {
                         skipBehindWindowBlur: false
                     )
                 )
-                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
+                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+        }
+    }
+
+    @ViewBuilder
+    private func rimOverlay<S: InsettableShape>(in shape: S) -> some View {
+        let hairlineWidth: CGFloat = increaseContrast ? 1.45 : 0.85
+        let prismaticWidth: CGFloat = increaseContrast ? 1.75 : 1.15
+
+        ZStack {
+            if !reduceTransparency {
+                shape.strokeBorder(
+                    AngularGradient(
+                        colors: palette.prismaticColors,
+                        center: .center,
+                        angle: .degrees(prismaticAngleDegrees)
+                    ),
+                    lineWidth: prismaticWidth
+                )
+            }
+
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [palette.topSpecularRimColor, palette.topSpecularRimColor.opacity(0.08), palette.lowerLavenderRimColor],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: hairlineWidth
+            )
         }
     }
 
@@ -427,8 +491,6 @@ public struct GlassPillSurfaceView: View {
         glowHeight: CGFloat,
         skipBehindWindowBlur: Bool
     ) -> some View {
-        let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.85
-
         ZStack {
             if !reduceTransparency && !skipBehindWindowBlur {
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: cornerRadius, alpha: 1.0)
@@ -442,7 +504,7 @@ public struct GlassPillSurfaceView: View {
                     RadialGradient(
                         stops: [
                             .init(color: palette.innerGlowSecondaryColor, location: 0.0),
-                            .init(color: palette.innerGlowColor, location: 0.42),
+                            .init(color: palette.innerGlowColor, location: 0.45),
                             .init(color: .clear, location: 1.0)
                         ],
                         center: UnitPoint(x: 0.44, y: 0.78),
@@ -452,48 +514,7 @@ public struct GlassPillSurfaceView: View {
                 )
             }
 
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [palette.topSpecularRimColor, palette.topSpecularRimColor.opacity(0.08), .clear],
-                    startPoint: .top,
-                    endPoint: .center
-                ),
-                lineWidth: borderWidth
-            )
-
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [.clear, .clear, palette.lowerLavenderRimColor.opacity(0.65), palette.lowerLavenderRimColor],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: increaseContrast ? 1.75 : 1.15
-            )
-
-            if !reduceTransparency {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: palette.rainbowColors,
-                        startPoint: UnitPoint(x: 0.14, y: 0.90),
-                        endPoint: UnitPoint(x: 0.86, y: 0.90)
-                    ),
-                    lineWidth: max(1.1, 1.5 * geometry.scaleFactor)
-                )
-                .mask(
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.68),
-                            .init(color: .white.opacity(0.7), location: 0.88),
-                            .init(color: .white, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .blendMode(.screen)
-            }
-
-            shape.strokeBorder(palette.hairlineBorderColor, lineWidth: borderWidth * 0.75)
+            rimOverlay(in: shape)
         }
         .allowsHitTesting(false)
     }
@@ -515,9 +536,8 @@ public struct GlassPillSurfaceView: View {
     }
 
     @ViewBuilder
-    private func checkButtonView(diameter: CGFloat) -> some View {
+    private func checkButtonView(diameter: CGFloat, rimFade: Double) -> some View {
         let shape = Circle()
-        let borderWidth: CGFloat = increaseContrast ? 1.5 : 0.85
         let ringDiameter = diameter - max(5.0, 5.5 * geometry.scaleFactor)
         let spec = WellnessPopupCategorySpec.forKind(item.kind)
 
@@ -560,45 +580,34 @@ public struct GlassPillSurfaceView: View {
         .accessibilityLabel(holdToConfirm ? "Hold to confirm \(spec.categoryLabel.lowercased())" : "Confirm \(spec.actionVerb.lowercased())")
         .accessibilityHint(holdToConfirm ? "Press and hold briefly, or press Return to confirm immediately" : spec.accessibilityHint)
 
-        let opticalCircleBg = ZStack {
-            if !reduceTransparency && !usesNativeGlass {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: diameter * 0.5, alpha: 1.0)
-                    .clipShape(shape)
-            }
-            shape.fill(palette.checkBodyColor)
-            if !reduceTransparency && holdProgress > 0.01 {
-                shape.fill(palette.holdProgressColor.opacity(0.14 * holdProgress))
-            }
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [palette.topSpecularRimColor.opacity(0.85), .clear],
-                    startPoint: .top,
-                    endPoint: .center
-                ),
-                lineWidth: borderWidth
-            )
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [.clear, .clear, palette.lowerLavenderRimColor.opacity(0.85)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: increaseContrast ? 1.65 : 1.05
-            )
-            shape.strokeBorder(palette.hairlineBorderColor, lineWidth: borderWidth * 0.75)
-        }
-        .allowsHitTesting(false)
-
         if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
             buttonBody
-                .background(opticalCircleBg)
-                .glassEffect(.clear.tint(palette.checkBodyColor).interactive(), in: .circle)
+                .overlay(
+                    rimOverlay(in: shape)
+                        .opacity(rimFade)
+                        .allowsHitTesting(false)
+                )
+                .glassEffect(.clear.tint(palette.checkLiquidGlassTint).interactive(), in: .circle)
                 .glassEffectID("glass_pill_confirm_\(item.id.uuidString)", in: glassNamespace)
-                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+                .glassEffectTransition(.matchedGeometry)
+                .shadow(color: Color.black.opacity(0.16), radius: 7 * geometry.scaleFactor, x: 0, y: 2.5 * geometry.scaleFactor)
         } else {
+            let opticalCircleBg = ZStack {
+                if !reduceTransparency {
+                    VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: diameter * 0.5, alpha: 1.0)
+                        .clipShape(shape)
+                }
+                shape.fill(palette.checkBodyColor)
+                if !reduceTransparency && holdProgress > 0.01 {
+                    shape.fill(palette.holdProgressColor.opacity(0.14 * holdProgress))
+                }
+                rimOverlay(in: shape)
+            }
+            .allowsHitTesting(false)
+
             buttonBody
                 .background(opticalCircleBg)
-                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.36 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
         }
     }
 }
@@ -887,10 +896,16 @@ public struct LiquidGlassPillView: View {
             maxComputedPillHeight + 16
         )
         let isTimelineRunning = clock.isTimelineActive
+        let timelineInterval: TimeInterval? = clock.isAmbientRimOnly ? (1.0 / 24.0) : nil
 
-        return TimelineView(.animation(minimumInterval: nil, paused: !isTimelineRunning)) { timeline in
+        return TimelineView(.animation(minimumInterval: timelineInterval, paused: !isTimelineRunning)) { timeline in
             let now = timeline.date
             let slideDeltaY = vm.activeSlideOffsetY(at: now, reduceMotion: reduceMotion)
+            let prismaticAngle = clock.prismaticAngleDegrees(
+                at: now,
+                reduceMotion: reduceMotion,
+                reduceTransparency: reduceTransparency
+            )
 
             ZStack(alignment: .center) {
                 // Departing stacked row blurs text & droplet-collapses in place over 0.25s while survivor slides
@@ -1058,12 +1073,12 @@ public struct LiquidGlassPillView: View {
                         reduceTransparency: reduceTransparency,
                         increaseContrast: increaseContrast,
                         usesNativeGlass: {
-                            if isStacked { return false }
                             if #available(macOS 26.0, *) { return !reduceTransparency }
                             return false
                         }(),
                         glassNamespace: glassMorphNamespace,
                         stepBadge: nil,
+                        prismaticAngleDegrees: prismaticAngle,
                         onPillTap: {
                             if !holdToConfirm {
                                 triggerConfirm(item: rowItem, stackedCount: displayItems.count)
@@ -1109,6 +1124,7 @@ public struct LiquidGlassPillView: View {
             clock.startEntrance(
                 config: timingConfig,
                 reduceMotion: reduceMotion,
+                reduceTransparency: reduceTransparency,
                 autoAdvanceToSplit: true,
                 stackCount: visibleItems.count
             )
