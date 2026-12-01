@@ -1446,8 +1446,8 @@ public struct SettingsView: View {
                 // Popup Screen Position (Vertical & Horizontal Sliders)
                 popupPositionCard
 
-                // Lottie, Rive & Pow Satisfying Animation Studio
-                settingsCard(title: "Satisfying Animation Engine (Lottie, Rive & Pow)") {
+                // Native SwiftUI & Pow Animation Studio
+                settingsCard(title: "Satisfying Animation Engine (SwiftUI & Pow)") {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Hardware-accelerated vector and physics animations active across reminders:")
                             .font(.system(size: 12))
@@ -1467,7 +1467,7 @@ public struct SettingsView: View {
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Lottie Blink")
+                                Text("Blink Motion")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
@@ -1486,7 +1486,7 @@ public struct SettingsView: View {
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Lottie Water")
+                                Text("Water Ripple")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }

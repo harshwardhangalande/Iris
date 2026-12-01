@@ -392,7 +392,7 @@ public struct WellnessReminderFloatingView: View {
                         .frame(width: 72, height: 72)
                         .shadow(color: Color(red: 0.95, green: 0.32, blue: 0.58).opacity(0.45), radius: 12, y: 5)
 
-                    // Center Animated Vector Glyphs with Airbnb Lottie
+                    // Center Animated Vector Glyphs with native SwiftUI vector views
                     if item.kind == "blink" {
                         LottieView(name: "blink", speed: 1.2)
                             .frame(width: 48, height: 48)

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import AppKit
 import Testing
@@ -232,5 +233,33 @@ struct IrisAuditTests {
         #expect(IrisSupportLinks.websiteURL.scheme == "https")
         #expect(IrisSupportLinks.websiteURL.absoluteString == "https://harshwardhangalande.github.io/Iris/")
         #expect(IrisSupportLinks.githubURL.absoluteString == "https://github.com/harshwardhangalande/Iris")
+    }
+
+    @Test("All 26 bundled MIT audio assets resolve cleanly and decode via AVAudioPlayer")
+    func bundledMITAudioAssetsResolveAndDecode() throws {
+        let expectedNames: [String] = [
+            "bell-start", "bell-end",
+            "bubbles-start", "bubbles-end",
+            "coin-prefix", "coin-suffix",
+            "flute-start", "flute-end",
+            "harp-start", "harp-end",
+            "original-start", "original-end",
+            "piano-start", "piano-end",
+            "twinkle-start", "twinkle-end",
+            "v2-break-start", "v2-break-end",
+            "whoosh-start", "whoosh-end",
+            "reminder-blink",
+            "reminder-posture",
+            "reminder-ticked",
+            "reminder-custom-touch",
+            "reminder-custom-glow",
+            "reminder-custom-chime"
+        ]
+        #expect(expectedNames.count == 26)
+        for name in expectedNames {
+            let url = try #require(AudioPlayerService.shared.resolveSoundURL(named: name), "Missing sound asset: \(name)")
+            let player = try AVAudioPlayer(contentsOf: url)
+            #expect(player.duration > 0.02, "Invalid duration for sound asset: \(name)")
+        }
     }
 }

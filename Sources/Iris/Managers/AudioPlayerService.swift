@@ -42,6 +42,10 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         super.init()
     }
 
+    public func resolveSoundURL(named name: String) -> URL? {
+        findSoundURL(named: name)
+    }
+
     private func findSoundURL(named name: String) -> URL? {
         // Security sanitization: strip any directory traversal characters
         let safeName = name.replacingOccurrences(of: "[^a-zA-Z0-9_-]", with: "", options: .regularExpression)
@@ -62,6 +66,16 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
                 if FileManager.default.fileExists(atPath: candidate.path) {
                     return candidate
                 }
+            }
+        }
+
+        // 2. Check SPM Bundle.module (active during `swift test` and `swift run`)
+        for ext in ["m4a", "mp3"] {
+            if let url = Bundle.module.url(forResource: safeName, withExtension: ext, subdirectory: "Resources/Sounds") {
+                return url
+            }
+            if let url = Bundle.module.url(forResource: safeName, withExtension: ext, subdirectory: "Sounds") {
+                return url
             }
         }
 

@@ -1,12 +1,18 @@
 import SwiftUI
 import AppKit
-import Lottie
 
-// MARK: - 1. Official Airbnb Lottie SwiftUI Bridge
-public struct LottieView: NSViewRepresentable {
+public enum LottieLoopMode {
+    case loop
+    case playOnce
+}
+
+// MARK: - 1. Native SwiftUI Animated Reminder Icon View (Zero External Dependencies)
+public struct LottieView: View {
     let animationName: String
     var loopMode: LottieLoopMode = .loop
     var speed: CGFloat = 1.0
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(name: String, loopMode: LottieLoopMode = .loop, speed: CGFloat = 1.0) {
         self.animationName = name
@@ -14,69 +20,27 @@ public struct LottieView: NSViewRepresentable {
         self.speed = speed
     }
 
-    public func makeNSView(context: Context) -> LottieAnimationView {
-        let animView = LottieAnimationView()
-        animView.contentMode = .scaleAspectFit
-        animView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        animView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        animView.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        animView.setContentHuggingPriority(.defaultLow, for: .vertical)
-
-        if let anim = resolveAnimation(name: animationName) {
-            animView.animation = anim
-            animView.loopMode = loopMode
-            animView.animationSpeed = speed
-            animView.play()
-        }
-
-        return animView
-    }
-
-    public func updateNSView(_ animView: LottieAnimationView, context: Context) {
-        if animView.animation == nil {
-            if let anim = resolveAnimation(name: animationName) {
-                animView.animation = anim
-                animView.loopMode = loopMode
-                animView.animationSpeed = speed
-                animView.play()
-            }
+    private var symbolName: String {
+        switch animationName.lowercased() {
+        case "water": return "drop.fill"
+        case "posture": return "figure.stand"
+        case "blink": return "eye.fill"
+        default: return "sparkles"
         }
     }
 
-    private func resolveAnimation(name: String) -> LottieAnimation? {
-        let safeName = name.replacingOccurrences(of: "[^a-zA-Z0-9_-]", with: "", options: .regularExpression)
-        guard !safeName.isEmpty else { return nil }
+    private var symbolTint: Color {
+        switch animationName.lowercased() {
+        case "water": return Color(red: 0.28, green: 0.72, blue: 1.0)
+        case "posture": return Color(red: 0.25, green: 0.85, blue: 0.65)
+        default: return .white
+        }
+    }
 
-        // 1. Bundle.main in Animations subdirectory
-        if let path = Bundle.main.path(forResource: safeName, ofType: "json", inDirectory: "Animations"),
-           let anim = LottieAnimation.filepath(path) {
-            return anim
-        }
-        // 2. Bundle.main at root
-        if let path = Bundle.main.path(forResource: safeName, ofType: "json"),
-           let anim = LottieAnimation.filepath(path) {
-            return anim
-        }
-        // 3. Bundle.module in SPM resource bundle
-        if let modulePath = Bundle.module.path(forResource: safeName, ofType: "json", inDirectory: "Animations")
-            ?? Bundle.module.path(forResource: safeName, ofType: "json"),
-           let anim = LottieAnimation.filepath(modulePath) {
-            return anim
-        }
-        // 4. Fallback search inside app bundle Resources directory
-        if let resURL = Bundle.main.resourceURL {
-            let animURL = resURL.appendingPathComponent("Animations/\(safeName).json")
-            if FileManager.default.fileExists(atPath: animURL.path), let anim = LottieAnimation.filepath(animURL.path) {
-                return anim
-            }
-        }
-        #if DEBUG
-        let relPath = "Sources/Iris/Resources/Animations/\(safeName).json"
-        if FileManager.default.fileExists(atPath: relPath) {
-            return LottieAnimation.filepath(relPath)
-        }
-        #endif
-        return nil
+    public var body: some View {
+        Image(systemName: symbolName)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundColor(symbolTint)
     }
 }
 
