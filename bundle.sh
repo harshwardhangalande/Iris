@@ -34,11 +34,9 @@ CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
 
-FRAMEWORKS="$CONTENTS/Frameworks"
-
 echo "Packaging $APP_NAME..."
 rm -rf "$APP_DIR"
-mkdir -p "$MACOS" "$RESOURCES" "$FRAMEWORKS"
+mkdir -p "$MACOS" "$RESOURCES"
 
 cp "$BUILD_BIN" "$MACOS/Iris"
 cp Resources/Info.plist "$CONTENTS/Info.plist"
@@ -50,15 +48,10 @@ if [ "$IS_DEV" = true ]; then
 fi
 echo "APPL????" > "$CONTENTS/PkgInfo"
 
-# Copy Dynamic Frameworks (e.g. Lottie)
-if [ -d "Frameworks/Lottie.xcframework/macos-arm64_x86_64/Lottie.framework" ]; then
-    echo "Copying Lottie.framework..."
-    cp -R "Frameworks/Lottie.xcframework/macos-arm64_x86_64/Lottie.framework" "$FRAMEWORKS/"
-    install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS/Iris" 2>/dev/null || true
-fi
-
-# Copy resources (AppIcon + SPM Iris_Iris.bundle holds Sounds, Fonts, Animations)
-if [ -f "Resources/AppIcon.icns" ]; then
+# Copy resources (AppIcon + SPM Iris_Iris.bundle holds Sounds & Onboarding assets)
+if [ -f "Sources/Iris/Resources/AppIcon.icns" ]; then
+    cp Sources/Iris/Resources/AppIcon.icns "$RESOURCES/AppIcon.icns"
+elif [ -f "Resources/AppIcon.icns" ]; then
     cp Resources/AppIcon.icns "$RESOURCES/AppIcon.icns"
 fi
 
@@ -89,17 +82,10 @@ fi
 
 SIGN_OPTS=(--force --sign "$SIGN_IDENTITY")
 if [ "$SIGN_IDENTITY" != "-" ]; then
-    # Hardened Runtime library validation requires matching Team ID across embedded frameworks
     SIGN_OPTS+=(--options runtime)
 fi
 
-echo "Signing embedded frameworks with identity: $SIGN_IDENTITY"
-if [ -d "$FRAMEWORKS/Lottie.framework" ]; then
-    codesign "${SIGN_OPTS[@]}" "$FRAMEWORKS/Lottie.framework/Versions/A/Lottie"
-    codesign "${SIGN_OPTS[@]}" "$FRAMEWORKS/Lottie.framework"
-fi
-
-echo "Signing application bundle..."
+echo "Signing application bundle with identity: $SIGN_IDENTITY"
 if [ -f "Resources/Iris.entitlements" ]; then
     codesign "${SIGN_OPTS[@]}" --entitlements Resources/Iris.entitlements "$APP_DIR"
 else

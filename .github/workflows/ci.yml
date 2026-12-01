@@ -1,0 +1,33 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Build and run tests
+        run: |
+          DEV_DIR=$(xcode-select -p)
+          PLUGIN_PATH="${DEV_DIR}/usr/lib/swift/host/plugins/testing"
+          if [ ! -d "$PLUGIN_PATH" ]; then
+            PLUGIN_PATH="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
+          fi
+          if [ -d "$PLUGIN_PATH" ]; then
+            swift test -Xswiftc -plugin-path -Xswiftc "$PLUGIN_PATH"
+          else
+            swift test
+          fi
+
+      - name: Package release app bundle
+        run: CODESIGN_IDENTITY="-" ./bundle.sh

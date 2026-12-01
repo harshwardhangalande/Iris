@@ -42,6 +42,10 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         super.init()
     }
 
+    public func resolveSoundURL(named name: String) -> URL? {
+        findSoundURL(named: name)
+    }
+
     private func findSoundURL(named name: String) -> URL? {
         // Security sanitization: strip any directory traversal characters
         let safeName = name.replacingOccurrences(of: "[^a-zA-Z0-9_-]", with: "", options: .regularExpression)

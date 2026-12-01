@@ -1,49 +1,29 @@
-# Iris Workspace Automation & Release Rules
+# Iris Repository Guidelines
 
-Whenever any feature, UI component, setting, behavior, or visual style is added, modified, or removed in Iris, **automatically perform all four workflow steps below before finishing**—without waiting for the user to ask.
-
----
-
-## 1. Auto-Update Documentation & GitHub Pages Website
-
-Every feature or UI change must be reflected immediately across all user-facing docs and website assets:
-
-1. **`README.md`** (`README.md`)
-   - Update the summary/highlights, feature subsections, Feature Comparison table, Screenshots captions, and FAQ to accurately document the new or changed behavior.
-2. **GitHub Pages Website** (`docs/index.html`)
-   - Update SEO/OG/Twitter meta descriptions, JSON-LD description, Hero subtitle, Showcase cards & pills, "Why Iris is Different" feature grid, and FAQ entries so the live website stays 100% current with the app.
-3. **Screenshots & Mockups** (`docs/screenshots/`)
-   - Whenever visible UI changes (popover, Notch Whisper, wellness popups, settings panels, break overlay, peak-end finale, or themes), regenerate the affected files in `docs/screenshots/` over clean dark matte backgrounds (`#0c0d12`, zero desktop/personal window clutter, zero missing font glyph boxes) and visually verify them with `read_file`.
+Iris is a 100% free and open-source native macOS eye-care application licensed under the [MIT License](LICENSE).
 
 ---
 
-## 2. Build & Verify
+## 1. Documentation & Website Sync
 
-- Rebuild and test with `./bundle.sh` after code changes, and sync `/Applications/Iris.app` when packaging.
-- Verify there are no compiler errors, broken local asset links in `docs/index.html`, or stale references to removed UI (e.g., old overlays/buttons).
+Whenever a visible feature, setting, behavior, or visual style changes:
 
----
-
-## 3. Commit & Push Together to Private Repo (`private`)
-
-- Commit application source changes alongside updated `README.md`, `docs/index.html`, `docs/screenshots/*`, and any `AGENTS.md` updates using clear commit messages.
-- Push to `private` (`https://github.com/harshwardhangalande/Iris-Private.git`):
-  ```bash
-  git push private main
-  ```
-- When cutting a milestone or release version, also create/update the version tag (`vX.Y.Z`) and checkpoint branch (`checkpoint/vX.Y.Z`) on `private`.
+1. Update `README.md` (highlights, feature subsections, screenshots, FAQ, and build instructions).
+2. Update `docs/index.html` metadata, feature copy, and FAQ so documentation matches the app accurately.
+3. Update affected screenshots in `docs/screenshots/` over clean matte backgrounds (`#0c0d12`) with no personal window clutter.
 
 ---
 
-## 4. Sync Docs & Website to Public Repo (`origin`)
+## 2. Build & Verification
 
-GitHub Pages (`https://harshwardhangalande.github.io/Iris/`) deploys directly from `origin` (`https://github.com/harshwardhangalande/Iris.git`) branch `main`, folder `/docs`.
+- Run the full unit test suite (`swift test`) and `./bundle.sh --dev` after code changes to verify clean compilation and packaging without affecting daily `/Applications/Iris.app` installs.
+- Preserve accessibility support (`Reduce Motion`, `Reduce Transparency`, `Increase Contrast`, VoiceOver) and zero idle CPU usage when popups/panels are hidden.
+- Keep audio assets 100% original and MIT-reproducible via `scripts/generate_iris_sounds.py`.
 
-- **Strict Public/Private Boundary — NEVER push `Sources/`, `Package.swift`, `bundle.sh`, or `AGENTS.md` to `origin`.**
-- Preserve `origin/main`'s Freeware `LICENSE` and public `README.md` Freeware badge/footer (linking to GitHub Releases instead of `Build from Source` and MIT footer).
-- Sync `docs/` and updated public `README.md` using an isolated temporary worktree branched from `origin/main`:
-  1. Fetch `origin/main` and attach a temporary worktree (`git worktree add <tmp-dir> origin/main`).
-  2. Copy updated `docs/` assets and adapt `README.md` (preserving `origin/main`'s Freeware header badges, nav links without `#-build-from-source`, Download/Install focus, and proprietary Freeware footer).
-  3. Inspect `git status` and `git ls-tree -r --name-only HEAD` inside the worktree to confirm zero source/build/agent files are tracked.
-  4. Commit and push `HEAD:main` to `origin`, then remove the temporary worktree and delete any temporary release bundles outside `git`.
-- When releasing a new app version (`vX.Y.Z`), package `Iris-vX.Y.Z.dmg` & `Iris-vX.Y.Z.zip` and publish the GitHub Release on `harshwardhangalande/Iris` with matching release notes.
+---
+
+## 3. Repository Hygiene
+
+- Keep `plan/` or local scratch notes strictly untracked.
+- Never push to remote repositories (`origin` / `private`) without explicit user approval.
+- Keep `README.md`, `docs/`, and the public codebase free of competitor names and free of unshipped pricing/paid-tier mentions.

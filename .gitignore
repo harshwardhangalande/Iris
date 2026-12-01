@@ -2,7 +2,9 @@
 .swiftpm/
 .DS_Store
 *.xcodeproj
+DerivedData/
 *.dmg
 *.zip
 Iris.app
 Iris Dev.app
+plan/
