@@ -1559,44 +1559,65 @@ public struct SettingsView: View {
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
 
-                        HStack(spacing: 16) {
-                            // Code-Drawn Canvas Blink Preview
+                        HStack(spacing: 12) {
+                            // Chevron-Eye Blink Scene (Blink twice -> Happy arcs)
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
                                     Circle()
                                         .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 54, height: 54)
+                                        .frame(width: 52, height: 52)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "blink", size: 22, tintColor: .white)
+                                            OrbAnimatedGlyphView(kind: "blink", size: 22, tintColor: .white, isActive: vm.isWindowOpen)
                                         )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Orb Eyes Blink")
+                                Text("Blink Chevrons")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Code-Drawn Water Wobble Preview
+                            // Water Droplet Fill Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerWaterReminder(isPreview: true)
                                 }) {
                                     Circle()
                                         .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 54, height: 54)
+                                        .frame(width: 52, height: 52)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "water", size: 22, tintColor: PlayfulColor.skyBlue)
+                                            OrbAnimatedGlyphView(kind: "water", size: 22, tintColor: PlayfulColor.skyBlue, isActive: vm.isWindowOpen)
                                         )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Water Droplet")
+                                Text("Water")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            // Posture Lift Arrow Preview
+                            VStack(spacing: 6) {
+                                Button(action: {
+                                    wellness.triggerPostureReminder(isPreview: true)
+                                }) {
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "posture", size: 22, tintColor: PlayfulColor.primary, isActive: vm.isWindowOpen)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .satisfyingPopOnHover()
+
+                                Text("Posture")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
@@ -1609,36 +1630,36 @@ public struct SettingsView: View {
                                 }) {
                                     Circle()
                                         .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 54, height: 54)
+                                        .frame(width: 52, height: 52)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "breath", size: 22, tintColor: .teal)
+                                            OrbAnimatedGlyphView(kind: "breath", size: 22, tintColor: .teal, isActive: vm.isWindowOpen)
                                         )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Breath Pulse")
+                                Text("Breath")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // SwiftUI Posture / Stretch Lift Preview
+                            // Overhead Stretch Lift Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerStretchReminder(isPreview: true)
                                 }) {
                                     Circle()
                                         .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 54, height: 54)
+                                        .frame(width: 52, height: 52)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "stretch", size: 22, tintColor: .orange)
+                                            OrbAnimatedGlyphView(kind: "stretch", size: 22, tintColor: .orange, isActive: vm.isWindowOpen)
                                         )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Stretch Motion")
+                                Text("Stretch")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }

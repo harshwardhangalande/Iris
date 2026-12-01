@@ -580,7 +580,7 @@ struct GlassPillPhase4ParkedOrbSnapshotsView: View {
                 }
 
                 VStack(spacing: 4) {
-                    ZStack(alignment: .top) {
+                    ZStack(alignment: .topTrailing) {
                         GlassPillStoryboardBackdrop(
                             wakeProgress: 0,
                             wakeOriginXOffset: 0,
@@ -588,7 +588,7 @@ struct GlassPillPhase4ParkedOrbSnapshotsView: View {
                             preset: preset,
                             colorScheme: .dark
                         )
-                        HStack(spacing: max(5, geom.h * 0.18)) {
+                        VStack(spacing: GlassPillKinematics.parkedOrbStackSpacing) {
                             ParkedOrbMiniBadgeView(
                                 item: item,
                                 geometry: geom,
@@ -612,11 +612,12 @@ struct GlassPillPhase4ParkedOrbSnapshotsView: View {
                             )
                         }
                         .padding(.top, 12)
+                        .padding(.trailing, 12)
                     }
                     .frame(width: 190, height: 140)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                    Text("Multi-Orb Dock (max 3)")
+                    Text("Edge Stack (28pt+ min)")
                         .font(.system(size: 10, design: .monospaced))
                 }
             }

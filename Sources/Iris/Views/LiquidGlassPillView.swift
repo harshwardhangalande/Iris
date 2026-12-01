@@ -178,7 +178,8 @@ public struct GlassPillSurfaceView: View {
 
     public var body: some View {
         let baseH = max(geometry.h, fullPillHeight ?? geometry.h)
-        let scaledH = max(geometry.parkedOrbDiameter * 0.5, baseH * frameState.heightScale)
+        let orbShrinkT = max(0, min(1, (1.0 - frameState.heightScale) / 0.65))
+        let scaledH = baseH + (geometry.parkedOrbDiameter - baseH) * orbShrinkT
         let currentWidth = max(scaledH, fullPillWidth * frameState.widthFraction)
         let collapsedScale = max(0.14, 1.0 - frameState.dropletCollapseProgress * 0.86)
         let activeScaleY = max(0.16, 1.0 - frameState.dropletCollapseProgress * 0.82)
@@ -329,13 +330,14 @@ public struct GlassPillSurfaceView: View {
 
     @ViewBuilder
     private func pillLabelRow(width: CGFloat, height: CGFloat) -> some View {
-        let spec = WellnessPopupCategorySpec.forKind(item.kind)
+        let iconVisualSize = max(12.5, geometry.iconWidth * 1.15)
+        let parkedIconSize = geometry.parkedOrbIconWidth
+        let activeIconSize = iconVisualSize + (parkedIconSize - iconVisualSize) * frameState.iconCenterBlend
+
         if frameState.iconCenterBlend > 0.35 {
-            Image(systemName: spec.actionSymbol)
-                .font(.system(size: geometry.iconWidth, weight: .semibold))
-                .foregroundColor(palette.textInk)
+            WellnessReminderGlyphView(kind: item.kind, size: activeIconSize, tintColor: palette.textInk)
                 .shadow(color: palette.innerGlowSecondaryColor.opacity(0.75), radius: 3.5 * geometry.scaleFactor, x: 0, y: 0)
-                .frame(width: geometry.iconWidth, height: geometry.iconWidth)
+                .frame(width: activeIconSize, height: activeIconSize)
                 .scaleEffect(frameState.iconScale)
                 .opacity(frameState.iconOpacity)
                 .frame(width: width, height: height, alignment: .center)
@@ -354,11 +356,9 @@ public struct GlassPillSurfaceView: View {
                 .opacity(frameState.textOpacity)
 
             HStack(spacing: geometry.iconToTextGap) {
-                Image(systemName: spec.actionSymbol)
-                    .font(.system(size: geometry.iconWidth, weight: .semibold))
-                    .foregroundColor(palette.textInk)
+                WellnessReminderGlyphView(kind: item.kind, size: iconVisualSize, tintColor: palette.textInk)
                     .shadow(color: palette.innerGlowSecondaryColor.opacity(0.65), radius: 3.5 * geometry.scaleFactor, x: 0, y: 0)
-                    .frame(width: geometry.iconWidth, height: geometry.iconWidth)
+                    .frame(width: geometry.iconWidth, height: iconVisualSize)
                     .scaleEffect(frameState.iconScale)
                     .opacity(frameState.iconOpacity)
 

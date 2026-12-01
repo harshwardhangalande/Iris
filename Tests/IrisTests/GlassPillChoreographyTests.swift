@@ -23,8 +23,10 @@ struct GlassPillChoreographyTests {
         #expect(abs((geom.checkGlyphWidth / h) - 0.29) < 0.015)
         #expect(abs((geom.pillSplitShiftLeft / h) - 0.585) < 0.01)
         #expect(abs((geom.riseTravel / h) - 1.50) < 0.01)
-        #expect(abs((geom.parkedOrbDiameter / h) - 0.35) < 0.03)
-        #expect(abs((geom.parkedOrbIconWidth / h) - 0.14) < 0.02)
+        #expect(geom.parkedOrbDiameter >= 28.0)
+        #expect(geom.parkedOrbIconWidth >= 12.0)
+        #expect(GlassPillGeometry(metrics: WellnessPopupMetrics(scale: Double(WellnessPopupSize.small.scaleFactor))).parkedOrbDiameter >= 28.0)
+        #expect(GlassPillGeometry(metrics: WellnessPopupMetrics(scale: Double(WellnessPopupSize.large.scaleFactor))).parkedOrbDiameter >= 28.0)
         #expect(abs((geom.stackPitch / h) - 1.55) < 0.02)
         #expect(abs((geom.stackCollapseSlide / h) - 0.85) < 0.03)
 
@@ -142,7 +144,7 @@ struct GlassPillChoreographyTests {
         let arcMid = GlassPillKinematics.parkedFlightPoint(from: startPt, to: endPt, progress: 0.5)
         #expect(arcMid.y > startPt.y && arcMid.y < endPt.y)
 
-        // Parked queue preserves oldest-first order (updates matching kind in place without swapping) and evicts oldest past 3
+        // Parked queue preserves oldest-first order (updates matching kind in place without swapping) and evicts oldest past maxParkedOrbs
         var dock: [ParkedOrbEntry] = []
         let t0 = Date()
         ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Water", icon: "drop.fill", kind: "water"), isPreview: false, now: t0, into: &dock)
@@ -154,14 +156,48 @@ struct GlassPillChoreographyTests {
         #expect(dock[1].item.kind == "blink")
         #expect(dock[2].item.kind == "posture")
         ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Breath", icon: "wind", kind: "breath"), isPreview: false, now: t0.addingTimeInterval(4), into: &dock)
-        #expect(dock.count == 3)
+        ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Stretch", icon: "figure.arms.open", kind: "stretch"), isPreview: false, now: t0.addingTimeInterval(5), into: &dock)
+        ParkedOrbWindowController.enqueueParkedEntry(item: WellnessReminderItem(title: "Custom", icon: "sparkles", kind: "custom"), isPreview: false, now: t0.addingTimeInterval(6), maxCount: 5, into: &dock)
+        #expect(dock.count == 5)
         #expect(dock[0].item.kind == "blink")
-        #expect(dock[1].item.kind == "posture")
-        #expect(dock[2].item.kind == "breath")
+        #expect(dock.last?.item.kind == "custom")
 
         let notchVisible = NSRect(x: 0, y: 74, width: 1512, height: 868)
-        let dockRect = ParkedOrbWindowController.dockFrame(forScreenVisible: notchVisible, orbCount: 3, geometry: GlassPillGeometry(metrics: WellnessPopupMetrics(scale: 1.0)))
-        #expect(dockRect.maxY <= notchVisible.maxY)
+        let geom = GlassPillGeometry(metrics: WellnessPopupMetrics(scale: 1.0))
+        let dockRight = ParkedOrbWindowController.dockFrame(
+            forScreenVisible: notchVisible,
+            orbCount: 3,
+            geometry: geom,
+            horizontalPosition: 0.95,
+            verticalPosition: 0.02
+        )
+        let dockLeft = ParkedOrbWindowController.dockFrame(
+            forScreenVisible: notchVisible,
+            orbCount: 2,
+            geometry: geom,
+            horizontalPosition: 0.05,
+            verticalPosition: 0.02
+        )
+        // Must clear menu bar/notch and park on the side screen edge instead of over centered window title bars
+        #expect(dockRight.maxY <= notchVisible.maxY - 10)
+        #expect(dockRight.minX > notchVisible.midX + 200)
+        #expect(dockRight.height > dockLeft.height)
+        #expect(dockLeft.maxX < notchVisible.midX - 200)
+
+        let cappedDock = ParkedOrbWindowController.dockFrame(
+            forScreenVisible: notchVisible,
+            orbCount: 5,
+            geometry: geom,
+            horizontalPosition: 0.95,
+            verticalPosition: 0.02
+        )
+        #expect(cappedDock.height == dockRight.height + 22)
+
+        // Verify custom thick-rounded-stroke reminder shapes produce valid geometry
+        let box = CGRect(x: 0, y: 0, width: 24, height: 24)
+        #expect(!CompactChevronEyesShape().path(in: box).isEmpty)
+        #expect(!WaterDropStrokeShape().path(in: box).isEmpty)
+        #expect(!MorphablePostureArrowShape(morphProgress: 1.0).path(in: box).isEmpty)
     }
 
     @Test("Stack spaces pills 1.55h center-to-center, staggers entrance, and slides survivor 0.85h over 0.70s ease-out")

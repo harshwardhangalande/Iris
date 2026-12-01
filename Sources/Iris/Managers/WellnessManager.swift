@@ -696,7 +696,10 @@ public final class WellnessManager: ObservableObject {
             return
         }
         guard let win = reminderWindow,
-              let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
+              let screen = Self.resolveTargetScreen(preferred: win.screen) else {
+            ParkedOrbWindowController.shared.repositionDockIfVisible()
+            return
+        }
         let anim = AppSettings.shared.reminderAnimation
         let metrics = WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale)
         let insets = Self.frameInsets(for: anim)
@@ -759,6 +762,7 @@ public final class WellnessManager: ObservableObject {
         updateBaseOriginIfNeeded(targetFrame.origin)
         let allowAnimation = animated && !reduceMotion
         win.setFrame(targetFrame, display: true, animate: allowAnimation)
+        ParkedOrbWindowController.shared.repositionDockIfVisible()
 
         if isPreviewActive {
             dismissTimer?.invalidate()

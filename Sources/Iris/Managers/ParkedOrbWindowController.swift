@@ -38,19 +38,22 @@ public struct ParkedOrbMiniBadgeView: View {
     let preset: OrbColorPreset
     let colorTheme: IrisColorTheme
     let isHovered: Bool
+    let overflowCount: Int
 
     public init(
         item: WellnessReminderItem,
         geometry: GlassPillGeometry,
         preset: OrbColorPreset,
         colorTheme: IrisColorTheme,
-        isHovered: Bool = false
+        isHovered: Bool = false,
+        overflowCount: Int = 0
     ) {
         self.item = item
         self.geometry = geometry
         self.preset = preset
         self.colorTheme = colorTheme
         self.isHovered = isHovered
+        self.overflowCount = max(0, overflowCount)
     }
 
     private var reduceTransparency: Bool {
@@ -59,6 +62,13 @@ public struct ParkedOrbMiniBadgeView: View {
 
     private var increaseContrast: Bool {
         (colorSchemeContrast == .increased) || glassManager.systemIncreaseContrast
+    }
+
+    private var usesNativeGlass: Bool {
+        if #available(macOS 26.0, *) {
+            return !reduceTransparency
+        }
+        return false
     }
 
     public var body: some View {
@@ -71,55 +81,104 @@ public struct ParkedOrbMiniBadgeView: View {
             reduceTransparency: reduceTransparency,
             increaseContrast: increaseContrast
         )
-        let symbolName = WellnessPopupCategorySpec.forKind(item.kind).actionSymbol
 
-        ZStack {
-            if !reduceTransparency {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: d * 0.5, alpha: 1.0)
-                    .clipShape(Circle())
+        let orbCore = orbBodyView(diameter: d, palette: palette)
+            .frame(width: d, height: d)
+            .scaleEffect(isHovered ? 1.10 : 1.0)
+            .overlay(alignment: .topTrailing) {
+                if overflowCount > 0 {
+                    Text("+\(overflowCount)")
+                        .font(.system(size: max(9, d * 0.30), weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 4.5)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(Color(red: 0.10, green: 0.10, blue: 0.14).opacity(0.92))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.7)
+                        )
+                        .offset(x: 6, y: -5)
+                }
             }
 
-            Circle()
-                .fill(palette.pillBodyColor)
+        return orbCore
+    }
 
+    @ViewBuilder
+    private func orbBodyView(diameter d: CGFloat, palette: GlassPillPalette) -> some View {
+        let glowAndIcon = ZStack {
             if !reduceTransparency {
                 Circle()
                     .fill(
                         RadialGradient(
                             stops: [
-                                .init(color: palette.innerGlowSecondaryColor.opacity(isHovered ? 0.95 : 0.72), location: 0.0),
-                                .init(color: palette.innerGlowColor, location: 0.45),
+                                .init(color: palette.innerGlowSecondaryColor.opacity(isHovered ? 0.90 : 0.65), location: 0.0),
+                                .init(color: palette.innerGlowColor, location: 0.55),
                                 .init(color: .clear, location: 1.0)
                             ],
-                            center: UnitPoint(x: 0.5, y: 0.65),
+                            center: UnitPoint(x: 0.5, y: 0.68),
                             startRadius: 1,
-                            endRadius: d * 0.65
+                            endRadius: d * 0.62
                         )
                     )
             }
 
-            Circle()
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [palette.topSpecularRimColor, .clear, palette.lowerLavenderRimColor],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: increaseContrast ? 1.4 : 0.9
-                )
-
-            Image(systemName: symbolName)
-                .font(.system(size: geometry.parkedOrbIconWidth, weight: .semibold))
-                .foregroundColor(palette.textInk)
-                .shadow(color: palette.innerGlowSecondaryColor.opacity(0.8), radius: 2.5, x: 0, y: 0)
+            WellnessReminderGlyphView(
+                kind: item.kind,
+                size: geometry.parkedOrbIconWidth,
+                tintColor: palette.textInk
+            )
+            .shadow(color: palette.innerGlowSecondaryColor.opacity(0.75), radius: 2.5, x: 0, y: 0)
         }
-        .frame(width: d, height: d)
-        .scaleEffect(isHovered ? 1.12 : 1.0)
-        .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.42 : 0.16), radius: 5, x: 0, y: 2)
+
+        let hairlineRim = Circle()
+            .strokeBorder(
+                LinearGradient(
+                    colors: [palette.topSpecularRimColor, .clear, palette.lowerLavenderRimColor],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: increaseContrast ? 1.4 : 0.85
+            )
+
+        let prismaticRim = Circle()
+            .strokeBorder(
+                AngularGradient(
+                    gradient: Gradient(colors: palette.prismaticColors),
+                    center: .center,
+                    angle: .degrees(-24)
+                ),
+                lineWidth: increaseContrast ? 1.5 : 0.95
+            )
+            .opacity(reduceTransparency ? 0 : (increaseContrast ? 0.58 : 0.34))
+
+        if #available(macOS 26.0, *), usesNativeGlass {
+            glowAndIcon
+                .overlay(prismaticRim.allowsHitTesting(false))
+                .overlay(hairlineRim.allowsHitTesting(false))
+                .glassEffect(.clear.tint(palette.checkLiquidGlassTint).interactive(), in: .circle)
+                .shadow(color: Color.black.opacity(0.20), radius: 5, x: 0, y: 2)
+        } else {
+            ZStack {
+                if !reduceTransparency {
+                    VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: d * 0.5, alpha: 1.0)
+                        .clipShape(Circle())
+                }
+                Circle()
+                    .fill(palette.checkBodyColor)
+                glowAndIcon
+                prismaticRim
+                hairlineRim
+            }
+            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.38 : 0.16), radius: 5, x: 0, y: 2)
+        }
     }
 }
 
-// MARK: - Top-Center Dock Overlay & 0.60s Flight Window Controller
+// MARK: - Screen-Edge Vertical Stack Dock Overlay & 0.60s Flight Window Controller
 
 public final class ParkedOrbWindowController: ObservableObject {
     public static let shared = ParkedOrbWindowController()
@@ -172,20 +231,51 @@ public final class ParkedOrbWindowController: ObservableObject {
         )
     }
 
+    /// Computes a tidy screen-edge vertical stack frame anchored near the configured popup position,
+    /// safely below the menu bar and away from window title bars.
     public static func dockFrame(
         forScreenVisible visibleFrame: NSRect,
         orbCount: Int,
-        geometry: GlassPillGeometry
+        geometry: GlassPillGeometry,
+        horizontalPosition: CGFloat = WellnessManager.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+        verticalPosition: CGFloat = WellnessManager.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition)
     ) -> NSRect {
-        let count = max(1, orbCount)
-        let d = geometry.parkedOrbDiameter
-        let spacing = max(5.0, geometry.h * 0.18)
-        let width = CGFloat(count) * d + CGFloat(max(0, count - 1)) * spacing + 28
-        let height = d + 20
-        let x = visibleFrame.midX - (width * 0.5)
-        // Strictly clear of menu bar and hardware notch (`visibleFrame.maxY` already sits below menu bar/notch)
-        let y = visibleFrame.maxY - 12 - height
+        let visibleCount = min(GlassPillKinematics.maxVisibleParkedOrbs, max(1, orbCount))
+        let d = max(28.0, geometry.parkedOrbDiameter)
+        let spacing = GlassPillKinematics.parkedOrbStackSpacing
+        let edgeMargin: CGFloat = 14
+        let verticalClearance: CGFloat = 12
+        let width = d + 28
+        let overflowFooterHeight: CGFloat = orbCount > GlassPillKinematics.maxVisibleParkedOrbs ? 22 : 0
+        let height = CGFloat(visibleCount) * d + CGFloat(max(0, visibleCount - 1)) * spacing + 24 + overflowFooterHeight
+
+        let clampedH = min(max(horizontalPosition, 0.0), 1.0)
+        let x: CGFloat = clampedH >= 0.5
+            ? (visibleFrame.maxX - edgeMargin - width)
+            : (visibleFrame.minX + edgeMargin)
+
+        let maxTopY = visibleFrame.maxY - verticalClearance
+        let minBottomY = visibleFrame.minY + verticalClearance
+        let usableY = max(0, (maxTopY - minBottomY) - height)
+        let clampedV = min(max(verticalPosition, 0.0), 1.0)
+        let y = maxTopY - height - (clampedV * usableY)
+
         return NSRect(x: round(x), y: round(y), width: round(width), height: round(height))
+    }
+
+    /// Screen-space center of the next orb landing inside the vertical edge stack.
+    public static func dockDestinationPoint(
+        in dockRect: NSRect,
+        visibleOrbCount: Int,
+        geometry: GlassPillGeometry
+    ) -> CGPoint {
+        let count = min(GlassPillKinematics.maxVisibleParkedOrbs, max(1, visibleOrbCount))
+        let d = max(28.0, geometry.parkedOrbDiameter)
+        let spacing = GlassPillKinematics.parkedOrbStackSpacing
+        let totalStackHeight = CGFloat(count) * d + CGFloat(max(0, count - 1)) * spacing
+        let bottomOfStackY = dockRect.midY - (totalStackHeight * 0.5)
+        let targetSlotCenterY = bottomOfStackY + (d * 0.5)
+        return CGPoint(x: dockRect.midX, y: targetSlotCenterY)
     }
 
     public func flyAndPark(
@@ -215,8 +305,17 @@ public final class ParkedOrbWindowController: ObservableObject {
         targetScreen = target
 
         let geom = GlassPillGeometry(metrics: metrics)
-        let dockRect = Self.dockFrame(forScreenVisible: target.visibleFrame, orbCount: min(GlassPillKinematics.maxParkedOrbs, entries.count + 1), geometry: geom)
-        let destPoint = CGPoint(x: dockRect.midX, y: dockRect.midY)
+        let hPos = WellnessManager.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition)
+        let vPos = WellnessManager.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition)
+        let predictedCount = min(GlassPillKinematics.maxVisibleParkedOrbs, entries.count + 1)
+        let dockRect = Self.dockFrame(
+            forScreenVisible: target.visibleFrame,
+            orbCount: predictedCount,
+            geometry: geom,
+            horizontalPosition: hPos,
+            verticalPosition: vPos
+        )
+        let destPoint = Self.dockDestinationPoint(in: dockRect, visibleOrbCount: predictedCount, geometry: geom)
 
         if reduceMotion || fromScreenPoint == nil {
             parkNow(item: item, isPreview: isPreview, metrics: metrics, screen: target)
@@ -234,6 +333,8 @@ public final class ParkedOrbWindowController: ObservableObject {
             backing: .buffered,
             defer: false
         )
+        panel.isRestorable = false
+        panel.setFrameAutosaveName("")
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.backgroundColor = .clear
@@ -274,6 +375,15 @@ public final class ParkedOrbWindowController: ObservableObject {
         Self.enqueueParkedEntry(item: item, isPreview: isPreview, into: &entries)
         updateDockWindow(metrics: metrics, screen: screen)
         rescheduleExpiryTimer()
+    }
+
+    public func repositionDockIfVisible() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.repositionDockIfVisible() }
+            return
+        }
+        guard !entries.isEmpty, let screen = targetScreen ?? WellnessManager.resolveTargetScreen() else { return }
+        updateDockWindow(metrics: WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale), screen: screen)
     }
 
     public func reopen(_ entry: ParkedOrbEntry) {
@@ -343,7 +453,13 @@ public final class ParkedOrbWindowController: ObservableObject {
             return
         }
         let geom = GlassPillGeometry(metrics: metrics)
-        let rect = Self.dockFrame(forScreenVisible: screen.visibleFrame, orbCount: entries.count, geometry: geom)
+        let rect = Self.dockFrame(
+            forScreenVisible: screen.visibleFrame,
+            orbCount: entries.count,
+            geometry: geom,
+            horizontalPosition: WellnessManager.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
+            verticalPosition: WellnessManager.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition)
+        )
         let view = ParkedOrbDockHostView(
             controller: self,
             geometry: geom
@@ -365,6 +481,8 @@ public final class ParkedOrbWindowController: ObservableObject {
             backing: .buffered,
             defer: false
         )
+        panel.isRestorable = false
+        panel.setFrameAutosaveName("")
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.backgroundColor = .clear
@@ -486,23 +604,37 @@ private struct ParkedOrbFlightOverlayView: View {
     }
 }
 
-// MARK: - Top-Center Dock View (Static Orbs with Hover, Click-to-Reopen & Context Actions)
+// MARK: - Screen-Edge Vertical Stack View (Static Orbs with Hover, Click-to-Reopen & Context Actions)
 
 private final class ParkedOrbDockHoverState: ObservableObject {
     @Published var hoveredId: UUID? = nil
 }
 
 private struct ParkedOrbDockHostView: View {
+    @Environment(\.accessibilityReduceTransparency) private var envReduceTransparency
     @ObservedObject var controller: ParkedOrbWindowController
     @ObservedObject var settings = AppSettings.shared
+    @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @StateObject private var hoverState = ParkedOrbDockHoverState()
 
     let geometry: GlassPillGeometry
 
+    private var reduceTransparency: Bool {
+        envReduceTransparency || glassManager.systemReduceTransparency
+    }
+
     var body: some View {
-        let spacing = max(5.0, geometry.h * 0.18)
-        HStack(spacing: spacing) {
-            ForEach(controller.entries) { entry in
+        let maxVisible = GlassPillKinematics.maxVisibleParkedOrbs
+        let allEntries = controller.entries
+        let displayedEntries: [ParkedOrbEntry] = if allEntries.count > maxVisible, let last = allEntries.last {
+            Array(allEntries.prefix(maxVisible - 1)) + [last]
+        } else {
+            allEntries
+        }
+        let overflow = max(0, allEntries.count - maxVisible)
+
+        let stack = VStack(spacing: GlassPillKinematics.parkedOrbStackSpacing) {
+            ForEach(displayedEntries) { entry in
                 let isHovered = (hoverState.hoveredId == entry.id)
                 Button(action: {
                     if NSEvent.modifierFlags.contains(.option) {
@@ -516,7 +648,8 @@ private struct ParkedOrbDockHostView: View {
                         geometry: geometry,
                         preset: settings.orbColorPreset,
                         colorTheme: settings.colorTheme,
-                        isHovered: isHovered
+                        isHovered: isHovered,
+                        overflowCount: 0
                     )
                 }
                 .buttonStyle(.plain)
@@ -529,8 +662,13 @@ private struct ParkedOrbDockHostView: View {
                 .contextMenu {
                     Button("Open Reminder") { controller.reopen(entry) }
                     Button("Complete Now") { controller.completeDirectly(entry) }
-                    Divider()
-                    Button("Dismiss") { controller.dismissEntry(entry) }
+                    if allEntries.count > 1 {
+                        Divider()
+                        Button("Clear All Parked (\(allEntries.count))") { controller.dismissAll() }
+                    } else {
+                        Divider()
+                        Button("Dismiss") { controller.dismissEntry(entry) }
+                    }
                 }
                 .accessibilityLabel("Parked reminder: \(entry.item.title)")
                 .accessibilityHint("Activate to reopen reminder")
@@ -542,7 +680,34 @@ private struct ParkedOrbDockHostView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+
+        VStack(spacing: 5) {
+            if #available(macOS 26.0, *), !reduceTransparency {
+                GlassEffectContainer(spacing: GlassPillKinematics.parkedOrbStackSpacing + 4) {
+                    stack
+                }
+            } else {
+                stack
+            }
+
+            if overflow > 0 {
+                Text("+\(overflow)")
+                    .font(.system(size: max(10, geometry.parkedOrbDiameter * 0.34), weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color(red: 0.09, green: 0.09, blue: 0.13).opacity(0.88))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                    )
+                    .help("\(overflow) more parked reminder\(overflow == 1 ? "" : "s") queued")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }

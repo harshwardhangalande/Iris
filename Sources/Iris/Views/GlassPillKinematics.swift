@@ -50,8 +50,9 @@ public struct GlassPillGeometry: Equatable, Sendable {
         self.checkStrokeWidth = max(2.0, baseH * 0.056)
         self.pillSplitShiftLeft = (max(28, baseH) + max(6.0, baseH * 0.17)) * 0.5
         self.riseTravel = round(baseH * 1.50)
-        self.parkedOrbDiameter = max(11.0, round(baseH * 0.35 * 2.0) / 2.0)
-        self.parkedOrbIconWidth = max(6.0, baseH * 0.14)
+        let orbDiameter = max(28.0, round(baseH * 0.50 * 2.0) / 2.0)
+        self.parkedOrbDiameter = orbDiameter
+        self.parkedOrbIconWidth = max(12.0, round(orbDiameter * 0.46 * 2.0) / 2.0)
         self.stackPitch = round(baseH * 1.55)
         self.stackCollapseSlide = round(baseH * 0.85)
     }
@@ -384,7 +385,9 @@ public enum GlassPillKinematics {
     public static let defaultRiseDuration: TimeInterval = 1.2
     public static let referenceRiseDuration: TimeInterval = 2.1
     public static let parkedOrbLifetime: TimeInterval = 300.0
-    public static let maxParkedOrbs: Int = 3
+    public static let maxVisibleParkedOrbs: Int = 3
+    public static let maxParkedOrbs: Int = 6
+    public static let parkedOrbStackSpacing: CGFloat = 8.0
     public static let maxVisibleStackCount: Int = 3
     public static let stackStaggerDelay: TimeInterval = 0.15
     public static let stackCollapseSlideDuration: TimeInterval = 0.70

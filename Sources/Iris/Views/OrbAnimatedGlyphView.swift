@@ -1,9 +1,132 @@
 import SwiftUI
 
-// MARK: - Deterministic Eye Blink & Gentle Glance Kinematics (Testable Pure Functions)
+// MARK: - Unified Thick-Rounded-Stroke Reminder Shapes (Consistent Across Pills, Orbs & Settings Previews)
+
+/// Tightly framed thick-rounded chevron eyes (`> <`) for small pill and parked-orb icon slots.
+public struct CompactChevronEyesShape: Shape {
+    public init() {}
+
+    public func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height)
+        guard s > 0 else { return Path() }
+        let midX = rect.midX
+        let midY = rect.midY
+        let halfHeight = s * 0.23
+        let innerApexOffset = s * 0.14
+        let armReachX = s * 0.26
+
+        var path = Path()
+        // Left eye (`>`)
+        path.move(to: CGPoint(x: midX - innerApexOffset - armReachX, y: midY - halfHeight))
+        path.addLine(to: CGPoint(x: midX - innerApexOffset, y: midY))
+        path.addLine(to: CGPoint(x: midX - innerApexOffset - armReachX, y: midY + halfHeight))
+
+        // Right eye (`<`)
+        path.move(to: CGPoint(x: midX + innerApexOffset + armReachX, y: midY - halfHeight))
+        path.addLine(to: CGPoint(x: midX + innerApexOffset, y: midY))
+        path.addLine(to: CGPoint(x: midX + innerApexOffset + armReachX, y: midY + halfHeight))
+        return path
+    }
+}
+
+/// Outlined water droplet shape built for unified thick-rounded-stroke rendering.
+public struct WaterDropStrokeShape: Shape {
+    public init() {}
+
+    public func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height)
+        guard s > 0 else { return Path() }
+        let originX = rect.midX - s * 0.5
+        let originY = rect.midY - s * 0.5
+        func pt(_ nx: CGFloat, _ ny: CGFloat) -> CGPoint {
+            CGPoint(x: originX + nx * s, y: originY + ny * s)
+        }
+
+        var path = Path()
+        path.move(to: pt(0.50, 0.11))
+        path.addCurve(to: pt(0.84, 0.61), control1: pt(0.62, 0.28), control2: pt(0.84, 0.44))
+        path.addCurve(to: pt(0.50, 0.89), control1: pt(0.84, 0.78), control2: pt(0.69, 0.89))
+        path.addCurve(to: pt(0.16, 0.61), control1: pt(0.31, 0.89), control2: pt(0.16, 0.78))
+        path.addCurve(to: pt(0.50, 0.11), control1: pt(0.16, 0.44), control2: pt(0.38, 0.28))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - Unified Reminder Icon View (Pills, Parked Orbs & Static Previews)
+
+public struct WellnessReminderGlyphView: View {
+    let kind: String
+    let size: CGFloat
+    let tintColor: Color
+
+    public init(kind: String, size: CGFloat, tintColor: Color) {
+        self.kind = kind
+        self.size = size
+        self.tintColor = tintColor
+    }
+
+    public static func roundedStrokeWidth(for size: CGFloat) -> CGFloat {
+        max(1.5, size * 0.135)
+    }
+
+    public var body: some View {
+        let strokeW = Self.roundedStrokeWidth(for: size)
+        let strokeStyle = StrokeStyle(lineWidth: strokeW, lineCap: .round, lineJoin: .round)
+
+        Group {
+            switch kind {
+            case "blink":
+                CompactChevronEyesShape()
+                    .stroke(tintColor, style: strokeStyle)
+                    .frame(width: size, height: size)
+
+            case "water":
+                ZStack {
+                    WaterDropStrokeShape()
+                        .fill(tintColor.opacity(0.22))
+                    WaterDropStrokeShape()
+                        .stroke(tintColor, style: strokeStyle)
+                }
+                .frame(width: size, height: size)
+
+            case "posture":
+                MorphablePostureArrowShape(morphProgress: 1.0)
+                    .stroke(tintColor, style: strokeStyle)
+                    .frame(width: size, height: size)
+
+            case "breath":
+                ZStack {
+                    Circle()
+                        .stroke(tintColor.opacity(0.42), style: strokeStyle)
+                        .frame(width: size * 0.84, height: size * 0.84)
+                    Circle()
+                        .stroke(tintColor, style: strokeStyle)
+                        .frame(width: size * 0.42, height: size * 0.42)
+                }
+                .frame(width: size, height: size)
+
+            case "stretch":
+                StretchReachOrbIconView(
+                    reachProgress: 0.88,
+                    iconSize: size,
+                    inkColor: tintColor
+                )
+
+            default:
+                Image(systemName: WellnessPopupCategorySpec.forKind(kind).actionSymbol)
+                    .font(.system(size: size * 0.82, weight: .semibold))
+                    .foregroundColor(tintColor)
+                    .frame(width: size, height: size)
+            }
+        }
+    }
+}
+
+// MARK: - Deterministic Eye Blink & Gentle Glance Kinematics (Preserved Test Compatibility)
 public struct OrbEyeFrameState: Equatable, Sendable {
-    public let openness: CGFloat       // 0.14 (closed slit) ... 1.0 (open round eye)
-    public let glanceOffsetX: CGFloat  // -1.6 ... +1.6 horizontal gaze drift
+    public let openness: CGFloat
+    public let glanceOffsetX: CGFloat
     public let glanceOffsetY: CGFloat
 
     public init(openness: CGFloat, glanceOffsetX: CGFloat, glanceOffsetY: CGFloat) {
@@ -16,8 +139,6 @@ public struct OrbEyeFrameState: Equatable, Sendable {
 public enum OrbBlinkKinematics {
     public static let cycleDuration: TimeInterval = 3.42
 
-    /// Double-blink timeline (~0.10s close, ~0.15s open, brief gap, second blink, 2.8s calm rest)
-    /// with an occasional gentle lateral glance during alternate rest windows.
     public static func sample(elapsedSeconds: TimeInterval) -> OrbEyeFrameState {
         let safeElapsed = max(0, elapsedSeconds)
         let cycleIndex = Int(floor(safeElapsed / cycleDuration))
@@ -26,29 +147,23 @@ public enum OrbBlinkKinematics {
         let openness: CGFloat
         switch t {
         case 0.00..<0.10:
-            // First close (0.10s)
             let p = CGFloat(t / 0.10)
             openness = 1.0 - (0.84 * easeInQuad(p))
         case 0.10..<0.25:
-            // First open (0.15s)
             let p = CGFloat((t - 0.10) / 0.15)
             openness = 0.16 + (0.84 * easeOutQuad(p))
         case 0.25..<0.37:
-            // Gap between double blinks (0.12s)
             openness = 1.0
         case 0.37..<0.47:
-            // Second close (0.10s)
             let p = CGFloat((t - 0.37) / 0.10)
             openness = 1.0 - (0.84 * easeInQuad(p))
         case 0.47..<0.62:
-            // Second open (0.15s)
             let p = CGFloat((t - 0.47) / 0.15)
             openness = 0.16 + (0.84 * easeOutQuad(p))
         default:
             openness = 1.0
         }
 
-        // Occasional gentle glance every 2nd cycle between 1.25s and 2.15s
         var glanceX: CGFloat = 0
         if cycleIndex % 2 == 1, t >= 1.25, t <= 2.15 {
             let local = (t - 1.25) / 0.90
@@ -75,7 +190,7 @@ private final class OrbAnimatedGlyphModel: ObservableObject {
     var startDate: Date = Date()
 }
 
-// MARK: - Code-Drawn Animated Reminder Glyph (Canvas Double-Blinking Eyes & Tasteful Idle Icon Motion)
+// MARK: - Animated Reminder Glyph Preview (Chevron-Eye Blink Scene + Unified Thick-Rounded Strokes)
 public struct OrbAnimatedGlyphView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -114,7 +229,7 @@ public struct OrbAnimatedGlyphView: View {
                     .animation(.easeInOut(duration: 0.20), value: kind)
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isActive || reduceMotion)) { timeline in
-                    let elapsed = timeline.date.timeIntervalSince(model.startDate)
+                    let elapsed = max(0, timeline.date.timeIntervalSince(model.startDate))
                     animatedGlyphView(elapsed: elapsed)
                 }
             }
@@ -128,121 +243,91 @@ public struct OrbAnimatedGlyphView: View {
     @ViewBuilder
     private var staticGlyphView: some View {
         if kind == "blink" {
-            eyeCanvas(state: OrbEyeFrameState(openness: 1.0, glanceOffsetX: 0, glanceOffsetY: 0))
+            // Static / Reduce Motion: show crisp chevron eyes from blink spec with thick rounded strokes
+            BlinkOrbIconView(
+                eyeState: .restingChevrons,
+                orbDiameter: size * 1.48,
+                inkColor: tintColor,
+                reduceMotion: false
+            )
+            .frame(width: size, height: size)
         } else {
-            Image(systemName: WellnessPopupCategorySpec.forKind(kind).actionSymbol)
-                .font(.system(size: size * 0.78, weight: .semibold))
-                .foregroundColor(tintColor)
-                .frame(width: size, height: size)
+            WellnessReminderGlyphView(kind: kind, size: size, tintColor: tintColor)
         }
     }
 
     @ViewBuilder
     private func animatedGlyphView(elapsed: TimeInterval) -> some View {
+        let strokeW = WellnessReminderGlyphView.roundedStrokeWidth(for: size)
+        let strokeStyle = StrokeStyle(lineWidth: strokeW, lineCap: .round, lineJoin: .round)
+
         switch kind {
         case "blink":
-            let frame = OrbBlinkKinematics.sample(elapsedSeconds: elapsed)
-            eyeCanvas(state: frame)
+            // Loops smoothly through open chevrons -> squash -> blink twice -> happy arcs -> calm hold
+            let cycle = 3.55
+            let local = elapsed.truncatingRemainder(dividingBy: cycle)
+            let sceneTime = 0.55 + local
+            let eyeState = BlinkOrbKinematics.sample(at: sceneTime)
+            let fadeTail = local > 3.25 ? max(0.0, 1.0 - (local - 3.25) / 0.30) : (local < 0.14 ? (local / 0.14) : 1.0)
+            BlinkOrbIconView(
+                eyeState: eyeState,
+                orbDiameter: size * 1.48,
+                inkColor: tintColor,
+                reduceMotion: false
+            )
+            .opacity(0.25 + 0.75 * fadeTail)
+            .frame(width: size, height: size)
 
         case "water":
-            // Gentle droplet wobble + buoyant vertical bob
-            let angle = sin(elapsed * 2.5) * 6.5
-            let bob = cos(elapsed * 2.5) * (size * 0.055)
-            Image(systemName: "drop.fill")
-                .font(.system(size: size * 0.78, weight: .semibold))
-                .foregroundColor(tintColor)
-                .rotationEffect(.degrees(angle), anchor: .bottom)
-                .offset(y: bob)
-                .frame(width: size, height: size)
-
-        case "breath":
-            // Expanding/contracting calm concentric halo + center breath bead
-            let wave = (sin(elapsed * 1.8) + 1.0) * 0.5 // 0...1 (~3.5s cycle)
+            let fillPhase = 0.45 + 0.42 * ((sin(elapsed * 2.2) + 1.0) * 0.5)
+            let angle = sin(elapsed * 2.2) * 5.0
             ZStack {
-                Circle()
-                    .stroke(tintColor.opacity(0.32 + 0.30 * (1.0 - wave)), lineWidth: max(1.1, size * 0.08))
-                    .frame(width: size * (0.58 + 0.34 * wave), height: size * (0.58 + 0.34 * wave))
-                Circle()
-                    .fill(tintColor)
-                    .frame(width: size * (0.34 + 0.14 * wave), height: size * (0.34 + 0.14 * wave))
+                WaterDropStrokeShape()
+                    .fill(tintColor.opacity(0.88))
+                    .mask(
+                        GeometryReader { geo in
+                            let h = geo.size.height * fillPhase
+                            Rectangle()
+                                .frame(width: geo.size.width, height: h)
+                                .position(x: geo.size.width * 0.5, y: geo.size.height - h * 0.5)
+                        }
+                    )
+                WaterDropStrokeShape()
+                    .stroke(tintColor, style: strokeStyle)
             }
+            .rotationEffect(.degrees(angle), anchor: .bottom)
             .frame(width: size, height: size)
 
         case "posture":
-            // Subtle tall-spine vertical poise lift
-            let lift = -max(0, sin(elapsed * 1.9)) * (size * 0.08)
-            Image(systemName: "figure.walk")
-                .font(.system(size: size * 0.76, weight: .semibold))
-                .foregroundColor(tintColor)
-                .offset(y: lift)
+            let wave = (sin(elapsed * 2.1 - .pi * 0.5) + 1.0) * 0.5
+            let morph = 0.52 + 0.48 * wave
+            MorphablePostureArrowShape(morphProgress: morph)
+                .stroke(tintColor, style: strokeStyle)
+                .offset(y: -wave * size * 0.05)
                 .frame(width: size, height: size)
+
+        case "breath":
+            let wave = (sin(elapsed * 1.8) + 1.0) * 0.5 // ~3.5s inhale/exhale cycle
+            ZStack {
+                Circle()
+                    .stroke(tintColor.opacity(0.36 + 0.34 * (1.0 - wave)), style: strokeStyle)
+                    .frame(width: size * (0.64 + 0.28 * wave), height: size * (0.64 + 0.28 * wave))
+                Circle()
+                    .stroke(tintColor, style: strokeStyle)
+                    .frame(width: size * (0.28 + 0.16 * wave), height: size * (0.28 + 0.16 * wave))
+            }
+            .frame(width: size, height: size)
 
         case "stretch":
-            // Gentle overhead stretch breathe & tilt
-            let expand = 0.94 + 0.10 * ((sin(elapsed * 2.1) + 1.0) * 0.5)
-            let sway = sin(elapsed * 2.1) * 4.0
-            Image(systemName: "figure.arms.open")
-                .font(.system(size: size * 0.76, weight: .semibold))
-                .foregroundColor(tintColor)
-                .scaleEffect(expand)
-                .rotationEffect(.degrees(sway))
-                .frame(width: size, height: size)
+            let reach = 0.35 + 0.65 * ((sin(elapsed * 2.1 - .pi * 0.5) + 1.0) * 0.5)
+            StretchReachOrbIconView(
+                reachProgress: reach,
+                iconSize: size,
+                inkColor: tintColor
+            )
 
         default:
-            Image(systemName: WellnessPopupCategorySpec.forKind(kind).actionSymbol)
-                .font(.system(size: size * 0.78, weight: .semibold))
-                .foregroundColor(tintColor)
-                .frame(width: size, height: size)
+            WellnessReminderGlyphView(kind: kind, size: size, tintColor: tintColor)
         }
-    }
-
-    private func eyeCanvas(state: OrbEyeFrameState) -> some View {
-        Canvas { context, canvasSize in
-            let w = canvasSize.width
-            let h = canvasSize.height
-            let eyeDiameter = min(w * 0.36, h * 0.44)
-            let spacing = eyeDiameter * 0.42
-            let centerY = h * 0.5
-            let leftCenterX = (w * 0.5) - (eyeDiameter * 0.5 + spacing * 0.5)
-            let rightCenterX = (w * 0.5) + (eyeDiameter * 0.5 + spacing * 0.5)
-
-            let openHeight = eyeDiameter * max(0.16, state.openness)
-            let eyeCenters = [
-                CGPoint(x: leftCenterX, y: centerY),
-                CGPoint(x: rightCenterX, y: centerY)
-            ]
-
-            let lookX: CGFloat
-            let lookY: CGFloat
-            if isHovered {
-                lookX = min(max(hoverPointerNormalized.width, -1), 1) * (eyeDiameter * 0.20)
-                lookY = min(max(hoverPointerNormalized.height, -1), 1) * (eyeDiameter * 0.16)
-            } else {
-                lookX = state.glanceOffsetX * (eyeDiameter / 8.0)
-                lookY = state.glanceOffsetY * (eyeDiameter / 8.0)
-            }
-
-            for center in eyeCenters {
-                let eyeRect = CGRect(
-                    x: center.x - eyeDiameter * 0.5,
-                    y: center.y - openHeight * 0.5,
-                    width: eyeDiameter,
-                    height: openHeight
-                )
-                context.fill(Path(ellipseIn: eyeRect), with: .color(tintColor))
-
-                if state.openness > 0.55 {
-                    let pupilSize = eyeDiameter * 0.36
-                    let pupilRect = CGRect(
-                        x: center.x + lookX - pupilSize * 0.5,
-                        y: center.y + lookY - pupilSize * 0.5,
-                        width: pupilSize,
-                        height: pupilSize
-                    )
-                    context.fill(Path(ellipseIn: pupilRect), with: .color(pupilCutoutColor))
-                }
-            }
-        }
-        .frame(width: size * 1.18, height: size)
     }
 }
