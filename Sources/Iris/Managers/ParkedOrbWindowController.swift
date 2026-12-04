@@ -155,6 +155,20 @@ public struct ParkedOrbMiniBadgeView: View {
             )
             .opacity(reduceTransparency ? 0 : (increaseContrast ? 0.58 : 0.34))
 
+        let opticalOrbFallback = ZStack {
+            if !reduceTransparency {
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: d * 0.5, alpha: 1.0)
+                    .clipShape(Circle())
+            }
+            Circle()
+                .fill(palette.checkBodyColor)
+            glowAndIcon
+            prismaticRim
+            hairlineRim
+        }
+        .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.38 : 0.16), radius: 5, x: 0, y: 2)
+
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *), usesNativeGlass {
             glowAndIcon
                 .overlay(prismaticRim.allowsHitTesting(false))
@@ -162,19 +176,11 @@ public struct ParkedOrbMiniBadgeView: View {
                 .glassEffect(.clear.tint(palette.checkLiquidGlassTint).interactive(), in: .circle)
                 .shadow(color: Color.black.opacity(0.20), radius: 5, x: 0, y: 2)
         } else {
-            ZStack {
-                if !reduceTransparency {
-                    VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: d * 0.5, alpha: 1.0)
-                        .clipShape(Circle())
-                }
-                Circle()
-                    .fill(palette.checkBodyColor)
-                glowAndIcon
-                prismaticRim
-                hairlineRim
-            }
-            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.38 : 0.16), radius: 5, x: 0, y: 2)
+            opticalOrbFallback
         }
+        #else
+        opticalOrbFallback
+        #endif
     }
 }
 
@@ -682,6 +688,7 @@ private struct ParkedOrbDockHostView: View {
         }
 
         VStack(spacing: 5) {
+            #if compiler(>=6.2)
             if #available(macOS 26.0, *), !reduceTransparency {
                 GlassEffectContainer(spacing: GlassPillKinematics.parkedOrbStackSpacing + 4) {
                     stack
@@ -689,6 +696,9 @@ private struct ParkedOrbDockHostView: View {
             } else {
                 stack
             }
+            #else
+            stack
+            #endif
 
             if overflow > 0 {
                 Text("+\(overflow)")

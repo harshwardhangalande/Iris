@@ -467,32 +467,40 @@ public struct PostureRiseOrbView: View {
             )
             .frame(width: width, height: height)
 
+        let fallbackLayer = ZStack {
+            VisualEffectBlur(
+                material: .hudWindow,
+                blendingMode: .behindWindow,
+                cornerRadius: width * 0.5,
+                alpha: 0.72
+            )
+            .frame(width: width, height: height)
+            .clipShape(Capsule(style: .continuous))
+
+            glassFill
+        }
+        .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2.5)
+
         if reduceTransparency || fixedTime != nil {
             glassFill
                 .shadow(color: Color.black.opacity(0.26), radius: 5, x: 0, y: 2)
-        } else if #available(macOS 26.0, *) {
-            ZStack {
-                Capsule(style: .continuous)
-                    .fill(Color.clear)
-                    .frame(width: width, height: height)
-                    .glassEffect(.clear.tint(palette.darkGlassOverlayColor).interactive(), in: .capsule)
-                glassFill
-            }
-            .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2.5)
         } else {
-            ZStack {
-                VisualEffectBlur(
-                    material: .hudWindow,
-                    blendingMode: .behindWindow,
-                    cornerRadius: width * 0.5,
-                    alpha: 0.72
-                )
-                .frame(width: width, height: height)
-                .clipShape(Capsule(style: .continuous))
-
-                glassFill
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                ZStack {
+                    Capsule(style: .continuous)
+                        .fill(Color.clear)
+                        .frame(width: width, height: height)
+                        .glassEffect(.clear.tint(palette.darkGlassOverlayColor).interactive(), in: .capsule)
+                    glassFill
+                }
+                .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2.5)
+            } else {
+                fallbackLayer
             }
-            .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2.5)
+            #else
+            fallbackLayer
+            #endif
         }
     }
 

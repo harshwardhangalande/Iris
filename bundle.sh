@@ -56,7 +56,7 @@ elif [ -f "Resources/AppIcon.icns" ]; then
 fi
 
 # Copy SPM resource bundle matching build config (avoid index-build cache)
-SPM_BUNDLE=$(find .build -not -path "*/index-build/*" -path "*$BUNDLE_SEARCH_SUBPATH*" -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
+SPM_BUNDLE=$(find .build -not -path "*/index-build/*" -iname "*$BUNDLE_SEARCH_SUBPATH*" -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
 if [ -z "$SPM_BUNDLE" ]; then
     SPM_BUNDLE=$(find .build -not -path "*/index-build/*" -name "Iris_Iris.bundle" 2>/dev/null | head -n 1)
 fi

@@ -281,35 +281,8 @@ public struct GlassPillSurfaceView: View {
             }
             .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.30 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
             .allowsHitTesting(false)
-        } else if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
-            // Native macOS 26+ Liquid Glass container drives pill <-> button split and merge-into-droplet morphing via layout spacing.
-            let showCheck = frameState.checkEmergeProgress > 0.01 && frameState.dropletCollapseProgress < 0.72
-            let checkScale = max(0.28, frameState.checkEmergeProgress)
-                * (isConfirmPressed ? 0.94 : (isConfirmHovered ? 1.03 : 1.0))
-                * (1.0 - frameState.dropletCollapseProgress * 0.65)
-            let bridgeFactor = max(
-                frameState.mergeBridgeProgress,
-                (showCheck && frameState.checkEmergeProgress < 0.78) ? (1.0 - frameState.checkEmergeProgress / 0.78) : 0
-            )
-            let nativeContainerSpacing = geometry.checkGap * (0.40 + 2.40 * bridgeFactor)
-            let hstackGap = showCheck
-                ? (geometry.checkGap - (1.0 - frameState.checkEmergeProgress) * (geometry.checkGap + geometry.checkDiameter))
-                : 0
-            let rimBridgeFade = Double(max(0, 1.0 - bridgeFactor * 2.2))
-
-            GlassEffectContainer(spacing: nativeContainerSpacing) {
-                HStack(spacing: hstackGap) {
-                    pillCapsuleBody(width: currentWidth * collapsedScale, height: max(6.0, h * activeScaleY), rimFade: rimBridgeFade)
-
-                    if showCheck {
-                        checkButtonView(diameter: geometry.checkDiameter, rimFade: rimBridgeFade)
-                            .scaleEffect(checkScale)
-                            .opacity(min(1.0, Double(frameState.checkEmergeProgress) * 1.4))
-                    }
-                }
-            }
         } else {
-            ZStack {
+            let opticalLayer = ZStack {
                 pillCapsuleBody(width: currentWidth, height: h, rimFade: 1.0)
                     .scaleEffect(x: collapsedScale, y: activeScaleY, anchor: .center)
                     .offset(x: pillCenterX)
@@ -325,6 +298,41 @@ public struct GlassPillSurfaceView: View {
                         .offset(x: checkCenterX)
                 }
             }
+
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
+                // Native macOS 26+ Liquid Glass container drives pill <-> button split and merge-into-droplet morphing via layout spacing.
+                let showCheck = frameState.checkEmergeProgress > 0.01 && frameState.dropletCollapseProgress < 0.72
+                let checkScale = max(0.28, frameState.checkEmergeProgress)
+                    * (isConfirmPressed ? 0.94 : (isConfirmHovered ? 1.03 : 1.0))
+                    * (1.0 - frameState.dropletCollapseProgress * 0.65)
+                let bridgeFactor = max(
+                    frameState.mergeBridgeProgress,
+                    (showCheck && frameState.checkEmergeProgress < 0.78) ? (1.0 - frameState.checkEmergeProgress / 0.78) : 0
+                )
+                let nativeContainerSpacing = geometry.checkGap * (0.40 + 2.40 * bridgeFactor)
+                let hstackGap = showCheck
+                    ? (geometry.checkGap - (1.0 - frameState.checkEmergeProgress) * (geometry.checkGap + geometry.checkDiameter))
+                    : 0
+                let rimBridgeFade = Double(max(0, 1.0 - bridgeFactor * 2.2))
+
+                GlassEffectContainer(spacing: nativeContainerSpacing) {
+                    HStack(spacing: hstackGap) {
+                        pillCapsuleBody(width: currentWidth * collapsedScale, height: max(6.0, h * activeScaleY), rimFade: rimBridgeFade)
+
+                        if showCheck {
+                            checkButtonView(diameter: geometry.checkDiameter, rimFade: rimBridgeFade)
+                                .scaleEffect(checkScale)
+                                .opacity(min(1.0, Double(frameState.checkEmergeProgress) * 1.4))
+                        }
+                    }
+                }
+            } else {
+                opticalLayer
+            }
+            #else
+            opticalLayer
+            #endif
         }
     }
 
@@ -429,6 +437,19 @@ public struct GlassPillSurfaceView: View {
         .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
         .accessibilityHint(holdToConfirm ? "Hold the confirm button to complete, or press Return" : "Click to confirm or swipe right to dismiss")
 
+        let opticalFallbackPill = clickablePill
+            .background(
+                opticalSurfaceShell(
+                    in: Capsule(style: .continuous),
+                    cornerRadius: cornerRadius,
+                    glowWidth: width,
+                    glowHeight: height,
+                    skipBehindWindowBlur: false
+                )
+            )
+            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
             clickablePill
                 .overlay(
@@ -441,18 +462,11 @@ public struct GlassPillSurfaceView: View {
                 .glassEffectTransition(.matchedGeometry)
                 .shadow(color: Color.black.opacity(0.16), radius: 7 * geometry.scaleFactor, x: 0, y: 2.5 * geometry.scaleFactor)
         } else {
-            clickablePill
-                .background(
-                    opticalSurfaceShell(
-                        in: Capsule(style: .continuous),
-                        cornerRadius: cornerRadius,
-                        glowWidth: width,
-                        glowHeight: height,
-                        skipBehindWindowBlur: false
-                    )
-                )
-                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+            opticalFallbackPill
         }
+        #else
+        opticalFallbackPill
+        #endif
     }
 
     @ViewBuilder
@@ -580,6 +594,24 @@ public struct GlassPillSurfaceView: View {
         .accessibilityLabel(holdToConfirm ? "Hold to confirm \(spec.categoryLabel.lowercased())" : "Confirm \(spec.actionVerb.lowercased())")
         .accessibilityHint(holdToConfirm ? "Press and hold briefly, or press Return to confirm immediately" : spec.accessibilityHint)
 
+        let opticalCircleBg = ZStack {
+            if !reduceTransparency {
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: diameter * 0.5, alpha: 1.0)
+                    .clipShape(shape)
+            }
+            shape.fill(palette.checkBodyColor)
+            if !reduceTransparency && holdProgress > 0.01 {
+                shape.fill(palette.holdProgressColor.opacity(0.14 * holdProgress))
+            }
+            rimOverlay(in: shape)
+        }
+        .allowsHitTesting(false)
+
+        let opticalCircleFallback = buttonBody
+            .background(opticalCircleBg)
+            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
             buttonBody
                 .overlay(
@@ -592,23 +624,11 @@ public struct GlassPillSurfaceView: View {
                 .glassEffectTransition(.matchedGeometry)
                 .shadow(color: Color.black.opacity(0.16), radius: 7 * geometry.scaleFactor, x: 0, y: 2.5 * geometry.scaleFactor)
         } else {
-            let opticalCircleBg = ZStack {
-                if !reduceTransparency {
-                    VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: diameter * 0.5, alpha: 1.0)
-                        .clipShape(shape)
-                }
-                shape.fill(palette.checkBodyColor)
-                if !reduceTransparency && holdProgress > 0.01 {
-                    shape.fill(palette.holdProgressColor.opacity(0.14 * holdProgress))
-                }
-                rimOverlay(in: shape)
-            }
-            .allowsHitTesting(false)
-
-            buttonBody
-                .background(opticalCircleBg)
-                .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+            opticalCircleFallback
         }
+        #else
+        opticalCircleFallback
+        #endif
     }
 }
 

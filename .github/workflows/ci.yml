@@ -19,14 +19,11 @@ jobs:
       - name: Build and run tests
         run: |
           DEV_DIR=$(xcode-select -p)
-          PLUGIN_PATH="${DEV_DIR}/usr/lib/swift/host/plugins/testing"
-          if [ ! -d "$PLUGIN_PATH" ]; then
-            PLUGIN_PATH="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
-          fi
-          if [ -d "$PLUGIN_PATH" ]; then
-            swift test -Xswiftc -plugin-path -Xswiftc "$PLUGIN_PATH"
+          CLT_PLUGIN="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
+          if [ "$DEV_DIR" = "/Library/Developer/CommandLineTools" ] && [ -d "$CLT_PLUGIN" ]; then
+            swift test --no-parallel -Xswiftc -plugin-path -Xswiftc "$CLT_PLUGIN"
           else
-            swift test
+            swift test --no-parallel
           fi
 
       - name: Package release app bundle
