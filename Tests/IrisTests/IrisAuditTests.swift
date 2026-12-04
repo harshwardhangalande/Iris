@@ -388,7 +388,7 @@ struct IrisAuditTests {
         }
     }
 
-    @Test("All 26 bundled MIT audio assets resolve cleanly and decode via AVAudioPlayer")
+    @Test("All 26 bundled MIT audio assets resolve cleanly and decode via AVAudioFile")
     func bundledMITAudioAssetsResolveAndDecode() throws {
         let expectedNames: [String] = [
             "bell-start", "bell-end",
@@ -411,8 +411,10 @@ struct IrisAuditTests {
         #expect(expectedNames.count == 26)
         for name in expectedNames {
             let url = try #require(AudioPlayerService.shared.resolveSoundURL(named: name), "Missing sound asset: \(name)")
-            let player = try AVAudioPlayer(contentsOf: url)
-            #expect(player.duration > 0.02, "Invalid duration for sound asset: \(name)")
+            let audioFile = try AVAudioFile(forReading: url)
+            let sampleRate = audioFile.processingFormat.sampleRate
+            let duration = sampleRate > 0 ? Double(audioFile.length) / sampleRate : 0
+            #expect(duration > 0.02, "Invalid duration for sound asset: \(name)")
         }
     }
 }
