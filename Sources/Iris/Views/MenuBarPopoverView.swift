@@ -428,6 +428,97 @@ public struct AnimatedRainbowGaugeView: View {
     }
 }
 
+// MARK: - Next Break Ring Pure Presentation Helpers
+public struct NextBreakRingPresentation {
+    public static func progress(timeRemaining: TimeInterval, totalInterval: TimeInterval) -> CGFloat {
+        let safeTotal = max(1.0, totalInterval)
+        let clampedRemaining = max(0.0, timeRemaining)
+        let ratio = 1.0 - (clampedRemaining / safeTotal)
+        return CGFloat(min(1.0, max(0.0, ratio)))
+    }
+
+    public static func formattedBreakDuration(_ duration: TimeInterval) -> String {
+        let totalSeconds = max(1, Int(duration.rounded()))
+        if totalSeconds < 60 {
+            return "\(totalSeconds) s"
+        }
+        let minutes = totalSeconds / 60
+        let seconds = totalSeconds % 60
+        if seconds == 0 {
+            return "\(minutes) m"
+        }
+        return "\(minutes) m \(seconds) s"
+    }
+
+    public static func breakTypeCaption(for breakType: BreakType, settings: AppSettings) -> String {
+        breakTypeCaption(
+            for: breakType,
+            shortBreakDuration: settings.shortBreakDuration,
+            longBreakDuration: settings.longBreakDuration
+        )
+    }
+
+    public static func breakTypeCaption(
+        for breakType: BreakType,
+        shortBreakDuration: TimeInterval,
+        longBreakDuration: TimeInterval
+    ) -> String {
+        switch breakType {
+        case .shortBreak:
+            return "Short break · \(formattedBreakDuration(shortBreakDuration))"
+        case .longBreak:
+            return "Long break · \(formattedBreakDuration(longBreakDuration))"
+        case .custom(let duration, let title):
+            return "\(title) · \(formattedBreakDuration(duration))"
+        }
+    }
+
+    public static func accessibleBreakTypeLabel(for breakType: BreakType, settings: AppSettings) -> String {
+        switch breakType {
+        case .shortBreak:
+            return "Short break, \(accessibleDuration(seconds: Int(settings.shortBreakDuration.rounded())))"
+        case .longBreak:
+            return "Long break, \(accessibleDuration(seconds: Int(settings.longBreakDuration.rounded())))"
+        case .custom(let duration, let title):
+            return "\(title), \(accessibleDuration(seconds: Int(duration.rounded())))"
+        }
+    }
+
+    public static func accessibleCountdownLabel(secondsRemaining: TimeInterval, state: AppState) -> String {
+        let spoken = accessibleDuration(seconds: max(0, Int(secondsRemaining)))
+        switch state {
+        case .working:
+            return "Next break in \(spoken)"
+        case .paused(let reason):
+            if let reason, !reason.isEmpty {
+                return "Paused: \(reason), \(spoken) remaining"
+            }
+            return "Paused, \(spoken) remaining"
+        case .idle:
+            return "Idle, \(spoken) remaining"
+        case .inBreak(let type):
+            return "\(type.title) in progress, \(spoken) remaining"
+        }
+    }
+
+    public static func accessibleDuration(seconds: Int) -> String {
+        let clamped = max(0, seconds)
+        let mins = clamped / 60
+        let secs = clamped % 60
+        if mins > 0 && secs > 0 {
+            let minUnit = mins == 1 ? "minute" : "minutes"
+            let secUnit = secs == 1 ? "second" : "seconds"
+            return "\(mins) \(minUnit) \(secs) \(secUnit)"
+        } else if mins > 0 {
+            let minUnit = mins == 1 ? "minute" : "minutes"
+            return "\(mins) \(minUnit)"
+        } else {
+            let secUnit = secs == 1 ? "second" : "seconds"
+            return "\(secs) \(secUnit)"
+        }
+    }
+}
+
 public struct MenuBarPopoverView: View {
     @ObservedObject var vm: PopoverViewModel
 
@@ -443,7 +534,7 @@ public struct MenuBarPopoverView: View {
                 Color.clear
             }
         }
-        .frame(width: 384, height: 316, alignment: .top)
+        .frame(width: 384, height: 340, alignment: .top)
         .background(Color.clear)
     }
 }
@@ -489,6 +580,18 @@ private struct MenuBarPopoverContentView: View {
 
     private var dividerColor: Color {
         isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.1)
+    }
+
+    private var ringTrackColor: Color {
+        isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10)
+    }
+
+    private var tileSurfaceBg: Color {
+        isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.06)
+    }
+
+    private var tileBorderColor: Color {
+        isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
     }
 
     private var primaryButtonBg: Color {
@@ -565,7 +668,7 @@ private struct MenuBarPopoverContentView: View {
             .mask(Rectangle().padding(.top, -22))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(width: 384, height: 316, alignment: .top)
+        .frame(width: 384, height: 340, alignment: .top)
         .background(Color.clear)
     }
 
@@ -708,12 +811,12 @@ private struct MenuBarPopoverContentView: View {
             if !timerManager.isWorkModeActive {
                 stoppedClassicNowView
             } else {
-                runningClassicNowView
+                runningNowView
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 2)
-        .padding(.bottom, 12)
+        .padding(.top, timerManager.isWorkModeActive ? 6 : 2)
+        .padding(.bottom, timerManager.isWorkModeActive ? 14 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -757,124 +860,267 @@ private struct MenuBarPopoverContentView: View {
         }
     }
 
-    private var runningClassicNowView: some View {
-        let classicGoal = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
-        let snoozeText = stats.remainingSnoozesToday > 0 ? "Snooze 5m" : "No Snoozes"
-        return VStack(spacing: 0) {
-            VStack(spacing: 3) {
-                countdownDigitsText(formattedRemainingTime, size: 34, weight: .semibold)
-            }
+    private var runningNowView: some View {
+        let nowGoal = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
+        let hasSnoozes = stats.remainingSnoozesToday > 0
+        let streakDays = stats.currentStreakDays
+        let streakValue = "\(streakDays) \(streakDays == 1 ? "day" : "days")"
 
-            Spacer(minLength: 8)
+        return VStack(spacing: 12) {
+            nowHeroSection
 
-            HStack(spacing: 10) {
-                Button(action: {
-                    timerManager.triggerBreak(type: timerManager.nextBreakType)
-                }) {
-                    Text("Take Break Now")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundColor(primaryButtonFg)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(primaryButtonBg))
-                }
-                .buttonStyle(.plain)
-                .satisfyingPopOnHover()
-
-                Button(action: {
-                    timerManager.snoozeBreak(seconds: 300)
-                }) {
-                    Text(snoozeText)
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundColor(primaryText)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                                .fill(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                                .strokeBorder(isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12), lineWidth: 0.5)
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(stats.remainingSnoozesToday <= 0)
-                .opacity(stats.remainingSnoozesToday > 0 ? 1.0 : 0.45)
-                .satisfyingPopOnHover()
-            }
-
-            Spacer(minLength: 8)
+            nowActionsRow(hasSnoozes: hasSnoozes)
 
             HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: "hourglass")
-                        .font(.system(size: 9))
-                    Text(stats.todayStats.formattedWorkTime)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                }
-                .foregroundColor(secondaryText)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4.5)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                nowStatTile(
+                    value: stats.todayStats.formattedWorkTime,
+                    caption: "Screen time",
+                    icon: "hourglass",
+                    iconColor: PlayfulColor.primary,
+                    showsGoalCheck: false,
+                    backgroundColor: tileSurfaceBg,
+                    borderColor: tileBorderColor,
+                    accessibilityText: "Screen time today: \(stats.todayStats.formattedWorkTime)"
                 )
 
-                HStack(spacing: 4) {
-                    Image(systemName: classicGoal.isGoalHit ? "checkmark.seal.fill" : "checkmark.circle")
-                        .font(.system(size: 9.5))
-                    Text(classicGoal.primaryLabel)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                }
-                .foregroundColor(secondaryText)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4.5)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                nowStatTile(
+                    value: "\(stats.todayStats.breaksCompleted)/\(settings.dailyBreakGoal)",
+                    caption: "Breaks",
+                    icon: nowGoal.isGoalHit ? "checkmark.circle.fill" : "cup.and.saucer.fill",
+                    iconColor: nowGoal.isGoalHit ? PlayfulColor.primary : secondaryText,
+                    showsGoalCheck: nowGoal.isGoalHit,
+                    backgroundColor: nowGoal.isGoalHit
+                        ? PlayfulColor.primary.opacity(isDark ? 0.16 : 0.11)
+                        : tileSurfaceBg,
+                    borderColor: nowGoal.isGoalHit
+                        ? PlayfulColor.primary.opacity(0.36)
+                        : tileBorderColor,
+                    accessibilityText: "Breaks today: \(stats.todayStats.breaksCompleted) of \(settings.dailyBreakGoal)\(nowGoal.isGoalHit ? ", daily goal reached" : "")"
+                )
+
+                nowStatTile(
+                    value: streakValue,
+                    caption: "Streak",
+                    icon: "flame.fill",
+                    iconColor: streakDays > 0 ? PlayfulColor.secondary : secondaryText,
+                    showsGoalCheck: false,
+                    backgroundColor: streakDays > 0
+                        ? PlayfulColor.secondary.opacity(isDark ? 0.14 : 0.10)
+                        : tileSurfaceBg,
+                    borderColor: streakDays > 0
+                        ? PlayfulColor.secondary.opacity(0.32)
+                        : tileBorderColor,
+                    accessibilityText: "Current streak: \(streakValue)"
                 )
             }
 
-            Spacer(minLength: 8)
+            VStack(spacing: 8) {
+                Rectangle()
+                    .fill(dividerColor)
+                    .frame(height: 1)
 
-            Button(action: {
-                timerManager.advanceSkipUpcomingBreak()
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 9))
-                    Text("Skip upcoming break (-4 pts)")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                HStack(spacing: 8) {
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        timerManager.advanceSkipUpcomingBreak()
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "forward.fill")
+                                .font(.system(size: 8.5, weight: .semibold))
+                            Text("Skip upcoming break (-4 pts)")
+                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        }
+                        .foregroundColor(mutedText)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Skip upcoming break, costs 4 points")
+
+                    Spacer(minLength: 8)
+
+                    Button(action: {
+                        HapticFeedbackService.shared.buttonTap()
+                        timerManager.stopWorkMode()
+                    }) {
+                        Text("Stop Iris")
+                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                            .foregroundColor(mutedText)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Stop Iris break timer")
                 }
-                .foregroundColor(secondaryText)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4.5)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
-                )
+            }
+        }
+    }
+
+    private var nowHeroSection: some View {
+        let remainingWholeSeconds = max(0, Int(timerManager.timeRemaining))
+        let ringProgress = NextBreakRingPresentation.progress(
+            timeRemaining: TimeInterval(remainingWholeSeconds),
+            totalInterval: max(timerManager.currentWorkInterval, timerManager.timeRemaining)
+        )
+        let ringColors: [Color] = [PlayfulColor.primary, PlayfulColor.skyBlue]
+        let ringGlow = PlayfulColor.primary.opacity(isDark ? 0.18 : 0.10)
+        let topCaption: String = {
+            switch timerManager.state {
+            case .working: return "Next break"
+            case .paused: return "Paused"
+            case .idle: return "Idle"
+            case .inBreak(let type): return type.title
+            }
+        }()
+        let subtitleCaption = NextBreakRingPresentation.breakTypeCaption(for: timerManager.nextBreakType, settings: settings)
+        let ringAccessibilityLabel = NextBreakRingPresentation.accessibleCountdownLabel(
+            secondsRemaining: timerManager.timeRemaining,
+            state: timerManager.state
+        )
+        let ringAccessibilityValue = NextBreakRingPresentation.accessibleBreakTypeLabel(
+            for: timerManager.nextBreakType,
+            settings: settings
+        )
+
+        return ZStack {
+            IrisProgressRingView(
+                diameter: 126,
+                lineWidth: 6.5,
+                progress: ringProgress,
+                colors: ringColors,
+                trackColor: ringTrackColor,
+                glowColor: ringGlow,
+                glowRadius: 4
+            )
+            .animation(
+                (reduceMotion || !vm.isPanelOpen) ? .none : .easeOut(duration: 0.30),
+                value: remainingWholeSeconds
+            )
+
+            VStack(spacing: 0) {
+                Text(topCaption)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+
+                countdownDigitsText(formattedRemainingTime, size: 40, weight: .semibold)
+                    .padding(.vertical, -2)
+
+                Text(subtitleCaption)
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+                    .frame(maxWidth: 94)
+            }
+        }
+        .frame(width: 126, height: 126)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ringAccessibilityLabel)
+        .accessibilityValue(ringAccessibilityValue)
+        .frame(maxWidth: .infinity)
+        .frame(height: 126)
+    }
+
+    private func nowActionsRow(hasSnoozes: Bool) -> some View {
+        let cornerRadius: CGFloat = 12
+        let snoozeTitle = hasSnoozes ? "Snooze 5m" : "No Snoozes"
+        let snoozeCaption = "\(stats.remainingSnoozesToday) left"
+
+        return HStack(spacing: 10) {
+            Button(action: {
+                HapticFeedbackService.shared.buttonTap()
+                timerManager.triggerBreak(type: timerManager.nextBreakType)
+            }) {
+                Text("Take Break Now")
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryButtonFg)
+                    .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)
+                    .background(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(primaryButtonBg)
+                    )
             }
             .buttonStyle(.plain)
             .satisfyingPopOnHover()
-
-            Spacer(minLength: 8)
+            .accessibilityLabel("Take break now")
 
             Button(action: {
                 HapticFeedbackService.shared.buttonTap()
-                timerManager.stopWorkMode()
+                timerManager.snoozeBreak(seconds: 300)
             }) {
-                Text("Stop Iris")
-                    .font(.system(size: 11, weight: .regular, design: .rounded))
-                    .foregroundColor(mutedText)
+                VStack(spacing: 1) {
+                    Text(snoozeTitle)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    Text(snoozeCaption)
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(secondaryText)
+                }
+                .foregroundColor(primaryText)
+                .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)
+                .background(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(tileSurfaceBg)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(tileBorderColor, lineWidth: 0.75)
+                )
             }
             .buttonStyle(.plain)
+            .disabled(!hasSnoozes)
+            .opacity(hasSnoozes ? 1.0 : 0.45)
+            .satisfyingPopOnHover()
+            .accessibilityLabel("Snooze 5 minutes, \(stats.remainingSnoozesToday) left today")
         }
+    }
+
+    private func nowStatTile(
+        value: String,
+        caption: String,
+        icon: String,
+        iconColor: Color,
+        showsGoalCheck: Bool,
+        backgroundColor: Color,
+        borderColor: Color,
+        accessibilityText: String
+    ) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 4) {
+                if showsGoalCheck {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundColor(PlayfulColor.primary)
+                }
+                Text(value)
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+
+            HStack(spacing: 3.5) {
+                Image(systemName: icon)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundColor(iconColor)
+                Text(caption)
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(backgroundColor)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(borderColor, lineWidth: 0.75)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
     }
 
     private func featureBadge(icon: String, text: String) -> some View {
@@ -1594,12 +1840,13 @@ private struct MenuBarPopoverContentView: View {
                         .foregroundColor(secondaryText)
                 }
 
-                Text("\(Int((currentDisplayStats.breakComplianceRatio * 100.0).rounded()))%")
+                let hasScheduledBreaks = currentDisplayStats.totalBreaksScheduled > 0
+                Text(hasScheduledBreaks ? "\(Int((currentDisplayStats.breakComplianceRatio * 100.0).rounded()))%" : "--")
                     .font(.system(size: 16, weight: .black, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(primaryText)
 
-                Text("\(currentDisplayStats.breaksCompleted)/\(max(1, currentDisplayStats.totalBreaksScheduled)) rests")
+                Text("\(currentDisplayStats.breaksCompleted)/\(currentDisplayStats.totalBreaksScheduled) rests")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
                     .foregroundColor(secondaryText.opacity(0.88))
             }

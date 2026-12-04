@@ -24,6 +24,7 @@ public final class TimerManager: ObservableObject {
     @Published public private(set) var isWorkModeActive: Bool = false
     @Published public private(set) var state: AppState = .idle
     @Published public private(set) var timeRemaining: TimeInterval = 0
+    @Published public private(set) var currentWorkInterval: TimeInterval = 1200
     @Published public private(set) var currentBreakDuration: TimeInterval = 0
     @Published public private(set) var totalWorkSecondsAccumulated: TimeInterval = 0
     @Published public private(set) var nextBreakType: BreakType = .shortBreak
@@ -69,6 +70,7 @@ public final class TimerManager: ObservableObject {
         self.nowProvider = nowProvider
         self.enableSystemEffects = enableSystemEffects
         self.timeRemaining = settings.shortBreakInterval
+        self.currentWorkInterval = settings.shortBreakInterval
         self.currentBreakDuration = settings.shortBreakInterval
         self.idleDetector = idleDetector ?? IdleDetector(thresholdProvider: {
             settings.idleThreshold
@@ -214,7 +216,9 @@ public final class TimerManager: ObservableObject {
         isGraceWaitingForTyping = false
         graceElapsedSeconds = 0
         nextBreakType = restoredType
-        timeRemaining = max(10, restored)
+        let restoredDuration = max(10, restored)
+        timeRemaining = restoredDuration
+        currentWorkInterval = max(currentWorkInterval, restoredDuration)
         lastWorkingTickDate = nowProvider()
         state = .working
         updatePowerActivityAssertion()
@@ -279,7 +283,9 @@ public final class TimerManager: ObservableObject {
         wasWorkModeActiveBeforeBreak = true
         isGraceWaitingForTyping = false
         graceElapsedSeconds = 0
-        timeRemaining = nextBreakInterval()
+        let interval = nextBreakInterval()
+        timeRemaining = interval
+        currentWorkInterval = interval
         lastWorkingTickDate = nowProvider()
         state = .working
         updatePowerActivityAssertion()
@@ -732,13 +738,18 @@ public final class TimerManager: ObservableObject {
 
         if wasInBreak {
             // When snoozing from a break overlay, add 5m to the initial break interval (e.g. 20m initial + 5m = 25m)
-            timeRemaining = nextBreakInterval() + seconds
+            let total = nextBreakInterval() + seconds
+            timeRemaining = total
+            currentWorkInterval = total
         } else {
             // When snoozing during active work, add +5m to current remaining time (e.g. 20m initial + 5m = 25m)
             if timeRemaining > 0 {
                 timeRemaining += seconds
+                currentWorkInterval = max(currentWorkInterval + seconds, timeRemaining)
             } else {
-                timeRemaining = nextBreakInterval() + seconds
+                let total = nextBreakInterval() + seconds
+                timeRemaining = total
+                currentWorkInterval = total
             }
         }
 

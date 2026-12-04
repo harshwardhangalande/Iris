@@ -71,6 +71,9 @@ public struct DailyStats: Codable, Equatable {
     public var continuousWorkSeconds: TimeInterval = 0
     public var longestContinuousWorkSeconds: TimeInterval = 0
     public var overtimeIntervalsCount: Int = 0
+    /// Running unrecovered penalty balance updated chronologically so prior bonuses
+    /// never bank an unpenalized surplus above 100 to erase future skips.
+    public var trackedPenaltyPoints: Double? = nil
 
     public init(dateString: String) {
         self.dateString = dateString
@@ -81,9 +84,9 @@ public struct DailyStats: Codable, Equatable {
         breaksCompleted + breaksSnoozed + breaksSkipped + advanceSkips
     }
 
-    /// True if user has accumulated at least 15 minutes (900s) of screen work time
+    /// True if user has accumulated at least 15 minutes (900s) of screen work time or recorded a break event
     public var hasEnoughScreenTime: Bool {
-        workTimeSeconds >= 900
+        workTimeSeconds >= 900 || totalBreaksScheduled > 0
     }
 
     /// Itemized penalty points:
@@ -106,12 +109,67 @@ public struct DailyStats: Codable, Equatable {
         return completionBonus + cappedWellness
     }
 
-    /// Screen Score from 0 to 100 based on standard 100 base, penalties, and recovery credits
+    /// Fallback penalty for legacy or directly-constructed stats without chronological tracking.
+    /// Untracked recovery credits can offset at most half of recorded penalties so skips are never wiped to 100%.
+    private var untrackedFallbackPenaltyPoints: Double {
+        let rawPenalty = totalPenaltyPoints
+        guard rawPenalty > 0 else { return 0.0 }
+        let cappedOffset = min(totalBonusPoints, rawPenalty * 0.5)
+        return max(0.0, rawPenalty - cappedOffset)
+    }
+
+    private mutating func ensureTrackedPenaltyInitialized() {
+        if trackedPenaltyPoints == nil {
+            trackedPenaltyPoints = untrackedFallbackPenaltyPoints
+        }
+    }
+
+    public mutating func applyBreakCompleted() {
+        ensureTrackedPenaltyInitialized()
+        breaksCompleted += 1
+        continuousWorkSeconds = 0
+        trackedPenaltyPoints = max(0.0, (trackedPenaltyPoints ?? 0.0) - 3.0)
+    }
+
+    public mutating func applyBreakSnoozed() {
+        ensureTrackedPenaltyInitialized()
+        breaksSnoozed += 1
+        if breaksSnoozed > 1 {
+            trackedPenaltyPoints = min(100.0, (trackedPenaltyPoints ?? 0.0) + 2.0)
+        }
+    }
+
+    public mutating func applyBreakSkipped() {
+        ensureTrackedPenaltyInitialized()
+        breaksSkipped += 1
+        trackedPenaltyPoints = min(100.0, (trackedPenaltyPoints ?? 0.0) + 5.0)
+    }
+
+    public mutating func applyAdvanceSkip() {
+        ensureTrackedPenaltyInitialized()
+        advanceSkips += 1
+        trackedPenaltyPoints = min(100.0, (trackedPenaltyPoints ?? 0.0) + 4.0)
+    }
+
+    public mutating func applyOvertimeInterval() {
+        ensureTrackedPenaltyInitialized()
+        overtimeIntervalsCount += 1
+        trackedPenaltyPoints = min(100.0, (trackedPenaltyPoints ?? 0.0) + 2.0)
+    }
+
+    public mutating func applyWellnessCompleted() {
+        ensureTrackedPenaltyInitialized()
+        wellnessCompleted += 1
+        if wellnessCompleted <= 8 {
+            trackedPenaltyPoints = max(0.0, (trackedPenaltyPoints ?? 0.0) - 1.0)
+        }
+    }
+
+    /// Screen Score from 0 to 100 based on standard 100 base, penalties, and bounded recovery credits
     public var eyeScore: Int {
         guard hasEnoughScreenTime else { return 0 }
-        // Recovery credits offset deductions, but cannot increase score above 100
-        // or create an unpenalized surplus that wipes out future deductions.
-        let netPenalty = max(0.0, totalPenaltyPoints - totalBonusPoints)
+        // Recovery credits only restore points below 100 and cannot bank an unpenalized surplus.
+        let netPenalty = min(100.0, max(0.0, trackedPenaltyPoints ?? untrackedFallbackPenaltyPoints))
         let raw = 100.0 - netPenalty
         return max(0, min(100, Int(raw.rounded())))
     }
@@ -418,8 +476,7 @@ public final class StatsManager: ObservableObject {
 
     public func recordBreakCompleted() {
         verifyDate()
-        todayStats.breaksCompleted += 1
-        todayStats.continuousWorkSeconds = 0 // Reset continuous work
+        todayStats.applyBreakCompleted()
         completedPillarsToday.insert(.eyes)
         saveTodayPillars()
         evaluateEarnedShieldReward()
@@ -428,26 +485,26 @@ public final class StatsManager: ObservableObject {
 
     public func recordBreakSnoozed() {
         verifyDate()
-        todayStats.breaksSnoozed += 1
+        todayStats.applyBreakSnoozed()
         snoozesUsedToday += 1
         saveImmediate()
     }
 
     public func recordBreakSkipped() {
         verifyDate()
-        todayStats.breaksSkipped += 1
+        todayStats.applyBreakSkipped()
         saveImmediate()
     }
 
     public func recordAdvanceSkip() {
         verifyDate()
-        todayStats.advanceSkips += 1
+        todayStats.applyAdvanceSkip()
         saveImmediate()
     }
 
     public func recordWellnessCompleted(kind: String? = nil) {
         verifyDate()
-        todayStats.wellnessCompleted += 1
+        todayStats.applyWellnessCompleted()
         if let kind = kind {
             completedPillarsToday.insert(WellnessPillar.from(reminderKind: kind))
             saveTodayPillars()
@@ -459,7 +516,7 @@ public final class StatsManager: ObservableObject {
         verifyDate()
         if !completedPillarsToday.contains(pillar) {
             completedPillarsToday.insert(pillar)
-            todayStats.wellnessCompleted += 1
+            todayStats.applyWellnessCompleted()
             saveTodayPillars()
             saveImmediate()
         }
@@ -533,7 +590,7 @@ public final class StatsManager: ObservableObject {
 
         // Check for continuous overtime beyond 45 minutes (2700s) without resting
         if todayStats.continuousWorkSeconds >= 2700 && Int(todayStats.continuousWorkSeconds) % 900 == 0 {
-            todayStats.overtimeIntervalsCount += 1
+            todayStats.applyOvertimeInterval()
         }
 
         isDirty = true
@@ -869,16 +926,18 @@ public final class StatsManager: ObservableObject {
             let isWeekend = (day % 7 == 0 || day % 7 == 6)
             if isWeekend {
                 st.workTimeSeconds = Double((day * 37) % 3600 + 1800)
-                st.breaksCompleted = 2
-                st.breaksSnoozed = 0
-                st.wellnessCompleted = 3
+                for _ in 0..<2 { st.applyBreakCompleted() }
+                for _ in 0..<3 { st.applyWellnessCompleted() }
             } else {
                 st.workTimeSeconds = Double(18000 + ((day * 713) % 10800))
-                st.breaksCompleted = 12 + ((day * 3) % 8)
-                st.breaksSnoozed = (day % 3)
-                st.breaksSkipped = (day % 4 == 0 ? 1 : 0)
-                st.advanceSkips = (day % 5 == 0 ? 1 : 0)
-                st.wellnessCompleted = 4 + (day % 5)
+                let completedTarget = 12 + ((day * 3) % 8)
+                let snoozedTarget = (day % 3)
+                let wellnessTarget = 4 + (day % 5)
+                for _ in 0..<completedTarget { st.applyBreakCompleted() }
+                for _ in 0..<wellnessTarget { st.applyWellnessCompleted() }
+                for _ in 0..<snoozedTarget { st.applyBreakSnoozed() }
+                if day % 4 == 0 { st.applyBreakSkipped() }
+                if day % 5 == 0 { st.applyAdvanceSkip() }
             }
             if let data = try? JSONEncoder().encode(st) {
                 defaults.set(data, forKey: "\(statsKey)_\(dayKey)")

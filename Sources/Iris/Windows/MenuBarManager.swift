@@ -481,7 +481,7 @@ final class MenuBarStatusPanel: NSPanel {
 
         closeGeneration += 1
         let panelWidth: CGFloat = 384
-        let panelHeight: CGFloat = 316
+        let panelHeight: CGFloat = 340
 
         var x = buttonFrame.midX - (panelWidth / 2)
         x = max(screen.visibleFrame.minX + 8, min(x, screen.visibleFrame.maxX - panelWidth - 8))

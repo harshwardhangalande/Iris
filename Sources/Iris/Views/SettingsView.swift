@@ -3053,7 +3053,7 @@ public struct SettingsView: View {
     private var scoreCalculationRulesCard: some View {
         settingsCard(title: "Score Calculation & Penalty Rules") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Screen Score starts with a 100-point benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen strain. Recovery bonuses reward discipline and micro-habits.")
+                Text("Screen Score starts with a 100-point benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen strain. Recovery bonuses restore lost points up to 100% without banking credit against future skips.")
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
                     .lineSpacing(2)

@@ -340,6 +340,59 @@ private struct LivingIrisPupilScoreText: View, Animatable {
     }
 }
 
+// MARK: - Shared Progress Ring Primitive (Used by Both Now Hero & Living Iris Stats Rings)
+/// Renders a circular track + rounded-cap clockwise progress arc starting at 12 o'clock (-90 deg).
+public struct IrisProgressRingView: View {
+    public let diameter: CGFloat
+    public let lineWidth: CGFloat
+    public let progress: CGFloat
+    public let colors: [Color]
+    public let trackColor: Color
+    public let glowColor: Color
+    public let glowRadius: CGFloat
+    public let opacity: Double
+
+    public init(
+        diameter: CGFloat,
+        lineWidth: CGFloat,
+        progress: CGFloat,
+        colors: [Color],
+        trackColor: Color,
+        glowColor: Color = .clear,
+        glowRadius: CGFloat = 3,
+        opacity: Double = 1.0
+    ) {
+        self.diameter = diameter
+        self.lineWidth = lineWidth
+        self.progress = progress
+        self.colors = colors
+        self.trackColor = trackColor
+        self.glowColor = glowColor
+        self.glowRadius = glowRadius
+        self.opacity = opacity
+    }
+
+    public var body: some View {
+        let clampedProgress = min(1.0, max(0.0, progress))
+        ZStack {
+            Circle()
+                .stroke(trackColor, lineWidth: lineWidth)
+                .frame(width: diameter, height: diameter)
+
+            Circle()
+                .trim(from: 0, to: clampedProgress)
+                .stroke(
+                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                )
+                .frame(width: diameter, height: diameter)
+                .rotationEffect(.degrees(-90))
+                .shadow(color: clampedProgress > 0.05 ? glowColor : .clear, radius: glowRadius)
+                .opacity(opacity)
+        }
+    }
+}
+
 // MARK: - Living Iris Centerpiece Gauge
 /// Turns the 3-ring eye health telemetry gauge into an expressive iris & pupil:
 /// - Outer ring (`r = 44`): Screen Score % (Violet)
@@ -487,7 +540,9 @@ public struct LivingIrisGaugeView: View {
     }
 
     private var targetMiddle: CGFloat {
-        displayStats.hasEnoughScreenTime ? CGFloat(displayStats.breakComplianceRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0)
+        displayStats.hasEnoughScreenTime
+            ? (displayStats.totalBreaksScheduled > 0 ? CGFloat(displayStats.breakComplianceRatio) : 0.0)
+            : (timerManager.isWorkModeActive ? 0.0 : 1.0)
     }
 
     private var targetInner: CGFloat {
@@ -794,22 +849,16 @@ public struct LivingIrisGaugeView: View {
         glowColor: Color,
         opacity: Double
     ) -> some View {
-        ZStack {
-            Circle()
-                .stroke(trackColor, lineWidth: lineWidth)
-                .frame(width: diameter, height: diameter)
-
-            Circle()
-                .trim(from: 0, to: min(1.0, max(0.0, progress)))
-                .stroke(
-                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                )
-                .frame(width: diameter, height: diameter)
-                .rotationEffect(.degrees(-90))
-                .shadow(color: progress > 0.05 ? glowColor : .clear, radius: 3)
-                .opacity(opacity)
-        }
+        IrisProgressRingView(
+            diameter: diameter,
+            lineWidth: lineWidth,
+            progress: progress,
+            colors: colors,
+            trackColor: trackColor,
+            glowColor: glowColor,
+            glowRadius: 3,
+            opacity: opacity
+        )
     }
 
     private var breakSparkleOverlay: some View {
@@ -833,9 +882,11 @@ public struct LivingIrisGaugeView: View {
 
     private var accessibilitySummary: String {
         let scoreText = displayStats.hasEnoughScreenTime ? "\(displayStats.eyeScore) percent" : "not enough data yet"
-        let compliancePct = Int((displayStats.breakComplianceRatio * 100.0).rounded())
+        let complianceText = displayStats.totalBreaksScheduled > 0
+            ? "\(Int((displayStats.breakComplianceRatio * 100.0).rounded())) percent"
+            : "no scheduled breaks recorded yet"
         let habitsCount = min(8, displayStats.wellnessCompleted)
-        return "Living Iris gauge: \(scoreText), \(mood.title). Outer violet ring: screen score \(scoreText). Middle amber ring: break compliance \(compliancePct) percent. Inner teal ring: \(habitsCount) of 8 micro-habits."
+        return "Living Iris gauge: \(scoreText), \(mood.title). Outer violet ring: screen score \(scoreText). Middle amber ring: break compliance \(complianceText). Inner teal ring: \(habitsCount) of 8 micro-habits."
     }
 }
 
@@ -907,8 +958,10 @@ public struct LivingIrisRingKeyView: View {
                     shapeSymbol: "triangle.fill",
                     ringOrder: "Middle Ring",
                     title: "Break Compliance",
-                    value: "\(compliancePct)%",
-                    detail: "\(displayStats.breaksCompleted) of \(max(1, displayStats.totalBreaksScheduled)) breaks taken",
+                    value: displayStats.totalBreaksScheduled > 0 ? "\(compliancePct)%" : "--",
+                    detail: displayStats.totalBreaksScheduled > 0
+                        ? "\(displayStats.breaksCompleted) of \(displayStats.totalBreaksScheduled) breaks taken"
+                        : "No breaks recorded yet",
                     color: PlayfulColor.secondary
                 )
                 ringLegendRow(

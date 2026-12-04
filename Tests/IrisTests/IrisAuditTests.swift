@@ -117,6 +117,56 @@ struct IrisAuditTests {
         #expect(monthly.overallIndexLevel == .notEnoughData)
     }
 
+    @Test("Skipping a break always lowers eyeScore even after prior completions and before 15 minutes")
+    func skippingBreakAlwaysReducesScore() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let stats = StatsManager(defaults: isolatedDefaults)
+
+        // 1. Even before 15 minutes of screen time, skipping immediately benchmarks < 100
+        stats.addWorkTime(seconds: 120)
+        #expect(stats.todayStats.hasEnoughScreenTime == false)
+        stats.recordBreakSkipped()
+        #expect(stats.todayStats.hasEnoughScreenTime == true)
+        #expect(stats.todayStats.eyeScore == 95)
+        #expect(stats.todayStats.breakComplianceRatio == 0.0)
+        #expect(stats.overallReport().overallScore == 95)
+
+        // 2. Prior breaks + wellness habits must NOT bank a surplus that absorbs future skips
+        stats.resetTodayStats()
+        stats.addWorkTime(seconds: 1800)
+        for _ in 0..<5 { stats.recordBreakCompleted() }
+        for _ in 0..<4 { stats.recordWellnessCompleted(kind: "water") }
+        #expect(stats.todayStats.eyeScore == 100)
+
+        stats.recordBreakSkipped()
+        #expect(stats.todayStats.eyeScore == 95)
+
+        stats.recordAdvanceSkip()
+        #expect(stats.todayStats.eyeScore == 91)
+
+        // 3. Recovery credits still work after a deduction without banking surplus past 100
+        stats.recordBreakCompleted()
+        #expect(stats.todayStats.eyeScore == 94)
+        stats.recordBreakCompleted()
+        stats.recordBreakCompleted()
+        #expect(stats.todayStats.eyeScore == 100)
+
+        // Next advance skip after reaching 100 must deduct cleanly again
+        stats.recordAdvanceSkip()
+        #expect(stats.todayStats.eyeScore == 96)
+
+        // 4. Legacy stats decoded without trackedPenaltyPoints still cannot stay 100 with skips
+        var legacyDay = DailyStats(dateString: "2026-12-01")
+        legacyDay.workTimeSeconds = 3600
+        legacyDay.breaksCompleted = 15
+        legacyDay.breaksSkipped = 1
+        #expect(legacyDay.trackedPenaltyPoints == nil)
+        #expect(legacyDay.eyeScore < 100)
+    }
+
     @Test("Resetting today's specific day clears pillars, breaks, and snoozes")
     func resetSpecificDayClearsTodayPillars() {
         let suiteName = "com.iris.tests.\(UUID().uuidString)"
