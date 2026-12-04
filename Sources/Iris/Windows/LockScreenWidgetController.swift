@@ -28,7 +28,7 @@ public final class LockScreenWidgetController: ObservableObject {
 
         DistributedNotificationCenter.default().addObserver(
             self,
-            selector: #selector(handleScreenUnlocked),
+            selector: #selector(handleScreenUnlocked(_:)),
             name: NSNotification.Name("com.apple.screenIsUnlocked"),
             object: nil
         )
@@ -37,25 +37,25 @@ public final class LockScreenWidgetController: ObservableObject {
         let wsCenter = NSWorkspace.shared.notificationCenter
         wsCenter.addObserver(
             self,
-            selector: #selector(handleScreenLocked),
+            selector: #selector(handleScreenLocked(_:)),
             name: NSWorkspace.screensDidSleepNotification,
             object: nil
         )
         wsCenter.addObserver(
             self,
-            selector: #selector(handleScreenUnlocked),
+            selector: #selector(handleScreenUnlocked(_:)),
             name: NSWorkspace.screensDidWakeNotification,
             object: nil
         )
         wsCenter.addObserver(
             self,
-            selector: #selector(handleScreenLocked),
+            selector: #selector(handleScreenLocked(_:)),
             name: NSWorkspace.sessionDidResignActiveNotification,
             object: nil
         )
         wsCenter.addObserver(
             self,
-            selector: #selector(handleScreenUnlocked),
+            selector: #selector(handleScreenUnlocked(_:)),
             name: NSWorkspace.sessionDidBecomeActiveNotification,
             object: nil
         )
@@ -76,12 +76,11 @@ public final class LockScreenWidgetController: ObservableObject {
     @objc private func handleScreenLocked(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
+            TimerManager.shared.reconcileBreakIfNeeded()
             guard AppSettings.shared.lockScreenWidgetEnabled else { return }
             // Verify real CGSession lock state (or physical sleep) to ignore spoofed distributed notifications
             if notification.name == NSNotification.Name("com.apple.screenIsLocked") {
-                let dict = CGSessionCopyCurrentDictionary() as? [String: Any]
-                let isSessionLocked = (dict?["CGSSessionScreenIsLocked"] as? Bool) ?? false
-                guard isSessionLocked else { return }
+                guard IdleDetector.isSessionScreenLocked() else { return }
             }
             if case .inBreak = TimerManager.shared.state {
                 self.presentWidget(isPreview: false)
@@ -89,9 +88,21 @@ public final class LockScreenWidgetController: ObservableObject {
         }
     }
 
-    @objc private func handleScreenUnlocked() {
+    @objc private func handleScreenUnlocked(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in
-            self?.dismissWidget()
+            guard let self = self else { return }
+            TimerManager.shared.reconcileBreakIfNeeded()
+            if notification.name == NSNotification.Name("com.apple.screenIsUnlocked"),
+               IdleDetector.isSessionScreenLocked() {
+                return
+            }
+            // Keep the lock screen break pill visible if a notification lights the display while still locked
+            if notification.name == NSWorkspace.screensDidWakeNotification,
+               IdleDetector.isSessionScreenLocked(),
+               case .inBreak = TimerManager.shared.state {
+                return
+            }
+            self.dismissWidget()
         }
     }
 

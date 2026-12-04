@@ -304,7 +304,7 @@ public final class MediaPlaybackManager: ObservableObject {
         }
     }
 
-    public func resumeMediaOnBreakEnd() {
+    public func resumeMediaOnBreakEnd(resumePlayback: Bool = true) {
         breakSessionToken &+= 1
         isMediaPlaying = false
 
@@ -330,7 +330,7 @@ public final class MediaPlaybackManager: ObservableObject {
         pausedByAXSpacePIDs.removeAll()
         pausedByAXButtonPIDs.removeAll()
 
-        guard shouldResume else { return }
+        guard shouldResume && resumePlayback else { return }
 
         for target in targets {
             sendCommand(UInt32(MRCommand.play.rawValue), to: target.playerPath)

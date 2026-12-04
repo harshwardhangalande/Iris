@@ -113,6 +113,13 @@ public final class WellnessManager: ObservableObject {
                 self.showFloatingWindow()
             }
             .store(in: &positionCancellables)
+
+        NotificationCenter.default.publisher(for: .irisIdleCycleReset)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.restartTimers()
+            }
+            .store(in: &positionCancellables)
     }
 
     public func restartTimers() {
