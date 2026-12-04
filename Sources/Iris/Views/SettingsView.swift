@@ -68,29 +68,10 @@ final class SettingsViewModel: ObservableObject {
     @Published var editPlannedBreakDuration: Int = 30
     @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
     @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
-    @Published var testMascotMood: MascotMood = .encouraging
-    @Published var testEmoteKind: String? = "stretch"
     @Published var columnVisibility: NavigationSplitViewVisibility = .all
-    @Published var benchPetReaction: String? = nil
-    @Published var isBenchPetCelebrating: Bool = false
     @Published var showingRankChart: Bool = false
-    private var benchPetResetWork: DispatchWorkItem?
-
-    func triggerBenchPet(character: MascotCharacter, eyeScore: Int, streakDays: Int) {
-        HapticFeedbackService.shared.buttonTap()
-        AudioPlayerService.shared.playTactilePop()
-        benchPetReaction = ContextualCopyEngine.shared.petReaction(character: character, eyeScore: eyeScore, streakDays: streakDays)
-        isBenchPetCelebrating = true
-        benchPetResetWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            withAnimation(.easeOut(duration: 0.25)) {
-                self?.isBenchPetCelebrating = false
-                self?.benchPetReaction = nil
-            }
-        }
-        benchPetResetWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: work)
-    }
+    @Published var showSettingsIrisKey: Bool = false
+    @Published var isWindowOpen: Bool = false
 
     func startEditing(plannedBreak: PlannedBreak) {
         editingPlannedBreakId = plannedBreak.id
@@ -153,10 +134,10 @@ public struct SettingsView: View {
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @ObservedObject var wellness = WellnessManager.shared
+    @ObservedObject var parkedOrbs = ParkedOrbWindowController.shared
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
     @ObservedObject var glowController = ScreenEdgeGlowController.shared
-    @ObservedObject var notchController = NotchWhisperController.shared
     @ObservedObject var videoDetector = VideoPlaybackDetector.shared
     @ObservedObject var vm: SettingsViewModel
 
@@ -205,7 +186,7 @@ public struct SettingsView: View {
             VStack(spacing: 0) {
                 Divider()
                     .opacity(0.35)
-                BuyMeACoffeeButton(style: .sidebarCompact)
+                BuyMeACoffeeButton(style: .sidebarCompact, isAnimating: vm.isWindowOpen)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 10)
             }
@@ -537,9 +518,6 @@ public struct SettingsView: View {
                         settings.autoMuteSoundWhenVideoPlaying.toggle()
                     }
                 }
-
-                // Notch Whisper Section
-                notchWhisperSettingsCard
 
                 // Screen Edge Glow Warning Section
                 settingsCard(title: "Screen Edge Glow Warning") {
@@ -899,9 +877,6 @@ public struct SettingsView: View {
                         }
                     }
                 }
-
-                // Notch Whisper
-                notchWhisperSettingsCard
 
                 // Screen Edge Glow Warning
                 settingsCard(title: "Screen Edge Glow Warning") {
@@ -1395,138 +1370,296 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
 
-                // Animation Style Selector (Pill, Glass Orb, Hold-to-Complete, Combined Stack, Playful Bounce)
+                // 2-Style Reminder Animation Selector (Glass Pill, Glass Orb)
                 settingsCard(title: "Reminder Animation Style") {
-                    HStack(spacing: 8) {
-                        animationStyleCard(id: "pill", title: "Liquid Glass Pill", icon: "capsule.fill")
-                        animationStyleCard(id: "playful", title: "Playful Bounce", icon: "face.smiling.fill")
-                        animationStyleCard(id: "orb", title: "Glowing Glass Orb", icon: "circle.circle.fill")
-                        animationStyleCard(id: "held", title: "Hold to Complete", icon: "hand.tap.fill")
-                        animationStyleCard(id: "combined", title: "Combined Stack", icon: "square.stack.3d.up.fill")
-                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            ForEach(ReminderAnimationStyle.allCases) { style in
+                                reminderStyleTile(style: style)
+                            }
+                        }
 
-                    HStack {
-                        Text("Active: \(settings.reminderAnimation.capitalized)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.teal)
-                        Spacer()
-                    }
-                    .padding(.top, 4)
+                        Divider().opacity(0.35)
 
-                    // Quick Test Strip for All 5 Actions
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Preview popup in this animation style:")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                        Toggle(isOn: $settings.holdToConfirmEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Hold to confirm")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Require pressing and holding the circular confirm button briefly instead of clicking once (used by Glass Pill)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .toggleStyle(.switch)
 
-                        HStack(spacing: 8) {
-                            Button("✨ All 5 Popups") {
-                                wellness.triggerAllRemindersPreview()
+                        Divider().opacity(0.35)
+
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Glass Pill & Orb palette")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Uses your Iris color theme by default, or switch to Reference for side-by-side comparison")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Button("💧 Water") {
-                                wellness.triggerWaterReminder(isPreview: true)
+                            Spacer()
+                            Picker("", selection: $settings.orbColorPreset) {
+                                ForEach(OrbColorPreset.allCases) { preset in
+                                    Text(preset.title).tag(preset)
+                                }
                             }
-                            Button("🧘 Posture") {
-                                wellness.triggerPostureReminder(isPreview: true)
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 196)
+                        }
+
+                        Toggle(isOn: $settings.orbPopHapticEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Orb pop haptic tick")
+                                    .font(.system(size: 13, weight: .medium))
+                                Text("Play a subtle trackpad tick as the orb pops in (respects Trackpad Haptics)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Button("👁️ Blink") {
-                                wellness.triggerBlinkReminder(isPreview: true)
+                        }
+                        .toggleStyle(.switch)
+                        .disabled(!settings.trackpadHapticsEnabled)
+
+                        Divider().opacity(0.35)
+
+                        let currentMetrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Popup size")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                                Text("\(Int(round(currentMetrics.pillHeight)))pt pill · \(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.teal)
                             }
-                            Button("🤸 Stretch") {
-                                wellness.triggerStretchReminder(isPreview: true)
+
+                            Picker("Preset", selection: $settings.wellnessPopupSize) {
+                                Text("Small (44)").tag(WellnessPopupSize.small)
+                                Text("Medium (52)").tag(WellnessPopupSize.medium)
+                                Text("Large (64)").tag(WellnessPopupSize.large)
                             }
-                            Button("🌬️ Breath") {
-                                wellness.triggerDeepBreathReminder(isPreview: true)
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "square")
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.secondary)
+
+                                Slider(
+                                    value: $settings.wellnessPopupScale,
+                                    in: WellnessPopupMetrics.minScale...WellnessPopupMetrics.maxScale,
+                                    step: 0.05
+                                )
+
+                                Image(systemName: "square")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundColor(.secondary)
+
+                                if abs(settings.wellnessPopupScale - 1.0) > 0.01 {
+                                    Button("Reset") {
+                                        settings.wellnessPopupScale = 1.0
+                                    }
+                                    .font(.system(size: 11, weight: .medium))
+                                }
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("On-screen time")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                                let secs = Int(round(settings.wellnessPopupDuration))
+                                Text(secs == 3 ? "3s (Storyboard)" : "\(secs)s")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.teal)
+                            }
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+
+                                Text("1s")
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+
+                                Slider(
+                                    value: $settings.wellnessPopupDuration,
+                                    in: WellnessPopupMetrics.minDuration...WellnessPopupMetrics.maxDuration,
+                                    step: 1.0
+                                )
+
+                                Text("30s")
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Text("How long reminders and previews stay before playing the closing animation (pauses while hovered)")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Divider().opacity(0.35)
+
+                        // Quick Test Strip for All 5 Actions
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Preview popup in \(settings.reminderStyle.title):")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+
+                            HStack(spacing: 8) {
+                                Button("✨ All 5 Popups") {
+                                    wellness.triggerAllRemindersPreview()
+                                }
+                                Button("💧 Water") {
+                                    wellness.triggerWaterReminder(isPreview: true)
+                                }
+                                Button("🧘 Posture") {
+                                    wellness.triggerPostureReminder(isPreview: true)
+                                }
+                                Button("👁️ Blink") {
+                                    wellness.triggerBlinkReminder(isPreview: true)
+                                }
+                                Button("🤸 Stretch") {
+                                    wellness.triggerStretchReminder(isPreview: true)
+                                }
+                                Button("🌬️ Breath") {
+                                    wellness.triggerDeepBreathReminder(isPreview: true)
+                                }
+                                if !parkedOrbs.entries.isEmpty {
+                                    Spacer()
+                                    Button("Clear Parked (\(parkedOrbs.entries.count))") {
+                                        parkedOrbs.dismissAll()
+                                    }
+                                    .font(.system(size: 11, weight: .medium))
+                                }
                             }
                         }
                     }
-                    .padding(.top, 4)
                 }
 
                 // Popup Screen Position (Vertical & Horizontal Sliders)
                 popupPositionCard
 
-                // Native SwiftUI & Pow Animation Studio
-                settingsCard(title: "Satisfying Animation Engine (SwiftUI & Pow)") {
+                // Pure SwiftUI Canvas & Spring Motion Studio (zero fake external libraries)
+                settingsCard(title: "SwiftUI Motion & Animation Preview") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Hardware-accelerated vector and physics animations active across reminders:")
+                        Text("All reminder animations use native SwiftUI Canvas, Shapes & springs with zero idle CPU usage while hidden:")
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
 
-                        HStack(spacing: 16) {
-                            // Lottie Blink Preview
+                        HStack(spacing: 12) {
+                            // Chevron-Eye Blink Scene (Blink twice -> Happy arcs)
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
-                                    LottieView(name: "blink", speed: 1.2)
-                                        .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.cyan.opacity(0.12)))
-                                        .clipShape(Circle())
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "blink", size: 22, tintColor: .white, isActive: vm.isWindowOpen)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Blink Motion")
+                                Text("Blink Chevrons")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Lottie Water Ripple
+                            // Water Droplet Fill Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerWaterReminder(isPreview: true)
                                 }) {
-                                    LottieView(name: "water", speed: 1.0)
-                                        .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.blue.opacity(0.12)))
-                                        .clipShape(Circle())
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "water", size: 22, tintColor: PlayfulColor.skyBlue, isActive: vm.isWindowOpen)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Water Ripple")
+                                Text("Water")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Pow Burst Interactive Button
+                            // Posture Lift Arrow Preview
+                            VStack(spacing: 6) {
+                                Button(action: {
+                                    wellness.triggerPostureReminder(isPreview: true)
+                                }) {
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "posture", size: 22, tintColor: PlayfulColor.primary, isActive: vm.isWindowOpen)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .satisfyingPopOnHover()
+
+                                Text("Posture")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            // Breathing Concentric Pulse Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerDeepBreathReminder(isPreview: true)
                                 }) {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundColor(.teal)
-                                        .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.teal.opacity(0.15)))
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "breath", size: 22, tintColor: .teal, isActive: vm.isWindowOpen)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Pow Sparkles")
+                                Text("Breath")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
-                            // Rive Squash & Stretch Button
+                            // Overhead Stretch Lift Preview
                             VStack(spacing: 6) {
                                 Button(action: {
                                     wellness.triggerStretchReminder(isPreview: true)
                                 }) {
-                                    Image(systemName: "figure.stand")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundColor(.orange)
-                                        .frame(width: 54, height: 54)
-                                        .background(Circle().fill(Color.orange.opacity(0.15)))
+                                    Circle()
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            OrbAnimatedGlyphView(kind: "stretch", size: 22, tintColor: .orange, isActive: vm.isWindowOpen)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .satisfyingPopOnHover()
 
-                                Text("Rive Physics")
+                                Text("Stretch")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
@@ -1687,33 +1820,107 @@ public struct SettingsView: View {
         }
     }
 
-    private func animationStyleCard(id: String, title: String, icon: String) -> some View {
-        let isSelected = settings.reminderAnimation.lowercased() == id.lowercased()
+    private func reminderStyleTile(style: ReminderAnimationStyle) -> some View {
+        let isSelected = settings.reminderStyle == style
 
         return Button(action: {
-            settings.reminderAnimation = id
+            HapticFeedbackService.shared.buttonTap()
+            settings.reminderStyle = style
         }) {
-            VStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundColor(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : .secondary)
+            VStack(spacing: 8) {
+                reminderStyleMiniaturePreview(style: style)
+                    .frame(height: 36)
 
-                Text(title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? .primary : .secondary)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 2) {
+                    Text(style.title)
+                        .font(.system(size: 12, weight: isSelected ? .bold : .semibold, design: .rounded))
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                    Text(style.subtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 88)
             .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.9 : 0.4))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.92 : 0.45))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : Color.white.opacity(0.15), lineWidth: isSelected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(isSelected ? Color.teal : Color.white.opacity(0.14), lineWidth: isSelected ? 2.0 : 1.0)
             )
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func reminderStyleMiniaturePreview(style: ReminderAnimationStyle) -> some View {
+        switch style {
+        case .glassPill:
+            HStack(spacing: 5) {
+                Capsule(style: .continuous)
+                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                    .frame(width: 68, height: 22)
+                    .overlay(
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color.white.opacity(0.88))
+                                .frame(width: 5, height: 5)
+                            Circle()
+                                .fill(Color.white.opacity(0.88))
+                                .frame(width: 5, height: 5)
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(Color.white.opacity(0.55))
+                                .frame(width: 34, height: 4)
+                        }
+                    )
+                    .overlay(Capsule(style: .continuous).stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+
+                Circle()
+                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
+                    .frame(width: 20, height: 20)
+                    .overlay(
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.white)
+                    )
+                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.75))
+            }
+
+        case .glassOrb:
+            let miniPalette = OrbVisualPalette.resolve(
+                preset: settings.orbColorPreset,
+                colorTheme: settings.colorTheme,
+                kind: "posture",
+                reduceTransparency: false,
+                increaseContrast: false
+            )
+            Circle()
+                .fill(miniPalette.darkGlassOverlayColor.opacity(1.2))
+                .frame(width: 31, height: 31)
+                .overlay(
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: miniPalette.orbGradientStops,
+                                startPoint: .bottomLeading,
+                                endPoint: .topTrailing
+                            )
+                        )
+                        .frame(width: 24, height: 24)
+                        .overlay(
+                            MorphablePostureArrowShape(morphProgress: 1.0)
+                                .stroke(miniPalette.iconInk, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
+                                .frame(width: 13, height: 13)
+                        )
+                )
+                .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.75))
+                .shadow(color: Color.black.opacity(0.25), radius: 3, y: 1.5)
+        }
     }
 
     // MARK: - Popup Position Card & Helpers
@@ -1740,7 +1947,10 @@ public struct SettingsView: View {
                         Slider(
                             value: $settings.wellnessVerticalPosition,
                             in: 0.02...0.90,
-                            step: 0.0025
+                            step: 0.0025,
+                            onEditingChanged: { editing in
+                                wellness.setPositionDragging(editing)
+                            }
                         )
 
                         Image(systemName: "arrow.down.to.line")
@@ -1770,7 +1980,10 @@ public struct SettingsView: View {
                         Slider(
                             value: $settings.wellnessHorizontalPosition,
                             in: 0.05...0.95,
-                            step: 0.01
+                            step: 0.01,
+                            onEditingChanged: { editing in
+                                wellness.setPositionDragging(editing)
+                            }
                         )
 
                         Image(systemName: "arrow.right.to.line")
@@ -1803,9 +2016,9 @@ public struct SettingsView: View {
 
                     Spacer()
 
-                    Button("Reset to Default (6.25% Top, Center)") {
-                        settings.wellnessVerticalPosition = 0.0625
-                        settings.wellnessHorizontalPosition = 0.50
+                    Button("Reset to Default (Top Right)") {
+                        settings.wellnessVerticalPosition = 0.02
+                        settings.wellnessHorizontalPosition = 0.95
                     }
                     .font(.system(size: 11, design: .rounded))
                     .foregroundColor(.secondary)
@@ -1994,7 +2207,7 @@ public struct SettingsView: View {
 
                         Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
                         Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
-                        Toggle("Playful celebration & milestone chimes", isOn: $settings.playfulSoundsEnabled)
+                        Toggle("Tactile tap & micro-win chimes", isOn: $settings.tactileSoundDelightsEnabled)
 
                         Divider()
 
@@ -2084,8 +2297,6 @@ public struct SettingsView: View {
                     .frame(width: 320)
                 }
 
-                statsGaugeSpaceLayoutCard
-
                 switch vm.selectedStatsSubTab {
                 case .today:
                     todayStatsSection
@@ -2101,65 +2312,35 @@ public struct SettingsView: View {
 
     // MARK: - Today Stats Sub-Section
     private var todayStatsSection: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        let todayMood = LivingIrisMood.from(stats: stats.todayStats)
+        let goalInfo = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
+        let isDark = colorScheme == .dark
+
+        return VStack(alignment: .leading, spacing: 20) {
             settingsCard(title: "Today's Eye Health Score") {
-                HStack(spacing: 24) {
-                    ZStack {
-                        // Ring 1 Background (Outer: Screen Score)
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
-                            .frame(width: 86, height: 86)
-
-                        // Ring 1 Trim (Violet: Screen Score)
-                        Circle()
-                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.eyeScore) / 100.0 : 0.0)
-                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .frame(width: 86, height: 86)
-                            .rotationEffect(.degrees(-90))
-
-                        // Ring 2 Background (Middle: Break Compliance)
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
-                            .frame(width: 68, height: 68)
-
-                        // Ring 2 Trim (Amber: Break Compliance)
-                        Circle()
-                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.breakComplianceRatio) : 0.0)
-                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                            .frame(width: 68, height: 68)
-                            .rotationEffect(.degrees(-90))
-
-                        // Ring 3 Background (Inner: Wellness Habits)
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
-                            .frame(width: 52, height: 52)
-
-                        // Ring 3 Trim (Teal: Wellness Habits)
-                        Circle()
-                            .trim(from: 0, to: stats.todayStats.hasEnoughScreenTime ? CGFloat(stats.todayStats.wellnessRatio) : 0.0)
-                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                            .frame(width: 52, height: 52)
-                            .rotationEffect(.degrees(-90))
-
-                        if stats.todayStats.hasEnoughScreenTime {
-                            Text("\(stats.todayStats.eyeScore)%")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                        } else {
-                            Text("--")
-                                .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundColor(.secondary)
+                HStack(spacing: 20) {
+                    LivingIrisGaugeView(
+                        displayStats: stats.todayStats,
+                        isDark: isDark,
+                        openCount: 1,
+                        isPanelOpen: vm.isWindowOpen,
+                        breakCompletionToken: 0,
+                        lastBreakCompletedAt: nil
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            vm.showSettingsIrisKey.toggle()
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 6) {
-                            Image(systemName: stats.todayStats.indexLevel.iconName)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                            Image(systemName: todayMood.iconName)
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundColor(todayMood.accentColor)
 
-                            Text(stats.todayStats.indexLevel.title)
+                            Text(todayMood.title)
                                 .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                                .foregroundColor(todayMood.accentColor)
                         }
 
                         Text(stats.todayStats.indexLevel.description)
@@ -2167,13 +2348,67 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
                             .lineSpacing(2)
 
+                        HStack(spacing: 10) {
+                            HStack(spacing: 5) {
+                                AnimatedStreakFlameView(
+                                    streakDays: stats.currentStreakDays,
+                                    isAnimating: vm.isWindowOpen,
+                                    isDark: isDark
+                                )
+                                .scaleEffect(0.78)
+                                .frame(width: 18, height: 18)
+
+                                Text("\(stats.currentStreakDays)-Day Streak")
+                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill(PlayfulColor.secondary.opacity(0.12))
+                            )
+
+                            HStack(spacing: 5) {
+                                Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                                Text(goalInfo.primaryLabel)
+                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                Text(goalInfo.badgeLabel)
+                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                    .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                                    .fill((goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary).opacity(0.12))
+                            )
+                        }
+
                         if !stats.todayStats.hasEnoughScreenTime {
                             Text("Requires 15m screen time or 1 break to benchmark.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundColor(.orange)
-                                .padding(.top, 2)
                         }
                     }
+                }
+
+                if vm.showSettingsIrisKey {
+                    LivingIrisRingKeyView(
+                        displayStats: stats.todayStats,
+                        isDark: isDark,
+                        primaryText: .primary,
+                        secondaryText: .secondary
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            vm.showSettingsIrisKey = false
+                        }
+                    }
+                    .padding(.top, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
 
@@ -2732,64 +2967,19 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Popover Gauge Space Layout Card
+    // MARK: - Popover Gauge Space Layout Card (Shown in General > Appearance, 2x2)
     private var statsGaugeSpaceLayoutCard: some View {
-        settingsCard(icon: "rectangle.3.group", title: "Popover Gauge Space Layout") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Select what information flanks the circular rainbow gauge in the menu bar popover to make full use of card space:")
+        let gridStyles: [StatsFlankStyle] = [.breakdown, .sparkline, .legend, .minimal]
+
+        return settingsCard(icon: "rectangle.3.group", title: "Popover Living Iris Flank Layout") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Select what information flanks the centered Living Iris eye gauge in the menu bar popover:")
                     .font(.system(size: 11.5))
                     .foregroundColor(.secondary)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(StatsFlankStyle.allCases) { style in
-                        let isSelected = settings.statsFlankStyle == style
-                        Button(action: {
-                            HapticFeedbackService.shared.buttonTap()
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                                settings.statsFlankStyle = style
-                            }
-                        }) {
-                            HStack(spacing: 10) {
-                                ZStack {
-                                    Circle()
-                                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10))
-                                        .frame(width: 32, height: 32)
-                                    Image(systemName: style.icon)
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 4) {
-                                        Text(style.title)
-                                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                            .foregroundColor(.primary)
-                                        if isSelected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 10))
-                                                .foregroundColor(.accentColor)
-                                        }
-                                    }
-
-                                    Text(style.subtitle)
-                                        .font(.system(size: 9.5))
-                                        .foregroundColor(.secondary)
-                                        .lineLimit(1)
-                                }
-
-                                Spacer(minLength: 0)
-                            }
-                            .padding(9)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
-                            )
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(gridStyles) { style in
+                        flankStyleTile(for: style)
                     }
                 }
 
@@ -2806,11 +2996,64 @@ public struct SettingsView: View {
         }
     }
 
+    private func flankStyleTile(for style: StatsFlankStyle) -> some View {
+        let isSelected = settings.statsFlankStyle == style
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                settings.statsFlankStyle = style
+            }
+        }) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10))
+                        .frame(width: 32, height: 32)
+                    Image(systemName: style.icon)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(style.title)
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundColor(.primary)
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+
+                    Text(style.subtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - Reusable Score Calculation Rules Card
     private var scoreCalculationRulesCard: some View {
         settingsCard(title: "Score Calculation & Penalty Rules") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Screen Score starts with a 100-point benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen strain. Recovery bonuses reward discipline and micro-habits.")
+                Text("Screen Score starts with a 100-point benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen strain. Recovery bonuses restore lost points up to 100% without banking credit against future skips.")
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
                     .lineSpacing(2)
@@ -2887,370 +3130,62 @@ public struct SettingsView: View {
                 Text("General Settings")
                     .font(.title3.bold())
 
-                settingsCard(title: "Iris Experience & Visual Style") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Picker("", selection: $settings.uiStyle) {
-                            ForEach(IrisUIStyle.allCases) { style in
-                                Text(style.title).tag(style)
+                settingsCard(title: "Color Theme") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            ForEach(IrisColorTheme.allCases) { theme in
+                                let isSelected = settings.colorTheme == theme
+                                Button(action: {
+                                    HapticFeedbackService.shared.buttonTap()
+                                    AudioPlayerService.shared.playTactilePop()
+                                    settings.colorTheme = theme
+                                }) {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack(spacing: 5) {
+                                            Circle()
+                                                .fill(theme.palette.primary)
+                                                .frame(width: 14, height: 14)
+                                                .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                                            Circle()
+                                                .fill(theme.palette.secondary)
+                                                .frame(width: 14, height: 14)
+                                                .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                                            Spacer()
+                                            if isSelected {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.system(size: 12))
+                                                    .foregroundColor(theme.palette.primary)
+                                            }
+                                        }
+                                        Text(theme.shortTitle)
+                                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(isSelected ? theme.palette.primary.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.55))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .stroke(isSelected ? theme.palette.primary : Color.white.opacity(0.12), lineWidth: isSelected ? 1.8 : 1.0)
+                                    )
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
 
-                        Text(settings.uiStyle.description)
-                            .font(.system(size: 12))
+                        Text(settings.colorTheme.description)
+                            .font(.system(size: 11))
                             .foregroundColor(.secondary)
-                            .lineSpacing(2)
-
-                        Divider().opacity(0.35)
-
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 6) {
-                                Text("Eye-Ergonomic Color Theme")
-                                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                                Text("OPTION A DEFAULT")
-                                    .font(.system(size: 8.5, weight: .black, design: .rounded))
-                                    .foregroundColor(PlayfulColor.primary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(PlayfulColor.primary.opacity(0.15)))
-                            }
-
-                            HStack(spacing: 8) {
-                                ForEach(IrisColorTheme.allCases) { theme in
-                                    let isSelected = settings.colorTheme == theme
-                                    Button(action: {
-                                        HapticFeedbackService.shared.buttonTap()
-                                        AudioPlayerService.shared.playTactilePop()
-                                        settings.colorTheme = theme
-                                    }) {
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            HStack(spacing: 5) {
-                                                Circle()
-                                                    .fill(theme.palette.primary)
-                                                    .frame(width: 14, height: 14)
-                                                    .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
-                                                Circle()
-                                                    .fill(theme.palette.secondary)
-                                                    .frame(width: 14, height: 14)
-                                                    .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
-                                                Spacer()
-                                                if isSelected {
-                                                    Image(systemName: "checkmark.circle.fill")
-                                                        .font(.system(size: 12))
-                                                        .foregroundColor(theme.palette.primary)
-                                                }
-                                            }
-                                            Text(theme.shortTitle)
-                                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                                .foregroundColor(.primary)
-                                                .lineLimit(1)
-                                        }
-                                        .padding(10)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .fill(isSelected ? theme.palette.primary.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.55))
-                                        )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .stroke(isSelected ? theme.palette.primary : Color.white.opacity(0.12), lineWidth: isSelected ? 1.8 : 1.0)
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-
-                            Text(settings.colorTheme.description)
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        if settings.isPlayful {
-                            HStack(spacing: 12) {
-                                Button("Press Me! (3D Tap)") {
-                                    // Live interactive haptic test
-                                    HapticFeedbackService.shared.buttonTap()
-                                }
-                                .pressable3D(variant: .primary, cornerRadius: 12, depth: 3)
-
-                                Button("Secondary Bevel") {
-                                    // Live interactive haptic test
-                                    HapticFeedbackService.shared.buttonTap()
-                                }
-                                .pressable3D(variant: .secondary, cornerRadius: 12, depth: 3)
-
-                                Spacer()
-                            }
-                            .padding(.top, 4)
-                        }
                     }
                 }
 
-                if settings.isPlayful {
-                    // Mascot Character Showcase Card
-                    settingsCard(title: "Mascot Character Showcase (5 Nature & Animal Companions)") {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("Choose your everyday eye-care companion from nature. Try all 5 and switch between them at any time:")
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                statsGaugeSpaceLayoutCard
 
-                            // 5 Interactive Character Preview Cards - Fitted side-by-side without overflow
-                            HStack(spacing: 8) {
-                                ForEach(MascotCharacter.allCases) { character in
-                                    mascotChoiceCard(character: character)
-                                }
-                            }
-                            .padding(.vertical, 4)
-
-                            // Selected Character Sanctuary & Live Testing Bench
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(alignment: .center, spacing: 14) {
-                                    CompanionSanctuaryHabitatView(
-                                        lifetimeActions: stats.lifetimeRestActionsCount,
-                                        mood: vm.isBenchPetCelebrating ? .celebrating : vm.testMascotMood,
-                                        actionKind: vm.isBenchPetCelebrating ? nil : vm.testEmoteKind,
-                                        mascotSize: 60
-                                    ) {
-                                        vm.triggerBenchPet(
-                                            character: settings.activeMascot,
-                                            eyeScore: stats.todayStats.eyeScore,
-                                            streakDays: stats.currentStreakDays
-                                        )
-                                    }
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack(spacing: 6) {
-                                            Text(settings.activeMascot.title)
-                                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                            Text("ACTIVE")
-                                                .font(.system(size: 9, weight: .black, design: .rounded))
-                                                .foregroundColor(PlayfulColor.mintGreen)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(Capsule().fill(PlayfulColor.mintGreen.opacity(0.18)))
-
-                                            Button(action: {
-                                                HapticFeedbackService.shared.buttonTap()
-                                                vm.showingRankChart.toggle()
-                                            }) {
-                                                HStack(spacing: 3) {
-                                                    Image(systemName: stats.currentIdentityRank.badgeIcon)
-                                                        .font(.system(size: 8.5, weight: .bold))
-                                                    Text(stats.currentIdentityRank.rawValue)
-                                                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                                                }
-                                                .foregroundColor(PlayfulColor.secondary)
-                                                .padding(.horizontal, 6.5)
-                                                .padding(.vertical, 2)
-                                                .background(Capsule().fill(PlayfulColor.secondary.opacity(0.16)))
-                                            }
-                                            .buttonStyle(.plain)
-                                            .help("Click to view full Identity Rank chart")
-                                            .popover(isPresented: $vm.showingRankChart, arrowEdge: .bottom) {
-                                                IdentityRankChartView(
-                                                    lifetimeActions: stats.lifetimeRestActionsCount,
-                                                    compact: false
-                                                ) {
-                                                    vm.showingRankChart = false
-                                                }
-                                                .frame(width: 310)
-                                                .padding(8)
-                                            }
-                                        }
-
-                                        if let petQuip = vm.benchPetReaction {
-                                            Text("💬 \"\(petQuip)\"")
-                                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                                .foregroundColor(PlayfulColor.secondary)
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 3)
-                                                .background(Capsule().fill(PlayfulColor.secondary.opacity(0.14)))
-                                        } else if let activeKind = vm.testEmoteKind {
-                                            let acc = MascotActionAccessory.forAction(kind: activeKind, character: settings.activeMascot)
-                                            HStack(spacing: 5) {
-                                                Text(acc.emoji)
-                                                    .font(.system(size: 10))
-                                                Text("Emote: \(acc.emoteTitle) · Tap mascot to pet!")
-                                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                                    .foregroundColor(acc.accentFill)
-                                                    .lineLimit(1)
-                                            }
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 2.5)
-                                            .background(Capsule().fill(acc.accentFill.opacity(0.14)))
-                                        }
-
-                                        Text(settings.activeMascot.description)
-                                            .font(.system(size: 11.5))
-                                            .foregroundColor(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-
-                                        // Interactive Expression Tester
-                                        HStack(spacing: 8) {
-                                            Text("Test mood:")
-                                                .font(.system(size: 11, weight: .medium))
-                                                .foregroundColor(.secondary)
-
-                                            moodFilterPill(title: "Idle", mood: .idle)
-                                            moodFilterPill(title: "Break", mood: .encouraging)
-                                            moodFilterPill(title: "Celebrate", mood: .celebrating)
-                                            moodFilterPill(title: "Sleepy", mood: .sleepy)
-                                        }
-                                        .padding(.top, 4)
-                                    }
-                                }
-
-                                // Sanctuary Collection Progress Strip (White-Hat Permanent Props)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack {
-                                        Text("Companion Sanctuary Props (\(stats.unlockedSanctuaryProps.count)/\(SanctuaryProp.allCases.count) Unlocked)")
-                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                            .foregroundColor(.secondary)
-                                        Spacer()
-                                        Text("\(stats.lifetimeRestActionsCount) total rests completed")
-                                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                            .foregroundColor(PlayfulColor.primary)
-                                    }
-
-                                    HStack(spacing: 6) {
-                                        ForEach(SanctuaryProp.allCases) { prop in
-                                            let unlocked = prop.isUnlocked(lifetimeActions: stats.lifetimeRestActionsCount)
-                                            VStack(spacing: 3) {
-                                                Image(systemName: unlocked ? prop.symbolName : "lock.fill")
-                                                    .font(.system(size: 11.5, weight: .bold))
-                                                    .foregroundColor(unlocked ? prop.tintColor : .secondary.opacity(0.6))
-                                                Text(unlocked ? prop.title : "\(prop.unlockThreshold) rests")
-                                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                                                    .foregroundColor(unlocked ? .primary : .secondary.opacity(0.65))
-                                                    .lineLimit(1)
-                                                    .minimumScaleFactor(0.85)
-                                            }
-                                            .padding(.horizontal, 4)
-                                            .padding(.vertical, 6)
-                                            .frame(maxWidth: .infinity)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .fill(unlocked ? prop.tintColor.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.45))
-                                            )
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .stroke(unlocked ? prop.tintColor.opacity(0.42) : Color.white.opacity(0.08), lineWidth: 1)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Divider().opacity(0.35)
-
-                                // Interactive All 5 Unique Popups & Emotes Showcase
-                                let waterAcc = MascotActionAccessory.forAction(kind: "water", character: settings.activeMascot)
-                                let postureAcc = MascotActionAccessory.forAction(kind: "posture", character: settings.activeMascot)
-                                let blinkAcc = MascotActionAccessory.forAction(kind: "blink", character: settings.activeMascot)
-                                let stretchAcc = MascotActionAccessory.forAction(kind: "stretch", character: settings.activeMascot)
-                                let breathAcc = MascotActionAccessory.forAction(kind: "breath", character: settings.activeMascot)
-
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack(alignment: .center, spacing: 8) {
-                                        Image(systemName: "bell.badge.fill")
-                                            .font(.system(size: 12))
-                                            .foregroundColor(PlayfulColor.sunflower)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("All 5 Popups & Unique Emotes")
-                                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                                                .foregroundColor(.primary)
-                                                .lineLimit(1)
-
-                                            Text("Tap card to preview, or swipe popup right to dismiss.")
-                                                .font(.system(size: 10.5))
-                                                .foregroundColor(.secondary)
-                                                .lineLimit(1)
-                                        }
-
-                                        Spacer()
-
-                                        Button(action: {
-                                            wellness.triggerAllRemindersPreview(character: settings.activeMascot)
-                                        }) {
-                                            HStack(spacing: 5) {
-                                                Image(systemName: "play.fill")
-                                                    .font(.system(size: 9))
-                                                Text("Preview All on Screen")
-                                                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                                            }
-                                        }
-                                        .pressable3D(variant: .primary, cornerRadius: 10, depth: 2)
-                                    }
-
-                                    // Unified Interactive 5-Popup Gallery Row
-                                    HStack(spacing: 6) {
-                                        let items: [(kind: String, title: String, acc: MascotActionAccessory)] = [
-                                            ("posture", "Posture", postureAcc),
-                                            ("water", "Water", waterAcc),
-                                            ("blink", "Blink", blinkAcc),
-                                            ("stretch", "Stretch", stretchAcc),
-                                            ("breath", "Breath", breathAcc)
-                                        ]
-
-                                        ForEach(items, id: \.kind) { item in
-                                            let isEmoteSelected = vm.testEmoteKind == item.kind
-                                            Button(action: {
-                                                HapticFeedbackService.shared.buttonTap()
-                                                vm.testEmoteKind = item.kind
-                                                vm.testMascotMood = item.acc.mascotMood
-                                            }) {
-                                                VStack(spacing: 4) {
-                                                    IrisMascotView(
-                                                        size: 26,
-                                                        mood: item.acc.mascotMood,
-                                                        character: settings.activeMascot,
-                                                        actionKind: item.kind
-                                                    )
-                                                    .frame(width: 34, height: 34)
-
-                                                    Text(item.title)
-                                                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                                                        .foregroundColor(.primary)
-
-                                                    Text(item.acc.emoteTitle)
-                                                        .font(.system(size: 7.5, weight: .bold, design: .rounded))
-                                                        .foregroundColor(item.acc.accentFill)
-                                                        .lineLimit(2)
-                                                        .multilineTextAlignment(.center)
-                                                        .fixedSize(horizontal: false, vertical: true)
-                                                }
-                                                .padding(.horizontal, 4)
-                                                .padding(.vertical, 8)
-                                                .frame(maxWidth: .infinity, minHeight: 82)
-                                                .background(
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .fill(isEmoteSelected ? item.acc.accentFill.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.6))
-                                                )
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .stroke(item.acc.accentFill.opacity(isEmoteSelected ? 0.9 : 0.35), lineWidth: isEmoteSelected ? 2.0 : 1.0)
-                                                )
-                                            }
-                                            .buttonStyle(.plain)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.7))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
-                            )
-                        }
-                    }
-                }
-
-                settingsCard(title: "Habit Psychology, Rest Shields & Microcopy") {
+                settingsCard(title: "Habit Psychology & Rest Shields") {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
                             ZStack {
@@ -3283,50 +3218,11 @@ public struct SettingsView: View {
                             }
                         }
                         .toggleStyle(.checkbox)
-
-                        Divider().opacity(0.35)
-
-                        Toggle(isOn: $settings.contextualCopyEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Witty contextual microcopy")
-                                    .font(.system(size: 13, weight: .medium))
-                                Text("Rotate time-of-day, streak, and companion-voiced lines to avoid alert fatigue")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .toggleStyle(.checkbox)
-
-                        Divider().opacity(0.35)
-
-                        Toggle(isOn: $settings.tactileSoundDelightsEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Tactile micro-delight chimes")
-                                    .font(.system(size: 13, weight: .medium))
-                                Text("Soft confirmation sounds on tiny wins, theme taps, and companion interactions")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .toggleStyle(.checkbox)
                     }
                 }
 
                 settingsCard(title: "Menu Bar & Startup") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle(isOn: $settings.notchWhisperEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Enable Notch Whisper")
-                                    .font(.system(size: 13, weight: .medium))
-                                Text("Show a subtle dark capsule whisper under your Mac's notch ahead of breaks")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .toggleStyle(.checkbox)
-
-                        Divider().opacity(0.35)
-
                         Toggle(isOn: Binding(
                             get: { !settings.showMenuBarTimer },
                             set: { settings.showMenuBarTimer = !$0 }
@@ -3421,108 +3317,6 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Shared Notch Whisper Settings Card
-    private var notchWhisperSettingsCard: some View {
-        settingsCard(title: "Notch Whisper") {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color(red: 0.12, green: 0.13, blue: 0.16))
-                        .frame(width: 22, height: 22)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(PlayfulColor.mintGreen.opacity(0.6), lineWidth: 1)
-                        )
-                    Image(systemName: "macwindow.on.rectangle")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(PlayfulColor.mintGreen)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Enable Notch Whisper")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.primary)
-                    Text("Whisper upcoming break countdowns out of the top center notch area")
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                }
-
-                Spacer()
-
-                Toggle("", isOn: $settings.notchWhisperEnabled)
-                    .toggleStyle(.checkbox)
-                    .labelsHidden()
-                    .allowsHitTesting(false)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                settings.notchWhisperEnabled.toggle()
-            }
-
-            if settings.notchWhisperEnabled {
-                Divider().padding(.vertical, 2)
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Whisper lead time")
-                            .font(.system(size: 13))
-                        Text("When the notch whisper peeks out before a break begins")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                    }
-
-                    Spacer()
-
-                    Picker("", selection: $settings.notchWhisperLeadTime) {
-                        Text("5 seconds before").tag(5)
-                        Text("10 seconds before").tag(10)
-                        Text("15 seconds before (Default)").tag(15)
-                        Text("20 seconds before").tag(20)
-                        Text("30 seconds before").tag(30)
-                    }
-                    .labelsHidden()
-                    .frame(width: 195)
-                }
-
-                Divider().padding(.vertical, 2)
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Preview Notch Whisper")
-                            .font(.system(size: 13))
-                        Text("Hover over the notch capsule to expand Rest Now & Snooze controls")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                    }
-
-                    Spacer()
-
-                    Button(action: {
-                        if notchController.isPreviewing {
-                            notchController.cancelPreview()
-                        } else {
-                            notchController.previewWhisper(duration: 10.0)
-                        }
-                    }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: notchController.isPreviewing ? "stop.fill" : "play.fill")
-                            Text(notchController.isPreviewing ? "Hide Preview" : "Preview Whisper")
-                        }
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundColor(notchController.isPreviewing ? .red : .teal)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(notchController.isPreviewing ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
     // MARK: - 9. About Detail
     private var aboutDetail: some View {
         let isDark = colorScheme == .dark
@@ -3569,9 +3363,15 @@ public struct SettingsView: View {
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 36)
+
+                Text("Provides general screen wellness tips, not medical advice.")
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundColor(.secondary.opacity(0.8))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 36)
             }
 
-            BuyMeACoffeeButton(style: .heroCard)
+            BuyMeACoffeeButton(style: .heroCard, isAnimating: vm.isWindowOpen)
                 .padding(.horizontal, 20)
 
             HStack(spacing: 10) {
@@ -3583,6 +3383,9 @@ public struct SettingsView: View {
                 }
                 aboutCommunityLink(title: "Discussions", icon: "bubble.left.and.bubble.right.fill") {
                     MenuBarManager.shared.openDiscord()
+                }
+                aboutCommunityLink(title: "Replay welcome tour", icon: "sparkles") {
+                    MenuBarManager.shared.openOnboarding()
                 }
             }
             .foregroundColor(isDark ? .white.opacity(0.85) : .primary.opacity(0.8))
@@ -3614,69 +3417,5 @@ public struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .satisfyingPopOnHover()
-    }
-
-    private func mascotChoiceCard(character: MascotCharacter) -> some View {
-        let isSelected = settings.activeMascot == character
-
-        return Button(action: {
-            HapticFeedbackService.shared.buttonTap()
-            settings.activeMascot = character
-            // Selecting any mascot character automatically presents all 5 popups together on screen
-            wellness.triggerAllRemindersPreview(character: character)
-        }) {
-            VStack(spacing: 5) {
-                IrisMascotView(size: 38, mood: .encouraging, character: character)
-                    .frame(width: 44, height: 44)
-
-                Text(character.name)
-                    .font(.system(size: 11, weight: isSelected ? .heavy : .semibold, design: .rounded))
-                    .foregroundColor(isSelected ? .primary : .secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-
-                if isSelected {
-                    Text("Active")
-                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundColor(PlayfulColor.mintGreen)
-                } else {
-                    Text("Select")
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary.opacity(0.6))
-                }
-            }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isSelected ? PlayfulColor.mintGreen.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.4))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isSelected ? PlayfulColor.mintGreen : Color.white.opacity(0.12), lineWidth: isSelected ? 2.0 : 1.0)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func moodFilterPill(title: String, mood: MascotMood) -> some View {
-        let isSelected = vm.testEmoteKind == nil && vm.testMascotMood == mood
-        return Button(action: {
-            HapticFeedbackService.shared.buttonTap()
-            vm.testEmoteKind = nil
-            vm.testMascotMood = mood
-        }) {
-            Text(title)
-                .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
-                .foregroundColor(isSelected ? .white : .secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(
-                    Capsule()
-                        .fill(isSelected ? PlayfulColor.mintGreen : Color(nsColor: .controlBackgroundColor).opacity(0.6))
-                )
-        }
-        .buttonStyle(.plain)
     }
 }

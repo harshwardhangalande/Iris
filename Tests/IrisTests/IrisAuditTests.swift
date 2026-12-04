@@ -53,7 +53,7 @@ struct IrisAuditTests {
         #expect(settings.dailySnoozeLimit == 20)
 
         settings.wellnessVerticalPosition = .nan
-        #expect(abs(settings.wellnessVerticalPosition - 0.0625) < 0.0001)
+        #expect(abs(settings.wellnessVerticalPosition - 0.02) < 0.0001)
         settings.wellnessHorizontalPosition = 2.0
         #expect(abs(settings.wellnessHorizontalPosition - 0.95) < 0.0001)
 
@@ -68,6 +68,36 @@ struct IrisAuditTests {
         #expect(settings.showBreathingGuide == false)
         settings.showBreathingGuide = true
         #expect(settings.showBreathingGuide == true)
+    }
+
+    @Test("Saved wellness popup position defaults to top-right and persists custom values across app restart")
+    func wellnessPositionPersistsAcrossRestart() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let fresh = AppSettings(defaults: isolatedDefaults)
+        #expect(abs(fresh.wellnessHorizontalPosition - 0.95) < 0.0001)
+        #expect(abs(fresh.wellnessVerticalPosition - 0.02) < 0.0001)
+
+        // Update saved popup position (e.g. bottom-left / upper-right custom) and recreate AppSettings simulating quit + reopen
+        fresh.wellnessHorizontalPosition = 0.82
+        fresh.wellnessVerticalPosition = 0.14
+
+        let reopened = AppSettings(defaults: isolatedDefaults)
+        #expect(abs(reopened.wellnessHorizontalPosition - 0.82) < 0.0001)
+        #expect(abs(reopened.wellnessVerticalPosition - 0.14) < 0.0001)
+
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 869)
+        let size = NSSize(width: 316, height: 104)
+        let topRightFrame = WellnessManager.computeWindowFrame(
+            visibleFrame: screen,
+            windowSize: size,
+            horizontalPosition: WellnessManager.normalizedHorizontalSlider(fresh.wellnessHorizontalPosition),
+            verticalPosition: WellnessManager.normalizedVerticalSlider(fresh.wellnessVerticalPosition)
+        )
+        #expect(topRightFrame.midX > screen.midX)
+        #expect(topRightFrame.maxY > screen.midY)
     }
 
     @Test("Empty overall and monthly reports return notEnoughData instead of 100%")
@@ -85,6 +115,56 @@ struct IrisAuditTests {
         let monthly = stats.monthlyReport(for: Date())
         #expect(monthly.averageEyeScore == 0)
         #expect(monthly.overallIndexLevel == .notEnoughData)
+    }
+
+    @Test("Skipping a break always lowers eyeScore even after prior completions and before 15 minutes")
+    func skippingBreakAlwaysReducesScore() {
+        let suiteName = "com.iris.tests.\(UUID().uuidString)"
+        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let stats = StatsManager(defaults: isolatedDefaults)
+
+        // 1. Even before 15 minutes of screen time, skipping immediately benchmarks < 100
+        stats.addWorkTime(seconds: 120)
+        #expect(stats.todayStats.hasEnoughScreenTime == false)
+        stats.recordBreakSkipped()
+        #expect(stats.todayStats.hasEnoughScreenTime == true)
+        #expect(stats.todayStats.eyeScore == 95)
+        #expect(stats.todayStats.breakComplianceRatio == 0.0)
+        #expect(stats.overallReport().overallScore == 95)
+
+        // 2. Prior breaks + wellness habits must NOT bank a surplus that absorbs future skips
+        stats.resetTodayStats()
+        stats.addWorkTime(seconds: 1800)
+        for _ in 0..<5 { stats.recordBreakCompleted() }
+        for _ in 0..<4 { stats.recordWellnessCompleted(kind: "water") }
+        #expect(stats.todayStats.eyeScore == 100)
+
+        stats.recordBreakSkipped()
+        #expect(stats.todayStats.eyeScore == 95)
+
+        stats.recordAdvanceSkip()
+        #expect(stats.todayStats.eyeScore == 91)
+
+        // 3. Recovery credits still work after a deduction without banking surplus past 100
+        stats.recordBreakCompleted()
+        #expect(stats.todayStats.eyeScore == 94)
+        stats.recordBreakCompleted()
+        stats.recordBreakCompleted()
+        #expect(stats.todayStats.eyeScore == 100)
+
+        // Next advance skip after reaching 100 must deduct cleanly again
+        stats.recordAdvanceSkip()
+        #expect(stats.todayStats.eyeScore == 96)
+
+        // 4. Legacy stats decoded without trackedPenaltyPoints still cannot stay 100 with skips
+        var legacyDay = DailyStats(dateString: "2026-12-01")
+        legacyDay.workTimeSeconds = 3600
+        legacyDay.breaksCompleted = 15
+        legacyDay.breaksSkipped = 1
+        #expect(legacyDay.trackedPenaltyPoints == nil)
+        #expect(legacyDay.eyeScore < 100)
     }
 
     @Test("Resetting today's specific day clears pillars, breaks, and snoozes")
@@ -233,6 +313,79 @@ struct IrisAuditTests {
         #expect(IrisSupportLinks.websiteURL.scheme == "https")
         #expect(IrisSupportLinks.websiteURL.absoluteString == "https://harshwardhangalande.github.io/Iris/")
         #expect(IrisSupportLinks.githubURL.absoluteString == "https://github.com/harshwardhangalande/Iris")
+    }
+
+    @Test("PopoverViewModel panel visibility gate defaults closed and toggles cleanly")
+    func popoverPanelVisibilityGate() {
+        let vm = PopoverViewModel()
+        #expect(vm.isPanelOpen == false)
+        vm.isPanelOpen = true
+        vm.triggerOpenAnimation()
+        #expect(vm.isPanelOpen == true)
+        vm.isPanelOpen = false
+        #expect(vm.isPanelOpen == false)
+    }
+
+    @Test("LivingIrisMood reflects score thresholds safely and clamps eyelid openness inside aperture")
+    @MainActor
+    func livingIrisMoodsAndApertureBounds() {
+        var warmUp = DailyStats(dateString: "2026-11-26")
+        warmUp.workTimeSeconds = 300 // < 15m
+        let warmMood = LivingIrisMood.from(stats: warmUp)
+        #expect(warmMood.title == "Warming Up")
+        #expect(warmMood.eyelidOpenness > 0.4 && warmMood.eyelidOpenness < 1.0)
+
+        var optimal = DailyStats(dateString: "2026-11-26")
+        optimal.workTimeSeconds = 1800
+        optimal.breaksCompleted = 4
+        let optMood = LivingIrisMood.from(stats: optimal)
+        #expect(optMood.title == "Bright-eyed · Optimal")
+        #expect(optMood.eyelidOpenness == 1.0)
+        #expect(optMood.pupilScale == 1.0)
+
+        var sleepy = DailyStats(dateString: "2026-11-26")
+        sleepy.workTimeSeconds = 1800
+        sleepy.breaksSkipped = 10 // eyeScore < 60
+        let sleepyMood = LivingIrisMood.from(stats: sleepy)
+        #expect(sleepyMood.title == "Cozy & Sleepy · Heavy Eyes")
+        #expect(sleepyMood.eyelidOpenness < optMood.eyelidOpenness)
+        #expect(sleepyMood.eyelidOpenness >= 0.45)
+
+        let gaugeVM = LivingIrisGaugeViewModel()
+        gaugeVM.triggerBreakCompletionReactionIfNeeded(token: 1, lastCompletedAt: Date(), isPanelOpen: false, reduceMotion: false)
+        #expect(gaugeVM.isSparkleBurstActive == false)
+        gaugeVM.triggerBreakCompletionReactionIfNeeded(token: 1, lastCompletedAt: Date(), isPanelOpen: true, reduceMotion: true)
+        #expect(gaugeVM.isSparkleBurstActive == true)
+    }
+
+    @Test("IrisGoalPresentation distinguishes over-goal extra breaks from recovery points")
+    func goalPresentationFormatting() {
+        let overGoal = IrisGoalPresentation.format(completed: 11, goal: 8)
+        #expect(overGoal.isGoalHit == true)
+        #expect(overGoal.primaryLabel == "Goal hit · 11/8")
+        #expect(overGoal.badgeLabel == "+3 extra")
+        #expect(!overGoal.badgeLabel.contains("pts"))
+
+        let exactGoal = IrisGoalPresentation.format(completed: 8, goal: 8)
+        #expect(exactGoal.isGoalHit == true)
+        #expect(exactGoal.primaryLabel == "Goal hit · 8/8")
+        #expect(exactGoal.badgeLabel == "Complete")
+
+        let belowGoal = IrisGoalPresentation.format(completed: 5, goal: 8)
+        #expect(belowGoal.isGoalHit == false)
+        #expect(belowGoal.primaryLabel == "5/8 breaks")
+        #expect(belowGoal.badgeLabel == "3 to go")
+        #expect(abs(belowGoal.progressRatio - (5.0 / 8.0)) < 0.001)
+    }
+
+    @Test("All 4 StatsFlankStyle options remain preserved with distinct descriptions")
+    func flankStyleOptionsPreserved() {
+        #expect(StatsFlankStyle.allCases == [.breakdown, .sparkline, .legend, .minimal])
+        for style in StatsFlankStyle.allCases {
+            #expect(!style.title.isEmpty)
+            #expect(!style.subtitle.isEmpty)
+            #expect(!style.description.isEmpty)
+        }
     }
 
     @Test("All 26 bundled MIT audio assets resolve cleanly and decode via AVAudioPlayer")

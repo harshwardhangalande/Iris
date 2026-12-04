@@ -191,13 +191,6 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         playSound(named: "reminder-ticked", volume: AppSettings.shared.soundVolume * 0.4)
     }
 
-    public func playPlayfulCelebration() {
-        guard AppSettings.shared.soundEnabled && AppSettings.shared.playfulSoundsEnabled else { return }
-        if MeetingDetector.shared.isMeetingOrRecordingActive { return }
-        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
-        playSound(named: "coin-suffix", volume: AppSettings.shared.soundVolume, force: true)
-    }
-
     public func playTactilePop() {
         guard AppSettings.shared.tactileSoundDelightsEnabled && AppSettings.shared.soundEnabled else { return }
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
@@ -219,5 +212,33 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         guard AppSettings.shared.soundEnabled else { return }
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
         playSound(named: "reminder-custom-chime", volume: AppSettings.shared.soundVolume * 0.65, force: true)
+    }
+
+    /// Plays a bundled optional audio cue quietly without falling back to `NSSound.beep()`.
+    public func playOptionalSound(named name: String, volume: Double = 0.5, playbackRate: Float = 1.0) {
+        guard !AudioHALHelper.getSystemOutputMute() else { return }
+        guard let url = findSoundURL(named: name) else { return }
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.delegate = self
+            player.volume = Float(max(0.0, min(1.0, volume)))
+            if abs(playbackRate - 1.0) > 0.01 {
+                player.enableRate = true
+                player.rate = max(0.5, min(2.0, playbackRate))
+            }
+            player.prepareToPlay()
+
+            playerLock.lock()
+            activePlayers.append(player)
+            playerLock.unlock()
+
+            if !player.play() {
+                playerLock.lock()
+                activePlayers.removeAll(where: { $0 === player })
+                playerLock.unlock()
+            }
+        } catch {
+            // Do not beep or interrupt the user if an optional cue fails to decode
+        }
     }
 }

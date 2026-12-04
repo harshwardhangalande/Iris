@@ -12,9 +12,17 @@ public final class LaunchAtLoginManager: ObservableObject {
     private let defaults = UserDefaults.standard
     private let defaultsKey = "iris_start_at_login"
 
+    private var launchAgentLabel: String {
+        Bundle.main.bundleIdentifier ?? "com.harshwardhan.iris"
+    }
+
+    private var isIsolatedDevBundle: Bool {
+        launchAgentLabel == "com.harshwardhan.iris.dev"
+    }
+
     private var launchAgentURL: URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent("Library/LaunchAgents/com.harshwardhan.iris.plist")
+        return home.appendingPathComponent("Library/LaunchAgents/\(launchAgentLabel).plist")
     }
 
     private init() {
@@ -45,6 +53,11 @@ public final class LaunchAtLoginManager: ObservableObject {
     }
 
     public func setStartAtLogin(_ enabled: Bool) {
+        if isIsolatedDevBundle {
+            self.isEnabled = false
+            self.statusMessage = "Disabled in Iris Dev"
+            return
+        }
         if enabled {
             var smSuccess = false
             if #available(macOS 13.0, *) {
@@ -93,7 +106,7 @@ public final class LaunchAtLoginManager: ObservableObject {
         let executablePath = Bundle.main.executablePath ?? "\(appBundlePath)/Contents/MacOS/Iris"
 
         let plistContent: [String: Any] = [
-            "Label": "com.harshwardhan.iris",
+            "Label": launchAgentLabel,
             "ProgramArguments": [executablePath],
             "ProcessType": "Interactive",
             "RunAtLoad": true,

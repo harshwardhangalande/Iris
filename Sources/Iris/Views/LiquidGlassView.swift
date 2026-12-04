@@ -78,6 +78,20 @@ public struct LiquidGlassCard<Content: View, S: Shape>: View {
         let reduceTransparency = glassManager.syncWithSystem ? (glassManager.systemReduceTransparency || envReduceTransparency) : false
         let isDark = colorScheme == .dark
 
+        let adaptiveMaterialCard = content
+            .background(
+                ZStack {
+                    shape.fill(.regularMaterial.opacity(glassManager.effectiveIntensity))
+                    shape.fill(isDark ? Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.30) : Color.white.opacity(0.16))
+                }
+            )
+            .overlay(
+                shape.stroke(
+                    isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),
+                    lineWidth: 1
+                )
+            )
+
         if reduceTransparency {
             // Accessible high-contrast solid surface adapted for Light/Dark mode
             content
@@ -91,39 +105,32 @@ public struct LiquidGlassCard<Content: View, S: Shape>: View {
                             )
                         )
                 )
-        } else if #available(macOS 26.0, *) {
-            // Apple Liquid Glass with balanced solidness and adaptive Light/Dark refractive tint
-            let baseSolidness = isDark
-                ? Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.28 * glassManager.effectiveIntensity)
-                : Color.white.opacity(0.20 * glassManager.effectiveIntensity)
-            let glassTint = isDark
-                ? Color.white.opacity(glassManager.effectiveIntensity * 0.15)
-                : Color.black.opacity(glassManager.effectiveIntensity * 0.05)
-
-            content
-                .background(shape.fill(baseSolidness))
-                .glassEffect(.regular.tint(glassTint), in: shape)
-                .overlay(
-                    shape.stroke(
-                        isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),
-                        lineWidth: 1
-                    )
-                )
         } else {
-            // Adaptive Material Fallback for older macOS
-            content
-                .background(
-                    ZStack {
-                        shape.fill(.regularMaterial.opacity(glassManager.effectiveIntensity))
-                        shape.fill(isDark ? Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.30) : Color.white.opacity(0.16))
-                    }
-                )
-                .overlay(
-                    shape.stroke(
-                        isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),
-                        lineWidth: 1
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                // Apple Liquid Glass with balanced solidness and adaptive Light/Dark refractive tint
+                let baseSolidness = isDark
+                    ? Color(red: 0.13, green: 0.13, blue: 0.15).opacity(0.28 * glassManager.effectiveIntensity)
+                    : Color.white.opacity(0.20 * glassManager.effectiveIntensity)
+                let glassTint = isDark
+                    ? Color.white.opacity(glassManager.effectiveIntensity * 0.15)
+                    : Color.black.opacity(glassManager.effectiveIntensity * 0.05)
+
+                content
+                    .background(shape.fill(baseSolidness))
+                    .glassEffect(.regular.tint(glassTint), in: shape)
+                    .overlay(
+                        shape.stroke(
+                            isDark ? Color.white.opacity(0.18 * glassManager.effectiveIntensity) : Color.black.opacity(0.10 * glassManager.effectiveIntensity),
+                            lineWidth: 1
+                        )
                     )
-                )
+            } else {
+                adaptiveMaterialCard
+            }
+            #else
+            adaptiveMaterialCard
+            #endif
         }
     }
 }
@@ -137,6 +144,7 @@ public struct LiquidGlassContainerView<Content: View>: View {
     }
 
     public var body: some View {
+        #if compiler(>=6.2)
         if !glassManager.isReduceTransparencyActive, #available(macOS 26.0, *) {
             GlassEffectContainer {
                 content
@@ -144,6 +152,9 @@ public struct LiquidGlassContainerView<Content: View>: View {
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }
 

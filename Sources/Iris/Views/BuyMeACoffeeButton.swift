@@ -34,23 +34,26 @@ public struct SteamingCoffeeCupView: View {
     let cupColor: Color
     let steamColor: Color
     let isHovered: Bool
+    let isAnimating: Bool
 
     public init(
         cupSize: CGFloat = 18,
         cupColor: Color = Color(red: 1.0, green: 0.867, blue: 0.0),
         steamColor: Color = Color(red: 1.0, green: 0.88, blue: 0.35),
-        isHovered: Bool = false
+        isHovered: Bool = false,
+        isAnimating: Bool = true
     ) {
         self.cupSize = cupSize
         self.cupColor = cupColor
         self.steamColor = steamColor
         self.isHovered = isHovered
+        self.isAnimating = isAnimating
     }
 
     public var body: some View {
         ZStack(alignment: .top) {
-            if !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            if !reduceMotion && isAnimating {
+                TimelineView(.animation(minimumInterval: isHovered ? (1.0 / 24.0) : (1.0 / 15.0), paused: false)) { timeline in
                     let t = timeline.date.timeIntervalSinceReferenceDate
                     steamWisps(time: t)
                 }
@@ -117,6 +120,7 @@ public struct BuyMeACoffeeButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let style: BuyMeACoffeeStyle
+    let isAnimating: Bool
     @StateObject private var state = CoffeeHoverState()
 
     // Canonical Buy Me a Coffee Palette tailored for Iris low-halation glass
@@ -125,18 +129,26 @@ public struct BuyMeACoffeeButton: View {
     private let bmacBevel = Color(red: 0.788, green: 0.541, blue: 0.0)       // #C98A00
     private let espressoInk = Color(red: 0.11, green: 0.08, blue: 0.03)
 
-    public init(style: BuyMeACoffeeStyle) {
+    public init(style: BuyMeACoffeeStyle, isAnimating: Bool = true) {
         self.style = style
+        self.isAnimating = isAnimating
     }
 
     public var body: some View {
-        switch style {
-        case .popoverTile:
-            popoverTileBody
-        case .sidebarCompact:
-            sidebarCompactBody
-        case .heroCard:
-            heroCardBody
+        Group {
+            switch style {
+            case .popoverTile:
+                popoverTileBody
+            case .sidebarCompact:
+                sidebarCompactBody
+            case .heroCard:
+                heroCardBody
+            }
+        }
+        .onChange(of: isAnimating) { active in
+            if !active {
+                state.isHovered = false
+            }
         }
     }
 
@@ -163,7 +175,8 @@ public struct BuyMeACoffeeButton: View {
                     cupSize: 11.5,
                     cupColor: bmacYellow,
                     steamColor: isDark ? bmacYellow : bmacWarmAmber,
-                    isHovered: state.isHovered
+                    isHovered: state.isHovered,
+                    isAnimating: isAnimating
                 )
                 .offset(y: 1.5)
             }
@@ -209,7 +222,8 @@ public struct BuyMeACoffeeButton: View {
                         cupSize: 12,
                         cupColor: espressoInk,
                         steamColor: espressoInk.opacity(0.72),
-                        isHovered: state.isHovered
+                        isHovered: state.isHovered,
+                        isAnimating: isAnimating
                     )
                     .offset(y: 1.5)
                 }
@@ -298,7 +312,8 @@ public struct BuyMeACoffeeButton: View {
                         cupSize: 22,
                         cupColor: bmacYellow,
                         steamColor: bmacWarmAmber,
-                        isHovered: state.isHovered
+                        isHovered: state.isHovered,
+                        isAnimating: isAnimating
                     )
                     .offset(y: 3)
                 }
@@ -353,13 +368,12 @@ public struct BuyMeACoffeeButton: View {
                     .clipShape(Capsule())
                 )
             }
-            .pressable3D(
-                variant: .custom(fill: bmacYellow, bevel: bmacBevel, foreground: espressoInk),
-                cornerRadius: PlayfulRadius.pill,
-                depth: 3.5,
-                horizontalPadding: 20,
-                verticalPadding: 10
-            )
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .foregroundColor(espressoInk)
+            .background(Capsule().fill(bmacYellow))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75))
         }
         .padding(16)
         .frame(maxWidth: 460)

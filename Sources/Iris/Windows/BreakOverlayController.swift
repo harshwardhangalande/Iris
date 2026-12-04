@@ -124,6 +124,13 @@ final class BreakOverlayWindow: NSWindow {
     override func keyDown(with event: NSEvent) {
         // Escape key code is 53
         if event.keyCode == 53 {
+            // Onboarding demo break always exits cleanly on single Esc
+            if TimerManager.shared.isDemoBreak {
+                TimerManager.shared.skipBreak()
+                BreakOverlayController.shared.dismissOverlay()
+                return
+            }
+
             // Emergency Escape Hatch (Command + Shift + Escape) works in all modes
             if event.modifierFlags.contains([.command, .shift]) {
                 TimerManager.shared.skipBreak()

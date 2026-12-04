@@ -1,50 +1,7 @@
 import SwiftUI
 import AppKit
 
-public enum LottieLoopMode {
-    case loop
-    case playOnce
-}
-
-// MARK: - 1. Native SwiftUI Animated Reminder Icon View (Zero External Dependencies)
-public struct LottieView: View {
-    let animationName: String
-    var loopMode: LottieLoopMode = .loop
-    var speed: CGFloat = 1.0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    public init(name: String, loopMode: LottieLoopMode = .loop, speed: CGFloat = 1.0) {
-        self.animationName = name
-        self.loopMode = loopMode
-        self.speed = speed
-    }
-
-    private var symbolName: String {
-        switch animationName.lowercased() {
-        case "water": return "drop.fill"
-        case "posture": return "figure.stand"
-        case "blink": return "eye.fill"
-        default: return "sparkles"
-        }
-    }
-
-    private var symbolTint: Color {
-        switch animationName.lowercased() {
-        case "water": return Color(red: 0.28, green: 0.72, blue: 1.0)
-        case "posture": return Color(red: 0.25, green: 0.85, blue: 0.65)
-        default: return .white
-        }
-    }
-
-    public var body: some View {
-        Image(systemName: symbolName)
-            .font(.system(size: 22, weight: .semibold))
-            .foregroundColor(symbolTint)
-    }
-}
-
-// MARK: - 2. Pow-Style Satisfying Confetti & Sparkles Particle Explosion
+// MARK: - 1. Pow-Style Satisfying Confetti & Sparkles Particle Explosion
 public struct ParticleItem: Identifiable {
     public let id = UUID()
     var x: CGFloat

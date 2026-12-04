@@ -240,6 +240,58 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         openSettings()
     }
 
+    @MainActor
+    public func openOnboarding() {
+        statusPanel?.closePanel()
+        OnboardingManager.shared.replayTour()
+    }
+
+    public func statusItemVisibility() -> MenuBarStatusVisibility {
+        guard let button = statusItem.button,
+              let buttonWindow = button.window else {
+            return .hidden
+        }
+        let buttonFrame = buttonWindow.convertToScreen(button.bounds)
+        let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let isVisible = buttonWindow.isVisible
+        let isOccluded = !buttonWindow.occlusionState.contains(.visible)
+        return Self.evaluateStatusItemVisibility(
+            buttonFrame: buttonFrame,
+            buttonWindowVisible: isVisible,
+            buttonOccluded: isOccluded,
+            screen: screen
+        )
+    }
+
+    public static func evaluateStatusItemVisibility(
+        buttonFrame: NSRect?,
+        buttonWindowVisible: Bool,
+        buttonOccluded: Bool,
+        screen: NSScreen?
+    ) -> MenuBarStatusVisibility {
+        guard let frame = buttonFrame,
+              let screen,
+              buttonWindowVisible,
+              !buttonOccluded,
+              frame.width >= 4,
+              frame.height >= 4 else {
+            return .hidden
+        }
+
+        if screen.safeAreaInsets.top > 0,
+           let rightArea = screen.auxiliaryTopRightArea {
+            if frame.minX < rightArea.minX - 2.0 {
+                return .behindNotchOrOverflow(screen: screen)
+            }
+        }
+
+        if frame.minX < screen.frame.minX || frame.maxX > screen.frame.maxX {
+            return .behindNotchOrOverflow(screen: screen)
+        }
+
+        return .visible(frame: frame, screen: screen)
+    }
+
     // MARK: - Menu Actions (From Gear dropdown)
     @objc public func toggleWorkModeFromMenu() {
         TimerManager.shared.toggleWorkMode()
@@ -268,10 +320,6 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
 
     @objc public func toggleMenuBarTimerFromMenu() {
         AppSettings.shared.showMenuBarTimer.toggle()
-    }
-
-    @objc public func toggleNotchWhisperFromMenu() {
-        AppSettings.shared.notchWhisperEnabled.toggle()
     }
 
     @objc public func toggleCrunchPauseFromMenu() {
@@ -322,6 +370,7 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         statusPanel?.closePanel()
 
         if let win = settingsWindow {
+            SettingsViewModel.shared.isWindowOpen = true
             win.level = .floating
             win.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -341,12 +390,14 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         window.delegate = self
 
         self.settingsWindow = window
+        SettingsViewModel.shared.isWindowOpen = true
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
     public func windowWillClose(_ notification: Notification) {
         if let closedWindow = notification.object as? NSWindow, closedWindow === settingsWindow {
+            SettingsViewModel.shared.isWindowOpen = false
             settingsWindow = nil
         }
     }
@@ -368,7 +419,7 @@ final class MenuBarStatusPanel: NSPanel {
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
 
-        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 384, height: 296))
+        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 384, height: 316))
         effect.material = .menu
         effect.blendingMode = .behindWindow
         effect.state = .active
@@ -380,7 +431,7 @@ final class MenuBarStatusPanel: NSPanel {
         self.visualEffectView = effect
 
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 384, height: 296),
+            contentRect: NSRect(x: 0, y: 0, width: 384, height: 316),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -430,7 +481,7 @@ final class MenuBarStatusPanel: NSPanel {
 
         closeGeneration += 1
         let panelWidth: CGFloat = 384
-        let panelHeight: CGFloat = 296
+        let panelHeight: CGFloat = 340
 
         var x = buttonFrame.midX - (panelWidth / 2)
         x = max(screen.visibleFrame.minX + 8, min(x, screen.visibleFrame.maxX - panelWidth - 8))
@@ -444,13 +495,17 @@ final class MenuBarStatusPanel: NSPanel {
 
         // Opens directly in place and slightly expands from top menu bar anchor with spring physics
         viewModel.selectedDateOffset = 0
+        viewModel.isPanelOpen = true
         viewModel.triggerOpenAnimation()
 
         startMonitoring(for: button)
     }
 
     func closePanel() {
-        guard isVisible else { return }
+        guard isVisible else {
+            viewModel.isPanelOpen = false
+            return
+        }
         closeGeneration += 1
         let gen = closeGeneration
         lastDismissTime = Date()
@@ -462,6 +517,7 @@ final class MenuBarStatusPanel: NSPanel {
             self.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             guard let self = self, self.closeGeneration == gen else { return }
+            self.viewModel.isPanelOpen = false
             self.orderOut(nil)
         })
     }
