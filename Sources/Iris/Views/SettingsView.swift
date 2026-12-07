@@ -73,6 +73,21 @@ final class SettingsViewModel: ObservableObject {
     @Published var showSettingsIrisKey: Bool = false
     @Published var isWindowOpen: Bool = false
 
+    // MARK: - Search & Navigation State
+    @Published var searchText: String = ""
+    @Published var selectedSearchItemID: String? = nil
+    @Published var pendingScrollRequest: SettingsSearchScrollRequest? = nil
+    @Published var highlightedAnchorID: String? = nil
+    @Published var focusSearchRequestToken: UUID = UUID()
+    @Published var blurSearchRequestToken: UUID = UUID()
+    var isSearchFieldFocused: Bool = false
+    private var highlightClearWorkItem: DispatchWorkItem?
+    private var keyMonitor: Any?
+
+    deinit {
+        removeSearchKeyMonitor()
+    }
+
     func startEditing(plannedBreak: PlannedBreak) {
         editingPlannedBreakId = plannedBreak.id
         editPlannedBreakName = plannedBreak.name
@@ -126,10 +141,198 @@ final class SettingsViewModel: ObservableObject {
         settings.plannedBreaks.append(newPB)
         isAddingPlannedBreak = false
     }
+
+    func navigate(to item: SettingsSearchItem, settings: AppSettings = .shared) {
+        navigate(to: item, availability: SettingsSearchAvailability.from(settings: settings))
+    }
+
+    func navigate(to item: SettingsSearchItem, availability: SettingsSearchAvailability) {
+        var targetAnchor = item.target.resolvedAnchorID(using: availability)
+
+        if let customize = item.target.customizeBreakScreen {
+            showCustomizeBreakScreen = customize
+        }
+
+        if let subTab = item.target.statsSubTab {
+            selectedStatsSubTab = subTab
+        }
+
+        if targetAnchor == "plannedBreaks.addBreak", isAddingPlannedBreak {
+            targetAnchor = item.target.fallbackAnchorID ?? "plannedBreaks.scheduled"
+        }
+
+        selectedSection = item.target.section
+        pendingScrollRequest = SettingsSearchScrollRequest(
+            id: UUID(),
+            section: item.target.section,
+            anchorID: targetAnchor
+        )
+        scheduleHighlight(for: targetAnchor)
+    }
+
+    func requestSearchFocus() {
+        if columnVisibility != .all {
+            columnVisibility = .all
+            DispatchQueue.main.async { [weak self] in
+                self?.focusSearchRequestToken = UUID()
+            }
+        } else {
+            focusSearchRequestToken = UUID()
+        }
+    }
+
+    func requestSearchBlur() {
+        blurSearchRequestToken = UUID()
+    }
+
+    func clearSearch() {
+        searchText = ""
+        selectedSearchItemID = nil
+    }
+
+    private func matchingFlatItems(for query: String) -> [SettingsSearchItem] {
+        guard !SettingsSearchIndex.queryTokens(for: query).isEmpty else { return [] }
+        return SettingsSearchIndex.flattenedItems(
+            from: SettingsSearchIndex.searchGroups(query: query)
+        )
+    }
+
+    func syncSearchSelection(for query: String) {
+        let flat = matchingFlatItems(for: query)
+        guard !flat.isEmpty else {
+            selectedSearchItemID = nil
+            return
+        }
+        if let current = selectedSearchItemID, flat.contains(where: { $0.id == current }) {
+            return
+        }
+        selectedSearchItemID = flat.first?.id
+    }
+
+    func moveSearchSelection(step: Int) {
+        let flat = matchingFlatItems(for: searchText)
+        guard !flat.isEmpty else { return }
+        if let current = selectedSearchItemID,
+           let idx = flat.firstIndex(where: { $0.id == current }) {
+            let next = (idx + step + flat.count) % flat.count
+            selectedSearchItemID = flat[next].id
+        } else {
+            selectedSearchItemID = step >= 0 ? flat.first?.id : flat.last?.id
+        }
+    }
+
+    func activateSelectedOrTopSearchResult(settings: AppSettings = .shared) {
+        let flat = matchingFlatItems(for: searchText)
+        guard !flat.isEmpty else { return }
+        let target = flat.first(where: { $0.id == selectedSearchItemID }) ?? flat[0]
+        selectedSearchItemID = target.id
+        navigate(to: target, settings: settings)
+    }
+
+    func installSearchKeyMonitorIfNeeded() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self,
+                  self.isWindowOpen,
+                  NSApp.modalWindow == nil,
+                  let window = event.window,
+                  window === NSApp.keyWindow,
+                  window.title == "Iris Settings" else {
+                return event
+            }
+
+            let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+
+            if mods == .command, event.charactersIgnoringModifiers?.lowercased() == "f" {
+                self.requestSearchFocus()
+                return nil
+            }
+
+            if event.keyCode == 53, mods.isEmpty {
+                if self.isSearchFieldFocused {
+                    if !self.searchText.isEmpty {
+                        self.clearSearch()
+                    } else {
+                        self.requestSearchBlur()
+                    }
+                    return nil
+                } else if !self.searchText.isEmpty && !(window.firstResponder is NSTextView) {
+                    self.clearSearch()
+                    return nil
+                }
+                return event
+            }
+
+            let hasActiveIME = (window.firstResponder as? NSTextView)?.hasMarkedText() == true
+            if (event.keyCode == 36 || event.keyCode == 76),
+               mods.isEmpty,
+               !hasActiveIME,
+               self.isSearchFieldFocused {
+                if !SettingsSearchIndex.queryTokens(for: self.searchText).isEmpty {
+                    self.activateSelectedOrTopSearchResult()
+                }
+                return nil
+            }
+
+            if (event.keyCode == 125 || event.keyCode == 126),
+               mods.isEmpty,
+               !hasActiveIME,
+               self.isSearchFieldFocused,
+               !SettingsSearchIndex.queryTokens(for: self.searchText).isEmpty {
+                self.moveSearchSelection(step: event.keyCode == 125 ? 1 : -1)
+                return nil
+            }
+
+            return event
+        }
+    }
+
+    func removeSearchKeyMonitor() {
+        if let monitor = keyMonitor {
+            NSEvent.removeMonitor(monitor)
+            keyMonitor = nil
+        }
+    }
+
+    func clearHighlight() {
+        highlightClearWorkItem?.cancel()
+        highlightClearWorkItem = nil
+        highlightedAnchorID = nil
+    }
+
+    func resetTransientSearchStateOnClose() {
+        clearHighlight()
+        pendingScrollRequest = nil
+        searchText = ""
+        selectedSearchItemID = nil
+        isSearchFieldFocused = false
+        removeSearchKeyMonitor()
+    }
+
+    private func scheduleHighlight(for anchorID: String) {
+        highlightClearWorkItem?.cancel()
+        highlightedAnchorID = anchorID
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.highlightedAnchorID == anchorID {
+                self.highlightedAnchorID = nil
+            }
+        }
+        highlightClearWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4, execute: work)
+    }
+}
+
+struct SettingsSearchScrollRequest: Equatable {
+    let id: UUID
+    let section: SettingsSidebarSection
+    let anchorID: String
 }
 
 public struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var isSearchFieldFocused: Bool
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var stats = StatsManager.shared
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
@@ -155,10 +358,60 @@ public struct SettingsView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .frame(width: 760, height: 650)
+        .onAppear {
+            vm.installSearchKeyMonitorIfNeeded()
+        }
+        .onDisappear {
+            vm.removeSearchKeyMonitor()
+        }
+        .onChange(of: isSearchFieldFocused) { focused in
+            vm.isSearchFieldFocused = focused
+        }
+        .onChange(of: vm.focusSearchRequestToken) { _ in
+            isSearchFieldFocused = true
+        }
+        .onChange(of: vm.blurSearchRequestToken) { _ in
+            isSearchFieldFocused = false
+        }
+        .onChange(of: vm.searchText) { newQuery in
+            vm.syncSearchSelection(for: newQuery)
+        }
     }
 
     // MARK: - Sidebar
+    @ViewBuilder
     private var sidebarView: some View {
+        let isSearching = !SettingsSearchIndex.queryTokens(for: vm.searchText).isEmpty
+        let searchGroups = isSearching ? SettingsSearchIndex.searchGroups(query: vm.searchText) : []
+
+        VStack(spacing: 0) {
+            sidebarSearchHeader
+
+            ZStack {
+                normalSidebarList
+                    .opacity(isSearching ? 0 : 1)
+                    .allowsHitTesting(!isSearching)
+                    .accessibilityHidden(isSearching)
+
+                if isSearching {
+                    searchResultsSidebarList(groups: searchGroups)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Divider()
+                    .opacity(0.35)
+                BuyMeACoffeeButton(style: .sidebarCompact, isAnimating: vm.isWindowOpen)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+            }
+            .background(.ultraThinMaterial)
+        }
+    }
+
+    private var normalSidebarList: some View {
         List(selection: $vm.selectedSection) {
             Section(header: Text("General").font(.caption).foregroundColor(.secondary)) {
                 sidebarRow(for: .general)
@@ -182,15 +435,235 @@ public struct SettingsView: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                Divider()
-                    .opacity(0.35)
-                BuyMeACoffeeButton(style: .sidebarCompact, isAnimating: vm.isWindowOpen)
+    }
+
+    private var sidebarSearchHeader: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(isSearchFieldFocused ? settings.colorTheme.palette.primary : .secondary)
+                    .accessibilityHidden(true)
+
+                TextField("Search settings…", text: $vm.searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+                    .focused($isSearchFieldFocused)
+                    .onSubmit {
+                        vm.activateSelectedOrTopSearchResult(settings: settings)
+                    }
+                    .accessibilityLabel("Search settings")
+                    .accessibilityHint("Filter and jump to any setting option. Press Command F to focus.")
+
+                if !vm.searchText.isEmpty {
+                    Button(action: {
+                        vm.clearSearch()
+                        isSearchFieldFocused = true
+                    }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear settings search")
+                } else if !isSearchFieldFocused {
+                    Text("⌘F")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(.secondary.opacity(0.8))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(
+                        isSearchFieldFocused
+                            ? settings.colorTheme.palette.primary.opacity(0.75)
+                            : Color(nsColor: .separatorColor).opacity(0.45),
+                        lineWidth: isSearchFieldFocused ? 1.2 : 0.8
+                    )
+            )
+            .padding(.horizontal, 10)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+
+            Divider()
+                .opacity(0.35)
+        }
+        .background(.ultraThinMaterial)
+    }
+
+    @ViewBuilder
+    private func searchResultsSidebarList(groups: [SettingsSearchGroup]) -> some View {
+        if groups.isEmpty {
+            VStack(spacing: 10) {
+                Spacer()
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundColor(.secondary.opacity(0.6))
+                    .accessibilityHidden(true)
+                Text("No matching settings")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundColor(.primary)
+                Text("Try \"break\", \"sound\", \"streak\", or \"haptics\".")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+
+                Button("Clear search") {
+                    vm.clearSearch()
+                    isSearchFieldFocused = true
+                }
+                .font(.system(size: 11.5, weight: .medium))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: true) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(groups) { group in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 6) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                            .fill(group.section.badgeColor)
+                                            .frame(width: 16, height: 16)
+                                        Image(systemName: group.section.icon)
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundColor(.white)
+                                    }
+                                    .accessibilityHidden(true)
+
+                                    Text(group.section.rawValue.uppercased())
+                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                        .foregroundColor(.secondary)
+                                }
+                                .padding(.horizontal, 4)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityAddTraits(.isHeader)
+
+                                ForEach(group.items) { item in
+                                    searchResultRow(item: item, sectionTitle: group.section.rawValue)
+                                        .id(item.id)
+                                }
+                            }
+                        }
+                    }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 10)
+                }
+                .onChange(of: vm.selectedSearchItemID) { targetID in
+                    guard let targetID else { return }
+                    performScroll(proxy: proxy, to: targetID, duration: 0.16)
+                }
             }
-            .background(.ultraThinMaterial)
+        }
+    }
+
+    private func searchResultRow(item: SettingsSearchItem, sectionTitle: String) -> some View {
+        let isSelected = vm.selectedSearchItemID == item.id
+        let primaryColor = settings.colorTheme.palette.primary
+
+        return Button(action: {
+            vm.selectedSearchItemID = item.id
+            vm.navigate(to: item, settings: settings)
+        }) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                Text(item.subtitle)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(isSelected ? primaryColor.opacity(0.16) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(isSelected ? primaryColor.opacity(0.42) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(item.title), in \(sectionTitle), \(item.subtitle)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func performScroll(proxy: ScrollViewProxy, to anchorID: String, duration: Double) {
+        if reduceMotion {
+            proxy.scrollTo(anchorID, anchor: .center)
+        } else {
+            withAnimation(.easeInOut(duration: duration)) {
+                proxy.scrollTo(anchorID, anchor: .center)
+            }
+        }
+    }
+
+    private func searchableScrollView<Content: View>(
+        for section: SettingsSidebarSection,
+        expectedCustomizeScreen: Bool? = nil,
+        showsIndicators: Bool = true,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: showsIndicators) {
+                content()
+            }
+            .onChange(of: vm.pendingScrollRequest) { request in
+                performScrollIfMatching(request: request, section: section, expectedCustomizeScreen: expectedCustomizeScreen, proxy: proxy)
+            }
+            .onAppear {
+                performScrollIfMatching(request: vm.pendingScrollRequest, section: section, expectedCustomizeScreen: expectedCustomizeScreen, proxy: proxy)
+            }
+        }
+    }
+
+    private func performScrollIfMatching(
+        request: SettingsSearchScrollRequest?,
+        section: SettingsSidebarSection,
+        expectedCustomizeScreen: Bool?,
+        proxy: ScrollViewProxy
+    ) {
+        guard let request, request.section == section else { return }
+        if let expectedCustomizeScreen, vm.showCustomizeBreakScreen != expectedCustomizeScreen {
+            return
+        }
+
+        let requestID = request.id
+        let anchorID = request.anchorID
+        DispatchQueue.main.async {
+            guard vm.pendingScrollRequest?.id == requestID,
+                  vm.selectedSection == section else { return }
+            if let expectedCustomizeScreen, vm.showCustomizeBreakScreen != expectedCustomizeScreen {
+                return
+            }
+            performScroll(proxy: proxy, to: anchorID, duration: 0.24)
+            vm.pendingScrollRequest = nil
         }
     }
 
@@ -284,7 +757,7 @@ public struct SettingsView: View {
     }
 
     private var mainScreenBreaksView: some View {
-        ScrollView {
+        searchableScrollView(for: .screenBreaks, expectedCustomizeScreen: false) {
             VStack(alignment: .leading, spacing: 22) {
                 // Header (matches Screenshot: leaf icon in pink badge + Screen Breaks)
                 HStack(spacing: 10) {
@@ -367,6 +840,7 @@ public struct SettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
+                    .settingsSearchAnchor("screenBreaks.shortBreakInterval", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
@@ -388,6 +862,7 @@ public struct SettingsView: View {
                         .labelsHidden()
                         .frame(width: 140)
                     }
+                    .settingsSearchAnchor("screenBreaks.shortBreakDuration", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
@@ -426,6 +901,7 @@ public struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .settingsSearchAnchor("screenBreaks.customizeBreakScreen", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
@@ -449,6 +925,7 @@ public struct SettingsView: View {
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                     }
+                    .settingsSearchAnchor("screenBreaks.longBreaks", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
@@ -483,6 +960,7 @@ public struct SettingsView: View {
                     .onTapGesture {
                         settings.pauseMediaOnBreak.toggle()
                     }
+                    .settingsSearchAnchor("screenBreaks.pauseMedia", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
@@ -517,6 +995,7 @@ public struct SettingsView: View {
                     .onTapGesture {
                         settings.autoMuteSoundWhenVideoPlaying.toggle()
                     }
+                    .settingsSearchAnchor("screenBreaks.autoMuteVideo", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
 
                 // Screen Edge Glow Warning Section
@@ -580,6 +1059,7 @@ public struct SettingsView: View {
                             .labelsHidden()
                             .frame(width: 195)
                         }
+                        .settingsSearchAnchor("screenBreaks.edgeGlowLeadTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider().padding(.vertical, 2)
 
@@ -616,8 +1096,10 @@ public struct SettingsView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        .settingsSearchAnchor("screenBreaks.edgeGlowPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                     }
                 }
+                .settingsSearchAnchor("screenBreaks.edgeGlowEnabled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 // Break Enforcement Section (Screenshot 2: Casual, Balanced, Hardcore)
                 VStack(alignment: .leading, spacing: 14) {
@@ -655,6 +1137,7 @@ public struct SettingsView: View {
                             isSelected: settings.discipline == .strict
                         )
                     }
+                    .settingsSearchAnchor("screenBreaks.enforcement", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     HStack {
                         Text("Snoozes allowed per day")
@@ -670,6 +1153,7 @@ public struct SettingsView: View {
                         }
                     }
                     .padding(.top, 4)
+                    .settingsSearchAnchor("screenBreaks.snoozesAllowed", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
 
                 // More Section
@@ -688,16 +1172,21 @@ public struct SettingsView: View {
                         .labelsHidden()
                         .frame(width: 170)
                     }
+                    .settingsSearchAnchor("screenBreaks.doubleEscape", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
                     Toggle("Let me \"End break\" early if nearly done", isOn: $settings.endBreakEarlyIfNearlyDone)
                         .font(.system(size: 13))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("screenBreaks.endBreakEarly", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider().padding(.vertical, 2)
 
                     Toggle("Show guided breathing & focus halo on breaks", isOn: $settings.showBreathingGuide)
                         .font(.system(size: 13))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("screenBreaks.breathingGuide", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
             }
             .padding(24)
@@ -763,7 +1252,7 @@ public struct SettingsView: View {
 
     // MARK: - Customize Break Screen View (Tactile Textures & Appearance)
     private var customizeBreakScreenView: some View {
-        ScrollView {
+        searchableScrollView(for: .screenBreaks, expectedCustomizeScreen: true) {
             VStack(alignment: .leading, spacing: 20) {
                 // Back Button & Header
                 HStack(spacing: 12) {
@@ -785,6 +1274,7 @@ public struct SettingsView: View {
                         TimerManager.shared.triggerBreak(type: .shortBreak)
                     }
                     .buttonStyle(.borderedProminent)
+                    .settingsSearchAnchor("customize.previewBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -809,6 +1299,7 @@ public struct SettingsView: View {
                         .frame(width: 190)
                     }
                 }
+                .settingsSearchAnchor("customize.backgroundStyle", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 // Ambient Visual Theme (when Apple Liquid Glass is selected)
                 if settings.breakStyle == "liquidGlass" {
@@ -822,6 +1313,7 @@ public struct SettingsView: View {
                         }
                         .pickerStyle(.segmented)
                     }
+                    .settingsSearchAnchor("customize.ambientBackground", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
                 }
 
                 // Tactile Textures Selector (Split Screen)
@@ -876,6 +1368,7 @@ public struct SettingsView: View {
                             .padding(.top, 4)
                         }
                     }
+                    .settingsSearchAnchor("customize.texture", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
                 }
 
                 // Screen Edge Glow Warning
@@ -1045,7 +1538,7 @@ public struct SettingsView: View {
     }
 
     private var plannedBreaksDetail: some View {
-        ScrollView {
+        searchableScrollView(for: .plannedBreaks) {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Planned Breaks")
@@ -1144,8 +1637,10 @@ public struct SettingsView: View {
                             vm.isAddingPlannedBreak = true
                         }
                         .padding(.top, 4)
+                        .settingsSearchAnchor("plannedBreaks.addBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                     }
                 }
+                .settingsSearchAnchor("plannedBreaks.scheduled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 if vm.isAddingPlannedBreak {
                     plannedBreakEditorCard(
@@ -1359,7 +1854,7 @@ public struct SettingsView: View {
 
     // MARK: - 3. Wellness Reminders & Animation Styles (The User's Core Request)
     private var wellnessDetail: some View {
-        ScrollView {
+        searchableScrollView(for: .wellness) {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Wellness Reminders & Animations")
@@ -1392,6 +1887,8 @@ public struct SettingsView: View {
                             }
                         }
                         .toggleStyle(.switch)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("wellness.holdToConfirm", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider().opacity(0.35)
 
@@ -1414,6 +1911,7 @@ public struct SettingsView: View {
                             .labelsHidden()
                             .frame(width: 196)
                         }
+                        .settingsSearchAnchor("wellness.orbColorPreset", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Toggle(isOn: $settings.orbPopHapticEnabled) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -1427,6 +1925,8 @@ public struct SettingsView: View {
                         }
                         .toggleStyle(.switch)
                         .disabled(!settings.trackpadHapticsEnabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("wellness.orbPopHaptic", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider().opacity(0.35)
 
@@ -1472,6 +1972,7 @@ public struct SettingsView: View {
                                 }
                             }
                         }
+                        .settingsSearchAnchor("wellness.popupSize", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
@@ -1509,6 +2010,7 @@ public struct SettingsView: View {
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .settingsSearchAnchor("wellness.onScreenTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider().opacity(0.35)
 
@@ -1548,6 +2050,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("wellness.animationStyle", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 // Popup Screen Position (Vertical & Horizontal Sliders)
                 popupPositionCard
@@ -1668,6 +2171,7 @@ public struct SettingsView: View {
                         .padding(.vertical, 6)
                     }
                 }
+                .settingsSearchAnchor("wellness.motionPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 // Reminders
                 settingsCard(title: "Hydration: Drink Water") {
@@ -1698,6 +2202,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("wellness.water", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 settingsCard(title: "Posture: Stretch & Align") {
                     Toggle("Remind me to check posture", isOn: $settings.postureReminderEnabled)
@@ -1727,6 +2232,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("wellness.posture", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 settingsCard(title: "Vision: Blink & Rest Eyes") {
                     Toggle("Remind me to blink periodically", isOn: $settings.blinkReminderEnabled)
@@ -1756,6 +2262,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("wellness.blink", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 settingsCard(title: "Stand & Move: Full Body Stretch") {
                     Toggle("Remind me to stand and stretch", isOn: $settings.stretchReminderEnabled)
@@ -1785,6 +2292,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("wellness.stretch", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 settingsCard(title: "Breath & Mind: Deep Breathing") {
                     Toggle("Remind me to take deep breaths", isOn: $settings.deepBreathReminderEnabled)
@@ -1814,6 +2322,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("wellness.breath", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
@@ -2026,6 +2535,7 @@ public struct SettingsView: View {
                 }
             }
         }
+        .settingsSearchAnchor("wellness.popupPosition", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
     }
 
     private func horizontalPositionDescription(pos: Double) -> String {
@@ -2043,7 +2553,7 @@ public struct SettingsView: View {
 
     // MARK: - 4. Lock Screen Detail (Screenshots 6 & 7)
     private var lockScreenDetail: some View {
-        ScrollView {
+        searchableScrollView(for: .lockScreen) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Lock Screen Widget")
                     .font(.title3.bold())
@@ -2081,8 +2591,16 @@ public struct SettingsView: View {
 
                 settingsCard(title: "Lock Screen Options") {
                     Toggle("Show break status on the lock screen", isOn: $settings.lockScreenWidgetEnabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("lockScreen.widgetEnabled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+
                     Toggle("Liquid Glass effect", isOn: $settings.lockScreenLiquidGlass)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("lockScreen.liquidGlass", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+
                     Toggle("Show over screen saver", isOn: $settings.lockScreenOverScreenSaver)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("lockScreen.overScreenSaver", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     HStack {
                         Text("Vertical offset")
@@ -2090,6 +2608,7 @@ public struct SettingsView: View {
                         Slider(value: $settings.lockScreenVerticalOffset, in: -100...100)
                             .frame(width: 140)
                     }
+                    .settingsSearchAnchor("lockScreen.verticalOffset", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Button(action: {
@@ -2121,6 +2640,7 @@ public struct SettingsView: View {
                         }
                     }
                     .padding(.top, 4)
+                    .settingsSearchAnchor("lockScreen.testPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
             }
             .padding(24)
@@ -2129,44 +2649,64 @@ public struct SettingsView: View {
 
     // MARK: - 5. Smart Pause Detail
     private var smartPauseDetail: some View {
-        ScrollView {
+        searchableScrollView(for: .smartPause) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Smart Pause")
                     .font(.title3.bold())
 
                 settingsCard(title: "Automatic Meeting & Presentation Detection") {
-                    Toggle("Pause breaks when Camera or Mic is in use", isOn: $settings.pauseOnCameraMic)
-                    Text("Auto-detects Zoom, Teams, Google Meet, FaceTime, Webex, and Slack, preventing overlay interruptions.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Pause breaks when Camera or Mic is in use", isOn: $settings.pauseOnCameraMic)
+                        Text("Auto-detects Zoom, Teams, Google Meet, FaceTime, Webex, and Slack, preventing overlay interruptions.")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsSearchAnchor("smartPause.cameraMic", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider()
 
-                    Toggle("Pause breaks during Screen Sharing or Recording", isOn: $settings.pauseOnScreenShare)
-                    Text("Suppresses full-screen breaks when recording or presenting with OBS, QuickTime, or meeting software.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Pause breaks during Screen Sharing or Recording", isOn: $settings.pauseOnScreenShare)
+                        Text("Suppresses full-screen breaks when recording or presenting with OBS, QuickTime, or meeting software.")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsSearchAnchor("smartPause.screenShare", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
 
                 settingsCard(title: "Background Media Control") {
-                    Toggle("Pause background media during breaks", isOn: $settings.pauseMediaOnBreak)
-                    Text("Automatically pauses YouTube, video streams, and audio playback when a 20s Look Away break starts, and resumes playback when the break ends.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Pause background media during breaks", isOn: $settings.pauseMediaOnBreak)
+                        Text("Automatically pauses YouTube, video streams, and audio playback when a 20s Look Away break starts, and resumes playback when the break ends.")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsSearchAnchor("smartPause.pauseMedia", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider()
 
-                    Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
-                    Text("Automatically silences Iris's alert chimes, tick sounds, and reminders whenever a movie or video is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
+                        Text("Automatically silences Iris's alert chimes, tick sounds, and reminders whenever a movie or video is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsSearchAnchor("smartPause.autoMuteSound", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider()
 
-                    Toggle("Auto-mute video audio during breaks", isOn: $settings.autoMuteAudioOnBreak)
-                    Text("Silences audio output during 20s breaks when video or media is playing on screen, and restores volume when done.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Auto-mute video audio during breaks", isOn: $settings.autoMuteAudioOnBreak)
+                        Text("Silences audio output during 20s breaks when video or media is playing on screen, and restores volume when done.")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsSearchAnchor("smartPause.autoMuteAudioOnBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
             }
             .padding(24)
@@ -2175,7 +2715,7 @@ public struct SettingsView: View {
 
     // MARK: - 6. Sounds Detail
     private var soundsDetail: some View {
-        ScrollView {
+        searchableScrollView(for: .sounds) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Audio Effects & Trackpad Haptics")
                     .font(.title3.bold())
@@ -2186,10 +2726,14 @@ public struct SettingsView: View {
                     if settings.soundEnabled {
                         Divider()
 
-                        Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
-                        Text("Silences Iris's break chimes, tick sounds, and reminders whenever video or media is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
+                            Text("Silences Iris's break chimes, tick sounds, and reminders whenever video or media is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("sounds.autoMuteVideo", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         if videoDetector.isVideoPlaying {
                             HStack(spacing: 6) {
@@ -2205,9 +2749,16 @@ public struct SettingsView: View {
 
                         Divider()
 
-                        Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
-                        Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
+                            Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("sounds.startEndChimes", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+
                         Toggle("Tactile tap & micro-win chimes", isOn: $settings.tactileSoundDelightsEnabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .settingsSearchAnchor("sounds.tactileDelights", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider()
 
@@ -2227,6 +2778,7 @@ public struct SettingsView: View {
                             .labelsHidden()
                             .frame(width: 160)
                         }
+                        .settingsSearchAnchor("sounds.soundTheme", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         HStack {
                             Text("Volume")
@@ -2234,6 +2786,7 @@ public struct SettingsView: View {
                             Slider(value: $settings.soundVolume, in: 0.1...1.0)
                                 .frame(width: 140)
                         }
+                        .settingsSearchAnchor("sounds.volume", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         HStack(spacing: 12) {
                             Text("Test:")
@@ -2246,6 +2799,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("sounds.enableChimes", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 settingsCard(title: "Force Touch Trackpad Haptics") {
                     Toggle("Enable Trackpad Haptics", isOn: $settings.trackpadHapticsEnabled)
@@ -2267,6 +2821,7 @@ public struct SettingsView: View {
                         }
                     }
                 }
+                .settingsSearchAnchor("sounds.trackpadHaptics", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
@@ -2275,7 +2830,7 @@ public struct SettingsView: View {
 
     // MARK: - 7. Stats Detail
     private var statsDetail: some View {
-        ScrollView {
+        searchableScrollView(for: .stats) {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -2411,6 +2966,7 @@ public struct SettingsView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
+            .settingsSearchAnchor("stats.todayScore", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             settingsCard(title: "Today's Activity & Penalty Ledger") {
                 Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
@@ -2462,6 +3018,7 @@ public struct SettingsView: View {
                         .foregroundColor(stats.todayStats.indexLevel.accentColor)
                 }
             }
+            .settingsSearchAnchor("stats.todayLedger", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             scoreCalculationRulesCard
 
@@ -2485,6 +3042,7 @@ public struct SettingsView: View {
                                 .font(.system(size: 12, weight: .medium))
                         }
                     }
+                    .settingsSearchAnchor("stats.resetToday", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider()
 
@@ -2507,6 +3065,7 @@ public struct SettingsView: View {
                                 .foregroundColor(.red)
                         }
                     }
+                    .settingsSearchAnchor("stats.resetAll", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
             }
         }
@@ -2582,6 +3141,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .settingsSearchAnchor("stats.overallScore", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             settingsCard(title: "All-Time Health & Activity Summary") {
                 Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
@@ -2628,6 +3188,7 @@ public struct SettingsView: View {
                         .foregroundColor(report.overallIndexLevel.accentColor)
                 }
             }
+            .settingsSearchAnchor("stats.overallSummary", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             scoreCalculationRulesCard
 
@@ -2712,6 +3273,7 @@ public struct SettingsView: View {
                     .buttonStyle(.link)
                 }
             }
+            .settingsSearchAnchor("stats.monthlyReport", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             // Monthly Highlights Card
             settingsCard(title: "\(report.monthTitle) Performance") {
@@ -2876,6 +3438,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .settingsSearchAnchor("stats.monthlyDiagnostics", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
         }
     }
 
@@ -2994,6 +3557,7 @@ public struct SettingsView: View {
                 .padding(.top, 4)
             }
         }
+        .settingsSearchAnchor("general.statsFlankLayout", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
     }
 
     private func flankStyleTile(for style: StatsFlankStyle) -> some View {
@@ -3115,6 +3679,7 @@ public struct SettingsView: View {
                 }
             }
         }
+        .settingsSearchAnchor("stats.scoringRules", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
     }
 
     private func formatMonthTitle(_ date: Date) -> String {
@@ -3125,7 +3690,7 @@ public struct SettingsView: View {
 
     // MARK: - 8. General Detail
     private var generalDetail: some View {
-        ScrollView(.vertical, showsIndicators: true) {
+        searchableScrollView(for: .general) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("General Settings")
                     .font(.title3.bold())
@@ -3182,6 +3747,7 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
                     }
                 }
+                .settingsSearchAnchor("general.colorTheme", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 statsGaugeSpaceLayoutCard
 
@@ -3205,6 +3771,7 @@ public struct SettingsView: View {
                             }
                             Spacer()
                         }
+                        .settingsSearchAnchor("general.restShields", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider().opacity(0.35)
 
@@ -3218,6 +3785,8 @@ public struct SettingsView: View {
                             }
                         }
                         .toggleStyle(.checkbox)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("general.crunchPause", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                     }
                 }
 
@@ -3236,6 +3805,8 @@ public struct SettingsView: View {
                             }
                         }
                         .toggleStyle(.checkbox)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("general.hideMenuBarTimer", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Divider().opacity(0.35)
 
@@ -3252,6 +3823,8 @@ public struct SettingsView: View {
                             }
                         }
                         .toggleStyle(.checkbox)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("general.startAtLogin", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         if !launchManager.statusMessage.isEmpty {
                             HStack(spacing: 5) {
@@ -3275,6 +3848,8 @@ public struct SettingsView: View {
                             }
                         }
                         .toggleStyle(.checkbox)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsSearchAnchor("general.autoStartOnLaunch", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                     }
                 }
 
@@ -3291,6 +3866,7 @@ public struct SettingsView: View {
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                 }
+                .settingsSearchAnchor("general.disciplineMode", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 settingsCard(title: "Snooze Limits") {
                     HStack {
@@ -3311,6 +3887,7 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
                     }
                 }
+                .settingsSearchAnchor("general.snoozeLimit", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
@@ -3321,79 +3898,83 @@ public struct SettingsView: View {
     private var aboutDetail: some View {
         let isDark = colorScheme == .dark
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
-        return VStack(spacing: 18) {
-            Spacer(minLength: 10)
+        return searchableScrollView(for: .about) {
+            VStack(spacing: 18) {
+                Spacer(minLength: 10)
 
-            VStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [PlayfulColor.primary.opacity(0.28), Color.clear],
-                                center: .center,
-                                startRadius: 6,
-                                endRadius: 56
+                VStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [PlayfulColor.primary.opacity(0.28), Color.clear],
+                                    center: .center,
+                                    startRadius: 6,
+                                    endRadius: 56
+                                )
                             )
-                        )
-                        .frame(width: 104, height: 104)
+                            .frame(width: 104, height: 104)
 
-                    if let appIcon = NSImage(named: NSImage.applicationIconName) {
-                        Image(nsImage: appIcon)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 72, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
-                    } else {
-                        Image(systemName: "eye.circle.fill")
-                            .font(.system(size: 58))
-                            .foregroundColor(PlayfulColor.primary)
+                        if let appIcon = NSImage(named: NSImage.applicationIconName) {
+                            Image(nsImage: appIcon)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 72, height: 72)
+                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+                        } else {
+                            Image(systemName: "eye.circle.fill")
+                                .font(.system(size: 58))
+                                .foregroundColor(PlayfulColor.primary)
+                        }
                     }
+
+                    Text("Iris")
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+
+                    Text("Version \(appVersion) (Biophilic Sage Edition)")
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary)
+
+                    Text("Crafted for healthy screen habits and mindful eye wellness.")
+                        .font(.system(size: 12.5, design: .rounded))
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 36)
+
+                    Text("Provides general screen wellness tips, not medical advice.")
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundColor(.secondary.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 36)
                 }
 
-                Text("Iris")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                BuyMeACoffeeButton(style: .heroCard, isAnimating: vm.isWindowOpen)
+                    .padding(.horizontal, 20)
 
-                Text("Version \(appVersion) (Biophilic Sage Edition)")
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundColor(.secondary)
+                HStack(spacing: 10) {
+                    aboutCommunityLink(title: "Website", icon: "safari.fill") {
+                        IrisSupportLinks.openWebsite()
+                    }
+                    aboutCommunityLink(title: "GitHub", icon: "chevron.left.forwardslash.chevron.right") {
+                        IrisSupportLinks.openGitHub()
+                    }
+                    aboutCommunityLink(title: "Discussions", icon: "bubble.left.and.bubble.right.fill") {
+                        MenuBarManager.shared.openDiscord()
+                    }
+                    aboutCommunityLink(title: "Replay welcome tour", icon: "sparkles") {
+                        MenuBarManager.shared.openOnboarding()
+                    }
+                    .settingsSearchAnchor("about.replayTour", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                }
+                .foregroundColor(isDark ? .white.opacity(0.85) : .primary.opacity(0.8))
+                .settingsSearchAnchor("about.links", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                Text("Crafted for healthy screen habits and mindful eye wellness.")
-                    .font(.system(size: 12.5, design: .rounded))
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 36)
-
-                Text("Provides general screen wellness tips, not medical advice.")
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundColor(.secondary.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 36)
+                Spacer(minLength: 10)
             }
-
-            BuyMeACoffeeButton(style: .heroCard, isAnimating: vm.isWindowOpen)
-                .padding(.horizontal, 20)
-
-            HStack(spacing: 10) {
-                aboutCommunityLink(title: "Website", icon: "safari.fill") {
-                    IrisSupportLinks.openWebsite()
-                }
-                aboutCommunityLink(title: "GitHub", icon: "chevron.left.forwardslash.chevron.right") {
-                    IrisSupportLinks.openGitHub()
-                }
-                aboutCommunityLink(title: "Discussions", icon: "bubble.left.and.bubble.right.fill") {
-                    MenuBarManager.shared.openDiscord()
-                }
-                aboutCommunityLink(title: "Replay welcome tour", icon: "sparkles") {
-                    MenuBarManager.shared.openOnboarding()
-                }
-            }
-            .foregroundColor(isDark ? .white.opacity(0.85) : .primary.opacity(0.8))
-
-            Spacer(minLength: 10)
+            .frame(maxWidth: .infinity)
+            .padding(24)
         }
-        .frame(maxWidth: .infinity)
-        .padding(24)
     }
 
     private func aboutCommunityLink(title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -3417,5 +3998,36 @@ public struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .satisfyingPopOnHover()
+    }
+}
+
+private extension View {
+    func settingsSearchAnchor(
+        _ id: String,
+        highlightedID: String?,
+        theme: IrisColorTheme,
+        reduceMotion: Bool,
+        isCard: Bool = false
+    ) -> some View {
+        let isHighlighted = (highlightedID == id)
+        let cornerRadius: CGFloat = isCard ? 13 : 8
+        let inset: CGFloat = isCard ? 5 : 4
+        let accent = theme.palette.primary
+
+        return self
+            .id(id)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(isHighlighted ? accent.opacity(isCard ? 0.09 : 0.12) : Color.clear)
+                    .padding(-inset)
+                    .allowsHitTesting(false)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(isHighlighted ? accent.opacity(0.85) : Color.clear, lineWidth: isHighlighted ? 1.8 : 0)
+                    .padding(-inset)
+                    .allowsHitTesting(false)
+            )
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isHighlighted)
     }
 }

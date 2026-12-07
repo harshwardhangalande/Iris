@@ -236,6 +236,12 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
     }
 
     public func openSettingsTab(section: SettingsSidebarSection) {
+        SettingsViewModel.shared.clearSearch()
+        SettingsViewModel.shared.clearHighlight()
+        SettingsViewModel.shared.pendingScrollRequest = nil
+        if section == .screenBreaks {
+            SettingsViewModel.shared.showCustomizeBreakScreen = false
+        }
         SettingsViewModel.shared.selectedSection = section
         openSettings()
     }
@@ -398,6 +404,7 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
     public func windowWillClose(_ notification: Notification) {
         if let closedWindow = notification.object as? NSWindow, closedWindow === settingsWindow {
             SettingsViewModel.shared.isWindowOpen = false
+            SettingsViewModel.shared.resetTransientSearchStateOnClose()
             settingsWindow = nil
         }
     }
