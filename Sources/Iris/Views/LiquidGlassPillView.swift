@@ -30,15 +30,9 @@ struct PillMetaballShape: InsettableShape {
         let segments = 18
         if cCircle <= cRight + 0.75 {
             path.move(to: CGPoint(x: cLeft, y: midY + r1))
-            for i in 1...segments {
-                let theta = (.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
-                path.addLine(to: CGPoint(x: cLeft + r1 * cos(theta), y: midY + r1 * sin(theta)))
-            }
+            appendArcPoints(to: &path, center: CGPoint(x: cLeft, y: midY), radius: r1, startAngle: .pi * 0.5, segments: segments)
             path.addLine(to: CGPoint(x: cRight, y: midY - r1))
-            for i in 1...segments {
-                let theta = (-.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
-                path.addLine(to: CGPoint(x: cRight + r1 * cos(theta), y: midY + r1 * sin(theta)))
-            }
+            appendArcPoints(to: &path, center: CGPoint(x: cRight, y: midY), radius: r1, startAngle: -.pi * 0.5, segments: segments)
             path.closeSubpath()
             return path
         }
@@ -49,10 +43,7 @@ struct PillMetaballShape: InsettableShape {
         let rWaist = max(r2 * 0.42, min(r1, r2) * (1.0 - 0.54 * clampedPinch))
 
         path.move(to: CGPoint(x: cLeft, y: midY + r1))
-        for i in 1...segments {
-            let theta = (.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
-            path.addLine(to: CGPoint(x: cLeft + r1 * cos(theta), y: midY + r1 * sin(theta)))
-        }
+        appendArcPoints(to: &path, center: CGPoint(x: cLeft, y: midY), radius: r1, startAngle: .pi * 0.5, segments: segments)
         path.addLine(to: CGPoint(x: cRight, y: midY - r1))
 
         // C1 continuous concave top metaball fillet
@@ -68,10 +59,7 @@ struct PillMetaballShape: InsettableShape {
         )
 
         // Right semicircle of merging check button
-        for i in 1...segments {
-            let theta = (-.pi * 0.5) + (.pi * CGFloat(i) / CGFloat(segments))
-            path.addLine(to: CGPoint(x: cCircle + r2 * cos(theta), y: midY + r2 * sin(theta)))
-        }
+        appendArcPoints(to: &path, center: CGPoint(x: cCircle, y: midY), radius: r2, startAngle: -.pi * 0.5, segments: segments)
 
         // C1 continuous concave bottom metaball fillet
         path.addCurve(
@@ -88,6 +76,22 @@ struct PillMetaballShape: InsettableShape {
         path.addLine(to: CGPoint(x: cLeft, y: midY + r1))
         path.closeSubpath()
         return path
+    }
+
+    private func appendArcPoints(
+        to path: inout Path,
+        center: CGPoint,
+        radius: CGFloat,
+        startAngle: CGFloat,
+        segments: Int
+    ) {
+        for i in 1...segments {
+            let theta: CGFloat = startAngle + (.pi * CGFloat(i) / CGFloat(segments))
+            path.addLine(to: CGPoint(
+                x: center.x + radius * CoreGraphics.cos(theta),
+                y: center.y + radius * CoreGraphics.sin(theta)
+            ))
+        }
     }
 }
 
