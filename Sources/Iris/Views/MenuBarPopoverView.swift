@@ -675,118 +675,112 @@ private struct MenuBarPopoverContentView: View {
     // MARK: - Top Navigation Bar
     private var topBar: some View {
         HStack {
-            // Left: Calendar jump icon tile on Stats tab (symmetric with Settings tile)
-            ZStack(alignment: .leading) {
-                if vm.selectedTab == "Stats" {
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                            vm.showScreenScoreExplainer = false
-                            vm.showMonthCalendarView.toggle()
-                            if vm.showMonthCalendarView {
-                                let cal = POSIXDateFormatters.gregorianCalendar
-                                vm.selectedCalendarMonthDate = cal.date(byAdding: .day, value: vm.selectedDateOffset, to: Date()) ?? Date()
-                            }
-                        }
-                    }) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(vm.showMonthCalendarView ? PlayfulColor.primary : iconTint)
-                            .frame(width: 28, height: 28)
-                            .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                    .fill(
-                                        vm.showMonthCalendarView
-                                            ? PlayfulColor.primary.opacity(0.16)
-                                            : (isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
-                                    )
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                    .strokeBorder(
-                                        vm.showMonthCalendarView
-                                            ? PlayfulColor.primary.opacity(0.42)
-                                            : (isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)),
-                                        lineWidth: vm.showMonthCalendarView ? 0.9 : 0.5
-                                    )
-                            )
-                            .contentShape(Rectangle())
-                            .scaleEffect(vm.showMonthCalendarView && !reduceMotion ? 1.04 : 1.0)
-                    }
-                    .buttonStyle(.plain)
-                    .help(vm.showMonthCalendarView ? "Close Monthly Calendar" : "View Monthly Insights Calendar")
-                    .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.72), value: vm.showMonthCalendarView)
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
-                } else {
-                    BuyMeACoffeeButton(style: .popoverTile, isAnimating: vm.isPanelOpen)
-                        .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88)))
-                }
-            }
-            .frame(width: 88, height: 30, alignment: .leading)
-            .animation(reduceMotion ? .none : .easeInOut(duration: 0.2), value: vm.selectedTab)
-
+            topBarLeadingAccessory
             Spacer()
-
-            // Center: Segmented Control [ Now | Stats ] with Continuous Squircle Track
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.11))
-                    .frame(width: 54, height: 23)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                            .strokeBorder(Color.white.opacity(isDark ? 0.16 : 0.24), lineWidth: 0.5)
-                    )
-                    .offset(x: vm.selectedTab == "Now" ? 0 : 56)
-                    .animation(
-                        reduceMotion ? .none : .spring(response: 0.30, dampingFraction: 0.74),
-                        value: vm.selectedTab
-                    )
-
-                HStack(spacing: 2) {
-                    tabButton(title: "Now", isSelected: vm.selectedTab == "Now") {
-                        vm.selectedTab = "Now"
-                    }
-
-                    tabButton(title: "Stats", isSelected: vm.selectedTab == "Stats") {
-                        vm.selectedTab = "Stats"
-                    }
-                }
-            }
-            .padding(3)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.08), lineWidth: 0.5)
-            )
-
+            topBarSegmentedTabs
             Spacer()
-
-            // Right: Clean Settings Gear Tile (symmetric with Calendar tile)
-            HStack {
-                Button(action: {
-                    openGearMenu()
-                }) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(iconTint)
-                        .frame(width: 28, height: 28)
-                        .background(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                .fill(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
-                        )
-                }
-                .buttonStyle(.plain)
-                .help("Settings & Quick Actions")
-            }
-            .frame(width: 88, height: 30, alignment: .trailing)
+            topBarGearButton
         }
+    }
+
+    private var topBarLeadingAccessory: some View {
+        let transitionAnim: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.2)
+        let toggleTransition: AnyTransition = reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88))
+
+        return ZStack(alignment: .leading) {
+            if vm.selectedTab == "Stats" {
+                topBarCalendarButton
+                    .transition(toggleTransition)
+            } else {
+                BuyMeACoffeeButton(style: .popoverTile, isAnimating: vm.isPanelOpen)
+                    .transition(toggleTransition)
+            }
+        }
+        .frame(width: 88, height: 30, alignment: .leading)
+        .animation(transitionAnim, value: vm.selectedTab)
+    }
+
+    private var topBarCalendarButton: some View {
+        let active = vm.showMonthCalendarView
+        let bgFill: Color = active ? PlayfulColor.primary.opacity(0.16) : (isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+        let border: Color = active ? PlayfulColor.primary.opacity(0.42) : (isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
+        let openAnim: Animation? = reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80)
+        let scaleAnim: Animation? = reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72)
+
+        return Button(action: {
+            HapticFeedbackService.shared.buttonTap()
+            withAnimation(openAnim) {
+                vm.showScreenScoreExplainer = false
+                vm.showMonthCalendarView.toggle()
+                if vm.showMonthCalendarView {
+                    let cal = POSIXDateFormatters.gregorianCalendar
+                    vm.selectedCalendarMonthDate = cal.date(byAdding: .day, value: vm.selectedDateOffset, to: Date()) ?? Date()
+                }
+            }
+        }) {
+            Image(systemName: "calendar")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundColor(active ? PlayfulColor.primary : iconTint)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).fill(bgFill))
+                .overlay(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).strokeBorder(border, lineWidth: active ? 0.9 : 0.5))
+                .contentShape(Rectangle())
+                .scaleEffect(active && !reduceMotion ? 1.04 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .help(active ? "Close Monthly Calendar" : "View Monthly Insights Calendar")
+        .animation(scaleAnim, value: vm.showMonthCalendarView)
+    }
+
+    private var topBarSegmentedTabs: some View {
+        let thumbFill: Color = isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.11)
+        let thumbStroke: Color = Color.white.opacity(isDark ? 0.16 : 0.24)
+        let trackFill: Color = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
+        let trackStroke: Color = isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.08)
+        let slideAnim: Animation? = reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.74)
+
+        return ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                .fill(thumbFill)
+                .frame(width: 54, height: 23)
+                .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(thumbStroke, lineWidth: 0.5))
+                .offset(x: vm.selectedTab == "Now" ? 0 : 56)
+                .animation(slideAnim, value: vm.selectedTab)
+
+            HStack(spacing: 2) {
+                tabButton(title: "Now", isSelected: vm.selectedTab == "Now") {
+                    vm.selectedTab = "Now"
+                }
+
+                tabButton(title: "Stats", isSelected: vm.selectedTab == "Stats") {
+                    vm.selectedTab = "Stats"
+                }
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(trackFill))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(trackStroke, lineWidth: 0.5))
+    }
+
+    private var topBarGearButton: some View {
+        let bgFill: Color = isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
+        let border: Color = isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+
+        return HStack {
+            Button(action: {
+                openGearMenu()
+            }) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(iconTint)
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).fill(bgFill))
+                    .overlay(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).strokeBorder(border, lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .help("Settings & Quick Actions")
+        }
+        .frame(width: 88, height: 30, alignment: .trailing)
     }
 
     private func tabButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -1497,88 +1491,102 @@ private struct MenuBarPopoverContentView: View {
     }
 
     private func statsHeroSanctuaryCard(currentDisplayStats: DailyStats, irisMood: LivingIrisMood) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 2) {
-                Button(action: {
-                    HapticFeedbackService.shared.dateStep()
-                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
-                        vm.stepDayBackward()
-                    }
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundColor(secondaryText.opacity(0.85))
-                        .frame(width: 22, height: 18)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Previous day")
-                .help("Previous Day")
+        let cardFill: Color = isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032)
+        let cardBorder: Color = isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
 
-                Text(vm.shortDateTitle(for: vm.selectedDateOffset))
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .foregroundColor(primaryText.opacity(0.92))
-                    .frame(minWidth: 68)
-                    .multilineTextAlignment(.center)
-
-                Button(action: {
-                    guard vm.canStepDayForward else { return }
-                    HapticFeedbackService.shared.dateStep()
-                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
-                        vm.stepDayForward()
-                    }
-                }) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundColor(vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22))
-                        .frame(width: 22, height: 18)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .allowsHitTesting(vm.canStepDayForward)
-                .accessibilityLabel("Next day")
-                .help("Next Day")
-            }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 1)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
-            )
-
+        return VStack(spacing: 4) {
+            statsDateStepperPill
             gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
-
-            HStack(spacing: 5) {
-                Image(systemName: irisMood.iconName)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(irisMood.accentColor)
-                Text(irisMood.title)
-                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                    .foregroundColor(irisMood.accentColor)
-                Text("•")
-                    .font(.system(size: 8))
-                    .foregroundColor(mutedText.opacity(0.55))
-                Text(irisMood.statusLine)
-                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-            }
-            .accessibilityElement(children: .combine)
+            statsMoodCaptionRow(irisMood: irisMood)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032))
+                .fill(cardFill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07), lineWidth: 0.6)
+                .strokeBorder(cardBorder, lineWidth: 0.6)
         )
+    }
+
+    private var statsDateStepperPill: some View {
+        let pillFill: Color = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055)
+        let pillBorder: Color = isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08)
+        let nextColor: Color = vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22)
+        let stepAnimation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.15)
+
+        return HStack(spacing: 2) {
+            Button(action: {
+                HapticFeedbackService.shared.dateStep()
+                withAnimation(stepAnimation) {
+                    vm.stepDayBackward()
+                }
+            }) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundColor(secondaryText.opacity(0.85))
+                    .frame(width: 22, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Previous day")
+            .help("Previous Day")
+
+            Text(vm.shortDateTitle(for: vm.selectedDateOffset))
+                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText.opacity(0.92))
+                .frame(minWidth: 68)
+                .multilineTextAlignment(.center)
+
+            Button(action: {
+                guard vm.canStepDayForward else { return }
+                HapticFeedbackService.shared.dateStep()
+                withAnimation(stepAnimation) {
+                    vm.stepDayForward()
+                }
+            }) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundColor(nextColor)
+                    .frame(width: 22, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(vm.canStepDayForward)
+            .accessibilityLabel("Next day")
+            .help("Next Day")
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 1)
+        .background(
+            Capsule(style: .continuous)
+                .fill(pillFill)
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(pillBorder, lineWidth: 0.5)
+        )
+    }
+
+    private func statsMoodCaptionRow(irisMood: LivingIrisMood) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: irisMood.iconName)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(irisMood.accentColor)
+            Text(irisMood.title)
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .foregroundColor(irisMood.accentColor)
+            Text("•")
+                .font(.system(size: 8))
+                .foregroundColor(mutedText.opacity(0.55))
+            Text(irisMood.statusLine)
+                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                .foregroundColor(secondaryText)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func statsStreakAndGoalRow(goalInfo: IrisGoalPresentation) -> some View {
