@@ -1804,30 +1804,7 @@ public struct SettingsView: View {
 
                 HStack(spacing: 6) {
                     ForEach(dayLabels, id: \.0) { num, label in
-                        let isSelected = days.wrappedValue.contains(num)
-                        Button(action: {
-                            if isSelected {
-                                days.wrappedValue.removeAll { $0 == num }
-                            } else {
-                                days.wrappedValue.append(num)
-                                days.wrappedValue.sort()
-                            }
-                        }) {
-                            Text(label)
-                                .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(isSelected ? Color.teal.opacity(0.25) : Color.white.opacity(0.05))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(isSelected ? Color.teal : Color.white.opacity(0.1), lineWidth: 1)
-                                )
-                                .foregroundColor(isSelected ? .teal : .secondary)
-                        }
-                        .buttonStyle(.plain)
+                        plannedBreakDayChip(num: num, label: label, days: days)
                     }
                 }
             }
@@ -1850,6 +1827,36 @@ public struct SettingsView: View {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
+    }
+
+    private func plannedBreakDayChip(num: Int, label: String, days: Binding<[Int]>) -> some View {
+        let isSelected = days.wrappedValue.contains(num)
+        let fillColor: Color = isSelected ? Color.teal.opacity(0.25) : Color.white.opacity(0.05)
+        let strokeColor: Color = isSelected ? Color.teal : Color.white.opacity(0.1)
+
+        return Button(action: {
+            if isSelected {
+                days.wrappedValue.removeAll { $0 == num }
+            } else {
+                days.wrappedValue.append(num)
+                days.wrappedValue.sort()
+            }
+        }) {
+            Text(label)
+                .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(fillColor)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(strokeColor, lineWidth: 1)
+                )
+                .foregroundColor(isSelected ? .teal : .secondary)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 3. Wellness Reminders & Animation Styles (The User's Core Request)
