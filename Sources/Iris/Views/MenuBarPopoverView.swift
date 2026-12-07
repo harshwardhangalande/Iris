@@ -1192,208 +1192,16 @@ private struct MenuBarPopoverContentView: View {
         let cellHeight: CGFloat = weekRows >= 6 ? 19.0 : 22.0
         let gridSpacing: CGFloat = weekRows >= 6 ? 2.5 : 3.5
 
-        let weekdaySymbols = ["S", "M", "T", "W", "T", "F", "S"]
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-
         return VStack(spacing: 5) {
-            // 1. Month Switcher + Today Shortcut + Close
-            HStack(spacing: 6) {
-                HStack(spacing: 4) {
-                    Button(action: {
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
-                            vm.stepCalendarMonth(-1)
-                        }
-                    }) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(secondaryText)
-                            .frame(width: 24, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Previous Month")
-
-                    Text(report.monthTitle)
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .foregroundColor(primaryText)
-
-                    Button(action: {
-                        if vm.canStepCalendarMonthForward {
-                            HapticFeedbackService.shared.dateStep()
-                            withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
-                                vm.stepCalendarMonth(1)
-                            }
-                        }
-                    }) {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(vm.canStepCalendarMonthForward ? secondaryText : secondaryText.opacity(0.25))
-                            .frame(width: 24, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .allowsHitTesting(vm.canStepCalendarMonthForward)
-                    .help("Next Month")
-                }
-
-                Spacer()
-
-                if vm.canStepCalendarMonthForward || vm.selectedDateOffset != 0 {
-                    Button(action: {
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                            vm.selectedCalendarMonthDate = Date()
-                            vm.selectedDateOffset = 0
-                            vm.showMonthCalendarView = false
-                        }
-                    }) {
-                        Text("Today")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                            .foregroundColor(PlayfulColor.primary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                    .fill(PlayfulColor.primary.opacity(0.14))
-                            )
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Jump to Today's Score")
-                }
-
-                Button(action: {
-                    withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                        vm.showMonthCalendarView = false
-                    }
-                }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13.5))
-                        .foregroundColor(secondaryText)
-                        .frame(width: 22, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Back to Daily Stats")
-            }
-
-            // 2. Monthly Insights Summary Strip
-            HStack(spacing: 5) {
-                monthInsightChip(
-                    value: report.averageEyeScore > 0 ? "\(report.averageEyeScore)%" : "--",
-                    label: "Avg Score",
-                    icon: "sparkles",
-                    tint: report.averageEyeScore > 0 ? report.overallIndexLevel.accentColor : secondaryText
-                )
-                monthInsightChip(
-                    value: report.formattedTotalWorkTime,
-                    label: "\(report.activeDaysCount)d Active",
-                    icon: "hourglass",
-                    tint: PlayfulColor.primary
-                )
-                monthInsightChip(
-                    value: "\(report.totalBreaksCompleted)",
-                    label: "Rests",
-                    icon: "cup.and.saucer.fill",
-                    tint: PlayfulColor.secondary
-                )
-                monthInsightChip(
-                    value: "\(report.totalWellnessCompleted)",
-                    label: "Habits",
-                    icon: "leaf.fill",
-                    tint: PlayfulColor.primary
-                )
-            }
-
-            // 3. Weekday Header Row
-            HStack(spacing: 4) {
-                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, sym in
-                    Text(sym)
-                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                        .foregroundColor(mutedText)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-
-            // 4. Monthly Heatmap Grid (Tap any past/today day to view daily stats)
-            LazyVGrid(columns: columns, spacing: gridSpacing) {
-                ForEach(0..<leadingSpaces, id: \.self) { _ in
-                    Color.clear
-                        .frame(height: cellHeight)
-                }
-
-                ForEach(1...report.daysInMonth, id: \.self) { day in
-                    let dayOffset = PopoverViewModel.dayOffsetFromToday(year: report.year, month: report.month, day: day)
-                    let isToday = (dayOffset == 0)
-                    let isSelected = (dayOffset == vm.selectedDateOffset)
-                    let isFuture = (dayOffset ?? 1) > 0
-                    let dayStat: DailyStats = (day - 1 < report.dailyStats.count)
-                        ? report.dailyStats[day - 1]
-                        : DailyStats(dateString: String(format: "%04d-%02d-%02d", report.year, report.month, day))
-                    let isActive = !isFuture && (dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0)
-
-                    Button(action: {
-                        guard let offset = dayOffset, offset <= 0 else { return }
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                            vm.selectedDateOffset = offset
-                            vm.showMonthCalendarView = false
-                        }
-                    }) {
-                        HStack(spacing: 2) {
-                            Text("\(day)")
-                                .font(.system(size: 9.5, weight: (isToday || isSelected) ? .heavy : (isActive ? .bold : .medium), design: .rounded))
-                                .monospacedDigit()
-                                .foregroundColor(
-                                    isFuture
-                                        ? mutedText.opacity(0.45)
-                                        : (isToday ? PlayfulColor.primary : (isActive ? primaryText : secondaryText.opacity(0.72)))
-                                )
-
-                            if dayStat.hasEnoughScreenTime && !isFuture {
-                                Circle()
-                                    .fill(dayStat.indexLevel.accentColor)
-                                    .frame(width: 4, height: 4)
-                            } else if isActive {
-                                Circle()
-                                    .fill(PlayfulColor.primary.opacity(0.55))
-                                    .frame(width: 3.5, height: 3.5)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: cellHeight)
-                        .background(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                .fill(
-                                    dayStat.hasEnoughScreenTime && !isFuture
-                                        ? dayStat.indexLevel.accentColor.opacity(isDark ? 0.20 : 0.15)
-                                        : (isActive
-                                            ? PlayfulColor.primary.opacity(isDark ? 0.12 : 0.09)
-                                            : (isDark ? Color.white.opacity(0.035) : Color.black.opacity(0.025)))
-                                )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                .strokeBorder(
-                                    isToday
-                                        ? PlayfulColor.primary.opacity(0.85)
-                                        : (isSelected ? (isDark ? Color.white.opacity(0.45) : Color.black.opacity(0.35)) : Color.clear),
-                                    lineWidth: (isToday || isSelected) ? 1.0 : 0.0
-                                )
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isFuture)
-                    .help(
-                        isFuture
-                            ? "Upcoming day"
-                            : (dayStat.hasEnoughScreenTime
-                                ? "\(dayStat.dateString): \(dayStat.eyeScore)% \(dayStat.indexLevel.title) · \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)"
-                                : (isActive ? "\(dayStat.dateString): \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)" : "\(dayStat.dateString): No activity recorded"))
-                    )
-                }
-            }
+            monthCalendarHeaderBar(report: report)
+            monthCalendarInsightsStrip(report: report)
+            monthCalendarWeekdayRow
+            monthCalendarGrid(
+                report: report,
+                leadingSpaces: leadingSpaces,
+                cellHeight: cellHeight,
+                gridSpacing: gridSpacing
+            )
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -1409,6 +1217,231 @@ private struct MenuBarPopoverContentView: View {
         .padding(.top, 2)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func monthCalendarHeaderBar(report: MonthStatsReport) -> some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Button(action: {
+                    HapticFeedbackService.shared.dateStep()
+                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
+                        vm.stepCalendarMonth(-1)
+                    }
+                }) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(secondaryText)
+                        .frame(width: 24, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Previous Month")
+
+                Text(report.monthTitle)
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+
+                Button(action: {
+                    if vm.canStepCalendarMonthForward {
+                        HapticFeedbackService.shared.dateStep()
+                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
+                            vm.stepCalendarMonth(1)
+                        }
+                    }
+                }) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(vm.canStepCalendarMonthForward ? secondaryText : secondaryText.opacity(0.25))
+                        .frame(width: 24, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(vm.canStepCalendarMonthForward)
+                .help("Next Month")
+            }
+
+            Spacer()
+
+            if vm.canStepCalendarMonthForward || vm.selectedDateOffset != 0 {
+                Button(action: {
+                    HapticFeedbackService.shared.dateStep()
+                    withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
+                        vm.selectedCalendarMonthDate = Date()
+                        vm.selectedDateOffset = 0
+                        vm.showMonthCalendarView = false
+                    }
+                }) {
+                    Text("Today")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundColor(PlayfulColor.primary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                                .fill(PlayfulColor.primary.opacity(0.14))
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Jump to Today's Score")
+            }
+
+            Button(action: {
+                withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
+                    vm.showMonthCalendarView = false
+                }
+            }) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 13.5))
+                    .foregroundColor(secondaryText)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Back to Daily Stats")
+        }
+    }
+
+    private func monthCalendarInsightsStrip(report: MonthStatsReport) -> some View {
+        HStack(spacing: 5) {
+            monthInsightChip(
+                value: report.averageEyeScore > 0 ? "\(report.averageEyeScore)%" : "--",
+                label: "Avg Score",
+                icon: "sparkles",
+                tint: report.averageEyeScore > 0 ? report.overallIndexLevel.accentColor : secondaryText
+            )
+            monthInsightChip(
+                value: report.formattedTotalWorkTime,
+                label: "\(report.activeDaysCount)d Active",
+                icon: "hourglass",
+                tint: PlayfulColor.primary
+            )
+            monthInsightChip(
+                value: "\(report.totalBreaksCompleted)",
+                label: "Rests",
+                icon: "cup.and.saucer.fill",
+                tint: PlayfulColor.secondary
+            )
+            monthInsightChip(
+                value: "\(report.totalWellnessCompleted)",
+                label: "Habits",
+                icon: "leaf.fill",
+                tint: PlayfulColor.primary
+            )
+        }
+    }
+
+    private var monthCalendarWeekdayRow: some View {
+        let weekdaySymbols = ["S", "M", "T", "W", "T", "F", "S"]
+        return HStack(spacing: 4) {
+            ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, sym in
+                Text(sym)
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundColor(mutedText)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func monthCalendarGrid(
+        report: MonthStatsReport,
+        leadingSpaces: Int,
+        cellHeight: CGFloat,
+        gridSpacing: CGFloat
+    ) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        return LazyVGrid(columns: columns, spacing: gridSpacing) {
+            ForEach(0..<leadingSpaces, id: \.self) { _ in
+                Color.clear
+                    .frame(height: cellHeight)
+            }
+
+            ForEach(1...report.daysInMonth, id: \.self) { day in
+                monthCalendarDayCell(day: day, report: report, cellHeight: cellHeight)
+            }
+        }
+    }
+
+    private func monthCalendarDayCell(day: Int, report: MonthStatsReport, cellHeight: CGFloat) -> some View {
+        let dayOffset = PopoverViewModel.dayOffsetFromToday(year: report.year, month: report.month, day: day)
+        let isToday = (dayOffset == 0)
+        let isSelected = (dayOffset == vm.selectedDateOffset)
+        let isFuture = (dayOffset ?? 1) > 0
+        let dayStat: DailyStats = (day - 1 < report.dailyStats.count)
+            ? report.dailyStats[day - 1]
+            : DailyStats(dateString: String(format: "%04d-%02d-%02d", report.year, report.month, day))
+        let isActive = !isFuture && (dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0)
+
+        let textWeight: Font.Weight = (isToday || isSelected) ? .heavy : (isActive ? .bold : .medium)
+        let textColor: Color = {
+            if isFuture { return mutedText.opacity(0.45) }
+            if isToday { return PlayfulColor.primary }
+            if isActive { return primaryText }
+            return secondaryText.opacity(0.72)
+        }()
+        let fillColor: Color = {
+            if dayStat.hasEnoughScreenTime && !isFuture {
+                return dayStat.indexLevel.accentColor.opacity(isDark ? 0.20 : 0.15)
+            }
+            if isActive {
+                return PlayfulColor.primary.opacity(isDark ? 0.12 : 0.09)
+            }
+            return isDark ? Color.white.opacity(0.035) : Color.black.opacity(0.025)
+        }()
+        let borderColor: Color = {
+            if isToday { return PlayfulColor.primary.opacity(0.85) }
+            if isSelected { return isDark ? Color.white.opacity(0.45) : Color.black.opacity(0.35) }
+            return Color.clear
+        }()
+        let helpText: String = {
+            if isFuture { return "Upcoming day" }
+            if dayStat.hasEnoughScreenTime {
+                return "\(dayStat.dateString): \(dayStat.eyeScore)% \(dayStat.indexLevel.title) · \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)"
+            }
+            if isActive {
+                return "\(dayStat.dateString): \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)"
+            }
+            return "\(dayStat.dateString): No activity recorded"
+        }()
+
+        return Button(action: {
+            guard let offset = dayOffset, offset <= 0 else { return }
+            HapticFeedbackService.shared.dateStep()
+            withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
+                vm.selectedDateOffset = offset
+                vm.showMonthCalendarView = false
+            }
+        }) {
+            HStack(spacing: 2) {
+                Text("\(day)")
+                    .font(.system(size: 9.5, weight: textWeight, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(textColor)
+
+                if dayStat.hasEnoughScreenTime && !isFuture {
+                    Circle()
+                        .fill(dayStat.indexLevel.accentColor)
+                        .frame(width: 4, height: 4)
+                } else if isActive {
+                    Circle()
+                        .fill(PlayfulColor.primary.opacity(0.55))
+                        .frame(width: 3.5, height: 3.5)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: cellHeight)
+            .background(
+                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                    .fill(fillColor)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: (isToday || isSelected) ? 1.0 : 0.0)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isFuture)
+        .help(helpText)
     }
 
     private func monthInsightChip(value: String, label: String, icon: String, tint: Color) -> some View {
@@ -1448,290 +1481,297 @@ private struct MenuBarPopoverContentView: View {
         let goalInfo = IrisGoalPresentation.format(completed: currentDisplayStats.breaksCompleted, goal: settings.dailyBreakGoal)
 
         return VStack(spacing: 6) {
-            // LEVEL 1 (Hero): Centered Iris Sanctuary Card with Embedded < Today > Date Chip
-            VStack(spacing: 4) {
-                HStack(spacing: 2) {
-                    Button(action: {
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
-                            vm.stepDayBackward()
-                        }
-                    }) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(secondaryText.opacity(0.85))
-                            .frame(width: 22, height: 18)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Previous day")
-                    .help("Previous Day")
+            statsHeroSanctuaryCard(currentDisplayStats: currentDisplayStats, irisMood: irisMood)
+            statsStreakAndGoalRow(goalInfo: goalInfo)
 
-                    Text(vm.shortDateTitle(for: vm.selectedDateOffset))
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundColor(primaryText.opacity(0.92))
-                        .frame(minWidth: 68)
-                        .multilineTextAlignment(.center)
-
-                    Button(action: {
-                        guard vm.canStepDayForward else { return }
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
-                            vm.stepDayForward()
-                        }
-                    }) {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22))
-                            .frame(width: 22, height: 18)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .allowsHitTesting(vm.canStepDayForward)
-                    .accessibilityLabel("Next day")
-                    .help("Next Day")
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
-                )
-
-                gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
-
-                HStack(spacing: 5) {
-                    Image(systemName: irisMood.iconName)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(irisMood.accentColor)
-                    Text(irisMood.title)
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .foregroundColor(irisMood.accentColor)
-                    Text("•")
-                        .font(.system(size: 8))
-                        .foregroundColor(mutedText.opacity(0.55))
-                    Text(irisMood.statusLine)
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                        .foregroundColor(secondaryText)
-                        .lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07), lineWidth: 0.6)
-            )
-
-            // LEVEL 2: Prominent Animated Streak Flame & Clear Daily Goal Card
-            HStack(spacing: 8) {
-                // Streak Flame Tile
-                HStack(spacing: 7) {
-                    AnimatedStreakFlameView(
-                        streakDays: stats.currentStreakDays,
-                        isAnimating: vm.isPanelOpen,
-                        isDark: isDark
-                    )
-
-                    VStack(alignment: .leading, spacing: 0.5) {
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text("\(stats.currentStreakDays)")
-                                .font(.system(size: 15, weight: .black, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundColor(primaryText)
-                            Text(stats.currentStreakDays == 1 ? "day" : "days")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText)
-                        }
-                        Text(stats.currentStreakDays > 0 ? "Daily Streak" : "Start Streak")
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                            .foregroundColor(secondaryText)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .frame(width: 124)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                        .fill(
-                            stats.currentStreakDays > 0
-                                ? PlayfulColor.secondary.opacity(isDark ? 0.12 : 0.10)
-                                : (isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                        .strokeBorder(
-                            stats.currentStreakDays > 0
-                                ? PlayfulColor.secondary.opacity(0.32)
-                                : (isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)),
-                            lineWidth: 0.8
-                        )
-                )
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Streak: \(stats.currentStreakDays) days")
-
-                // Daily Goal Card ("Goal hit · 11/8" + "+3 extra", distinct from "+pts")
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 4) {
-                        Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
-
-                        Text(goalInfo.primaryLabel)
-                            .font(.system(size: 11, weight: .black, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(primaryText)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .layoutPriority(1)
-
-                        Spacer(minLength: 2)
-
-                        Text(goalInfo.badgeLabel)
-                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                            .lineLimit(1)
-                            .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill((goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary).opacity(0.16))
-                            )
-                    }
-
-                    GeometryReader { barGeo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: goalInfo.isGoalHit
-                                            ? [PlayfulColor.primary, PlayfulColor.skyBlue]
-                                            : [PlayfulColor.secondary, PlayfulColor.primary],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                )
-                                .frame(width: max(6, barGeo.size.width * goalInfo.progressRatio))
-                        }
-                    }
-                    .frame(height: 3.5)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                        .fill(
-                            goalInfo.isGoalHit
-                                ? PlayfulColor.primary.opacity(isDark ? 0.11 : 0.08)
-                                : (isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                        .strokeBorder(
-                            goalInfo.isGoalHit
-                                ? PlayfulColor.primary.opacity(0.30)
-                                : (isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)),
-                            lineWidth: 0.8
-                        )
-                )
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Daily break goal: \(goalInfo.primaryLabel), \(goalInfo.badgeLabel)")
-            }
-
-            // LEVEL 3: Quiet Detail Metrics (or Frozen Prompt when stopped today)
             if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
-                HStack(spacing: 10) {
-                    Image(systemName: "snowflake")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(iconTint)
-
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Stats paused while stopped")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(primaryText)
-                        Text("Start Iris to track today's eye rhythm.")
-                            .font(.system(size: 9.5, design: .rounded))
-                            .foregroundColor(secondaryText)
-                    }
-
-                    Spacer()
-
-                    Button(action: {
-                        timerManager.startWorkMode()
-                        vm.selectedTab = "Now"
-                    }) {
-                        Text("Start Iris")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(primaryButtonFg)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 5.5)
-                            .background(Capsule().fill(primaryButtonBg))
-                    }
-                    .buttonStyle(.plain)
-                    .satisfyingPopOnHover()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.045) : Color.black.opacity(0.03))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-                )
+                statsPausedPromptCard
             } else {
-                HStack(spacing: 6) {
-                    statColumn(
-                        label: "Taken",
-                        value: "\(currentDisplayStats.breaksCompleted)",
-                        subtext: "+3 pts",
-                        icon: "checkmark.circle.fill",
-                        accent: PlayfulColor.primary
-                    )
-                    statColumn(
-                        label: "Snoozed",
-                        value: "\(currentDisplayStats.breaksSnoozed)",
-                        subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts",
-                        icon: "moon.zzz.fill",
-                        accent: PlayfulColor.secondary
-                    )
-                    statColumn(
-                        label: "Skipped",
-                        value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
-                        subtext: currentDisplayStats.advanceSkips > 0 ? "-4 pts" : "-5 pts",
-                        icon: "forward.fill",
-                        accent: PlayfulColor.coral
-                    )
-                    statColumn(
-                        label: "Focus",
-                        value: currentDisplayStats.formattedWorkTime,
-                        subtext: "screen",
-                        icon: "hourglass",
-                        accent: PlayfulColor.primary
-                    )
-                }
+                statsActivityColumnsRow(currentDisplayStats: currentDisplayStats)
             }
         }
         .padding(.horizontal, 14)
         .padding(.top, 2)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func statsHeroSanctuaryCard(currentDisplayStats: DailyStats, irisMood: LivingIrisMood) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 2) {
+                Button(action: {
+                    HapticFeedbackService.shared.dateStep()
+                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
+                        vm.stepDayBackward()
+                    }
+                }) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(secondaryText.opacity(0.85))
+                        .frame(width: 22, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Previous day")
+                .help("Previous Day")
+
+                Text(vm.shortDateTitle(for: vm.selectedDateOffset))
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText.opacity(0.92))
+                    .frame(minWidth: 68)
+                    .multilineTextAlignment(.center)
+
+                Button(action: {
+                    guard vm.canStepDayForward else { return }
+                    HapticFeedbackService.shared.dateStep()
+                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.15)) {
+                        vm.stepDayForward()
+                    }
+                }) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22))
+                        .frame(width: 22, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(vm.canStepDayForward)
+                .accessibilityLabel("Next day")
+                .help("Next Day")
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08), lineWidth: 0.5)
+            )
+
+            gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
+
+            HStack(spacing: 5) {
+                Image(systemName: irisMood.iconName)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(irisMood.accentColor)
+                Text(irisMood.title)
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundColor(irisMood.accentColor)
+                Text("•")
+                    .font(.system(size: 8))
+                    .foregroundColor(mutedText.opacity(0.55))
+                Text(irisMood.statusLine)
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07), lineWidth: 0.6)
+        )
+    }
+
+    private func statsStreakAndGoalRow(goalInfo: IrisGoalPresentation) -> some View {
+        HStack(spacing: 8) {
+            statsStreakTile
+            statsDailyGoalTile(goalInfo: goalInfo)
+        }
+    }
+
+    private var statsStreakTile: some View {
+        let inactiveFill = isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04)
+        let inactiveBorder = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)
+
+        return HStack(spacing: 7) {
+            AnimatedStreakFlameView(
+                streakDays: stats.currentStreakDays,
+                isAnimating: vm.isPanelOpen,
+                isDark: isDark
+            )
+
+            VStack(alignment: .leading, spacing: 0.5) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(stats.currentStreakDays)")
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(primaryText)
+                    Text(stats.currentStreakDays == 1 ? "day" : "days")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText)
+                }
+                Text(stats.currentStreakDays > 0 ? "Daily Streak" : "Start Streak")
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(secondaryText)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(width: 124)
+        .background(
+            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                .fill(stats.currentStreakDays > 0 ? PlayfulColor.secondary.opacity(isDark ? 0.12 : 0.10) : inactiveFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                .strokeBorder(stats.currentStreakDays > 0 ? PlayfulColor.secondary.opacity(0.32) : inactiveBorder, lineWidth: 0.8)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Streak: \(stats.currentStreakDays) days")
+    }
+
+    private func statsDailyGoalTile(goalInfo: IrisGoalPresentation) -> some View {
+        let accent: Color = goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary
+        let inactiveFill = isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04)
+        let inactiveBorder = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)
+        let barColors: [Color] = goalInfo.isGoalHit
+            ? [PlayfulColor.primary, PlayfulColor.skyBlue]
+            : [PlayfulColor.secondary, PlayfulColor.primary]
+
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundColor(accent)
+
+                Text(goalInfo.primaryLabel)
+                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .layoutPriority(1)
+
+                Spacer(minLength: 2)
+
+                Text(goalInfo.badgeLabel)
+                    .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                    .lineLimit(1)
+                    .foregroundColor(accent)
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(accent.opacity(0.16))
+                    )
+            }
+
+            GeometryReader { barGeo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: barColors,
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(6, barGeo.size.width * goalInfo.progressRatio))
+                }
+            }
+            .frame(height: 3.5)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                .fill(goalInfo.isGoalHit ? PlayfulColor.primary.opacity(isDark ? 0.11 : 0.08) : inactiveFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
+                .strokeBorder(goalInfo.isGoalHit ? PlayfulColor.primary.opacity(0.30) : inactiveBorder, lineWidth: 0.8)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Daily break goal: \(goalInfo.primaryLabel), \(goalInfo.badgeLabel)")
+    }
+
+    private var statsPausedPromptCard: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "snowflake")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(iconTint)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Stats paused while stopped")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+                Text("Start Iris to track today's eye rhythm.")
+                    .font(.system(size: 9.5, design: .rounded))
+                    .foregroundColor(secondaryText)
+            }
+
+            Spacer()
+
+            Button(action: {
+                timerManager.startWorkMode()
+                vm.selectedTab = "Now"
+            }) {
+                Text("Start Iris")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryButtonFg)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 5.5)
+                    .background(Capsule().fill(primaryButtonBg))
+            }
+            .buttonStyle(.plain)
+            .satisfyingPopOnHover()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                .fill(isDark ? Color.white.opacity(0.045) : Color.black.opacity(0.03))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
+                .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
+        )
+    }
+
+    private func statsActivityColumnsRow(currentDisplayStats: DailyStats) -> some View {
+        HStack(spacing: 6) {
+            statColumn(
+                label: "Taken",
+                value: "\(currentDisplayStats.breaksCompleted)",
+                subtext: "+3 pts",
+                icon: "checkmark.circle.fill",
+                accent: PlayfulColor.primary
+            )
+            statColumn(
+                label: "Snoozed",
+                value: "\(currentDisplayStats.breaksSnoozed)",
+                subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts",
+                icon: "moon.zzz.fill",
+                accent: PlayfulColor.secondary
+            )
+            statColumn(
+                label: "Skipped",
+                value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
+                subtext: currentDisplayStats.advanceSkips > 0 ? "-4 pts" : "-5 pts",
+                icon: "forward.fill",
+                accent: PlayfulColor.coral
+            )
+            statColumn(
+                label: "Focus",
+                value: currentDisplayStats.formattedWorkTime,
+                subtext: "screen",
+                icon: "hourglass",
+                accent: PlayfulColor.primary
+            )
+        }
     }
 
     private func statColumn(label: String, value: String, subtext: String, icon: String, accent: Color) -> some View {
