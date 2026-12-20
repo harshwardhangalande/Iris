@@ -13,6 +13,26 @@ struct OnboardingTests {
         return defaults
     }
 
+    @Test("A new install starts quietly and existing reminder and media choices survive updates")
+    func quietFirstRun() {
+        let fresh = makeIsolatedDefaults()
+        AppSettings.prepareFirstRun(in: fresh)
+        let settings = AppSettings(defaults: fresh)
+        #expect(!settings.waterReminderEnabled && !settings.blinkReminderEnabled && !settings.postureReminderEnabled)
+        #expect(!settings.stretchReminderEnabled && !settings.deepBreathReminderEnabled)
+        #expect(!settings.pauseMediaOnBreak && !settings.autoMuteAudioOnBreak)
+        settings.waterReminderEnabled = true
+        AppSettings.prepareFirstRun(in: fresh)
+        #expect(AppSettings(defaults: fresh).waterReminderEnabled)
+
+        let existing = makeIsolatedDefaults()
+        existing.set(900, forKey: "iris_shortBreakInterval")
+        existing.set(false, forKey: "iris_blinkReminderEnabled")
+        AppSettings.prepareFirstRun(in: existing)
+        let updated = AppSettings(defaults: existing)
+        #expect(updated.pauseMediaOnBreak && updated.stretchReminderEnabled && !updated.blinkReminderEnabled)
+    }
+
     @Test("Fresh install triggers onboarding while existing users bypass it silently")
     func freshInstallVsUpgraderDetection() {
         let freshDefaults = makeIsolatedDefaults()
@@ -162,12 +182,12 @@ struct OnboardingTests {
 
     @Test("Choice-matched demo break resolver picks optimal fullscreen ambient styles and avoids default tan leather")
     func choiceMatchedBreakRecommendations() {
-        // Sage -> Liquid Glass + brushedmetal fallback (never splitScreen/leather/tan)
+        // Sage -> Horizon + brushedmetal fallback (never splitScreen/leather/tan)
         let sageDefault = OnboardingBreakThemeRecommendation.resolve(
             colorTheme: .biophilicSage
         )
         #expect(sageDefault.breakStyle == "liquidGlass")
-        #expect(sageDefault.ambientVisual == "liquid-glass")
+        #expect(sageDefault.ambientVisual == "horizon")
         #expect(sageDefault.screenTexture == "brushedmetal")
         #expect(sageDefault.textureColor == "gray")
 

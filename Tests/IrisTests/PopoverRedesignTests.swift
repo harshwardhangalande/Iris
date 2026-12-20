@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import Iris
 
-@Suite("Popover Now Tab Redesign, Ring Progress & Accessibility Tests")
+@Suite("Menu panel, timing and accessibility")
 struct PopoverRedesignTests {
 
     @Test("NextBreakRingPresentation computes fill progress clockwise from 0 to 1 safely")
@@ -69,27 +69,160 @@ struct PopoverRedesignTests {
         #expect(abs(ring.progress - 0.64) < 0.0001)
     }
 
-    @Test("TimerManager snooze updates currentWorkInterval so ring fraction never overflows 1.0")
-    func timerManagerCurrentWorkIntervalTracksSnooze() {
-        let timer = TimerManager.shared
-        let prevActive = timer.isWorkModeActive
-        defer {
-            if !prevActive && timer.isWorkModeActive {
-                timer.stopWorkMode()
+    private final class Fixture {
+        let id = "iris.panel.tests.\(UUID())"
+        var now = Date()
+        lazy var defaults = UserDefaults(suiteName: id)!
+        lazy var settings = AppSettings(defaults: defaults)
+        lazy var stats = StatsManager(defaults: defaults)
+        lazy var idle = IdleDetector(
+            thresholdProvider: { 180 },
+            environmentProbe: IdleEnvironmentProbe(
+                hidIdleTime: { 2 }, isScreenLocked: { false }, isDisplayAsleep: { false },
+                now: { [unowned self] in self.now }),
+            observeSystemNotifications: false, startMonitoringImmediately: false
+        )
+        lazy var timer = TimerManager(
+            settings: settings, idleDetector: idle, statsManager: stats,
+            notificationCenter: NotificationCenter(), nowProvider: { [unowned self] in self.now },
+            enableSystemEffects: false
+        )
+
+        init() {
+            settings.discipline = .gentle
+            settings.dailySnoozeLimit = 2
+        }
+
+        func advance(_ seconds: Int) {
+            for _ in 0..<seconds {
+                now.addTimeInterval(1)
+                timer.tick()
             }
         }
 
-        timer.startWorkMode()
-        let baseInterval = timer.currentWorkInterval
-        #expect(baseInterval > 0)
-        let didSnooze = timer.snoozeBreak(seconds: 300)
-        if didSnooze {
-            #expect(timer.currentWorkInterval >= baseInterval + 299)
-            let progress = NextBreakRingPresentation.progress(
-                timeRemaining: timer.timeRemaining,
-                totalInterval: timer.currentWorkInterval
-            )
-            #expect(progress >= 0.0 && progress <= 1.0)
+        deinit { defaults.removePersistentDomain(forName: id) }
+    }
+
+    @Test("Stopping the timer flushes work time even before the next save")
+    func stoppedActivityIsPersisted() {
+        let f = Fixture()
+        f.timer.startWorkMode()
+        f.advance(4)
+        f.timer.stopWorkMode()
+        #expect(StatsManager(defaults: f.defaults).todayStats.workTimeSeconds == 4)
+        f.timer.startWorkMode()
+        f.advance(6)
+        f.timer.stopWorkMode()
+        #expect(StatsManager(defaults: f.defaults).todayStats.workTimeSeconds == 10)
+    }
+
+    @Test("Snooze extends a running interval once and respects the daily limit")
+    func snoozeDuringWork() {
+        let f = Fixture()
+        #expect(!f.timer.snoozeBreak())
+        f.settings.dailySnoozeLimit = 1
+        f.timer.startWorkMode()
+        let interval = f.timer.currentWorkInterval
+        f.advance(10)
+        #expect(f.timer.snoozeBreak())
+        #expect(f.timer.currentWorkInterval == interval + 300)
+        #expect(f.timer.timeRemaining == interval + 290)
+        #expect(!f.timer.snoozeBreak())
+        #expect(f.stats.snoozesUsedToday == 1)
+    }
+
+    @Test("Snoozing an active long break retries it in exactly five minutes")
+    func snoozeActiveBreak() {
+        let f = Fixture()
+        f.timer.startWorkMode()
+        f.timer.triggerBreak(type: .longBreak)
+        #expect(f.timer.snoozeBreak())
+        #expect(f.timer.timeRemaining == 300)
+        #expect(f.timer.currentWorkInterval == 300)
+        f.advance(299)
+        #expect(f.timer.state == .working)
+        f.advance(1)
+        #expect(f.timer.state == .inBreak(.longBreak))
+    }
+
+    @Test("A manual pause blocks appointments, consumes no snoozes and resumes at its deadline")
+    func timedPause() {
+        let f = Fixture()
+        f.timer.startWorkMode()
+        let remaining = f.timer.timeRemaining
+        f.settings.plannedBreaks = [.init(name: "Walk", timeString: POSIXDateFormatters.hhmm.string(from: f.now.addingTimeInterval(1)), durationMinutes: 15)]
+        f.timer.pause(duration: 30)
+        #expect(!f.timer.snoozeBreak())
+        #expect(f.stats.snoozesUsedToday == 0)
+        f.advance(29)
+        #expect(f.timer.state == .paused(reason: nil))
+        f.advance(1)
+        #expect(f.timer.state == .working)
+        #expect(f.timer.timeRemaining == remaining)
+        #expect(f.timer.resumeDate == nil)
+    }
+
+    @Test("Strict mode blocks advance skip and snooze in the timer itself")
+    func strictMode() {
+        let f = Fixture()
+        f.settings.discipline = .strict
+        f.timer.startWorkMode()
+        f.advance(14)
+        let remaining = f.timer.timeRemaining
+        f.timer.advanceSkipUpcomingBreak()
+        #expect(f.timer.timeRemaining == remaining)
+        #expect(!f.timer.snoozeBreak())
+        f.timer.triggerBreak(type: .shortBreak)
+        #expect(!f.timer.snoozeBreak())
+        #expect(f.timer.isTakingBreak)
+    }
+
+    @Test("Standalone appointments display their own countdown and leave the timer off")
+    func standaloneBreak() {
+        let f = Fixture()
+        let type = BreakType.custom(duration: 75, title: "Stretch")
+        f.timer.triggerBreak(type: type)
+        let display = TimerReadout(timer: f.timer, settings: f.settings)
+        #expect(display.caption == "Stretch")
+        #expect(display.time == "01:15")
+        #expect(!f.timer.snoozeBreak())
+        f.timer.completeBreak(type: type)
+        #expect(!f.timer.isWorkModeActive)
+        #expect(TimerReadout(timer: f.timer, settings: f.settings).heading == "Timer off")
+    }
+
+    @Test("Invalid times and empty schedules never silently become daily appointments")
+    func appointmentValidation() {
+        let f = Fixture()
+        let vm = SettingsViewModel()
+        #expect(f.settings.plannedBreaks.isEmpty)
+        for time in ["24:00", "9:60", "noon", "9:5", ""] {
+            vm.newPlannedBreakTime = time
+            vm.saveNewPlannedBreak(settings: f.settings)
         }
+        #expect(f.settings.plannedBreaks.isEmpty)
+        vm.newPlannedBreakTime = " 9:05 "
+        vm.newPlannedBreakDays = [3]
+        vm.saveNewPlannedBreak(settings: f.settings)
+        guard let saved = f.settings.plannedBreaks.first else {
+            Issue.record("Valid appointment was rejected")
+            return
+        }
+        #expect(saved.timeString == "09:05")
+        vm.startEditing(plannedBreak: saved)
+        vm.editPlannedBreakDays = []
+        vm.saveEditing(settings: f.settings)
+        #expect(f.settings.plannedBreaks == [saved])
+        #expect(vm.editingPlannedBreakId == saved.id)
+        #expect(AppSettings(defaults: f.defaults).plannedBreaks == [saved])
+    }
+
+    @Test("Stats created during unfinished setup do not suppress onboarding")
+    func firstLaunchResume() {
+        let f = Fixture()
+        f.defaults.set(1, forKey: OnboardingManager.Keys.lastStep)
+        _ = f.stats.todayStats
+        let onboarding = OnboardingManager(defaults: f.defaults, commitToSystemServices: false)
+        #expect(onboarding.shouldShowOnboardingOnLaunch(arguments: []))
     }
 }

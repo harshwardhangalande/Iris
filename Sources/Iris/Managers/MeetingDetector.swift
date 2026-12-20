@@ -28,9 +28,8 @@ public final class MeetingDetector: ObservableObject {
         "com.obsproject.obs-studio"
     ]
 
-    private init() {
-        startMonitoring()
-    }
+    // The work timer samples calls before advancing. Do not poll while stopped.
+    private init() {}
 
     public func startMonitoring() {
         checkTimer?.invalidate()

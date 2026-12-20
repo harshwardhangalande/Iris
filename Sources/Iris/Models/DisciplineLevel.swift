@@ -19,11 +19,11 @@ public enum DisciplineLevel: String, CaseIterable, Codable {
     public var description: String {
         switch self {
         case .gentle:
-            return "You can easily skip breaks anytime using the Skip button or Escape key."
+            return "Press Escape or choose Skip to end a break at any time."
         case .firm:
-            return "Skipping requires pressing and holding the button for 3 seconds."
+            return "The Skip button unlocks after 3 seconds. You can also set a double Escape action."
         case .strict:
-            return "Breaks cannot be skipped. Iris enforces the full rest duration."
+            return "Skip and snooze are off. Use ⌘⇧Esc if you need to exit a break."
         }
     }
 }

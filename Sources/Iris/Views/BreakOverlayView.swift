@@ -34,9 +34,11 @@ final class BreakOverlayViewModel: ObservableObject {
 
 public struct BreakOverlayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject var timerManager = TimerManager.shared
-    @ObservedObject var settings = AppSettings.shared
-    @ObservedObject var stats = StatsManager.shared
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ObservedObject var timerManager: TimerManager
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var stats: StatsManager
     @ObservedObject var wellness = WellnessManager.shared
     @StateObject private var vm = BreakOverlayViewModel()
 
@@ -44,6 +46,15 @@ public struct BreakOverlayView: View {
     let isPrimaryScreen: Bool
 
     public init(breakType: BreakType, isPrimaryScreen: Bool = true) {
+        self.init(breakType: breakType, isPrimaryScreen: isPrimaryScreen,
+                  timer: .shared, settings: .shared, stats: .shared)
+    }
+
+    init(breakType: BreakType, isPrimaryScreen: Bool = true,
+         timer: TimerManager, settings: AppSettings, stats: StatsManager) {
+        self.timerManager = timer
+        self.settings = settings
+        self.stats = stats
         self.breakType = breakType
         self.isPrimaryScreen = isPrimaryScreen
     }
@@ -105,6 +116,20 @@ public struct BreakOverlayView: View {
                         Spacer()
                     }
                     .ignoresSafeArea()
+                } else if settings.ambientVisual == "horizon" {
+                    ZStack {
+                        Color(red: 0.045, green: 0.09, blue: 0.105)
+                        if contrast != .increased {
+                            HorizonView(theme: settings.colorTheme, dark: true)
+                                .equatable()
+                                .aspectRatio(364 / 206, contentMode: .fill)
+                                .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
+                                .clipped()
+                                .overlay(Color.black.opacity(0.28))
+                                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.45)],
+                                                        startPoint: .center, endPoint: .bottom))
+                        }
+                    }.ignoresSafeArea()
                 } else {
                     AmbientBackgroundView(theme: settings.ambientVisual)
                         .ignoresSafeArea()
@@ -133,7 +158,7 @@ public struct BreakOverlayView: View {
         }
         .onAppear {
             vm.guidanceMessage = ContextualCopyEngine.shared.breakGuidance(for: breakType)
-            vm.startPauseCountdown()
+            if settings.discipline == .firm { vm.startPauseCountdown() }
             if reduceMotion {
                 vm.revealProgress = 1.0
             } else {
@@ -170,13 +195,16 @@ public struct BreakOverlayView: View {
         VStack(spacing: 22) {
             // Header Category & Subtitle
             VStack(spacing: 6) {
-                Text(breakType == .shortBreak ? "20-20-20 RULE" : breakType.subtitle.uppercased())
+                Text(breakType == .shortBreak ? "SHORT BREAK" : breakType.subtitle.uppercased())
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .tracking(3.0)
                     .foregroundColor(.white.opacity(0.65))
 
-                Text(breakType == .shortBreak ? "Rest Your Eyes" : breakType.title)
-                    .font(.system(size: 40, weight: .light, design: .serif))
+                Text(breakType == .shortBreak ? "Rest your eyes" : breakType.title)
+                    .font(.system(size: 34, weight: .medium, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.65)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 420)
                     .foregroundColor(.white)
             }
 
@@ -208,7 +236,7 @@ public struct BreakOverlayView: View {
                         )
                         .frame(width: 152, height: 152)
                         .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 1.0), value: progress)
+                        .animation(reduceMotion ? nil : .linear(duration: 1.0), value: progress)
 
                     VStack(spacing: 3) {
                         Text(formattedTime)
@@ -242,14 +270,20 @@ public struct BreakOverlayView: View {
         }
         .padding(.vertical, 32)
         .padding(.horizontal, 44)
-        .liquidGlassRounded(cornerRadius: PlayfulRadius.card)
+        .background {
+            let opaque = reduceTransparency || contrast == .increased
+            RoundedRectangle(cornerRadius: 32, style: .continuous)
+                .fill(Color(red: 0.05, green: 0.10, blue: 0.12).opacity(opaque ? 1 : 0.88))
+                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous)
+                    .strokeBorder(Color.white.opacity(contrast == .increased ? 0.85 : 0.16)))
+        }
         .shadow(color: .black.opacity(0.40), radius: 30, y: 15)
     }
 
     // MARK: - Action Controls
     private var actionControlsView: some View {
         HStack(spacing: 16) {
-            if settings.endBreakEarlyIfNearlyDone && timerManager.timeRemaining <= 5 && timerManager.timeRemaining > 0 {
+            if settings.discipline != .strict && settings.endBreakEarlyIfNearlyDone && timerManager.timeRemaining <= 5 && timerManager.timeRemaining > 0 {
                 Button(action: {
                     timerManager.completeBreak(type: breakType)
                 }) {
@@ -270,7 +304,7 @@ public struct BreakOverlayView: View {
             }
 
             // Snooze Button
-            if stats.remainingSnoozesToday > 0 && settings.discipline != .strict {
+            if timerManager.canSnooze {
                 Button(action: {
                     timerManager.snoozeBreak(seconds: 300)
                 }) {
@@ -286,8 +320,8 @@ public struct BreakOverlayView: View {
                     .background(pillBackground(isHovered: vm.isSnoozeHovered))
                     .overlay(pillBorder(isHovered: vm.isSnoozeHovered))
                     .shadow(color: Color.black.opacity(vm.isSnoozeHovered ? 0.35 : 0.22), radius: vm.isSnoozeHovered ? 12 : 8, y: 4)
-                    .scaleEffect(vm.isSnoozeHovered ? 1.02 : 1.0, anchor: .center)
-                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSnoozeHovered)
+                    .scaleEffect(!reduceMotion && vm.isSnoozeHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.75), value: vm.isSnoozeHovered)
                 }
                 .buttonStyle(.plain)
                 .onHover { hovering in
@@ -314,8 +348,8 @@ public struct BreakOverlayView: View {
                     .background(pillBackground(isHovered: vm.isSkipHovered))
                     .overlay(pillBorder(isHovered: vm.isSkipHovered))
                     .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
-                    .scaleEffect(vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
-                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
+                    .scaleEffect(!reduceMotion && vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
                 }
                 .buttonStyle(.plain)
                 .onHover { hovering in
@@ -343,8 +377,8 @@ public struct BreakOverlayView: View {
                     .background(pillBackground(isHovered: vm.pauseRemaining <= 0 && vm.isSkipHovered))
                     .overlay(pillBorder(isHovered: vm.pauseRemaining <= 0 && vm.isSkipHovered))
                     .shadow(color: Color.black.opacity(vm.isSkipHovered ? 0.35 : 0.22), radius: vm.isSkipHovered ? 12 : 8, y: 4)
-                    .scaleEffect((vm.pauseRemaining <= 0 && vm.isSkipHovered) ? 1.02 : 1.0, anchor: .center)
-                    .animation(.spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
+                    .scaleEffect(!reduceMotion && vm.pauseRemaining <= 0 && vm.isSkipHovered ? 1.02 : 1.0, anchor: .center)
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.75), value: vm.isSkipHovered)
                 }
                 .buttonStyle(.plain)
                 .disabled(vm.pauseRemaining > 0)
@@ -356,10 +390,10 @@ public struct BreakOverlayView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 10))
-                    Text("Emergency exit: ⌘⇧Esc")
+                    Text("Press ⌘⇧Esc to exit")
                 }
                 .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.5))
+                .foregroundColor(.white.opacity(0.95))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(pillBackground(isHovered: false))
@@ -401,6 +435,7 @@ public struct BreakOverlayView: View {
         LiquidGlassContainerView {
             ZStack {
                 centralCardView
+                    .scaleEffect(min(1, max(0.45, (geo.size.height - 152) / 490), geo.size.width / 540))
 
                 if let microText = wellness.activeMicroNotification {
                     VStack {
@@ -428,7 +463,7 @@ public struct BreakOverlayView: View {
 
     private var secondaryDisplayView: some View {
         VStack(spacing: 16) {
-            Text(breakType == .shortBreak ? "20-20-20 RULE" : breakType.subtitle.uppercased())
+            Text(breakType == .shortBreak ? "SHORT BREAK" : breakType.subtitle.uppercased())
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .tracking(3.0)
                 .foregroundColor(.white.opacity(0.65))

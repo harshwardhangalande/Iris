@@ -85,177 +85,121 @@ public struct IdentityRankChartView: View {
         self.onClose = onClose
     }
 
-    private var resolvedDark: Bool {
-        isDark ?? (envColorScheme == .dark)
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private var panelAppearance: IrisDesign.Appearance?
+
+    init(lifetimeActions: Int, appearance: IrisDesign.Appearance, onClose: @escaping () -> Void) {
+        self.init(lifetimeActions: lifetimeActions, isDark: appearance.dark, onClose: onClose)
+        panelAppearance = appearance
     }
 
-    private var primaryText: Color {
-        resolvedDark ? .white : .black
-    }
+    private typealias Space = IrisDesign.Space
+    private typealias Typography = IrisDesign.Typography
+    private typealias Layout = IrisDesign.Stats
 
-    private var secondaryText: Color {
-        resolvedDark ? Color.white.opacity(0.68) : Color.black.opacity(0.62)
+    private var appearance: IrisDesign.Appearance {
+        panelAppearance ?? .init(dark: isDark ?? (envColorScheme == .dark), theme: .biophilicSage,
+                                 increasedContrast: contrast == .increased,
+                                 reduceTransparency: reduceTransparency, reduceMotion: reduceMotion)
     }
 
     public var body: some View {
-        let currentRank = IrisIdentityRank.forLifetimeActions(lifetimeActions)
-
-        VStack(alignment: .leading, spacing: compact ? 5 : 10) {
-            HStack(spacing: 6) {
-                Image(systemName: currentRank.badgeIcon)
-                    .font(.system(size: compact ? 12 : 14, weight: .bold))
-                    .foregroundColor(PlayfulColor.primary)
-                Text("Identity Ranks")
-                    .font(.system(size: compact ? 12 : 14, weight: .bold, design: .rounded))
-                    .foregroundColor(primaryText)
-
-                Spacer()
-
-                Text("\(lifetimeActions) total")
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(PlayfulColor.primary)
-                    .padding(.horizontal, 6.5)
-                    .padding(.vertical, 2)
-                    .background(
-                        RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                            .fill(PlayfulColor.primary.opacity(0.14))
-                    )
-
+        let current = IrisIdentityRank.forLifetimeActions(lifetimeActions)
+        VStack(alignment: .leading, spacing: Space.small) {
+            HStack(spacing: Space.small) {
+                Text("Identity ranks").font(Typography.heading).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Space.zero)
+                Text("\(lifetimeActions) total").font(Typography.action).monospacedDigit()
+                    .foregroundStyle(appearance.secondary)
                 if compact {
                     Button(action: onClose) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 13))
-                            .foregroundColor(secondaryText)
+                        Image(systemName: "xmark").font(IrisDesign.Icon.inline)
+                            .frame(width: Layout.dateTarget, height: Layout.dateTarget)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelNavigationStyle(appearance: appearance))
+                    .accessibilityLabel("Close identity ranks")
                 }
             }
-
-            if let nextRank = currentRank.nextRank {
-                let remaining = max(0, nextRank.minimumActions - lifetimeActions)
-                let span = max(1, nextRank.minimumActions - currentRank.minimumActions)
-                let pct = min(1.0, max(0.0, CGFloat(lifetimeActions - currentRank.minimumActions) / CGFloat(span)))
-
-                VStack(alignment: .leading, spacing: 2.5) {
-                    HStack {
-                        Text("\(remaining) more rests or habits to reach \(nextRank.rawValue)")
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                            .foregroundColor(secondaryText)
-                        Spacer()
-                        Text("\(lifetimeActions)/\(nextRank.minimumActions)")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(primaryText.opacity(0.85))
-                    }
-
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(resolvedDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-                                .frame(height: 3.5)
-                            Capsule()
-                                .fill(PlayfulColor.primary)
-                                .frame(width: max(4, geo.size.width * pct), height: 3.5)
-                        }
-                    }
-                    .frame(height: 3.5)
-                }
-            } else {
-                Text("Top rank unlocked · based on total completed breaks & wellness habits.")
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(PlayfulColor.secondary)
-                    .lineLimit(1)
-            }
-
-            VStack(spacing: compact ? 3 : 5) {
+            progress(current).frame(height: Space.large)
+            VStack(spacing: Space.tight) {
                 ForEach(IrisIdentityRank.allCases, id: \.self) { rank in
-                    let isCurrent = (rank == currentRank)
-                    let isUnlocked = lifetimeActions >= rank.minimumActions
-
-                    HStack(spacing: 7) {
-                        Image(systemName: rank.badgeIcon)
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(isUnlocked ? PlayfulColor.primary : secondaryText.opacity(0.5))
-                            .frame(width: 14)
-
-                        VStack(alignment: .leading, spacing: 0.5) {
-                            HStack(spacing: 5) {
-                                Text(rank.rawValue)
-                                    .font(.system(size: compact ? 10.5 : 11.5, weight: isCurrent ? .heavy : .semibold, design: .rounded))
-                                    .foregroundColor(isUnlocked ? primaryText : secondaryText)
-
-                                if isCurrent {
-                                    Text("CURRENT")
-                                        .font(.system(size: 7.5, weight: .black, design: .rounded))
-                                        .foregroundColor(PlayfulColor.primary)
-                                        .padding(.horizontal, 4.5)
-                                        .padding(.vertical, 1)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                .fill(PlayfulColor.primary.opacity(0.18))
-                                        )
-                                }
-                            }
-                            if !compact {
-                                Text(rank.tierDescription)
-                                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                                    .foregroundColor(secondaryText)
-                            }
-                        }
-
-                        Spacer()
-
-                        Text(rank.rangeLabel)
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(isUnlocked ? primaryText.opacity(0.88) : secondaryText.opacity(0.7))
-
-                        Image(systemName: isUnlocked ? "checkmark.circle.fill" : "lock.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(isUnlocked ? PlayfulColor.primary : secondaryText.opacity(0.38))
-                            .frame(width: 12)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, compact ? 3.5 : 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                            .fill(
-                                isCurrent
-                                    ? PlayfulColor.primary.opacity(resolvedDark ? 0.14 : 0.11)
-                                    : (resolvedDark ? Color.white.opacity(0.04) : Color.black.opacity(0.03))
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                            .strokeBorder(
-                                isCurrent ? PlayfulColor.primary.opacity(0.38) : Color.clear,
-                                lineWidth: 0.8
-                            )
-                    )
+                    row(rank, current: rank == current)
                 }
             }
-
             if compact {
                 Button(action: onClose) {
-                    Text("Back")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4.5)
-                        .background(Capsule().fill(PlayfulColor.primary))
+                    Text("Back").font(Typography.action)
+                        .frame(maxWidth: .infinity).frame(height: Space.roomy)
+                        .contentShape(IrisDesign.Radius.capsule)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelActionStyle(appearance: appearance, primary: false))
             }
         }
-        .padding(compact ? 10 : 14)
-        .background(
-            RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous)
-                .fill(resolvedDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous)
-                .strokeBorder(resolvedDark ? Color.white.opacity(0.11) : Color.black.opacity(0.09), lineWidth: 0.5)
-        )
+        .foregroundStyle(appearance.primary)
+        .padding(compact ? Space.zero : Space.regular)
+    }
+
+    @ViewBuilder private func progress(_ current: IrisIdentityRank) -> some View {
+        if let next = current.nextRank {
+            let remaining = max(0, next.minimumActions - lifetimeActions)
+            let span = max(1, next.minimumActions - current.minimumActions)
+            let pct = min(1.0, max(0.0, CGFloat(lifetimeActions - current.minimumActions) / CGFloat(span)))
+            VStack(spacing: Space.tight) {
+                HStack(spacing: Space.small) {
+                    Text("\(remaining) more rests or habits to \(next.rawValue)")
+                        .foregroundStyle(appearance.secondary)
+                    Spacer(minLength: Space.zero)
+                    Text("\(lifetimeActions)/\(next.minimumActions)").monospacedDigit()
+                }
+                .font(Typography.caption)
+                .lineLimit(1).minimumScaleFactor(Layout.minimumScale)
+                GeometryReader { frame in
+                    IrisDesign.Radius.capsule.fill(appearance.track)
+                        .overlay(alignment: .leading) {
+                            IrisDesign.Radius.capsule.fill(appearance.accent)
+                                .frame(width: max(Space.tight, frame.size.width * pct))
+                        }
+                }
+                .frame(height: IrisDesign.Now.track)
+                .accessibilityHidden(true)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text("Top rank reached through breaks and habits.")
+                .font(Typography.caption).foregroundStyle(appearance.secondary)
+        }
+    }
+
+    private func row(_ rank: IrisIdentityRank, current: Bool) -> some View {
+        let unlocked = lifetimeActions >= rank.minimumActions
+        let tint = unlocked ? appearance.accent : appearance.secondary
+        return HStack(spacing: Space.small) {
+            Image(systemName: rank.badgeIcon).font(IrisDesign.Icon.inline)
+                .foregroundStyle(tint).frame(width: Space.regular).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.tight) {
+                HStack(spacing: Space.small) {
+                    Text(rank.rawValue).font(current ? Typography.action : Typography.body)
+                    if current {
+                        Text("Current").font(Typography.caption)
+                    }
+                }
+                if !compact {
+                    Text(rank.tierDescription).font(Typography.caption).foregroundStyle(appearance.secondary)
+                }
+            }
+            Spacer(minLength: Space.zero)
+            Text(rank.rangeLabel).font(Typography.caption).monospacedDigit()
+            Image(systemName: unlocked ? "checkmark.circle" : "lock")
+                .font(IrisDesign.Icon.inline).frame(width: Space.regular).foregroundStyle(tint)
+                .accessibilityLabel(unlocked ? "Unlocked" : "Locked")
+        }
+        .padding(.horizontal, Space.small)
+        .frame(minHeight: compact ? Layout.rankRow : Space.generous)
+        .background(current ? appearance.highlight : IrisDesign.clear,
+                    in: RoundedRectangle(cornerRadius: IrisDesign.Radius.small, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }

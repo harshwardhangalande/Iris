@@ -17,8 +17,10 @@ Build an isolated development bundle without touching an existing `/Applications
 
 ```bash
 ./bundle.sh --dev
-open "Iris Dev.app"
+open ".build/Iris.noindex/Iris Dev.app"
 ```
+
+Run `CI=true ./bundle.sh` for a release package in the same non-indexed directory. Running `./bundle.sh` without `CI` installs or updates `/Applications/Iris.app` and restarts that copy if it was running.
 
 To regenerate all bundled MIT procedural audio chimes:
 

@@ -30,11 +30,11 @@ public enum SettingsSidebarSection: String, CaseIterable, Identifiable {
     public var badgeColor: Color {
         switch self {
         case .general, .screenBreaks, .plannedBreaks, .smartPause, .wellness, .stats:
-            return PlayfulColor.primary
+            return IrisDesign.Settings.generalBadge
         case .lockScreen, .sounds:
-            return PlayfulColor.secondary
+            return IrisDesign.Settings.soundBadge
         case .about:
-            return PlayfulColor.skyBlue
+            return IrisDesign.Settings.aboutBadge
         }
     }
 }
@@ -68,7 +68,6 @@ final class SettingsViewModel: ObservableObject {
     @Published var editPlannedBreakDuration: Int = 30
     @Published var editPlannedBreakDays: [Int] = [1, 2, 3, 4, 5, 6, 7]
     @Published var editPlannedBreakIcon: String = "cup.and.saucer.fill"
-    @Published var columnVisibility: NavigationSplitViewVisibility = .all
     @Published var showingRankChart: Bool = false
     @Published var showSettingsIrisKey: Bool = false
     @Published var isWindowOpen: Bool = false
@@ -109,16 +108,14 @@ final class SettingsViewModel: ObservableObject {
             return
         }
 
-        let trimmed = editPlannedBreakTime.trimmingCharacters(in: .whitespacesAndNewlines)
-        let regex = try? NSRegularExpression(pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
-        let isValid = regex?.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)) != nil
-        let formattedTime = isValid ? (trimmed.count == 4 ? "0" + trimmed : trimmed) : "13:00"
+        guard !editPlannedBreakDays.isEmpty,
+              let formattedTime = PlannedBreak.normalizedTime(editPlannedBreakTime) else { return }
 
         var updated = settings.plannedBreaks[index]
         updated.name = editPlannedBreakName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Planned Break" : editPlannedBreakName
         updated.timeString = formattedTime
         updated.durationMinutes = max(1, editPlannedBreakDuration)
-        updated.repeatDays = editPlannedBreakDays.isEmpty ? [1, 2, 3, 4, 5, 6, 7] : editPlannedBreakDays
+        updated.repeatDays = editPlannedBreakDays
         updated.icon = editPlannedBreakIcon
 
         settings.plannedBreaks[index] = updated
@@ -126,16 +123,14 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func saveNewPlannedBreak(settings: AppSettings) {
-        let trimmed = newPlannedBreakTime.trimmingCharacters(in: .whitespacesAndNewlines)
-        let regex = try? NSRegularExpression(pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
-        let isValid = regex?.firstMatch(in: trimmed, range: NSRange(location: 0, length: trimmed.utf16.count)) != nil
-        let formattedTime = isValid ? (trimmed.count == 4 ? "0" + trimmed : trimmed) : "13:00"
+        guard !newPlannedBreakDays.isEmpty,
+              let formattedTime = PlannedBreak.normalizedTime(newPlannedBreakTime) else { return }
 
         let newPB = PlannedBreak(
             name: newPlannedBreakName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Planned Break" : newPlannedBreakName,
             timeString: formattedTime,
             durationMinutes: max(1, newPlannedBreakDuration),
-            repeatDays: newPlannedBreakDays.isEmpty ? [1, 2, 3, 4, 5, 6, 7] : newPlannedBreakDays,
+            repeatDays: newPlannedBreakDays,
             icon: newPlannedBreakIcon
         )
         settings.plannedBreaks.append(newPB)
@@ -171,14 +166,7 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func requestSearchFocus() {
-        if columnVisibility != .all {
-            columnVisibility = .all
-            DispatchQueue.main.async { [weak self] in
-                self?.focusSearchRequestToken = UUID()
-            }
-        } else {
-            focusSearchRequestToken = UUID()
-        }
+        focusSearchRequestToken = UUID()
     }
 
     func requestSearchBlur() {
@@ -332,32 +320,66 @@ struct SettingsSearchScrollRequest: Equatable {
 public struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    private typealias Layout = IrisDesign.Settings
+    private typealias Space = IrisDesign.Space
+    private typealias TypeStyle = IrisDesign.Typography
+    private typealias Radius = IrisDesign.Radius
+
+    private var appearance: IrisDesign.Appearance {
+        .init(dark: colorScheme == .dark, theme: settings.colorTheme,
+              increasedContrast: contrast == .increased,
+              reduceTransparency: reduceTransparency, reduceMotion: reduceMotion)
+    }
+
     @FocusState private var isSearchFieldFocused: Bool
-    @ObservedObject var settings = AppSettings.shared
-    @ObservedObject var stats = StatsManager.shared
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var stats: StatsManager
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
     @ObservedObject var wellness = WellnessManager.shared
     @ObservedObject var parkedOrbs = ParkedOrbWindowController.shared
     @ObservedObject var launchManager = LaunchAtLoginManager.shared
+    #if !IRIS_SANDBOX
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
+    #endif
     @ObservedObject var glowController = ScreenEdgeGlowController.shared
     @ObservedObject var videoDetector = VideoPlaybackDetector.shared
     @ObservedObject var vm: SettingsViewModel
 
     public init() {
-        self.vm = SettingsViewModel.shared
+        self.init(settings: .shared, stats: .shared, vm: .shared)
+    }
+
+    init(settings: AppSettings, stats: StatsManager, vm: SettingsViewModel) {
+        self.settings = settings
+        self.stats = stats
+        self.vm = vm
     }
 
     public var body: some View {
-        NavigationSplitView(columnVisibility: $vm.columnVisibility) {
+        HStack(spacing: Space.zero) {
             sidebarView
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 250)
-        } detail: {
+                .frame(width: Layout.sidebar)
+                .modifier(IrisDesign.Glass(shape: RoundedRectangle(cornerRadius: Radius.large, style: .continuous),
+                                           role: .panel, appearance: appearance))
+                .background {
+                    if !appearance.opaque {
+                        RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
+                            .fill(appearance.sidebarLight)
+                    }
+                }
+                .padding(.vertical, Space.small)
+                .padding(.leading, Space.small)
             detailContent
-                .frame(minWidth: 460, maxWidth: .infinity, minHeight: 480, maxHeight: .infinity)
+                .frame(minWidth: Layout.detail, maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationSplitViewStyle(.balanced)
-        .frame(width: 760, height: 650)
+        .background(appearance.settingsCanvas)
+        .font(TypeStyle.body)
+        .tint(appearance.settingsTint)
+        .frame(minWidth: Layout.minimum.width, idealWidth: Layout.preferred.width,
+               minHeight: Layout.minimum.height, idealHeight: Layout.preferred.height)
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
         .onAppear {
             vm.installSearchKeyMonitorIfNeeded()
         }
@@ -384,8 +406,11 @@ public struct SettingsView: View {
         let isSearching = !SettingsSearchIndex.queryTokens(for: vm.searchText).isEmpty
         let searchGroups = isSearching ? SettingsSearchIndex.searchGroups(query: vm.searchText) : []
 
-        VStack(spacing: 0) {
+        VStack(spacing: Space.zero) {
             sidebarSearchHeader
+            #if IRIS_SANDBOX
+            SandboxSettingsItem()
+            #endif
 
             ZStack {
                 normalSidebarList
@@ -399,55 +424,49 @@ public struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                Divider()
-                    .opacity(0.35)
-                BuyMeACoffeeButton(style: .sidebarCompact, isAnimating: vm.isWindowOpen)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 10)
-            }
-            .background(.ultraThinMaterial)
-        }
     }
 
     private var normalSidebarList: some View {
-        List(selection: $vm.selectedSection) {
-            Section(header: Text("General").font(.caption).foregroundColor(.secondary)) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 sidebarRow(for: .general)
-            }
-
-            Section(header: Text("Focus & Wellbeing").font(.caption).foregroundColor(.secondary)) {
+                sidebarHeading("Reminders")
                 sidebarRow(for: .screenBreaks)
                 sidebarRow(for: .plannedBreaks)
-                sidebarRow(for: .smartPause)
                 sidebarRow(for: .wellness)
-                sidebarRow(for: .stats)
-            }
-
-            Section(header: Text("Behavior & Feedback").font(.caption).foregroundColor(.secondary)) {
-                sidebarRow(for: .lockScreen)
+                sidebarRow(for: .smartPause)
+                sidebarHeading("Preferences")
                 sidebarRow(for: .sounds)
-            }
-
-            Section(header: Text("Iris").font(.caption).foregroundColor(.secondary)) {
+                #if !IRIS_SANDBOX
+                sidebarRow(for: .lockScreen)
+                #endif
+                sidebarHeading("Iris")
+                sidebarRow(for: .stats)
                 sidebarRow(for: .about)
             }
+            .padding(.horizontal, Space.small)
+            .padding(.vertical, Space.small)
         }
-        .listStyle(.sidebar)
+    }
+
+    private func sidebarHeading(_ title: String) -> some View {
+        Text(title).font(TypeStyle.caption)
+            .foregroundStyle(appearance.secondary)
+            .padding(.leading, Space.small).padding(.top, Space.small).padding(.bottom, Space.tight)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var sidebarSearchHeader: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 7) {
+        VStack(spacing: Space.zero) {
+            HStack(spacing: Space.small) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(isSearchFieldFocused ? settings.colorTheme.palette.primary : .secondary)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(isSearchFieldFocused ? appearance.accent : appearance.secondary)
                     .accessibilityHidden(true)
 
                 TextField("Search settings…", text: $vm.searchText)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(TypeStyle.body)
                     .focused($isSearchFieldFocused)
                     .onSubmit {
                         vm.activateSelectedOrTopSearchResult(settings: settings)
@@ -461,72 +480,68 @@ public struct SettingsView: View {
                         isSearchFieldFocused = true
                     }) {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear settings search")
                 } else if !isSearchFieldFocused {
                     Text("⌘F")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(.secondary.opacity(0.8))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
+                        .padding(.horizontal, Space.tight)
+                        .padding(.vertical, Space.tight)
                         .background(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(Color.primary.opacity(0.06))
+                            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                                .fill(appearance.primary.opacity(Layout.faint))
                         )
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Space.small)
+            .padding(.vertical, Space.small)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.65))
+                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                    .fill(appearance.settingsGroup)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
                     .stroke(
                         isSearchFieldFocused
-                            ? settings.colorTheme.palette.primary.opacity(0.75)
-                            : Color(nsColor: .separatorColor).opacity(0.45),
-                        lineWidth: isSearchFieldFocused ? 1.2 : 0.8
+                            ? appearance.accent.opacity(Layout.strong)
+                            : appearance.separator,
+                        lineWidth: isSearchFieldFocused ? Layout.focus : appearance.lineWidth
                     )
             )
-            .padding(.horizontal, 10)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-
-            Divider()
-                .opacity(0.35)
+            .padding(.horizontal, Space.regular)
+            .padding(.top, Space.regular)
+            .padding(.bottom, Space.small)
         }
-        .background(.ultraThinMaterial)
     }
 
     @ViewBuilder
     private func searchResultsSidebarList(groups: [SettingsSearchGroup]) -> some View {
         if groups.isEmpty {
-            VStack(spacing: 10) {
+            VStack(spacing: Space.small) {
                 Spacer()
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundColor(.secondary.opacity(0.6))
+                    .font(TypeStyle.title)
+                    .foregroundStyle(appearance.secondary)
                     .accessibilityHidden(true)
                 Text("No matching settings")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .font(TypeStyle.action)
+                    .foregroundStyle(appearance.primary)
                 Text("Try \"break\", \"sound\", \"streak\", or \"haptics\".")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(appearance.secondary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, Space.regular)
 
                 Button("Clear search") {
                     vm.clearSearch()
                     isSearchFieldFocused = true
                 }
-                .font(.system(size: 11.5, weight: .medium))
+                .font(TypeStyle.caption)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 Spacer()
@@ -535,25 +550,20 @@ public struct SettingsView: View {
         } else {
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: true) {
-                    LazyVStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: Space.regular) {
                         ForEach(groups) { group in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 6) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .fill(group.section.badgeColor)
-                                            .frame(width: 16, height: 16)
-                                        Image(systemName: group.section.icon)
-                                            .font(.system(size: 9, weight: .semibold))
-                                            .foregroundColor(.white)
-                                    }
-                                    .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: Space.tight) {
+                                HStack(spacing: Space.small) {
+                                    Image(systemName: group.section.icon)
+                                        .font(IrisDesign.Icon.inline)
+                                        .foregroundStyle(appearance.accent)
+                                        .accessibilityHidden(true)
 
-                                    Text(group.section.rawValue.uppercased())
-                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(.secondary)
+                                    Text(group.section.rawValue)
+                                        .font(TypeStyle.caption)
+                                        .foregroundStyle(appearance.secondary)
                                 }
-                                .padding(.horizontal, 4)
+                                .padding(.horizontal, Space.tight)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityAddTraits(.isHeader)
 
@@ -564,12 +574,12 @@ public struct SettingsView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, Space.small)
+                    .padding(.vertical, Space.small)
                 }
                 .onChange(of: vm.selectedSearchItemID) { targetID in
                     guard let targetID else { return }
-                    performScroll(proxy: proxy, to: targetID, duration: 0.16)
+                    performScroll(proxy: proxy, to: targetID)
                 }
             }
         }
@@ -577,35 +587,34 @@ public struct SettingsView: View {
 
     private func searchResultRow(item: SettingsSearchItem, sectionTitle: String) -> some View {
         let isSelected = vm.selectedSearchItemID == item.id
-        let primaryColor = settings.colorTheme.palette.primary
+        let resultTint = appearance.accent
 
         return Button(action: {
             vm.selectedSearchItemID = item.id
             vm.navigate(to: item, settings: settings)
         }) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 Text(item.title)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundColor(.primary)
-                    .lineLimit(2)
+                    .font(TypeStyle.action)
+                    .foregroundStyle(appearance.primary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
 
                 Text(item.subtitle)
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(appearance.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Space.small)
+            .padding(.vertical, Space.small)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isSelected ? primaryColor.opacity(0.16) : Color.clear)
+                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                    .fill(isSelected ? resultTint.opacity(Layout.tinted) : IrisDesign.clear)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(isSelected ? primaryColor.opacity(0.42) : Color.clear, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                    .stroke(isSelected ? resultTint.opacity(Layout.muted) : IrisDesign.clear, lineWidth: appearance.lineWidth)
             )
             .contentShape(Rectangle())
         }
@@ -614,11 +623,11 @@ public struct SettingsView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func performScroll(proxy: ScrollViewProxy, to anchorID: String, duration: Double) {
+    private func performScroll(proxy: ScrollViewProxy, to anchorID: String) {
         if reduceMotion {
             proxy.scrollTo(anchorID, anchor: .center)
         } else {
-            withAnimation(.easeInOut(duration: duration)) {
+            withAnimation(IrisDesign.Motion.transition) {
                 proxy.scrollTo(anchorID, anchor: .center)
             }
         }
@@ -662,29 +671,35 @@ public struct SettingsView: View {
             if let expectedCustomizeScreen, vm.showCustomizeBreakScreen != expectedCustomizeScreen {
                 return
             }
-            performScroll(proxy: proxy, to: anchorID, duration: 0.24)
+            performScroll(proxy: proxy, to: anchorID)
             vm.pendingScrollRequest = nil
         }
     }
 
     private func sidebarRow(for section: SettingsSidebarSection) -> some View {
-        NavigationLink(value: section) {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(section.badgeColor)
-                        .frame(width: 22, height: 22)
-
-                    Image(systemName: section.icon)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white)
-                }
-
+        let active = section == vm.selectedSection
+        let accent = appearance.accent
+        return Button {
+            vm.selectedSection = section
+            vm.showCustomizeBreakScreen = false
+        } label: {
+            HStack(spacing: Space.small) {
+                Image(systemName: section.icon)
+                    .font(IrisDesign.Icon.inline)
+                    .foregroundStyle(active ? accent : appearance.secondary)
+                    .frame(width: Layout.icon)
+                    .accessibilityHidden(true)
                 Text(section.rawValue)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(active ? TypeStyle.action : TypeStyle.body)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 2)
+            .padding(.horizontal, Space.small)
+            .frame(maxWidth: .infinity, minHeight: Layout.row, alignment: .leading)
+            .background(active ? appearance.highlight : IrisDesign.clear, in: Capsule())
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     // MARK: - Detail Content Switcher
@@ -698,11 +713,23 @@ public struct SettingsView: View {
         case .wellness:
             wellnessDetail
         case .lockScreen:
+            #if IRIS_SANDBOX
+            EmptyView()
+            #else
             lockScreenDetail
+            #endif
         case .smartPause:
             smartPauseDetail
         case .sounds:
             soundsDetail
+                .onAppear {
+                    if vm.isWindowOpen { videoDetector.startMonitoring() }
+                }
+                .onDisappear { videoDetector.stopMonitoring() }
+                .onChange(of: vm.isWindowOpen) { visible in
+                    if visible { videoDetector.startMonitoring() }
+                    else { videoDetector.stopMonitoring() }
+                }
         case .stats:
             statsDetail
         case .general:
@@ -718,31 +745,28 @@ public struct SettingsView: View {
         title: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                if let icon = icon {
+        VStack(alignment: .leading, spacing: Space.small) {
+            HStack(spacing: Space.small) {
+                if let icon {
                     Image(systemName: icon)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.teal)
+                        .font(IrisDesign.Icon.inline)
+                        .foregroundStyle(appearance.accent)
+                        .accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .font(TypeStyle.action)
+                    .accessibilityAddTraits(.isHeader)
             }
+            .padding(.leading, Space.tight)
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Space.small) {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 1)
-            )
+            .padding(Space.regular)
+            .background(appearance.settingsGroup, in: Layout.group)
+            .overlay(Layout.group.strokeBorder(appearance.groupEdge, lineWidth: appearance.lineWidth)
+                .allowsHitTesting(false))
         }
     }
 
@@ -758,545 +782,167 @@ public struct SettingsView: View {
 
     private var mainScreenBreaksView: some View {
         searchableScrollView(for: .screenBreaks, expectedCustomizeScreen: false) {
-            VStack(alignment: .leading, spacing: 22) {
-                // Header (matches Screenshot: leaf icon in pink badge + Screen Breaks)
-                HStack(spacing: 10) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
-                            .frame(width: 24, height: 24)
-
-                        Image(systemName: "leaf.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white)
-                    }
-
-                    Text("Screen Breaks")
-                        .font(.title3.bold())
+            VStack(alignment: .leading, spacing: Space.large) {
+                VStack(alignment: .leading, spacing: Space.small) {
+                    Text("Screen Breaks").font(TypeStyle.title).accessibilityAddTraits(.isHeader)
+                    Text("Choose how often to rest. Changes apply to the next interval.")
+                        .foregroundStyle(appearance.secondary)
                 }
 
-                // General Section
-                settingsCard(title: "General") {
-                    // Show breaks after
-                    HStack {
-                        Text("Show breaks after")
-                            .font(.system(size: 13))
-
-                        Spacer()
-
-                        HStack(spacing: 8) {
-                            Picker("", selection: Binding(
-                                get: {
-                                    switch Int(settings.shortBreakInterval.rounded()) {
-                                    case 1200: return "20m"
-                                    case 1500: return "25m"
-                                    case 1800: return "30m"
-                                    default: return "custom"
-                                    }
-                                },
-                                set: { preset in
-                                    switch preset {
-                                    case "20m": settings.shortBreakInterval = 1200
-                                    case "25m": settings.shortBreakInterval = 1500
-                                    case "30m": settings.shortBreakInterval = 1800
-                                    default: break
-                                    }
-                                }
-                            )) {
-                                Text("Custom").tag("custom")
-                                Text("20 min").tag("20m")
-                                Text("25 min").tag("25m")
-                                Text("30 min").tag("30m")
-                            }
-                            .labelsHidden()
-                            .frame(width: 90)
-
-                            HStack(spacing: 4) {
-                                Text("\(Int(settings.shortBreakInterval / 3600)) H")
-                                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                                Stepper("", value: Binding(
-                                    get: { Int(settings.shortBreakInterval / 3600) },
-                                    set: { newHours in
-                                        let currentMins = Int((settings.shortBreakInterval.truncatingRemainder(dividingBy: 3600)) / 60)
-                                        settings.shortBreakInterval = TimeInterval(max(0, newHours) * 3600 + max(1, currentMins) * 60)
-                                    }
-                                ), in: 0...12)
-                                .labelsHidden()
-
-                                Text("\(Int((settings.shortBreakInterval.truncatingRemainder(dividingBy: 3600)) / 60)) M")
-                                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                                Stepper("", value: Binding(
-                                    get: { Int((settings.shortBreakInterval.truncatingRemainder(dividingBy: 3600)) / 60) },
-                                    set: { newMins in
-                                        let currentHours = Int(settings.shortBreakInterval / 3600)
-                                        settings.shortBreakInterval = TimeInterval(currentHours * 3600 + max(1, newMins) * 60)
-                                    }
-                                ), in: 1...59)
-                                .labelsHidden()
-                            }
-
-                            Text("of focused screen time")
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                settingsCard(title: "Break schedule") {
+                    durationRow("Short break every", $settings.shortBreakInterval, range: 1...720)
+                        .settingsSearchAnchor("screenBreaks.shortBreakInterval", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    durationRow("Rest for", $settings.shortBreakDuration, range: 5...600, seconds: true)
+                        .settingsSearchAnchor("screenBreaks.shortBreakDuration", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    Divider()
+                    VStack(spacing: Space.small) {
+                        durationRow("Long break every", $settings.longBreakInterval, range: 5...1440)
+                        durationRow("Rest for", $settings.longBreakDuration, range: 1...60)
+                        if settings.longBreakInterval < settings.shortBreakInterval + 180 {
+                            Text("Long breaks need at least 3 extra minutes. Iris will wait \(Int(settings.shortBreakInterval / 60) + 3) minutes.")
+                                .font(TypeStyle.body).foregroundStyle(appearance.secondary)
                         }
                     }
-                    .settingsSearchAnchor("screenBreaks.shortBreakInterval", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    .settingsSearchAnchor("screenBreaks.longBreaks", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                }
 
-                    Divider().padding(.vertical, 2)
-
-                    // Break duration
-                    HStack {
-                        Text("Break duration")
-                            .font(.system(size: 13))
-
-                        Spacer()
-
-                        Picker("", selection: $settings.shortBreakDuration) {
-                            Text("15 seconds").tag(15.0)
-                            Text("20 seconds").tag(20.0)
-                            Text("30 seconds").tag(30.0)
-                            Text("45 seconds").tag(45.0)
-                            Text("1 minute").tag(60.0)
-                            Text("2 minutes").tag(120.0)
+                settingsCard(title: "Break controls") {
+                    Picker("Mode", selection: $settings.discipline) {
+                        ForEach(DisciplineLevel.allCases, id: \.self) { level in
+                            Text(level.title).tag(level)
                         }
-                        .labelsHidden()
-                        .frame(width: 140)
                     }
-                    .settingsSearchAnchor("screenBreaks.shortBreakDuration", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    .pickerStyle(.segmented)
+                    .settingsSearchAnchor("screenBreaks.enforcement", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    Text(settings.discipline.description).font(TypeStyle.body).foregroundStyle(appearance.secondary)
+                    Divider()
+                    HStack {
+                        Text("Daily snooze limit")
+                        Spacer()
+                        Text("\(stats.snoozesUsedToday) used today").foregroundStyle(appearance.secondary).padding(.trailing, Space.small)
+                        Stepper("\(settings.dailySnoozeLimit)", value: $settings.dailySnoozeLimit, in: 0...20)
+                            .accessibilityLabel("Daily snooze limit")
+                    }
+                    .disabled(settings.discipline == .strict)
+                    .settingsSearchAnchor("screenBreaks.snoozesAllowed", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    HStack {
+                        Text("Double Escape in Firm mode")
+                        Spacer()
+                        Picker("Double Escape", selection: $settings.doubleEscapeAction) {
+                            Text("Snooze 5 minutes").tag("snooze5m")
+                            Text("Skip break").tag("skip")
+                            Text("Do nothing").tag("none")
+                        }.labelsHidden().frame(width: Layout.menu)
+                    }
+                    .disabled(settings.discipline != .firm)
+                    .settingsSearchAnchor("screenBreaks.doubleEscape", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    Toggle("Allow ending a break in the last 5 seconds", isOn: $settings.endBreakEarlyIfNearlyDone)
+                        .disabled(settings.discipline == .strict)
+                        .settingsSearchAnchor("screenBreaks.endBreakEarly", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                }
 
-                    Divider().padding(.vertical, 2)
-
-                    // Customize break screen row
-                    Button(action: {
-                        vm.showCustomizeBreakScreen = true
-                    }) {
-                        HStack(spacing: 10) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
-                                    .frame(width: 22, height: 22)
-                                Image(systemName: "paintpalette.fill")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.white)
-                            }
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Customize break screen")
-                                    .font(.system(size: 13))
-                                    .foregroundColor(.primary)
-                                Text("Background style, textures & ambient visuals")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-
+                settingsCard(title: "Appearance") {
+                    Button { vm.showCustomizeBreakScreen = true } label: {
+                        HStack {
+                            Label("Customize break screen", systemImage: "paintpalette")
                             Spacer()
-
-                            Text(settings.breakStyle == "splitScreen" ? "Split screen (\(settings.screenTexture.capitalized))" : "Liquid Glass (\(settings.ambientVisual.capitalized))")
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
-
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.secondary)
-                        }
+                            Image(systemName: "chevron.right").foregroundStyle(appearance.secondary)
+                        }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .settingsSearchAnchor("screenBreaks.customizeBreakScreen", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider().padding(.vertical, 2)
-
-                    // Long breaks row
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
-                                .frame(width: 22, height: 22)
-                            Image(systemName: "cup.and.saucer.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-
-                        Text("Long breaks")
-                            .font(.system(size: 13))
-
-                        Spacer()
-
-                        Text("Every \(Int(settings.longBreakInterval / 60)) min · \(Int(settings.longBreakDuration / 60)) min long break")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                    }
-                    .settingsSearchAnchor("screenBreaks.longBreaks", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider().padding(.vertical, 2)
-
-                    // Pause background media during breaks
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
-                                .frame(width: 22, height: 22)
-                            Image(systemName: "pause.rectangle.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Pause background media on break")
-                                .font(.system(size: 13))
-                                .foregroundColor(.primary)
-                            Text("Pause YouTube, video players, and music during 20s Look Away, and resume when done")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Toggle("", isOn: $settings.pauseMediaOnBreak)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .allowsHitTesting(false)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        settings.pauseMediaOnBreak.toggle()
-                    }
-                    .settingsSearchAnchor("screenBreaks.pauseMedia", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider().padding(.vertical, 2)
-
-                    // Auto-mute sound when video is playing
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color(red: 0.95, green: 0.35, blue: 0.65))
-                                .frame(width: 22, height: 22)
-                            Image(systemName: "speaker.slash.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Auto-mute sound when video is playing")
-                                .font(.system(size: 13))
-                                .foregroundColor(.primary)
-                            Text("Silences break chimes and reminder audio while watching movies or video streams")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Toggle("", isOn: $settings.autoMuteSoundWhenVideoPlaying)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .allowsHitTesting(false)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        settings.autoMuteSoundWhenVideoPlaying.toggle()
-                    }
-                    .settingsSearchAnchor("screenBreaks.autoMuteVideo", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                }
-
-                // Screen Edge Glow Warning Section
-                settingsCard(title: "Screen Edge Glow Warning") {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.teal)
-                                .frame(width: 22, height: 22)
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Screen edge glow warning")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.primary)
-                            Text("Pulse an ambient cyan glow around the display edges before a break begins")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Toggle("", isOn: $settings.screenEdgeGlowEnabled)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .allowsHitTesting(false)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        settings.screenEdgeGlowEnabled.toggle()
-                    }
-
-                    if settings.screenEdgeGlowEnabled {
-                        Divider().padding(.vertical, 2)
-
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Warning lead time")
-                                    .font(.system(size: 13))
-                                Text("Start border glow ahead of each scheduled break")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-
-                            Spacer()
-
-                            Picker("", selection: $settings.screenEdgeGlowLeadTime) {
-                                Text("5 seconds before").tag(5)
-                                Text("10 seconds before").tag(10)
-                                Text("15 seconds before").tag(15)
-                                Text("20 seconds before").tag(20)
-                                Text("30 seconds before (Default)").tag(30)
-                                Text("45 seconds before").tag(45)
-                                Text("1 minute before").tag(60)
-                                Text("90 seconds before").tag(90)
-                                Text("2 minutes before").tag(120)
-                            }
-                            .labelsHidden()
-                            .frame(width: 195)
-                        }
-                        .settingsSearchAnchor("screenBreaks.edgeGlowLeadTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                        Divider().padding(.vertical, 2)
-
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Preview border glow")
-                                    .font(.system(size: 13))
-                                Text("Test how the ambient edge glow appears on your display")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-
-                            Spacer()
-
-                            Button(action: {
-                                if glowController.isPreviewing {
-                                    glowController.cancelPreview()
-                                } else {
-                                    glowController.previewGlow(duration: 4.0)
-                                }
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: glowController.isPreviewing ? "stop.fill" : "play.fill")
-                                    Text(glowController.isPreviewing ? "Hide Preview" : "Preview Glow")
-                                }
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundColor(glowController.isPreviewing ? .red : .teal)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(glowController.isPreviewing ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .settingsSearchAnchor("screenBreaks.edgeGlowPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                    }
-                }
-                .settingsSearchAnchor("screenBreaks.edgeGlowEnabled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
-
-                // Break Enforcement Section (Screenshot 2: Casual, Balanced, Hardcore)
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Break enforcement")
-                        .font(.system(size: 13, weight: .semibold))
-
-                    HStack(spacing: 14) {
-                        // Casual Card
-                        enforcementCard(
-                            level: .gentle,
-                            title: "Casual",
-                            subtitle: "Skip anytime",
-                            gradientColors: [Color(red: 0.60, green: 0.28, blue: 0.38), Color(red: 0.85, green: 0.45, blue: 0.30)],
-                            icon: "forward.fill",
-                            isSelected: settings.discipline == .gentle
-                        )
-
-                        // Balanced Card
-                        enforcementCard(
-                            level: .firm,
-                            title: "Balanced",
-                            subtitle: "Skip after a pause",
-                            gradientColors: [Color(red: 0.50, green: 0.22, blue: 0.48), Color(red: 0.85, green: 0.48, blue: 0.28)],
-                            icon: "circle",
-                            isSelected: settings.discipline == .firm
-                        )
-
-                        // Hardcore Card
-                        enforcementCard(
-                            level: .strict,
-                            title: "Hardcore",
-                            subtitle: "No skips allowed",
-                            gradientColors: [Color(red: 0.45, green: 0.18, blue: 0.28), Color(red: 0.75, green: 0.38, blue: 0.28)],
-                            icon: "circle.slash",
-                            isSelected: settings.discipline == .strict
-                        )
-                    }
-                    .settingsSearchAnchor("screenBreaks.enforcement", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    HStack {
-                        Text("Snoozes allowed per day")
-                            .font(.system(size: 13))
-
-                        Spacer()
-
-                        HStack(spacing: 8) {
-                            Text("\(settings.dailySnoozeLimit)")
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            Stepper("", value: $settings.dailySnoozeLimit, in: 0...20)
-                                .labelsHidden()
-                        }
-                    }
-                    .padding(.top, 4)
-                    .settingsSearchAnchor("screenBreaks.snoozesAllowed", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                }
-
-                // More Section
-                settingsCard(title: "More") {
-                    HStack {
-                        Text("Double escape action on break screen")
-                            .font(.system(size: 13))
-
-                        Spacer()
-
-                        Picker("", selection: $settings.doubleEscapeAction) {
-                            Text("Snooze for 5 minutes").tag("snooze5m")
-                            Text("Skip break").tag("skip")
-                            Text("Do nothing").tag("none")
-                        }
-                        .labelsHidden()
-                        .frame(width: 170)
-                    }
-                    .settingsSearchAnchor("screenBreaks.doubleEscape", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider().padding(.vertical, 2)
-
-                    Toggle("Let me \"End break\" early if nearly done", isOn: $settings.endBreakEarlyIfNearlyDone)
-                        .font(.system(size: 13))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .settingsSearchAnchor("screenBreaks.endBreakEarly", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider().padding(.vertical, 2)
-
-                    Toggle("Show guided breathing & focus halo on breaks", isOn: $settings.showBreathingGuide)
-                        .font(.system(size: 13))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                    Toggle("Show the breathing guide during breaks", isOn: $settings.showBreathingGuide)
                         .settingsSearchAnchor("screenBreaks.breathingGuide", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    Divider()
+                    Toggle("Light up screen edges before a break", isOn: $settings.screenEdgeGlowEnabled)
+                        .settingsSearchAnchor("screenBreaks.edgeGlowEnabled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    if settings.screenEdgeGlowEnabled {
+                        HStack {
+                            Picker("Warning", selection: $settings.screenEdgeGlowLeadTime) {
+                                ForEach([5, 10, 15, 20, 30, 45, 60, 90, 120], id: \.self) { seconds in
+                                    Text("\(seconds) seconds before").tag(seconds)
+                                }
+                            }
+                            .settingsSearchAnchor("screenBreaks.edgeGlowLeadTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                            Button(glowController.isPreviewing ? "Stop preview" : "Preview") {
+                                if glowController.isPreviewing { glowController.cancelPreview() }
+                                else { glowController.previewGlow(duration: 4) }
+                            }
+                            .settingsSearchAnchor("screenBreaks.edgeGlowPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                        }
+                    }
                 }
             }
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
-    private func enforcementCard(
-        level: DisciplineLevel,
-        title: String,
-        subtitle: String,
-        gradientColors: [Color],
-        icon: String,
-        isSelected: Bool
-    ) -> some View {
-        Button(action: {
-            settings.discipline = level
-        }) {
-            VStack(spacing: 8) {
-                // Gradient card with pill inside
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(
-                            LinearGradient(
-                                colors: gradientColors,
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-
-                    // Inner Pill Button
-                    HStack(spacing: 6) {
-                        Image(systemName: icon)
-                            .font(.system(size: 10, weight: .bold))
-                        Text("Skip Break")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundColor(.white.opacity(0.85))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.white.opacity(0.2)))
-                }
-                .frame(height: 78)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
-                )
-
-                // Label & description below card
-                VStack(spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
-
-                    Text(subtitle)
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundColor(.secondary)
-                }
-            }
+    private func durationRow(_ title: String, _ duration: Binding<TimeInterval>, range: ClosedRange<Int>, seconds: Bool = false) -> some View {
+        let unit = seconds ? 1 : 60
+        let value = Binding<Int>(
+            get: { Int(duration.wrappedValue) / unit },
+            set: { duration.wrappedValue = Double(min(range.upperBound, max(range.lowerBound, $0)) * unit) }
+        )
+        return HStack(spacing: Space.small) {
+            Text(title)
+            Spacer()
+            TextField(title, value: value, format: .number.grouping(.never))
+                .multilineTextAlignment(.trailing).frame(width: Layout.field)
+            Stepper(title, value: value, in: range).labelsHidden()
+            Text(seconds ? "sec" : "min").frame(width: Layout.unit, alignment: .leading).foregroundStyle(appearance.secondary)
         }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Customize Break Screen View (Tactile Textures & Appearance)
     private var customizeBreakScreenView: some View {
         searchableScrollView(for: .screenBreaks, expectedCustomizeScreen: true) {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Space.large) {
                 // Back Button & Header
-                HStack(spacing: 12) {
+                HStack(spacing: Space.small) {
                     Button(action: {
                         vm.showCustomizeBreakScreen = false
                     }) {
-                        HStack(spacing: 4) {
+                        HStack(spacing: Space.tight) {
                             Image(systemName: "chevron.left")
                             Text("Screen Breaks")
                         }
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.teal)
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.accent)
                     }
                     .buttonStyle(.plain)
 
                     Spacer()
 
-                    Button("▶ Show Preview") {
+                    Button {
                         TimerManager.shared.triggerBreak(type: .shortBreak)
+                    } label: {
+                        Label("Show Preview", systemImage: "play.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .settingsAction(appearance, prominent: true)
                     .settingsSearchAnchor("customize.previewBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Customize Break Screen")
-                        .font(.title3.bold())
-                    Text("Choose the background style, tactile textures, and ambient effects for your 20-minute Look Away breaks.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
+                    Text("Choose a background, texture and lighting for your breaks.")
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
                 }
 
                 // Appearance & Break Style
                 settingsCard(title: "Background Style") {
                     HStack {
                         Text("Break style")
-                            .font(.system(size: 13))
+                            .font(TypeStyle.body)
                         Spacer()
-                        Picker("", selection: $settings.breakStyle) {
+                        Picker("Break style", selection: $settings.breakStyle) {
                             Text("Split the screen ↕").tag("splitScreen")
                             Text("Apple Liquid Glass").tag("liquidGlass")
                         }
                         .labelsHidden()
-                        .frame(width: 190)
+                        .frame(width: Layout.picker)
                     }
                 }
                 .settingsSearchAnchor("customize.backgroundStyle", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
@@ -1305,13 +951,14 @@ public struct SettingsView: View {
                 if settings.breakStyle == "liquidGlass" {
                     settingsCard(title: "Ambient Background") {
                         Picker("Theme", selection: $settings.ambientVisual) {
+                            Text("Horizon").tag("horizon")
                             Text("Liquid Glass").tag("liquid-glass")
                             Text("Aurora").tag("aurora")
                             Text("Waves").tag("waves")
                             Text("Fireflies").tag("fireflies")
                             Text("Minimal").tag("minimal")
                         }
-                        .pickerStyle(.segmented)
+                        .pickerStyle(.menu)
                     }
                     .settingsSearchAnchor("customize.ambientBackground", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
                 }
@@ -1320,7 +967,7 @@ public struct SettingsView: View {
                 if settings.breakStyle == "splitScreen" {
                     settingsCard(title: "Texture") {
                         // Texture Cards Row (Linen, Leather, Cutting Mat, Brushed Metal)
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.small) {
                             textureCard(id: "linen", title: "Linen") {
                                 LinenTextureView()
                             }
@@ -1337,35 +984,35 @@ public struct SettingsView: View {
                                 BrushedMetalTextureView()
                             }
                         }
-                        .frame(height: 80)
+                        .frame(height: Layout.preview)
 
                         // Color variants for Leather & Cutting Mat
                         if settings.screenTexture == "leather" {
-                            HStack(spacing: 12) {
+                            HStack(spacing: Space.small) {
                                 Text("Color")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.body)
+                                    .foregroundStyle(appearance.secondary)
 
                                 Spacer()
 
-                                colorDot(name: "tan", color: Color(red: 0.62, green: 0.38, blue: 0.18))
-                                colorDot(name: "black", color: Color(white: 0.15))
-                                colorDot(name: "blue", color: Color(red: 0.15, green: 0.25, blue: 0.40))
+                                colorDot(name: "tan", color: Layout.sand)
+                                colorDot(name: "black", color: Layout.carbon)
+                                colorDot(name: "blue", color: Layout.ocean)
                             }
-                            .padding(.top, 4)
+                            .padding(.top, Space.tight)
                         } else if settings.screenTexture == "cuttingmat" {
-                            HStack(spacing: 12) {
+                            HStack(spacing: Space.small) {
                                 Text("Color")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.body)
+                                    .foregroundStyle(appearance.secondary)
 
                                 Spacer()
 
-                                colorDot(name: "green", color: Color(red: 0.10, green: 0.28, blue: 0.22))
-                                colorDot(name: "gray", color: Color(white: 0.20))
-                                colorDot(name: "purple", color: Color(red: 0.28, green: 0.18, blue: 0.35))
+                                colorDot(name: "green", color: Layout.forest)
+                                colorDot(name: "gray", color: Layout.slate)
+                                colorDot(name: "purple", color: Layout.plum)
                             }
-                            .padding(.top, 4)
+                            .padding(.top, Space.tight)
                         }
                     }
                     .settingsSearchAnchor("customize.texture", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
@@ -1373,28 +1020,28 @@ public struct SettingsView: View {
 
                 // Screen Edge Glow Warning
                 settingsCard(title: "Screen Edge Glow Warning") {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.small) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.teal)
-                                .frame(width: 22, height: 22)
+                            RoundedRectangle(cornerRadius: Radius.small)
+                                .fill(appearance.accent)
+                                .frame(width: Layout.glyph, height: Layout.glyph)
                             Image(systemName: "sparkles")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(Layout.white)
                         }
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text("Screen edge glow warning")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.primary)
+                                .font(TypeStyle.body)
+                                .foregroundStyle(appearance.primary)
                             Text("Pulse an ambient cyan glow around the display edges before a break begins")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         }
 
                         Spacer()
 
-                        Toggle("", isOn: $settings.screenEdgeGlowEnabled)
+                        Toggle("Screen edge glow", isOn: $settings.screenEdgeGlowEnabled)
                             .toggleStyle(.checkbox)
                             .labelsHidden()
                             .allowsHitTesting(false)
@@ -1405,20 +1052,20 @@ public struct SettingsView: View {
                     }
 
                     if settings.screenEdgeGlowEnabled {
-                        Divider().padding(.vertical, 2)
+                        Divider().padding(.vertical, Space.tight)
 
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Warning lead time")
-                                    .font(.system(size: 13))
+                                    .font(TypeStyle.body)
                                 Text("Start border glow ahead of each scheduled break")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
 
                             Spacer()
 
-                            Picker("", selection: $settings.screenEdgeGlowLeadTime) {
+                            Picker("Glow lead time", selection: $settings.screenEdgeGlowLeadTime) {
                                 Text("5 seconds before").tag(5)
                                 Text("10 seconds before").tag(10)
                                 Text("15 seconds before").tag(15)
@@ -1430,18 +1077,18 @@ public struct SettingsView: View {
                                 Text("2 minutes before").tag(120)
                             }
                             .labelsHidden()
-                            .frame(width: 195)
+                            .frame(width: Layout.picker)
                         }
 
-                        Divider().padding(.vertical, 2)
+                        Divider().padding(.vertical, Space.tight)
 
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Preview border glow")
-                                    .font(.system(size: 13))
+                                    .font(TypeStyle.body)
                                 Text("Test how the ambient edge glow appears on your display")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
 
                             Spacer()
@@ -1453,17 +1100,17 @@ public struct SettingsView: View {
                                     glowController.previewGlow(duration: 4.0)
                                 }
                             }) {
-                                HStack(spacing: 6) {
+                                HStack(spacing: Space.small) {
                                     Image(systemName: glowController.isPreviewing ? "stop.fill" : "play.fill")
                                     Text(glowController.isPreviewing ? "Hide Preview" : "Preview Glow")
                                 }
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundColor(glowController.isPreviewing ? .red : .teal)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
+                                .font(TypeStyle.body)
+                                .foregroundStyle(glowController.isPreviewing ? appearance.danger : appearance.accent)
+                                .padding(.horizontal, Space.small)
+                                .padding(.vertical, Space.tight)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(glowController.isPreviewing ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
+                                    RoundedRectangle(cornerRadius: Radius.small)
+                                        .fill(glowController.isPreviewing ? appearance.danger.opacity(Layout.wash) : appearance.accent.opacity(Layout.wash))
                                 )
                             }
                             .buttonStyle(.plain)
@@ -1472,7 +1119,7 @@ public struct SettingsView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
@@ -1482,20 +1129,21 @@ public struct SettingsView: View {
         return Button(action: {
             settings.screenTexture = id
         }) {
-            VStack(spacing: 6) {
+            VStack(spacing: Space.small) {
                 view()
-                    .frame(height: 52)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .frame(height: Layout.orb)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.small))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : Color.white.opacity(0.15), lineWidth: isSelected ? 2.5 : 1)
+                        RoundedRectangle(cornerRadius: Radius.small)
+                            .stroke(isSelected ? appearance.accent : Layout.white.opacity(Layout.wash), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
                     )
 
                 Text(title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? .primary : .secondary)
+                    .font(isSelected ? TypeStyle.action : TypeStyle.body)
+                    .foregroundStyle(isSelected ? appearance.primary : appearance.secondary)
             }
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .buttonStyle(.plain)
     }
 
@@ -1507,12 +1155,14 @@ public struct SettingsView: View {
         }) {
             Circle()
                 .fill(color)
-                .frame(width: 18, height: 18)
+                .frame(width: Layout.icon, height: Layout.icon)
                 .overlay(
                     Circle()
-                        .stroke(isSelected ? Color(red: 0.95, green: 0.35, blue: 0.65) : Color.white.opacity(0.3), lineWidth: isSelected ? 2.5 : 1)
+                        .stroke(isSelected ? appearance.accent : Layout.white.opacity(Layout.shade), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
                 )
         }
+        .accessibilityLabel(name.capitalized)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .buttonStyle(.plain)
     }
 
@@ -1539,36 +1189,36 @@ public struct SettingsView: View {
 
     private var plannedBreaksDetail: some View {
         searchableScrollView(for: .plannedBreaks) {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.large) {
+                VStack(alignment: .leading, spacing: Space.small) {
                     Text("Planned Breaks")
-                        .font(.title3.bold())
+                        .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
 
-                    Text("Planned breaks happen at fixed times you choose — like a lunch pause or an afternoon walk. They run independently of your focused screen time and replace nearby regular breaks.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                        .lineSpacing(2)
+                    Text("Choose a time for lunch, a walk or another routine. Planned breaks can run even when the timer is off. Pausing the timer also pauses planned breaks.")
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
+                        .lineSpacing(Space.tight)
                 }
 
                 settingsCard(title: "Scheduled Breaks") {
                     ForEach($settings.plannedBreaks) { $pb in
-                        VStack(spacing: 10) {
-                            HStack(spacing: 12) {
-                                Toggle("", isOn: $pb.isEnabled)
+                        VStack(spacing: Space.small) {
+                            HStack(spacing: Space.small) {
+                                Toggle("Enable \(pb.name)", isOn: $pb.isEnabled)
                                     .labelsHidden()
 
                                 Image(systemName: pb.icon)
-                                    .font(.system(size: 14))
-                                    .frame(width: 24)
-                                    .foregroundColor(.teal)
+                                    .font(TypeStyle.body)
+                                    .frame(width: Layout.thumbnail)
+                                    .foregroundStyle(appearance.accent)
 
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: Space.tight) {
                                     Text(pb.name)
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .font(TypeStyle.action)
 
                                     Text("\(pb.timeString) for \(pb.durationMinutes) mins • \(daysSummary(pb.repeatDays))")
-                                        .font(.system(size: 11))
-                                        .foregroundColor(.secondary)
+                                        .font(TypeStyle.caption)
+                                        .foregroundStyle(appearance.secondary)
                                 }
 
                                 Spacer()
@@ -1581,15 +1231,16 @@ public struct SettingsView: View {
                                     }
                                 }) {
                                     Image(systemName: "pencil")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(vm.editingPlannedBreakId == pb.id ? .teal : .secondary)
-                                        .padding(4)
+                                        .font(TypeStyle.body)
+                                        .foregroundStyle(vm.editingPlannedBreakId == pb.id ? appearance.accent : appearance.secondary)
+                                        .padding(Space.tight)
                                         .background(
-                                            RoundedRectangle(cornerRadius: 4)
-                                                .fill(vm.editingPlannedBreakId == pb.id ? Color.teal.opacity(0.15) : Color.clear)
+                                            RoundedRectangle(cornerRadius: Radius.small)
+                                                .fill(vm.editingPlannedBreakId == pb.id ? appearance.accent.opacity(Layout.wash) : IrisDesign.clear)
                                         )
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Edit \(pb.name)")
                                 .help("Edit Break")
 
                                 Button(action: {
@@ -1601,11 +1252,12 @@ public struct SettingsView: View {
                                     }
                                 }) {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(.red.opacity(0.7))
-                                        .padding(4)
+                                        .font(TypeStyle.body)
+                                        .foregroundStyle(appearance.danger)
+                                        .padding(Space.tight)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Delete \(pb.name)")
                                 .help("Delete Break")
                             }
 
@@ -1632,11 +1284,13 @@ public struct SettingsView: View {
                     }
 
                     if !vm.isAddingPlannedBreak {
-                        Button("+ Add Planned Break") {
+                        Button {
                             vm.cancelEditing()
                             vm.isAddingPlannedBreak = true
+                        } label: {
+                            Label("Add Planned Break", systemImage: "plus")
                         }
-                        .padding(.top, 4)
+                        .padding(.top, Space.tight)
                         .settingsSearchAnchor("plannedBreaks.addBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                     }
                 }
@@ -1660,7 +1314,7 @@ public struct SettingsView: View {
                     )
                 }
             }
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
@@ -1675,36 +1329,38 @@ public struct SettingsView: View {
         onSave: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.regular) {
             Text(title)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.primary)
+                .font(TypeStyle.action)
+                .foregroundStyle(appearance.primary)
 
             // Name
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 Text("Break Name:")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(appearance.secondary)
                 TextField("e.g. Lunch Break, Gym, Afternoon Walk", text: name)
+                    .accessibilityLabel("Break name")
                     .textFieldStyle(.roundedBorder)
             }
 
             // Time & Duration
-            HStack(spacing: 20) {
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: Space.large) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Starts At (24h):")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
                     TextField("13:00", text: time)
+                        .accessibilityLabel("Start time, 24-hour clock")
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 80)
+                        .frame(width: Layout.preview)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Duration:")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
-                    Picker("", selection: duration) {
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
+                    Picker("Break duration", selection: duration) {
                         Text("5 min").tag(5)
                         Text("10 min").tag(10)
                         Text("15 min").tag(15)
@@ -1716,16 +1372,16 @@ public struct SettingsView: View {
                         Text("2 hours").tag(120)
                     }
                     .labelsHidden()
-                    .frame(width: 110)
+                    .frame(width: Layout.time)
                 }
                 Spacer()
             }
 
             // Icon Picker
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.small) {
                 Text("Icon:")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(appearance.secondary)
 
                 let availableIcons = [
                     "dumbbell.fill",
@@ -1739,56 +1395,57 @@ public struct SettingsView: View {
                     "heart.fill"
                 ]
 
-                HStack(spacing: 8) {
+                HStack(spacing: Space.small) {
                     ForEach(availableIcons, id: \.self) { sym in
                         Button(action: {
                             icon.wrappedValue = sym
                         }) {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(icon.wrappedValue == sym ? Color.teal.opacity(0.2) : Color.white.opacity(0.05))
+                                RoundedRectangle(cornerRadius: Radius.small)
+                                    .fill(icon.wrappedValue == sym ? appearance.accent.opacity(Layout.tinted) : appearance.control)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(icon.wrappedValue == sym ? Color.teal : Color.white.opacity(0.1), lineWidth: 1)
+                                        RoundedRectangle(cornerRadius: Radius.small)
+                                            .stroke(icon.wrappedValue == sym ? appearance.accent : appearance.separator, lineWidth: appearance.lineWidth)
                                     )
                                 Image(systemName: sym)
-                                    .font(.system(size: 13))
-                                    .foregroundColor(icon.wrappedValue == sym ? .teal : .secondary)
+                                    .font(TypeStyle.body)
+                                    .foregroundStyle(icon.wrappedValue == sym ? appearance.accent : appearance.secondary)
                             }
-                            .frame(width: 32, height: 32)
+                            .frame(width: Layout.target, height: Layout.target)
                         }
+                        .accessibilityAddTraits(icon.wrappedValue == sym ? .isSelected : [])
                         .buttonStyle(.plain)
                     }
                 }
             }
 
             // Days of the Week
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.small) {
                 HStack {
                     Text("Repeat on:")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
                     Spacer()
                     Button("Every Day") {
                         days.wrappedValue = [1, 2, 3, 4, 5, 6, 7]
                     }
-                    .font(.system(size: 10))
+                    .font(TypeStyle.caption)
                     .buttonStyle(.link)
 
-                    Text("•").font(.system(size: 10)).foregroundColor(.secondary)
+                    Text("•").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
 
                     Button("Weekdays") {
                         days.wrappedValue = [1, 2, 3, 4, 5]
                     }
-                    .font(.system(size: 10))
+                    .font(TypeStyle.caption)
                     .buttonStyle(.link)
 
-                    Text("•").font(.system(size: 10)).foregroundColor(.secondary)
+                    Text("•").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
 
                     Button("Weekends") {
                         days.wrappedValue = [6, 7]
                     }
-                    .font(.system(size: 10))
+                    .font(TypeStyle.caption)
                     .buttonStyle(.link)
                 }
 
@@ -1802,37 +1459,43 @@ public struct SettingsView: View {
                     (7, "Sun")
                 ]
 
-                HStack(spacing: 6) {
+                HStack(spacing: Space.small) {
                     ForEach(dayLabels, id: \.0) { num, label in
                         plannedBreakDayChip(num: num, label: label, days: days)
                     }
                 }
             }
 
-            // Buttons
-            HStack(spacing: 10) {
+            let validTime = PlannedBreak.normalizedTime(time.wrappedValue) != nil
+            HStack(spacing: Space.small) {
+                if !validTime || days.wrappedValue.isEmpty {
+                    Text(validTime ? "Choose at least one day." : "Enter a time from 00:00 to 23:59.")
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
+                }
                 Spacer()
                 Button("Cancel", action: onCancel)
                 Button(saveButtonTitle, action: onSave)
-                    .buttonStyle(.borderedProminent)
+                    .disabled(!validTime || days.wrappedValue.isEmpty)
+                    .settingsAction(appearance, prominent: true)
             }
-            .padding(.top, 4)
+            .padding(.top, Space.tight)
         }
-        .padding(14)
+        .padding(Space.regular)
         .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
+            RoundedRectangle(cornerRadius: Radius.medium)
+                .fill(appearance.control)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: Radius.medium)
+                .stroke(appearance.separator, lineWidth: appearance.lineWidth)
         )
     }
 
     private func plannedBreakDayChip(num: Int, label: String, days: Binding<[Int]>) -> some View {
         let isSelected = days.wrappedValue.contains(num)
-        let fillColor: Color = isSelected ? Color.teal.opacity(0.25) : Color.white.opacity(0.05)
-        let strokeColor: Color = isSelected ? Color.teal : Color.white.opacity(0.1)
+        let fillColor: Color = isSelected ? appearance.highlight : appearance.control
+        let strokeColor: Color = isSelected ? appearance.accent : appearance.separator
 
         return Button(action: {
             if isSelected {
@@ -1843,53 +1506,54 @@ public struct SettingsView: View {
             }
         }) {
             Text(label)
-                .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                .font(isSelected ? TypeStyle.action : TypeStyle.body)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
+                .padding(.vertical, Space.tight)
                 .background(
-                    RoundedRectangle(cornerRadius: 6)
+                    RoundedRectangle(cornerRadius: Radius.small)
                         .fill(fillColor)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(strokeColor, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Radius.small)
+                        .stroke(strokeColor, lineWidth: appearance.lineWidth)
                 )
-                .foregroundColor(isSelected ? .teal : .secondary)
+                .foregroundStyle(isSelected ? appearance.accent : appearance.secondary)
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .buttonStyle(.plain)
     }
 
-    // MARK: - 3. Wellness Reminders & Animation Styles (The User's Core Request)
+    // MARK: - 3. Wellness Reminders & Animation Styles
     private var wellnessDetail: some View {
         searchableScrollView(for: .wellness) {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Wellness Reminders & Animations")
-                        .font(.title3.bold())
+            VStack(alignment: .leading, spacing: Space.large) {
+                VStack(alignment: .leading, spacing: Space.small) {
+                    Text("Wellness Reminders")
+                        .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
 
-                    Text("Customize your micro-habits and choose the exact physical animation style for floating reminders.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    Text("Choose which reminders to see and how they appear.")
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
                 }
 
                 // 2-Style Reminder Animation Selector (Glass Pill, Glass Orb)
                 settingsCard(title: "Reminder Animation Style") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        HStack(spacing: Space.small) {
                             ForEach(ReminderAnimationStyle.allCases) { style in
                                 reminderStyleTile(style: style)
                             }
                         }
 
-                        Divider().opacity(0.35)
+                        Divider().opacity(Layout.shade)
 
                         Toggle(isOn: $settings.holdToConfirmEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Hold to confirm")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Text("Require pressing and holding the circular confirm button briefly instead of clicking once (used by Glass Pill)")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -1897,36 +1561,36 @@ public struct SettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsSearchAnchor("wellness.holdToConfirm", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        Divider().opacity(0.35)
+                        Divider().opacity(Layout.shade)
 
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: Space.small) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Glass Pill & Orb palette")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Text("Uses your Iris color theme by default, or switch to Reference for side-by-side comparison")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
-                            Picker("", selection: $settings.orbColorPreset) {
+                            Picker("Reminder palette", selection: $settings.orbColorPreset) {
                                 ForEach(OrbColorPreset.allCases) { preset in
                                     Text(preset.title).tag(preset)
                                 }
                             }
                             .pickerStyle(.segmented)
                             .labelsHidden()
-                            .frame(width: 196)
+                            .frame(width: Layout.picker)
                         }
                         .settingsSearchAnchor("wellness.orbColorPreset", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         Toggle(isOn: $settings.orbPopHapticEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Orb pop haptic tick")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Text("Play a subtle trackpad tick as the orb pops in (respects Trackpad Haptics)")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -1935,17 +1599,17 @@ public struct SettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsSearchAnchor("wellness.orbPopHaptic", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        Divider().opacity(0.35)
+                        Divider().opacity(Layout.shade)
 
                         let currentMetrics = WellnessPopupMetrics(scale: settings.wellnessPopupScale)
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Space.small) {
                             HStack {
                                 Text("Popup size")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Spacer()
                                 Text("\(Int(round(currentMetrics.pillHeight)))pt pill · \(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb")
-                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.teal)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.accent)
                             }
 
                             Picker("Preset", selection: $settings.wellnessPopupSize) {
@@ -1956,102 +1620,116 @@ public struct SettingsView: View {
                             .pickerStyle(.segmented)
                             .labelsHidden()
 
-                            HStack(spacing: 10) {
+                            HStack(spacing: Space.small) {
                                 Image(systemName: "square")
-                                    .font(.system(size: 10))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
 
                                 Slider(
                                     value: $settings.wellnessPopupScale,
                                     in: WellnessPopupMetrics.minScale...WellnessPopupMetrics.maxScale,
                                     step: 0.05
                                 )
+                                .accessibilityLabel("Reminder size")
 
                                 Image(systemName: "square")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.heading)
+                                    .foregroundStyle(appearance.secondary)
 
                                 if abs(settings.wellnessPopupScale - 1.0) > 0.01 {
                                     Button("Reset") {
                                         settings.wellnessPopupScale = 1.0
                                     }
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(TypeStyle.caption)
                                 }
                             }
                         }
                         .settingsSearchAnchor("wellness.popupSize", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: Space.small) {
                             HStack {
                                 Text("On-screen time")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Spacer()
                                 let secs = Int(round(settings.wellnessPopupDuration))
                                 Text(secs == 3 ? "3s (Storyboard)" : "\(secs)s")
-                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.teal)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.accent)
                             }
 
-                            HStack(spacing: 10) {
+                            HStack(spacing: Space.small) {
                                 Image(systemName: "timer")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
 
                                 Text("1s")
-                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
 
                                 Slider(
                                     value: $settings.wellnessPopupDuration,
                                     in: WellnessPopupMetrics.minDuration...WellnessPopupMetrics.maxDuration,
                                     step: 1.0
                                 )
+                                .accessibilityLabel("On-screen time")
 
                                 Text("30s")
-                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
 
                             Text("How long reminders and previews stay before playing the closing animation (pauses while hovered)")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .settingsSearchAnchor("wellness.onScreenTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        Divider().opacity(0.35)
+                        Divider().opacity(Layout.shade)
 
                         // Quick Test Strip for All 5 Actions
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: Space.small) {
                             Text("Preview popup in \(settings.reminderStyle.title):")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
 
-                            HStack(spacing: 8) {
-                                Button("✨ All 5 Popups") {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.small), count: 3),
+                                      spacing: Space.small) {
+                                Button {
                                     wellness.triggerAllRemindersPreview()
+                                } label: {
+                                    Label("All 5 Popups", systemImage: "sparkles")
                                 }
-                                Button("💧 Water") {
+                                Button {
                                     wellness.triggerWaterReminder(isPreview: true)
+                                } label: {
+                                    Label("Water", systemImage: "drop")
                                 }
-                                Button("🧘 Posture") {
+                                Button {
                                     wellness.triggerPostureReminder(isPreview: true)
+                                } label: {
+                                    Label("Posture", systemImage: "figure.stand")
                                 }
-                                Button("👁️ Blink") {
+                                Button {
                                     wellness.triggerBlinkReminder(isPreview: true)
+                                } label: {
+                                    Label("Blink", systemImage: "eye")
                                 }
-                                Button("🤸 Stretch") {
+                                Button {
                                     wellness.triggerStretchReminder(isPreview: true)
+                                } label: {
+                                    Label("Stretch", systemImage: "figure.walk")
                                 }
-                                Button("🌬️ Breath") {
+                                Button {
                                     wellness.triggerDeepBreathReminder(isPreview: true)
+                                } label: {
+                                    Label("Breath", systemImage: "wind")
                                 }
                                 if !parkedOrbs.entries.isEmpty {
-                                    Spacer()
                                     Button("Clear Parked (\(parkedOrbs.entries.count))") {
                                         parkedOrbs.dismissAll()
                                     }
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(TypeStyle.caption)
                                 }
                             }
                         }
@@ -2063,119 +1741,119 @@ public struct SettingsView: View {
                 popupPositionCard
 
                 // Pure SwiftUI Canvas & Spring Motion Studio (zero fake external libraries)
-                settingsCard(title: "SwiftUI Motion & Animation Preview") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("All reminder animations use native SwiftUI Canvas, Shapes & springs with zero idle CPU usage while hidden:")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
+                settingsCard(title: "Animation preview") {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        Text("Choose an icon to preview a reminder.")
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.small) {
                             // Chevron-Eye Blink Scene (Blink twice -> Happy arcs)
-                            VStack(spacing: 6) {
+                            VStack(spacing: Space.small) {
                                 Button(action: {
                                     wellness.triggerBlinkReminder(isPreview: true)
                                 }) {
                                     Circle()
-                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 52, height: 52)
+                                        .fill(Layout.night)
+                                        .frame(width: Layout.orb, height: Layout.orb)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "blink", size: 22, tintColor: .white, isActive: vm.isWindowOpen)
+                                            OrbAnimatedGlyphView(kind: "blink", size: Layout.glyph, tintColor: Layout.white, isActive: vm.isWindowOpen && !reduceMotion)
                                         )
                                 }
                                 .buttonStyle(.plain)
-                                .satisfyingPopOnHover()
+                                .accessibilityLabel("Preview blink reminder")
 
                                 Text("Blink Chevrons")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
                             // Water Droplet Fill Preview
-                            VStack(spacing: 6) {
+                            VStack(spacing: Space.small) {
                                 Button(action: {
                                     wellness.triggerWaterReminder(isPreview: true)
                                 }) {
                                     Circle()
-                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 52, height: 52)
+                                        .fill(Layout.night)
+                                        .frame(width: Layout.orb, height: Layout.orb)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "water", size: 22, tintColor: PlayfulColor.skyBlue, isActive: vm.isWindowOpen)
+                                            OrbAnimatedGlyphView(kind: "water", size: Layout.glyph, tintColor: Layout.sky, isActive: vm.isWindowOpen && !reduceMotion)
                                         )
                                 }
                                 .buttonStyle(.plain)
-                                .satisfyingPopOnHover()
+                                .accessibilityLabel("Preview water reminder")
 
                                 Text("Water")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
                             // Posture Lift Arrow Preview
-                            VStack(spacing: 6) {
+                            VStack(spacing: Space.small) {
                                 Button(action: {
                                     wellness.triggerPostureReminder(isPreview: true)
                                 }) {
                                     Circle()
-                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 52, height: 52)
+                                        .fill(Layout.night)
+                                        .frame(width: Layout.orb, height: Layout.orb)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "posture", size: 22, tintColor: PlayfulColor.primary, isActive: vm.isWindowOpen)
+                                            OrbAnimatedGlyphView(kind: "posture", size: Layout.glyph, tintColor: Layout.emerald, isActive: vm.isWindowOpen && !reduceMotion)
                                         )
                                 }
                                 .buttonStyle(.plain)
-                                .satisfyingPopOnHover()
+                                .accessibilityLabel("Preview posture reminder")
 
                                 Text("Posture")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
                             // Breathing Concentric Pulse Preview
-                            VStack(spacing: 6) {
+                            VStack(spacing: Space.small) {
                                 Button(action: {
                                     wellness.triggerDeepBreathReminder(isPreview: true)
                                 }) {
                                     Circle()
-                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 52, height: 52)
+                                        .fill(Layout.night)
+                                        .frame(width: Layout.orb, height: Layout.orb)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "breath", size: 22, tintColor: .teal, isActive: vm.isWindowOpen)
+                                            OrbAnimatedGlyphView(kind: "breath", size: Layout.glyph, tintColor: Layout.emerald, isActive: vm.isWindowOpen && !reduceMotion)
                                         )
                                 }
                                 .buttonStyle(.plain)
-                                .satisfyingPopOnHover()
+                                .accessibilityLabel("Preview breathing reminder")
 
                                 Text("Breath")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                             .frame(maxWidth: .infinity)
 
                             // Overhead Stretch Lift Preview
-                            VStack(spacing: 6) {
+                            VStack(spacing: Space.small) {
                                 Button(action: {
                                     wellness.triggerStretchReminder(isPreview: true)
                                 }) {
                                     Circle()
-                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
-                                        .frame(width: 52, height: 52)
+                                        .fill(Layout.night)
+                                        .frame(width: Layout.orb, height: Layout.orb)
                                         .overlay(
-                                            OrbAnimatedGlyphView(kind: "stretch", size: 22, tintColor: .orange, isActive: vm.isWindowOpen)
+                                            OrbAnimatedGlyphView(kind: "stretch", size: Layout.glyph, tintColor: Layout.gold, isActive: vm.isWindowOpen && !reduceMotion)
                                         )
                                 }
                                 .buttonStyle(.plain)
-                                .satisfyingPopOnHover()
+                                .accessibilityLabel("Preview stretch reminder")
 
                                 Text("Stretch")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, Space.small)
                     }
                 }
                 .settingsSearchAnchor("wellness.motionPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
@@ -2195,17 +1873,20 @@ public struct SettingsView: View {
                                 in: 10...90,
                                 step: 5
                             )
-                            .frame(width: 140)
+                            .accessibilityLabel("Water reminder interval")
+                            .frame(width: Layout.slider)
                             Text("\(Int(ceil(settings.waterReminderInterval / 60))) min")
-                                .frame(width: 50, alignment: .trailing)
+                                .frame(width: Layout.readout, alignment: .trailing)
                         }
 
                         HStack {
                             Spacer()
-                            Button("▶ Preview Hydration Popup") {
+                            Button {
                                 wellness.triggerWaterReminder(isPreview: true)
+                            } label: {
+                                Label("Preview Hydration Popup", systemImage: "play.fill")
                             }
-                            .font(.system(size: 11))
+                            .font(TypeStyle.caption)
                         }
                     }
                 }
@@ -2225,17 +1906,20 @@ public struct SettingsView: View {
                                 in: 5...60,
                                 step: 5
                             )
-                            .frame(width: 140)
+                            .accessibilityLabel("Posture reminder interval")
+                            .frame(width: Layout.slider)
                             Text("\(Int(ceil(settings.postureReminderInterval / 60))) min")
-                                .frame(width: 50, alignment: .trailing)
+                                .frame(width: Layout.readout, alignment: .trailing)
                         }
 
                         HStack {
                             Spacer()
-                            Button("▶ Preview Posture Popup") {
+                            Button {
                                 wellness.triggerPostureReminder(isPreview: true)
+                            } label: {
+                                Label("Preview Posture Popup", systemImage: "play.fill")
                             }
-                            .font(.system(size: 11))
+                            .font(TypeStyle.caption)
                         }
                     }
                 }
@@ -2255,17 +1939,20 @@ public struct SettingsView: View {
                                 in: 1...15,
                                 step: 1
                             )
-                            .frame(width: 140)
+                            .accessibilityLabel("Blink reminder interval")
+                            .frame(width: Layout.slider)
                             Text("\(Int(ceil(settings.blinkReminderInterval / 60))) min")
-                                .frame(width: 50, alignment: .trailing)
+                                .frame(width: Layout.readout, alignment: .trailing)
                         }
 
                         HStack {
                             Spacer()
-                            Button("▶ Preview Blink Popup") {
+                            Button {
                                 wellness.triggerBlinkReminder(isPreview: true)
+                            } label: {
+                                Label("Preview Blink Popup", systemImage: "play.fill")
                             }
-                            .font(.system(size: 11))
+                            .font(TypeStyle.caption)
                         }
                     }
                 }
@@ -2285,17 +1972,20 @@ public struct SettingsView: View {
                                 in: 15...120,
                                 step: 5
                             )
-                            .frame(width: 140)
+                            .accessibilityLabel("Stretch reminder interval")
+                            .frame(width: Layout.slider)
                             Text("\(Int(ceil(settings.stretchReminderInterval / 60))) min")
-                                .frame(width: 50, alignment: .trailing)
+                                .frame(width: Layout.readout, alignment: .trailing)
                         }
 
                         HStack {
                             Spacer()
-                            Button("▶ Preview Stretch Popup") {
+                            Button {
                                 wellness.triggerStretchReminder(isPreview: true)
+                            } label: {
+                                Label("Preview Stretch Popup", systemImage: "play.fill")
                             }
-                            .font(.system(size: 11))
+                            .font(TypeStyle.caption)
                         }
                     }
                 }
@@ -2315,24 +2005,27 @@ public struct SettingsView: View {
                                 in: 5...60,
                                 step: 5
                             )
-                            .frame(width: 140)
+                            .accessibilityLabel("Breathing reminder interval")
+                            .frame(width: Layout.slider)
                             Text("\(Int(ceil(settings.deepBreathReminderInterval / 60))) min")
-                                .frame(width: 50, alignment: .trailing)
+                                .frame(width: Layout.readout, alignment: .trailing)
                         }
 
                         HStack {
                             Spacer()
-                            Button("▶ Preview Deep Breath Popup") {
+                            Button {
                                 wellness.triggerDeepBreathReminder(isPreview: true)
+                            } label: {
+                                Label("Preview Deep Breath Popup", systemImage: "play.fill")
                             }
-                            .font(.system(size: 11))
+                            .font(TypeStyle.caption)
                         }
                     }
                 }
                 .settingsSearchAnchor("wellness.breath", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
@@ -2343,31 +2036,31 @@ public struct SettingsView: View {
             HapticFeedbackService.shared.buttonTap()
             settings.reminderStyle = style
         }) {
-            VStack(spacing: 8) {
+            VStack(spacing: Space.small) {
                 reminderStyleMiniaturePreview(style: style)
-                    .frame(height: 36)
+                    .frame(height: Layout.sample)
 
-                VStack(spacing: 2) {
+                VStack(spacing: Space.tight) {
                     Text(style.title)
-                        .font(.system(size: 12, weight: isSelected ? .bold : .semibold, design: .rounded))
-                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .font(isSelected ? TypeStyle.action : TypeStyle.body)
+                        .foregroundStyle(isSelected ? appearance.primary : appearance.secondary)
                     Text(style.subtitle)
-                        .font(.system(size: 9.5))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .minimumScaleFactor(0.85)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 88)
+            .padding(.horizontal, Space.small)
+            .padding(.vertical, Space.small)
+            .frame(maxWidth: .infinity, minHeight: Layout.tile)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isSelected ? 0.92 : 0.45))
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                    .fill(isSelected ? appearance.settingsGroup : appearance.control)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isSelected ? Color.teal : Color.white.opacity(0.14), lineWidth: isSelected ? 2.0 : 1.0)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                    .stroke(isSelected ? appearance.accent : Layout.white.opacity(Layout.wash), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
             )
         }
         .buttonStyle(.plain)
@@ -2377,34 +2070,34 @@ public struct SettingsView: View {
     private func reminderStyleMiniaturePreview(style: ReminderAnimationStyle) -> some View {
         switch style {
         case .glassPill:
-            HStack(spacing: 5) {
+            HStack(spacing: Space.tight) {
                 Capsule(style: .continuous)
-                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
-                    .frame(width: 68, height: 22)
+                    .fill(Layout.dusk)
+                    .frame(width: Layout.innerDial, height: Layout.glyph)
                     .overlay(
-                        HStack(spacing: 4) {
+                        HStack(spacing: Space.tight) {
                             Circle()
-                                .fill(Color.white.opacity(0.88))
-                                .frame(width: 5, height: 5)
+                                .fill(Layout.white.opacity(Layout.strong))
+                                .frame(width: Layout.dot, height: Layout.dot)
                             Circle()
-                                .fill(Color.white.opacity(0.88))
-                                .frame(width: 5, height: 5)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(Color.white.opacity(0.55))
-                                .frame(width: 34, height: 4)
+                                .fill(Layout.white.opacity(Layout.strong))
+                                .frame(width: Layout.dot, height: Layout.dot)
+                            RoundedRectangle(cornerRadius: Radius.small)
+                                .fill(Layout.white.opacity(Layout.muted))
+                                .frame(width: Layout.row, height: Layout.hair)
                         }
                     )
-                    .overlay(Capsule(style: .continuous).stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+                    .overlay(Capsule(style: .continuous).stroke(Layout.white.opacity(Layout.tinted), lineWidth: appearance.lineWidth))
 
                 Circle()
-                    .fill(Color(red: 0.11, green: 0.13, blue: 0.16))
-                    .frame(width: 20, height: 20)
+                    .fill(Layout.dusk)
+                    .frame(width: Layout.badge, height: Layout.badge)
                     .overlay(
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(Layout.white)
                     )
-                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.75))
+                    .overlay(Circle().stroke(Layout.white.opacity(Layout.shade), lineWidth: appearance.lineWidth))
             }
 
         case .glassOrb:
@@ -2416,8 +2109,8 @@ public struct SettingsView: View {
                 increaseContrast: false
             )
             Circle()
-                .fill(miniPalette.darkGlassOverlayColor.opacity(1.2))
-                .frame(width: 31, height: 31)
+                .fill(miniPalette.darkGlassOverlayColor)
+                .frame(width: Layout.miniOrb, height: Layout.miniOrb)
                 .overlay(
                     Circle()
                         .fill(
@@ -2427,15 +2120,15 @@ public struct SettingsView: View {
                                 endPoint: .topTrailing
                             )
                         )
-                        .frame(width: 24, height: 24)
+                        .frame(width: Layout.thumbnail, height: Layout.thumbnail)
                         .overlay(
                             MorphablePostureArrowShape(morphProgress: 1.0)
-                                .stroke(miniPalette.iconInk, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
-                                .frame(width: 13, height: 13)
+                                .stroke(miniPalette.iconInk, style: StrokeStyle(lineWidth: Layout.focus, lineCap: .round, lineJoin: .round))
+                                .frame(width: Layout.orbCore, height: Layout.orbCore)
                         )
                 )
-                .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.75))
-                .shadow(color: Color.black.opacity(0.25), radius: 3, y: 1.5)
+                .overlay(Circle().stroke(Layout.white.opacity(Layout.shade), lineWidth: appearance.lineWidth))
+                .shadow(color: Layout.black.opacity(Layout.shade), radius: Layout.orbBlur, y: Layout.orbLift)
         }
     }
 
@@ -2443,22 +2136,22 @@ public struct SettingsView: View {
     @ViewBuilder
     private var popupPositionCard: some View {
         settingsCard(title: "Popup Screen Position") {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.regular) {
                 // Vertical Position Slider
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.small) {
                     HStack {
                         Text("Vertical position")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(TypeStyle.body)
                         Spacer()
                         Text(String(format: "%.1f%% from top", settings.wellnessVerticalPosition * 100))
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.teal)
+                            .font(TypeStyle.action)
+                            .foregroundStyle(appearance.accent)
                     }
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: Space.small) {
                         Image(systemName: "arrow.up.to.line")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.secondary)
 
                         Slider(
                             value: $settings.wellnessVerticalPosition,
@@ -2468,30 +2161,31 @@ public struct SettingsView: View {
                                 wellness.setPositionDragging(editing)
                             }
                         )
+                        .accessibilityLabel("Vertical reminder position")
 
                         Image(systemName: "arrow.down.to.line")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.secondary)
                     }
                 }
 
-                Divider().padding(.vertical, 2)
+                Divider().padding(.vertical, Space.tight)
 
                 // Horizontal Position Slider
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.small) {
                     HStack {
                         Text("Horizontal position")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(TypeStyle.body)
                         Spacer()
                         Text(horizontalPositionDescription(pos: settings.wellnessHorizontalPosition))
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.teal)
+                            .font(TypeStyle.action)
+                            .foregroundStyle(appearance.accent)
                     }
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: Space.small) {
                         Image(systemName: "arrow.left.to.line")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.secondary)
 
                         Slider(
                             value: $settings.wellnessHorizontalPosition,
@@ -2501,31 +2195,32 @@ public struct SettingsView: View {
                                 wellness.setPositionDragging(editing)
                             }
                         )
+                        .accessibilityLabel("Horizontal reminder position")
 
                         Image(systemName: "arrow.right.to.line")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.secondary)
                     }
                 }
 
-                Divider().padding(.vertical, 2)
+                Divider().padding(.vertical, Space.tight)
 
                 // Quick Actions: Preview Live and Reset to Default
-                HStack(spacing: 12) {
+                HStack(spacing: Space.small) {
                     Button(action: {
                         wellness.togglePreview()
                     }) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: Space.small) {
                             Image(systemName: wellness.isPreviewActive ? "stop.fill" : "play.fill")
                             Text(wellness.isPreviewActive ? "Hide Popup Preview" : "Preview Popup Position")
                         }
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundColor(wellness.isPreviewActive ? .red : .teal)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
+                        .font(TypeStyle.body)
+                        .foregroundStyle(wellness.isPreviewActive ? appearance.danger : appearance.accent)
+                        .padding(.horizontal, Space.small)
+                        .padding(.vertical, Space.small)
                         .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(wellness.isPreviewActive ? Color.red.opacity(0.12) : Color.teal.opacity(0.12))
+                            RoundedRectangle(cornerRadius: Radius.small)
+                                .fill(wellness.isPreviewActive ? appearance.danger.opacity(Layout.wash) : appearance.accent.opacity(Layout.wash))
                         )
                     }
                     .buttonStyle(.plain)
@@ -2536,8 +2231,8 @@ public struct SettingsView: View {
                         settings.wellnessVerticalPosition = 0.02
                         settings.wellnessHorizontalPosition = 0.95
                     }
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundColor(.secondary)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(appearance.secondary)
                     .buttonStyle(.plain)
                 }
             }
@@ -2558,41 +2253,42 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - 4. Lock Screen Detail (Screenshots 6 & 7)
+    // MARK: - 4. Lock Screen Detail
+    #if !IRIS_SANDBOX
     private var lockScreenDetail: some View {
         searchableScrollView(for: .lockScreen) {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Space.large) {
                 Text("Lock Screen Widget")
-                    .font(.title3.bold())
+                    .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
 
                 // Interactive Live Preview matching Screenshot 6
                 ZStack {
                     LinearGradient(
-                        colors: [Color(red: 0.1, green: 0.1, blue: 0.4), Color(red: 0.2, green: 0.15, blue: 0.5)],
+                        colors: [Layout.glass, Layout.darkGlass],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
-                    .frame(height: 160)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .frame(height: Layout.banner)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.medium))
 
-                    VStack(spacing: 8) {
+                    VStack(spacing: Space.small) {
                         Text("21:52")
-                            .font(.system(size: 42, weight: .light, design: .rounded))
-                            .foregroundColor(.white)
+                            .font(TypeStyle.display)
+                            .foregroundStyle(Layout.white)
 
                         // Floating countdown widget
-                        HStack(spacing: 8) {
+                        HStack(spacing: Space.small) {
                             Image(systemName: "cup.and.saucer.fill")
-                                .font(.system(size: 11))
-                                .foregroundColor(.white)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(Layout.white)
                             Text("Coffee break • 14:40")
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(Layout.white)
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Color.white.opacity(0.2)))
-                        .overlay(Capsule().stroke(Color.white.opacity(0.3), lineWidth: 1))
+                        .padding(.horizontal, Space.regular)
+                        .padding(.vertical, Space.small)
+                        .background(Capsule().fill(Layout.white.opacity(Layout.tinted)))
+                        .overlay(Capsule().stroke(Layout.white.opacity(Layout.shade), lineWidth: appearance.lineWidth))
                     }
                 }
 
@@ -2613,119 +2309,98 @@ public struct SettingsView: View {
                         Text("Vertical offset")
                         Spacer()
                         Slider(value: $settings.lockScreenVerticalOffset, in: -100...100)
-                            .frame(width: 140)
+                        .accessibilityLabel("Lock screen vertical offset")
+                            .frame(width: Layout.slider)
                     }
                     .settingsSearchAnchor("lockScreen.verticalOffset", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.small) {
                         Button(action: {
                             LockScreenWidgetController.shared.togglePreview()
                         }) {
-                            HStack(spacing: 7) {
+                            HStack(spacing: Space.small) {
                                 Image(systemName: lockScreenWidget.isPreviewActive ? "stop.fill" : "play.fill")
                                 Text(lockScreenWidget.isPreviewActive ? "Hide Lock Screen Pill Preview" : "Test Lock Screen Pill Now")
                             }
-                            .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                            .foregroundColor(lockScreenWidget.isPreviewActive ? .red : .primary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
+                            .font(TypeStyle.body)
+                            .foregroundStyle(lockScreenWidget.isPreviewActive ? appearance.danger : appearance.primary)
+                            .padding(.horizontal, Space.small)
+                            .padding(.vertical, Space.small)
                             .background(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(lockScreenWidget.isPreviewActive ? Color.red.opacity(0.12) : Color.white.opacity(0.08))
+                                RoundedRectangle(cornerRadius: Radius.small)
+                                    .fill(lockScreenWidget.isPreviewActive ? appearance.danger.opacity(Layout.wash) : Layout.white.opacity(Layout.faint))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(lockScreenWidget.isPreviewActive ? Color.red.opacity(0.3) : Color.white.opacity(0.15), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: Radius.small)
+                                    .stroke(lockScreenWidget.isPreviewActive ? appearance.danger.opacity(Layout.shade) : Layout.white.opacity(Layout.wash), lineWidth: appearance.lineWidth)
                             )
                         }
                         .buttonStyle(.plain)
 
                         if lockScreenWidget.isPreviewActive {
                             Text("Preview is active on screen. Click the pill or the button above to hide (auto-closes in 6s).")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         }
                     }
-                    .padding(.top, 4)
+                    .padding(.top, Space.tight)
                     .settingsSearchAnchor("lockScreen.testPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
             }
-            .padding(24)
+            .padding(Space.large)
         }
     }
+
+    #endif
 
     // MARK: - 5. Smart Pause Detail
     private var smartPauseDetail: some View {
         searchableScrollView(for: .smartPause) {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Space.large) {
                 Text("Smart Pause")
-                    .font(.title3.bold())
+                    .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
 
-                settingsCard(title: "Automatic Meeting & Presentation Detection") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Pause breaks when Camera or Mic is in use", isOn: $settings.pauseOnCameraMic)
-                        Text("Auto-detects Zoom, Teams, Google Meet, FaceTime, Webex, and Slack, preventing overlay interruptions.")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
+                settingsCard(title: "When to pause the timer") {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        Toggle("During calls", isOn: $settings.pauseOnCameraMic)
+                        Text("Pauses while the microphone is active or a supported calling app is in front.")
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsSearchAnchor("smartPause.cameraMic", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                     Divider()
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Pause breaks during Screen Sharing or Recording", isOn: $settings.pauseOnScreenShare)
-                        Text("Suppresses full-screen breaks when recording or presenting with OBS, QuickTime, or meeting software.")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        Toggle("While presenting", isOn: $settings.pauseOnScreenShare)
+                        Text("Pauses when a supported meeting or capture app is in front, even if you haven’t started sharing.")
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsSearchAnchor("smartPause.screenShare", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
 
-                settingsCard(title: "Background Media Control") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Pause background media during breaks", isOn: $settings.pauseMediaOnBreak)
-                        Text("Automatically pauses YouTube, video streams, and audio playback when a 20s Look Away break starts, and resumes playback when the break ends.")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .settingsSearchAnchor("smartPause.pauseMedia", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
-                        Text("Automatically silences Iris's alert chimes, tick sounds, and reminders whenever a movie or video is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .settingsSearchAnchor("smartPause.autoMuteSound", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Auto-mute video audio during breaks", isOn: $settings.autoMuteAudioOnBreak)
-                        Text("Silences audio output during 20s breaks when video or media is playing on screen, and restores volume when done.")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .settingsSearchAnchor("smartPause.autoMuteAudioOnBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                #if !IRIS_SANDBOX
+                settingsCard(title: "Media during breaks") {
+                    Toggle("Pause supported players and resume afterward", isOn: $settings.pauseMediaOnBreak)
+                        .settingsSearchAnchor("smartPause.pauseMedia", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                    Toggle("Mute output if media is playing", isOn: $settings.autoMuteAudioOnBreak)
+                        .settingsSearchAnchor("smartPause.autoMuteAudioOnBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
+                #endif
             }
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
     // MARK: - 6. Sounds Detail
     private var soundsDetail: some View {
         searchableScrollView(for: .sounds) {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Space.large) {
                 Text("Audio Effects & Trackpad Haptics")
-                    .font(.title3.bold())
+                    .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
 
                 settingsCard(title: "Chime Settings") {
                     Toggle("Enable Sound Chimes", isOn: $settings.soundEnabled)
@@ -2733,30 +2408,30 @@ public struct SettingsView: View {
                     if settings.soundEnabled {
                         Divider()
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Toggle("Auto-mute sound when video is playing", isOn: $settings.autoMuteSoundWhenVideoPlaying)
                             Text("Silences Iris's break chimes, tick sounds, and reminders whenever video or media is actively playing on screen (IINA, VLC, QuickTime, YouTube, Netflix).")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsSearchAnchor("sounds.autoMuteVideo", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        if videoDetector.isVideoPlaying {
-                            HStack(spacing: 6) {
+                        if settings.autoMuteSoundWhenVideoPlaying && videoDetector.isVideoPlaying {
+                            HStack(spacing: Space.small) {
                                 Circle()
-                                    .fill(Color.teal)
-                                    .frame(width: 7, height: 7)
+                                    .fill(appearance.accent)
+                                    .frame(width: Layout.indicator, height: Layout.indicator)
                                 Text("Video playing on screen (\(videoDetector.activeVideoAppName ?? "Active")) — sound auto-muted")
-                                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                                    .foregroundColor(.teal)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.accent)
                             }
-                            .padding(.top, 2)
+                            .padding(.top, Space.tight)
                         }
 
                         Divider()
 
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Space.small) {
                             Toggle("Play Sound When Break Starts", isOn: $settings.playStartSound)
                             Toggle("Play Sound When Break Ends", isOn: $settings.playEndSound)
                         }
@@ -2772,7 +2447,7 @@ public struct SettingsView: View {
                         HStack {
                             Text("Sound Theme")
                             Spacer()
-                            Picker("", selection: $settings.soundTheme) {
+                            Picker("Sound theme", selection: $settings.soundTheme) {
                                 Text("Gentle Bell").tag("bell")
                                 Text("Bubbles").tag("bubbles")
                                 Text("Soft Flute").tag("flute")
@@ -2783,7 +2458,7 @@ public struct SettingsView: View {
                                 Text("Iris Classic").tag("original")
                             }
                             .labelsHidden()
-                            .frame(width: 160)
+                            .frame(width: Layout.banner)
                         }
                         .settingsSearchAnchor("sounds.soundTheme", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
@@ -2791,18 +2466,31 @@ public struct SettingsView: View {
                             Text("Volume")
                             Spacer()
                             Slider(value: $settings.soundVolume, in: 0.1...1.0)
-                                .frame(width: 140)
+                            .accessibilityLabel("Sound volume")
+                                .frame(width: Layout.slider)
                         }
                         .settingsSearchAnchor("sounds.volume", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.small) {
                             Text("Test:")
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.body)
+                                .foregroundStyle(appearance.secondary)
                             Spacer()
-                            Button("▶ Start") { AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme, force: true) }
-                            Button("▶ End") { AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme, force: true) }
-                            Button("▶ Tick") { AudioPlayerService.shared.playTick() }
+                            Button {
+                                AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme, force: true)
+                            } label: {
+                                Label("Start", systemImage: "play.fill")
+                            }
+                            Button {
+                                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme, force: true)
+                            } label: {
+                                Label("End", systemImage: "play.fill")
+                            }
+                            Button {
+                                AudioPlayerService.shared.playTick()
+                            } label: {
+                                Label("Tick", systemImage: "play.fill")
+                            }
                         }
                     }
                 }
@@ -2811,16 +2499,16 @@ public struct SettingsView: View {
                 settingsCard(title: "Force Touch Trackpad Haptics") {
                     Toggle("Enable Trackpad Haptics", isOn: $settings.trackpadHapticsEnabled)
                     Text("Provides physical tactile feedback on your Mac trackpad when breaks start, finish, countdown, and when interacting with controls.")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
 
                     if settings.trackpadHapticsEnabled {
                         Divider()
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.small) {
                             Text("Test Haptics:")
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.body)
+                                .foregroundStyle(appearance.secondary)
                             Spacer()
                             Button("Click Tap") { HapticFeedbackService.shared.buttonTap() }
                             Button("Heartbeat Pulse") { HapticFeedbackService.shared.breakCompleted() }
@@ -2831,32 +2519,25 @@ public struct SettingsView: View {
                 .settingsSearchAnchor("sounds.trackpadHaptics", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
     // MARK: - 7. Stats Detail
     private var statsDetail: some View {
         searchableScrollView(for: .stats) {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Statistics & Eye Health")
-                            .font(.title3.bold())
-                        Text("Screen health metrics, compliance benchmarks, and historical performance.")
-                            .font(.system(size: 11.5))
-                            .foregroundColor(.secondary)
-                    }
-
-                    Spacer()
-
-                    Picker("", selection: $vm.selectedStatsSubTab) {
+            VStack(alignment: .leading, spacing: Space.large) {
+                VStack(alignment: .leading, spacing: Space.regular) {
+                    Text("Activity history")
+                        .font(TypeStyle.title)
+                        .accessibilityAddTraits(.isHeader)
+                    Picker("Report", selection: $vm.selectedStatsSubTab) {
                         ForEach(StatsSubTab.allCases) { tab in
                             Text(tab.rawValue).tag(tab)
                         }
                     }
+                    .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 320)
                 }
 
                 switch vm.selectedStatsSubTab {
@@ -2868,7 +2549,7 @@ public struct SettingsView: View {
                     monthlyStatsSection
                 }
             }
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
@@ -2878,9 +2559,9 @@ public struct SettingsView: View {
         let goalInfo = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
         let isDark = colorScheme == .dark
 
-        return VStack(alignment: .leading, spacing: 20) {
-            settingsCard(title: "Today's Eye Health Score") {
-                HStack(spacing: 20) {
+        return VStack(alignment: .leading, spacing: Space.large) {
+            settingsCard(title: "Today’s screen score") {
+                HStack(spacing: Space.large) {
                     LivingIrisGaugeView(
                         displayStats: stats.todayStats,
                         isDark: isDark,
@@ -2889,71 +2570,71 @@ public struct SettingsView: View {
                         breakCompletionToken: 0,
                         lastBreakCompletedAt: nil
                     ) {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        withAnimation(appearance.motion(IrisDesign.Motion.reflow)) {
                             vm.showSettingsIrisKey.toggle()
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        HStack(spacing: Space.small) {
                             Image(systemName: todayMood.iconName)
-                                .font(.system(size: 13.5, weight: .bold))
-                                .foregroundColor(todayMood.accentColor)
+                                .font(TypeStyle.action)
+                                .foregroundStyle(appearance.reportInk(stats.todayStats.indexLevel))
 
                             Text(todayMood.title)
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundColor(todayMood.accentColor)
+                                .font(TypeStyle.heading)
+                                .foregroundStyle(appearance.reportInk(stats.todayStats.indexLevel))
                         }
 
                         Text(stats.todayStats.indexLevel.description)
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                            .lineSpacing(2)
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
+                            .lineSpacing(Space.tight)
 
-                        HStack(spacing: 10) {
-                            HStack(spacing: 5) {
+                        HStack(spacing: Space.small) {
+                            HStack(spacing: Space.tight) {
                                 AnimatedStreakFlameView(
                                     streakDays: stats.currentStreakDays,
                                     isAnimating: vm.isWindowOpen,
                                     isDark: isDark
                                 )
                                 .scaleEffect(0.78)
-                                .frame(width: 18, height: 18)
+                                .frame(width: Layout.icon, height: Layout.icon)
 
                                 Text("\(stats.currentStreakDays)-Day Streak")
-                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .font(TypeStyle.caption)
                                     .monospacedDigit()
                             }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, Space.small)
+                            .padding(.vertical, Space.tight)
                             .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                    .fill(PlayfulColor.secondary.opacity(0.12))
+                                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                                    .fill(appearance.warning.opacity(Layout.wash))
                             )
 
-                            HStack(spacing: 5) {
+                            HStack(spacing: Space.tight) {
                                 Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(goalInfo.isGoalHit ? appearance.accent : appearance.warning)
                                 Text(goalInfo.primaryLabel)
-                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .font(TypeStyle.caption)
                                     .monospacedDigit()
                                 Text(goalInfo.badgeLabel)
-                                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                                    .foregroundColor(goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(goalInfo.isGoalHit ? appearance.accent : appearance.warning)
                             }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, Space.small)
+                            .padding(.vertical, Space.tight)
                             .background(
-                                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                                    .fill((goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary).opacity(0.12))
+                                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                                    .fill((goalInfo.isGoalHit ? appearance.accent : appearance.warning).opacity(Layout.wash))
                             )
                         }
 
                         if !stats.todayStats.hasEnoughScreenTime {
                             Text("Requires 15m screen time or 1 break to benchmark.")
-                                .font(.system(size: 11, weight: .medium, design: .rounded))
-                                .foregroundColor(.orange)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.warning)
                         }
                     }
                 }
@@ -2962,67 +2643,67 @@ public struct SettingsView: View {
                     LivingIrisRingKeyView(
                         displayStats: stats.todayStats,
                         isDark: isDark,
-                        primaryText: .primary,
-                        secondaryText: .secondary
+                        primaryText: appearance.primary,
+                        secondaryText: appearance.secondary
                     ) {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        withAnimation(appearance.motion(IrisDesign.Motion.reflow)) {
                             vm.showSettingsIrisKey = false
                         }
                     }
-                    .padding(.top, 10)
+                    .padding(.top, Space.small)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
             .settingsSearchAnchor("stats.todayScore", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             settingsCard(title: "Today's Activity & Penalty Ledger") {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                Grid(alignment: .leading, horizontalSpacing: Space.large, verticalSpacing: Space.small) {
                     GridRow {
-                        Text("Total Screen Time:").foregroundColor(.secondary)
+                        Text("Total Screen Time:").foregroundStyle(appearance.secondary)
                         Text(stats.todayStats.formattedWorkTime).bold()
-                        Text("Continuous: \(Int(stats.todayStats.continuousWorkSeconds / 60))m (Max: \(Int(stats.todayStats.longestContinuousWorkSeconds / 60))m)").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Continuous: \(Int(stats.todayStats.continuousWorkSeconds / 60))m (Max: \(Int(stats.todayStats.longestContinuousWorkSeconds / 60))m)").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Breaks Completed:").foregroundColor(.secondary)
+                        Text("Breaks Completed:").foregroundStyle(appearance.secondary)
                         Text("\(stats.todayStats.breaksCompleted)").bold()
-                        Text("+\(stats.todayStats.breaksCompleted * 3) pts recovery bonus").font(.system(size: 11)).foregroundColor(.teal)
+                        Text("+\(stats.todayStats.breaksCompleted * 3) pts recovery bonus").font(TypeStyle.caption).foregroundStyle(appearance.accent)
                     }
                     GridRow {
-                        Text("Breaks Snoozed:").foregroundColor(.secondary)
+                        Text("Breaks Snoozed:").foregroundStyle(appearance.secondary)
                         Text("\(stats.todayStats.breaksSnoozed)").bold()
-                        Text(stats.todayStats.breaksSnoozed > 1 ? "-\(max(0, stats.todayStats.breaksSnoozed - 1) * 2) pts (1 free)" : "0 pts (within 1 free snooze)").font(.system(size: 11)).foregroundColor(stats.todayStats.breaksSnoozed > 1 ? .orange : .secondary)
+                        Text(stats.todayStats.breaksSnoozed > 1 ? "-\(max(0, stats.todayStats.breaksSnoozed - 1) * 2) pts (1 free)" : "0 pts (within 1 free snooze)").font(TypeStyle.caption).foregroundStyle(stats.todayStats.breaksSnoozed > 1 ? appearance.warning : appearance.secondary)
                     }
                     GridRow {
-                        Text("Advance Skips:").foregroundColor(.secondary)
+                        Text("Advance Skips:").foregroundStyle(appearance.secondary)
                         Text("\(stats.todayStats.advanceSkips)").bold()
-                        Text(stats.todayStats.advanceSkips > 0 ? "-\(stats.todayStats.advanceSkips * 4) pts (-4 pts each)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.advanceSkips > 0 ? .orange : .secondary)
+                        Text(stats.todayStats.advanceSkips > 0 ? "-\(stats.todayStats.advanceSkips * 4) pts (-4 pts each)" : "0 pts").font(TypeStyle.caption).foregroundStyle(stats.todayStats.advanceSkips > 0 ? appearance.warning : appearance.secondary)
                     }
                     GridRow {
-                        Text("Prompt Skips:").foregroundColor(.secondary)
+                        Text("Prompt Skips:").foregroundStyle(appearance.secondary)
                         Text("\(stats.todayStats.breaksSkipped)").bold()
-                        Text(stats.todayStats.breaksSkipped > 0 ? "-\(stats.todayStats.breaksSkipped * 5) pts (-5 pts each)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.breaksSkipped > 0 ? .orange : .secondary)
+                        Text(stats.todayStats.breaksSkipped > 0 ? "-\(stats.todayStats.breaksSkipped * 5) pts (-5 pts each)" : "0 pts").font(TypeStyle.caption).foregroundStyle(stats.todayStats.breaksSkipped > 0 ? appearance.warning : appearance.secondary)
                     }
                     GridRow {
-                        Text("Strain Overtime Intervals:").foregroundColor(.secondary)
+                        Text("Strain Overtime Intervals:").foregroundStyle(appearance.secondary)
                         Text("\(stats.todayStats.overtimeIntervalsCount)").bold()
-                        Text(stats.todayStats.overtimeIntervalsCount > 0 ? "-\(stats.todayStats.overtimeIntervalsCount * 2) pts (-2 pts per 15m)" : "0 pts").font(.system(size: 11)).foregroundColor(stats.todayStats.overtimeIntervalsCount > 0 ? .orange : .secondary)
+                        Text(stats.todayStats.overtimeIntervalsCount > 0 ? "-\(stats.todayStats.overtimeIntervalsCount * 2) pts (-2 pts per 15m)" : "0 pts").font(TypeStyle.caption).foregroundStyle(stats.todayStats.overtimeIntervalsCount > 0 ? appearance.warning : appearance.secondary)
                     }
                     GridRow {
-                        Text("Wellness Micro-habits:").foregroundColor(.secondary)
+                        Text("Wellness Micro-habits:").foregroundStyle(appearance.secondary)
                         Text("\(stats.todayStats.wellnessCompleted)").bold()
-                        Text("+\(stats.todayStats.wellnessCompleted) pts (+1 pt each)").font(.system(size: 11)).foregroundColor(.teal)
+                        Text("+\(stats.todayStats.wellnessCompleted) pts (+1 pt each)").font(TypeStyle.caption).foregroundStyle(appearance.accent)
                     }
                 }
 
-                Divider().padding(.vertical, 4)
+                Divider().padding(.vertical, Space.tight)
 
                 HStack {
-                    Text("Net Eye Health Score:")
-                        .font(.system(size: 13, weight: .bold))
+                    Text("Screen score")
+                        .font(TypeStyle.action)
                     Spacer()
                     Text("\(stats.todayStats.eyeScore)% (\(stats.todayStats.indexLevel.title))")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundColor(stats.todayStats.indexLevel.accentColor)
+                        .font(TypeStyle.action)
+                        .foregroundStyle(appearance.reportInk(stats.todayStats.indexLevel))
                 }
             }
             .settingsSearchAnchor("stats.todayLedger", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
@@ -3030,23 +2711,23 @@ public struct SettingsView: View {
             scoreCalculationRulesCard
 
             settingsCard(title: "Score & Data Management") {
-                VStack(spacing: 12) {
+                VStack(spacing: Space.small) {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text("Reset Today's Score")
-                                .font(.system(size: 13, weight: .medium))
-                            Text("Clears today's breaks, snoozes, skips, and resets today's benchmark to 100%.")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.body)
+                            Text("Clears today’s screen time, breaks and habits.")
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         }
 
                         Spacer()
 
                         Button(action: {
-                            stats.resetTodayStats()
+                            MenuBarManager.shared.resetTodayStatsFromMenu()
                         }) {
                             Text("Reset Today")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(TypeStyle.body)
                         }
                     }
                     .settingsSearchAnchor("stats.resetToday", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
@@ -3054,22 +2735,22 @@ public struct SettingsView: View {
                     Divider()
 
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text("Reset All Scores & History")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(TypeStyle.body)
                             Text("Permanently erases all historical daily stats, monthly reports, and all-time scores.")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         }
 
                         Spacer()
 
                         Button(action: {
-                            stats.resetAllStats()
+                            MenuBarManager.shared.resetAllStatsFromMenu()
                         }) {
                             Text("Reset All")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.red)
+                                .font(TypeStyle.body)
+                                .foregroundStyle(appearance.danger)
                         }
                     }
                     .settingsSearchAnchor("stats.resetAll", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
@@ -3082,117 +2763,117 @@ public struct SettingsView: View {
     private var overallStatsSection: some View {
         let report = stats.overallReport()
 
-        return VStack(alignment: .leading, spacing: 20) {
-            settingsCard(title: "Overall Eye Health Score") {
-                HStack(spacing: 24) {
+        return VStack(alignment: .leading, spacing: Space.large) {
+            settingsCard(title: "Overall screen score") {
+                HStack(spacing: Space.large) {
                     ZStack {
                         Circle()
-                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
-                            .frame(width: 86, height: 86)
+                            .stroke(appearance.secondary.opacity(Layout.wash), lineWidth: Layout.outerStroke)
+                            .frame(width: Layout.dial, height: Layout.dial)
 
                         Circle()
                             .trim(from: 0, to: CGFloat(report.overallScore) / 100.0)
-                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .frame(width: 86, height: 86)
+                            .stroke(Layout.purple, style: StrokeStyle(lineWidth: Layout.outerStroke, lineCap: .round))
+                            .frame(width: Layout.dial, height: Layout.dial)
                             .rotationEffect(.degrees(-90))
 
                         Circle()
-                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
-                            .frame(width: 68, height: 68)
+                            .stroke(appearance.secondary.opacity(Layout.wash), lineWidth: Layout.middleStroke)
+                            .frame(width: Layout.innerDial, height: Layout.innerDial)
 
                         Circle()
                             .trim(from: 0, to: CGFloat(report.breakComplianceRatio))
-                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                            .frame(width: 68, height: 68)
+                            .stroke(Layout.gold, style: StrokeStyle(lineWidth: Layout.middleStroke, lineCap: .round))
+                            .frame(width: Layout.innerDial, height: Layout.innerDial)
                             .rotationEffect(.degrees(-90))
 
                         Circle()
-                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
-                            .frame(width: 52, height: 52)
+                            .stroke(appearance.secondary.opacity(Layout.wash), lineWidth: Layout.innerStroke)
+                            .frame(width: Layout.orb, height: Layout.orb)
 
                         Circle()
                             .trim(from: 0, to: CGFloat(report.wellnessRatio))
-                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                            .frame(width: 52, height: 52)
+                            .stroke(Layout.emerald, style: StrokeStyle(lineWidth: Layout.innerStroke, lineCap: .round))
+                            .frame(width: Layout.orb, height: Layout.orb)
                             .rotationEffect(.degrees(-90))
 
                         Text("\(report.overallScore)%")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(TypeStyle.heading)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        HStack(spacing: Space.small) {
                             Image(systemName: report.overallIndexLevel.iconName)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(report.overallIndexLevel.accentColor)
+                                .font(TypeStyle.action)
+                                .foregroundStyle(appearance.reportInk(report.overallIndexLevel))
 
                             Text(report.overallIndexLevel.title)
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundColor(report.overallIndexLevel.accentColor)
+                                .font(TypeStyle.heading)
+                                .foregroundStyle(appearance.reportInk(report.overallIndexLevel))
                         }
 
                         Text("Your cumulative screen health score across all \(report.totalDaysTracked) tracked day\(report.totalDaysTracked == 1 ? "" : "s").")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                            .lineSpacing(2)
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
+                            .lineSpacing(Space.tight)
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.small) {
                             Label("\(Int((report.breakComplianceRatio * 100).rounded()))% Compliance", systemImage: "checkmark.circle.fill")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.teal)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.accent)
                             Label("\(report.totalBreaksCompleted) Breaks Completed", systemImage: "cup.and.saucer.fill")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         }
-                        .padding(.top, 2)
+                        .padding(.top, Space.tight)
                     }
                 }
             }
             .settingsSearchAnchor("stats.overallScore", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
             settingsCard(title: "All-Time Health & Activity Summary") {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                Grid(alignment: .leading, horizontalSpacing: Space.large, verticalSpacing: Space.small) {
                     GridRow {
-                        Text("Total Days Tracked:").foregroundColor(.secondary)
+                        Text("Total Days Tracked:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalDaysTracked) days").bold()
-                        Text("Active screen time monitoring history").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Active screen time monitoring history").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Cumulative Screen Time:").foregroundColor(.secondary)
+                        Text("Cumulative Screen Time:").foregroundStyle(appearance.secondary)
                         Text(report.formattedTotalWorkTime).bold()
-                        Text("Daily Avg: \(report.averageDailyScreenTime)").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Daily Avg: \(report.averageDailyScreenTime)").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("All-Time Breaks Completed:").foregroundColor(.secondary)
+                        Text("All-Time Breaks Completed:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalBreaksCompleted)").bold()
-                        Text("+\(report.totalBreaksCompleted * 3) pts total recovery bonus").font(.system(size: 11)).foregroundColor(.teal)
+                        Text("+\(report.totalBreaksCompleted * 3) pts total recovery bonus").font(TypeStyle.caption).foregroundStyle(appearance.accent)
                     }
                     GridRow {
-                        Text("All-Time Breaks Snoozed:").foregroundColor(.secondary)
+                        Text("All-Time Breaks Snoozed:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalBreaksSnoozed)").bold()
-                        Text("\(report.totalBreaksSnoozed) total snooze delays").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("\(report.totalBreaksSnoozed) total snooze delays").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("All-Time Skips (Prompt + Advance):").foregroundColor(.secondary)
+                        Text("All-Time Skips (Prompt + Advance):").foregroundStyle(appearance.secondary)
                         Text("\(report.totalBreaksSkipped + report.totalAdvanceSkips)").bold()
-                        Text("\(report.totalBreaksSkipped) prompt skips, \(report.totalAdvanceSkips) advance skips").font(.system(size: 11)).foregroundColor(report.totalBreaksSkipped + report.totalAdvanceSkips > 0 ? .orange : .secondary)
+                        Text("\(report.totalBreaksSkipped) prompt skips, \(report.totalAdvanceSkips) advance skips").font(TypeStyle.caption).foregroundStyle(report.totalBreaksSkipped + report.totalAdvanceSkips > 0 ? appearance.warning : appearance.secondary)
                     }
                     GridRow {
-                        Text("All-Time Wellness Micro-habits:").foregroundColor(.secondary)
+                        Text("All-Time Wellness Micro-habits:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalWellnessCompleted)").bold()
-                        Text("+\(report.totalWellnessCompleted) pts micro-habit wellness credits").font(.system(size: 11)).foregroundColor(.teal)
+                        Text("+\(report.totalWellnessCompleted) pts micro-habit wellness credits").font(TypeStyle.caption).foregroundStyle(appearance.accent)
                     }
                 }
 
-                Divider().padding(.vertical, 4)
+                Divider().padding(.vertical, Space.tight)
 
                 HStack {
                     Text("Overall Net Health Score:")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(TypeStyle.action)
                     Spacer()
                     Text("\(report.overallScore)% (\(report.overallIndexLevel.title))")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundColor(report.overallIndexLevel.accentColor)
+                        .font(TypeStyle.action)
+                        .foregroundStyle(appearance.reportInk(report.overallIndexLevel))
                 }
             }
             .settingsSearchAnchor("stats.overallSummary", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
@@ -3201,22 +2882,22 @@ public struct SettingsView: View {
 
             settingsCard(title: "Score & Data Management") {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
                         Text("Reset All Scores & History")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(TypeStyle.body)
                         Text("Permanently erases all historical daily stats, monthly reports, and all-time scores.")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.secondary)
                     }
 
                     Spacer()
 
                     Button(action: {
-                        stats.resetAllStats()
+                        MenuBarManager.shared.resetAllStatsFromMenu()
                     }) {
                         Text("Reset All")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.red)
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.danger)
                     }
                 }
             }
@@ -3227,18 +2908,19 @@ public struct SettingsView: View {
     private var monthlyStatsSection: some View {
         let report = stats.monthlyReport(for: vm.selectedReportMonthDate)
 
-        return VStack(alignment: .leading, spacing: 20) {
+        return VStack(alignment: .leading, spacing: Space.large) {
             // Month Selector Header Card
             settingsCard(title: "Month Selection & Overview") {
-                HStack(spacing: 12) {
+                HStack(spacing: Space.small) {
                     Button(action: {
                         if let prevMonth = Calendar.current.date(byAdding: .month, value: -1, to: vm.selectedReportMonthDate) {
                             vm.selectedReportMonthDate = prevMonth
                         }
                     }) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(TypeStyle.action)
                     }
+                    .accessibilityLabel("Previous month")
                     .buttonStyle(.plain)
 
                     Menu {
@@ -3250,12 +2932,9 @@ public struct SettingsView: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: Space.small) {
                             Text(report.monthTitle)
-                                .font(.system(size: 14, weight: .bold))
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.action)
                         }
                     }
                     .menuStyle(.borderlessButton)
@@ -3267,8 +2946,9 @@ public struct SettingsView: View {
                         }
                     }) {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(TypeStyle.action)
                     }
+                    .accessibilityLabel("Next month")
                     .buttonStyle(.plain)
 
                     Spacer()
@@ -3276,7 +2956,7 @@ public struct SettingsView: View {
                     Button("This Month") {
                         vm.selectedReportMonthDate = Date()
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .font(TypeStyle.caption)
                     .buttonStyle(.link)
                 }
             }
@@ -3284,65 +2964,65 @@ public struct SettingsView: View {
 
             // Monthly Highlights Card
             settingsCard(title: "\(report.monthTitle) Performance") {
-                HStack(spacing: 24) {
+                HStack(spacing: Space.large) {
                     ZStack {
                         Circle()
-                            .stroke(Color.secondary.opacity(0.15), lineWidth: 7)
-                            .frame(width: 86, height: 86)
+                            .stroke(appearance.secondary.opacity(Layout.wash), lineWidth: Layout.outerStroke)
+                            .frame(width: Layout.dial, height: Layout.dial)
 
                         Circle()
                             .trim(from: 0, to: CGFloat(report.averageEyeScore) / 100.0)
-                            .stroke(Color(red: 0.60, green: 0.35, blue: 0.90), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .frame(width: 86, height: 86)
+                            .stroke(Layout.purple, style: StrokeStyle(lineWidth: Layout.outerStroke, lineCap: .round))
+                            .frame(width: Layout.dial, height: Layout.dial)
                             .rotationEffect(.degrees(-90))
 
                         Circle()
-                            .stroke(Color.secondary.opacity(0.12), lineWidth: 4.5)
-                            .frame(width: 68, height: 68)
+                            .stroke(appearance.secondary.opacity(Layout.wash), lineWidth: Layout.middleStroke)
+                            .frame(width: Layout.innerDial, height: Layout.innerDial)
 
                         Circle()
                             .trim(from: 0, to: CGFloat(report.averageBreakComplianceRatio))
-                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.20), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                            .frame(width: 68, height: 68)
+                            .stroke(Layout.gold, style: StrokeStyle(lineWidth: Layout.middleStroke, lineCap: .round))
+                            .frame(width: Layout.innerDial, height: Layout.innerDial)
                             .rotationEffect(.degrees(-90))
 
                         Circle()
-                            .stroke(Color.secondary.opacity(0.10), lineWidth: 3.5)
-                            .frame(width: 52, height: 52)
+                            .stroke(appearance.secondary.opacity(Layout.wash), lineWidth: Layout.innerStroke)
+                            .frame(width: Layout.orb, height: Layout.orb)
 
                         Circle()
                             .trim(from: 0, to: CGFloat(report.averageWellnessRatio))
-                            .stroke(Color(red: 0.10, green: 0.85, blue: 0.80), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                            .frame(width: 52, height: 52)
+                            .stroke(Layout.emerald, style: StrokeStyle(lineWidth: Layout.innerStroke, lineCap: .round))
+                            .frame(width: Layout.orb, height: Layout.orb)
                             .rotationEffect(.degrees(-90))
 
                         Text("\(report.averageEyeScore)%")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(TypeStyle.heading)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        HStack(spacing: Space.small) {
                             Image(systemName: report.overallIndexLevel.iconName)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(report.overallIndexLevel.accentColor)
+                                .font(TypeStyle.action)
+                                .foregroundStyle(appearance.reportInk(report.overallIndexLevel))
 
                             Text(report.overallIndexLevel.title)
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundColor(report.overallIndexLevel.accentColor)
+                                .font(TypeStyle.heading)
+                                .foregroundStyle(appearance.reportInk(report.overallIndexLevel))
                         }
 
                         Text("Monthly report for \(report.monthTitle). Tracked across \(report.activeDaysCount) active day\(report.activeDaysCount == 1 ? "" : "s") out of \(report.daysInMonth) days.")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                            .lineSpacing(2)
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
+                            .lineSpacing(Space.tight)
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.small) {
                             Label("\(report.formattedTotalWorkTime) Total Screen Time", systemImage: "clock.fill")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                             Label("\(report.totalBreaksCompleted) Breaks Taken", systemImage: "cup.and.saucer.fill")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.teal)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.accent)
                         }
                     }
                 }
@@ -3355,97 +3035,51 @@ public struct SettingsView: View {
 
             // Monthly Activity & Penalty Ledger Card
             settingsCard(title: "Monthly Totals & Compliance Ledger") {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                Grid(alignment: .leading, horizontalSpacing: Space.large, verticalSpacing: Space.small) {
                     GridRow {
-                        Text("Total Monthly Screen Time:").foregroundColor(.secondary)
+                        Text("Total Monthly Screen Time:").foregroundStyle(appearance.secondary)
                         Text(report.formattedTotalWorkTime).bold()
-                        Text("Avg: \(report.formattedAvgDailyWorkTime)").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Avg: \(report.formattedAvgDailyWorkTime)").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Total Breaks Completed:").foregroundColor(.secondary)
+                        Text("Total Breaks Completed:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalBreaksCompleted)").bold()
-                        Text("+\(report.totalBreaksCompleted * 3) pts recovery credits").font(.system(size: 11)).foregroundColor(.teal)
+                        Text("+\(report.totalBreaksCompleted * 3) pts recovery credits").font(TypeStyle.caption).foregroundStyle(appearance.accent)
                     }
                     GridRow {
-                        Text("Total Breaks Snoozed:").foregroundColor(.secondary)
+                        Text("Total Breaks Snoozed:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalBreaksSnoozed)").bold()
-                        Text("\(report.totalBreaksSnoozed) total snooze delays").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("\(report.totalBreaksSnoozed) total snooze delays").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Total Skips (Prompt + Advance):").foregroundColor(.secondary)
+                        Text("Total Skips (Prompt + Advance):").foregroundStyle(appearance.secondary)
                         Text("\(report.totalBreaksSkipped + report.totalAdvanceSkips)").bold()
-                        Text("\(report.totalBreaksSkipped) prompt skips, \(report.totalAdvanceSkips) advance skips").font(.system(size: 11)).foregroundColor(report.totalBreaksSkipped + report.totalAdvanceSkips > 0 ? .orange : .secondary)
+                        Text("\(report.totalBreaksSkipped) prompt skips, \(report.totalAdvanceSkips) advance skips").font(TypeStyle.caption).foregroundStyle(report.totalBreaksSkipped + report.totalAdvanceSkips > 0 ? appearance.warning : appearance.secondary)
                     }
                     GridRow {
-                        Text("Total Wellness Micro-habits:").foregroundColor(.secondary)
+                        Text("Total Wellness Micro-habits:").foregroundStyle(appearance.secondary)
                         Text("\(report.totalWellnessCompleted)").bold()
-                        Text("+\(report.totalWellnessCompleted) pts micro-habit wellness credits").font(.system(size: 11)).foregroundColor(.teal)
+                        Text("+\(report.totalWellnessCompleted) pts micro-habit wellness credits").font(TypeStyle.caption).foregroundStyle(appearance.accent)
                     }
                     GridRow {
-                        Text("Average Break Compliance:").foregroundColor(.secondary)
+                        Text("Average Break Compliance:").foregroundStyle(appearance.secondary)
                         Text("\(Int((report.averageBreakComplianceRatio * 100).rounded()))%").bold()
-                        Text("\(report.activeDaysCount) of \(report.daysInMonth) days active").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("\(report.activeDaysCount) of \(report.daysInMonth) days active").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                 }
 
-                Divider().padding(.vertical, 4)
+                Divider().padding(.vertical, Space.tight)
 
                 HStack {
                     Text("Monthly Average Screen Score:")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(TypeStyle.action)
                     Spacer()
                     Text("\(report.averageEyeScore)% (\(report.overallIndexLevel.title))")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundColor(report.overallIndexLevel.accentColor)
+                        .font(TypeStyle.action)
+                        .foregroundStyle(appearance.reportInk(report.overallIndexLevel))
                 }
             }
 
-            // Diagnostics Card with "Generate Sample Month Data" and "Reset All"
-            settingsCard(title: "Monthly Testing & Diagnostics") {
-                VStack(spacing: 12) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Generate Sample Month History")
-                                .font(.system(size: 13, weight: .medium))
-                            Text("Populates past days in the month with realistic sample break history for reporting.")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button(action: {
-                            stats.seedSampleMonthDataForTesting()
-                        }) {
-                            Text("Generate Sample Data")
-                                .font(.system(size: 12, weight: .medium))
-                        }
-                    }
-
-                    Divider()
-
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Reset All Scores & History")
-                                .font(.system(size: 13, weight: .medium))
-                            Text("Permanently erases all historical daily stats, monthly reports, and all-time scores.")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button(action: {
-                            stats.resetAllStats()
-                        }) {
-                            Text("Reset All")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.red)
-                        }
-                    }
-                }
-            }
-            .settingsSearchAnchor("stats.monthlyDiagnostics", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
         }
     }
 
@@ -3461,26 +3095,26 @@ public struct SettingsView: View {
         let leadingSpaces = max(0, firstWeekday - 1)
 
         let weekdaySymbols = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Space.small), count: 7)
         let todayComps = calendar.dateComponents([.year, .month, .day], from: Date())
 
-        return VStack(spacing: 8) {
+        return VStack(spacing: Space.small) {
             // Weekday Header Row
             HStack {
                 ForEach(weekdaySymbols, id: \.self) { sym in
                     Text(sym)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.bottom, 2)
+            .padding(.bottom, Space.tight)
 
-            LazyVGrid(columns: columns, spacing: 6) {
+            LazyVGrid(columns: columns, spacing: Space.small) {
                 // Empty leading cells before the 1st of the month
-                ForEach(0..<leadingSpaces, id: \.self) { _ in
-                    Color.clear
-                        .frame(height: 44)
+                ForEach(-leadingSpaces..<0, id: \.self) { _ in
+                    IrisDesign.clear
+                        .frame(height: Layout.day)
                 }
 
                 // Days 1 through daysInMonth
@@ -3489,46 +3123,46 @@ public struct SettingsView: View {
                     let dayStat: DailyStats = (day - 1 < report.dailyStats.count) ? report.dailyStats[day - 1] : DailyStats(dateString: String(format: "%04d-%02d-%02d", report.year, report.month, day))
                     let isActive = (dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0)
 
-                    VStack(spacing: 2) {
+                    VStack(spacing: Space.tight) {
                         Text("\(day)")
-                            .font(.system(size: 11, weight: isToday ? .bold : (isActive ? .semibold : .regular)))
-                            .foregroundColor(isToday ? .accentColor : (isActive ? .primary : .secondary.opacity(0.55)))
+                            .font(isToday ? TypeStyle.action : TypeStyle.caption)
+                            .foregroundStyle(isToday ? appearance.accent : (isActive ? appearance.primary : appearance.secondary))
 
                         if isActive && dayStat.hasEnoughScreenTime {
                             Text("\(dayStat.eyeScore)%")
-                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                .foregroundColor(dayStat.indexLevel.accentColor)
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 1)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.reportInk(dayStat.indexLevel))
+                                .padding(.horizontal, Space.tight)
+                                .padding(.vertical, Space.tight)
                                 .background(
                                     Capsule()
-                                        .fill(dayStat.indexLevel.accentColor.opacity(0.18))
+                                        .fill(appearance.reportInk(dayStat.indexLevel).opacity(Layout.faint))
                                 )
                         } else if isActive {
                             Text("\(dayStat.breaksCompleted) brk")
-                                .font(.system(size: 8.5, weight: .medium, design: .rounded))
-                                .foregroundColor(.secondary)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.secondary)
                         } else {
                             Circle()
-                                .fill(Color.secondary.opacity(0.15))
-                                .frame(width: 4, height: 4)
-                                .padding(.top, 2)
+                                .fill(appearance.secondary.opacity(Layout.wash))
+                                .frame(width: Layout.hair, height: Layout.hair)
+                                .padding(.top, Space.tight)
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 44)
+                    .frame(height: Layout.day)
                     .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color.secondary.opacity(isActive ? 0.08 : 0.03))
+                        RoundedRectangle(cornerRadius: Radius.small)
+                            .fill(appearance.secondary.opacity(isActive ? Layout.faint : Layout.quiet))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(isToday ? Color.accentColor.opacity(0.8) : Color.clear, lineWidth: 1.2)
+                        RoundedRectangle(cornerRadius: Radius.small)
+                            .stroke(isToday ? appearance.accent.opacity(Layout.strong) : IrisDesign.clear, lineWidth: appearance.lineWidth)
                     )
                     .contextMenu {
                         if isActive {
-                            Button("Reset Score for \(dayStat.dateString)") {
-                                stats.resetSpecificDayScore(dateString: dayStat.dateString)
+                            Button("Reset activity for \(dayStat.dateString)…") {
+                                MenuBarManager.shared.resetDay(dayStat.dateString)
                             }
                         }
                     }
@@ -3541,27 +3175,27 @@ public struct SettingsView: View {
     private var statsGaugeSpaceLayoutCard: some View {
         let gridStyles: [StatsFlankStyle] = [.breakdown, .sparkline, .legend, .minimal]
 
-        return settingsCard(icon: "rectangle.3.group", title: "Popover Living Iris Flank Layout") {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Select what information flanks the centered Living Iris eye gauge in the menu bar popover:")
-                    .font(.system(size: 11.5))
-                    .foregroundColor(.secondary)
+        return settingsCard(icon: "rectangle.3.group", title: "Stats Popover Layout") {
+            VStack(alignment: .leading, spacing: Space.small) {
+                Text("Choose what appears beside Iris in Bloom in the Stats popover.")
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(appearance.secondary)
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.small) {
                     ForEach(gridStyles) { style in
                         flankStyleTile(for: style)
                     }
                 }
 
-                HStack(spacing: 6) {
+                HStack(spacing: Space.small) {
                     Image(systemName: "info.circle")
-                        .font(.system(size: 11))
-                        .foregroundColor(.accentColor)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.accent)
                     Text(settings.statsFlankStyle.description)
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
                 }
-                .padding(.top, 4)
+                .padding(.top, Space.tight)
             }
         }
         .settingsSearchAnchor("general.statsFlankLayout", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
@@ -3571,51 +3205,51 @@ public struct SettingsView: View {
         let isSelected = settings.statsFlankStyle == style
         return Button(action: {
             HapticFeedbackService.shared.buttonTap()
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+            withAnimation(appearance.motion(IrisDesign.Motion.reflow)) {
                 settings.statsFlankStyle = style
             }
         }) {
-            HStack(spacing: 10) {
+            HStack(spacing: Space.small) {
                 ZStack {
                     Circle()
-                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10))
-                        .frame(width: 32, height: 32)
+                        .fill(isSelected ? appearance.accent.opacity(Layout.tinted) : appearance.secondary.opacity(Layout.wash))
+                        .frame(width: Layout.target, height: Layout.target)
                     Image(systemName: style.icon)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(isSelected ? Color.accentColor : .secondary)
+                        .font(TypeStyle.action)
+                        .foregroundStyle(isSelected ? appearance.accent : appearance.secondary)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    HStack(spacing: Space.tight) {
                         Text(style.title)
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                            .foregroundColor(.primary)
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.primary)
                         if isSelected {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 10))
-                                .foregroundColor(.accentColor)
+                                .font(TypeStyle.caption)
+                                .foregroundStyle(appearance.accent)
                         }
                     }
 
                     Text(style.subtitle)
-                        .font(.system(size: 9.5))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: Space.zero)
             }
-            .padding(9)
+            .padding(Space.small)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                    .fill(isSelected ? appearance.accent.opacity(Layout.faint) : appearance.secondary.opacity(Layout.faint))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 0.8)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                    .strokeBorder(isSelected ? appearance.accent.opacity(Layout.strong) : appearance.secondary.opacity(Layout.tinted), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -3623,65 +3257,65 @@ public struct SettingsView: View {
     // MARK: - Reusable Score Calculation Rules Card
     private var scoreCalculationRulesCard: some View {
         settingsCard(title: "Score Calculation & Penalty Rules") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.small) {
                 Text("Screen Score starts with a 100-point benchmark. Penalties are deducted for missed breaks, repetitive snoozing, and prolonged screen strain. Recovery bonuses restore lost points up to 100% without banking credit against future skips.")
-                    .font(.system(size: 12))
-                    .foregroundColor(.secondary)
-                    .lineSpacing(2)
+                    .font(TypeStyle.body)
+                    .foregroundStyle(appearance.secondary)
+                    .lineSpacing(Space.tight)
 
-                Divider().padding(.vertical, 2)
+                Divider().padding(.vertical, Space.tight)
 
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                Grid(alignment: .leading, horizontalSpacing: Space.large, verticalSpacing: Space.small) {
                     GridRow {
-                        Text("Break Prompt Skip").font(.system(size: 12, weight: .medium))
-                        Text("-5 pts per skip").font(.system(size: 12)).foregroundColor(.orange)
-                        Text("Skipping when the break screen is active").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Break Prompt Skip").font(TypeStyle.body)
+                        Text("-5 pts per skip").font(TypeStyle.body).foregroundStyle(appearance.warning)
+                        Text("Skipping when the break screen is active").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Advance Skip").font(.system(size: 12, weight: .medium))
-                        Text("-4 pts per skip").font(.system(size: 12)).foregroundColor(.orange)
-                        Text("Skipping upcoming break before it starts").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Advance Skip").font(TypeStyle.body)
+                        Text("-4 pts per skip").font(TypeStyle.body).foregroundStyle(appearance.warning)
+                        Text("Skipping upcoming break before it starts").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Repeated Snooze").font(.system(size: 12, weight: .medium))
-                        Text("-2 pts per snooze").font(.system(size: 12)).foregroundColor(.orange)
-                        Text("First daily snooze is free; subsequent snoozes penalized").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Repeated Snooze").font(TypeStyle.body)
+                        Text("-2 pts per snooze").font(TypeStyle.body).foregroundStyle(appearance.warning)
+                        Text("First daily snooze is free; subsequent snoozes penalized").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Continuous Screen Strain").font(.system(size: 12, weight: .medium))
-                        Text("-2 pts per 15 min").font(.system(size: 12)).foregroundColor(.orange)
-                        Text("Working continuously past 45m without resting").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Continuous Screen Strain").font(TypeStyle.body)
+                        Text("-2 pts per 15 min").font(TypeStyle.body).foregroundStyle(appearance.warning)
+                        Text("Working continuously past 45m without resting").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Break Completed").font(.system(size: 12, weight: .medium))
-                        Text("+3 pts bonus").font(.system(size: 12)).foregroundColor(.teal)
-                        Text("Successfully completing scheduled short or long break").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Break Completed").font(TypeStyle.body)
+                        Text("+3 pts bonus").font(TypeStyle.body).foregroundStyle(appearance.accent)
+                        Text("Successfully completing scheduled short or long break").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                     GridRow {
-                        Text("Wellness Habit").font(.system(size: 12, weight: .medium))
-                        Text("+1 pt bonus").font(.system(size: 12)).foregroundColor(.teal)
-                        Text("Completing water, posture, or blink reminders").font(.system(size: 11)).foregroundColor(.secondary)
+                        Text("Wellness Habit").font(TypeStyle.body)
+                        Text("+1 pt bonus").font(TypeStyle.body).foregroundStyle(appearance.accent)
+                        Text("Completing water, posture, or blink reminders").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                 }
 
-                Divider().padding(.vertical, 2)
+                Divider().padding(.vertical, Space.tight)
 
-                HStack(spacing: 16) {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color(red: 0.10, green: 0.85, blue: 0.80)).frame(width: 6, height: 6)
-                        Text("Optimal: 90–100%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                HStack(spacing: Space.regular) {
+                    HStack(spacing: Space.tight) {
+                        Circle().fill(Layout.emerald).frame(width: Layout.keyDot, height: Layout.keyDot)
+                        Text("Optimal: 90–100%").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
-                    HStack(spacing: 4) {
-                        Circle().fill(Color(red: 0.30, green: 0.70, blue: 0.98)).frame(width: 6, height: 6)
-                        Text("Balanced: 75–89%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    HStack(spacing: Space.tight) {
+                        Circle().fill(Layout.sky).frame(width: Layout.keyDot, height: Layout.keyDot)
+                        Text("Balanced: 75–89%").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
-                    HStack(spacing: 4) {
-                        Circle().fill(Color(red: 0.98, green: 0.72, blue: 0.20)).frame(width: 6, height: 6)
-                        Text("Moderate: 60–74%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    HStack(spacing: Space.tight) {
+                        Circle().fill(Layout.gold).frame(width: Layout.keyDot, height: Layout.keyDot)
+                        Text("Moderate: 60–74%").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
-                    HStack(spacing: 4) {
-                        Circle().fill(Color(red: 0.98, green: 0.35, blue: 0.35)).frame(width: 6, height: 6)
-                        Text("High Strain: 0–59%").font(.system(size: 11, design: .rounded)).foregroundColor(.secondary)
+                    HStack(spacing: Space.tight) {
+                        Circle().fill(Layout.danger).frame(width: Layout.keyDot, height: Layout.keyDot)
+                        Text("High Strain: 0–59%").font(TypeStyle.caption).foregroundStyle(appearance.secondary)
                     }
                 }
             }
@@ -3698,13 +3332,13 @@ public struct SettingsView: View {
     // MARK: - 8. General Detail
     private var generalDetail: some View {
         searchableScrollView(for: .general) {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("General Settings")
-                    .font(.title3.bold())
+            VStack(alignment: .leading, spacing: Space.large) {
+                Text("General")
+                    .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
 
                 settingsCard(title: "Color Theme") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        HStack(spacing: Space.small) {
                             ForEach(IrisColorTheme.allCases) { theme in
                                 let isSelected = settings.colorTheme == theme
                                 Button(action: {
@@ -3712,83 +3346,83 @@ public struct SettingsView: View {
                                     AudioPlayerService.shared.playTactilePop()
                                     settings.colorTheme = theme
                                 }) {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        HStack(spacing: 5) {
+                                    VStack(alignment: .leading, spacing: Space.tight) {
+                                        HStack(spacing: Space.tight) {
                                             Circle()
                                                 .fill(theme.palette.primary)
-                                                .frame(width: 14, height: 14)
-                                                .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                                                .frame(width: Layout.swatch, height: Layout.swatch)
+                                                .overlay(Circle().stroke(Layout.white.opacity(Layout.muted), lineWidth: appearance.lineWidth))
                                             Circle()
                                                 .fill(theme.palette.secondary)
-                                                .frame(width: 14, height: 14)
-                                                .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                                                .frame(width: Layout.swatch, height: Layout.swatch)
+                                                .overlay(Circle().stroke(Layout.white.opacity(Layout.muted), lineWidth: appearance.lineWidth))
                                             Spacer()
                                             if isSelected {
                                                 Image(systemName: "checkmark.circle.fill")
-                                                    .font(.system(size: 12))
-                                                    .foregroundColor(theme.palette.primary)
+                                                    .font(TypeStyle.body)
+                                                    .foregroundStyle(appearance.accent)
                                             }
                                         }
                                         Text(theme.shortTitle)
-                                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                            .foregroundColor(.primary)
-                                            .lineLimit(1)
+                                            .font(TypeStyle.caption)
+                                            .foregroundStyle(appearance.primary)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
-                                    .padding(10)
+                                    .padding(Space.small)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .fill(isSelected ? theme.palette.primary.opacity(0.14) : Color(nsColor: .controlBackgroundColor).opacity(0.55))
+                                        RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                                            .fill(isSelected ? appearance.highlight : appearance.control)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .stroke(isSelected ? theme.palette.primary : Color.white.opacity(0.12), lineWidth: isSelected ? 1.8 : 1.0)
+                                        RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                                            .stroke(isSelected ? appearance.accent : appearance.separator, lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
                                     )
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
 
-                        Text(settings.colorTheme.description)
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                        Text("Your theme sets the accent color for controls and reminders.")
+                            .font(TypeStyle.caption)
+                            .foregroundStyle(appearance.secondary)
                     }
                 }
                 .settingsSearchAnchor("general.colorTheme", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
 
                 statsGaugeSpaceLayoutCard
 
-                settingsCard(title: "Habit Psychology & Rest Shields") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 10) {
+                settingsCard(title: "Streak protection") {
+                    VStack(alignment: .leading, spacing: Space.small) {
+                        HStack(spacing: Space.small) {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(PlayfulColor.skyBlue.opacity(0.18))
-                                    .frame(width: 24, height: 24)
+                                RoundedRectangle(cornerRadius: Radius.small)
+                                    .fill(appearance.info.opacity(Layout.tinted))
+                                    .frame(width: Layout.thumbnail, height: Layout.thumbnail)
                                 Image(systemName: "shield.lefthalf.filled")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundColor(PlayfulColor.skyBlue)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.info)
                             }
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Rest Shields (Streak Protection): \(stats.restShieldsCount) / \(stats.maxRestShields)")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(TypeStyle.action)
                                 Text("Automatically protects your streak on busy crunch days; earn +1 every 5 completed days")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                             Spacer()
                         }
                         .settingsSearchAnchor("general.restShields", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        Divider().opacity(0.35)
+                        Divider().opacity(Layout.shade)
 
                         Toggle(isOn: $settings.isCrunchPauseEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Crunch / Weekend Pause Mode")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Text("Preserve your streak cleanly on scheduled off-days or heavy sprint weekends")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                         }
                         .toggleStyle(.checkbox)
@@ -3798,35 +3432,35 @@ public struct SettingsView: View {
                 }
 
                 settingsCard(title: "Menu Bar & Startup") {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: Space.small) {
                         Toggle(isOn: Binding(
                             get: { !settings.showMenuBarTimer },
                             set: { settings.showMenuBarTimer = !$0 }
                         )) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Hide timer next to menu bar icon")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Text("Show only the Iris icon in your macOS menu bar (hover icon to peek at remaining time)")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                         }
                         .toggleStyle(.checkbox)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsSearchAnchor("general.hideMenuBarTimer", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                        Divider().opacity(0.35)
+                        Divider().opacity(Layout.shade)
 
                         Toggle(isOn: Binding(
                             get: { launchManager.isEnabled },
                             set: { launchManager.setStartAtLogin($0) }
                         )) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Start Iris at login")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(TypeStyle.body)
                                 Text("Automatically launch Iris when you log in to your Mac")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                         }
                         .toggleStyle(.checkbox)
@@ -3834,24 +3468,24 @@ public struct SettingsView: View {
                         .settingsSearchAnchor("general.startAtLogin", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
                         if !launchManager.statusMessage.isEmpty {
-                            HStack(spacing: 5) {
+                            HStack(spacing: Space.tight) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.teal)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.accent)
                                 Text(launchManager.statusMessage)
-                                    .font(.system(size: 11, design: .rounded))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
-                            .padding(.top, 2)
+                            .padding(.top, Space.tight)
                         }
 
                         Toggle(isOn: $settings.autoStartOnLaunch) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Automatically start counter on launch")
-                                    .font(.system(size: 13, weight: .medium))
-                                Text("Immediately begin 20-minute countdown to next Look Away break")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
+                                    .font(TypeStyle.body)
+                                Text("Begin your configured timer when you open Iris")
+                                    .font(TypeStyle.caption)
+                                    .foregroundStyle(appearance.secondary)
                             }
                         }
                         .toggleStyle(.checkbox)
@@ -3860,106 +3494,85 @@ public struct SettingsView: View {
                     }
                 }
 
-                settingsCard(title: "Discipline Mode") {
-                    Picker("", selection: $settings.discipline) {
-                        ForEach(DisciplineLevel.allCases, id: \.self) { level in
-                            Text(level.title).tag(level)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-
-                    Text(settings.discipline.description)
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                }
-                .settingsSearchAnchor("general.disciplineMode", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
-
-                settingsCard(title: "Snooze Limits") {
-                    HStack {
-                        Text("Max snoozes allowed per day")
-                        Spacer()
-                        HStack(spacing: 8) {
-                            Text("\(settings.dailySnoozeLimit)")
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            Stepper("", value: $settings.dailySnoozeLimit, in: 0...20)
-                                .labelsHidden()
-                        }
-                    }
-
-                    HStack {
-                        Text("Snoozes used today")
-                        Spacer()
-                        Text("\(stats.snoozesUsedToday) / \(settings.dailySnoozeLimit)")
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .settingsSearchAnchor("general.snoozeLimit", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
     // MARK: - 9. About Detail
     private var aboutDetail: some View {
-        let isDark = colorScheme == .dark
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.2.0"
         return searchableScrollView(for: .about) {
-            VStack(spacing: 18) {
-                Spacer(minLength: 10)
+            VStack(spacing: Space.regular) {
+                Spacer(minLength: Space.small)
 
-                VStack(spacing: 10) {
+                VStack(spacing: Space.small) {
                     ZStack {
                         Circle()
                             .fill(
                                 RadialGradient(
-                                    colors: [PlayfulColor.primary.opacity(0.28), Color.clear],
+                                    colors: [appearance.accent.opacity(Layout.shade), IrisDesign.clear],
                                     center: .center,
-                                    startRadius: 6,
-                                    endRadius: 56
+                                    startRadius: Layout.keyDot,
+                                    endRadius: Layout.field
                                 )
                             )
-                            .frame(width: 104, height: 104)
+                            .frame(width: Layout.halo, height: Layout.halo)
 
                         if let appIcon = NSImage(named: NSImage.applicationIconName) {
                             Image(nsImage: appIcon)
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
-                                .frame(width: 72, height: 72)
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+                                .frame(width: Layout.appIcon, height: Layout.appIcon)
+                                .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+                                .shadow(color: Layout.black.opacity(Layout.shade), radius: Layout.iconBlur, y: Layout.iconLift)
                         } else {
                             Image(systemName: "eye.circle.fill")
-                                .font(.system(size: 58))
-                                .foregroundColor(PlayfulColor.primary)
+                                .font(TypeStyle.display)
+                                .foregroundStyle(appearance.accent)
                         }
                     }
 
                     Text("Iris")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .font(TypeStyle.title)
 
-                    Text("Version \(appVersion) (Biophilic Sage Edition)")
-                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
+                    Text("Version \(appVersion)")
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
 
                     Text("Crafted for healthy screen habits and mindful eye wellness.")
-                        .font(.system(size: 12.5, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .font(TypeStyle.body)
+                        .foregroundStyle(appearance.secondary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 36)
+                        .padding(.horizontal, Space.roomy)
 
                     Text("Provides general screen wellness tips, not medical advice.")
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundColor(.secondary.opacity(0.8))
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(appearance.secondary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 36)
+                        .padding(.horizontal, Space.roomy)
                 }
 
-                BuyMeACoffeeButton(style: .heroCard, isAnimating: vm.isWindowOpen)
-                    .padding(.horizontal, 20)
+                #if !IRIS_SANDBOX
+                VStack(spacing: Space.regular) {
+                    Text("Iris is free and open source. You can support development with a coffee.")
+                        .font(TypeStyle.body)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(appearance.secondary)
+                    Button(action: IrisSupportLinks.openBuyMeACoffee) {
+                        Label("Buy Me a Coffee", systemImage: "cup.and.saucer")
+                    }
+                    .settingsAction(appearance, prominent: true)
+                }
+                .padding(Space.regular)
+                .frame(maxWidth: .infinity)
+                .background(appearance.settingsGroup, in: Layout.group)
+                .overlay(Layout.group.strokeBorder(appearance.groupEdge, lineWidth: appearance.lineWidth)
+                    .allowsHitTesting(false))
+                #endif
 
-                HStack(spacing: 10) {
+                HStack(spacing: Space.small) {
                     aboutCommunityLink(title: "Website", icon: "safari.fill") {
                         IrisSupportLinks.openWebsite()
                     }
@@ -3967,48 +3580,65 @@ public struct SettingsView: View {
                         IrisSupportLinks.openGitHub()
                     }
                     aboutCommunityLink(title: "Discussions", icon: "bubble.left.and.bubble.right.fill") {
-                        MenuBarManager.shared.openDiscord()
+                        MenuBarManager.shared.openDiscussions()
                     }
                     aboutCommunityLink(title: "Replay welcome tour", icon: "sparkles") {
                         MenuBarManager.shared.openOnboarding()
                     }
                     .settingsSearchAnchor("about.replayTour", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
                 }
-                .foregroundColor(isDark ? .white.opacity(0.85) : .primary.opacity(0.8))
+                .foregroundStyle(appearance.primary)
                 .settingsSearchAnchor("about.links", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
 
-                Spacer(minLength: 10)
+                Spacer(minLength: Space.small)
             }
             .frame(maxWidth: .infinity)
-            .padding(24)
+            .padding(Space.large)
         }
     }
 
     private func aboutCommunityLink(title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: Space.tight) {
                 Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(TypeStyle.caption)
                 Text(title)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .font(TypeStyle.caption)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.55))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.7)
-            )
         }
-        .buttonStyle(.plain)
-        .satisfyingPopOnHover()
+        .settingsAction(appearance)
+    }
+}
+
+private struct SettingsActionStyle: ButtonStyle {
+    let appearance: IrisDesign.Appearance
+    let prominent: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let filled = prominent && enabled
+        configuration.label
+            .font(IrisDesign.Typography.action)
+            .foregroundStyle(enabled ? (filled ? appearance.onAccent : appearance.primary) : appearance.unavailable)
+            .padding(.horizontal, prominent ? IrisDesign.Space.regular : IrisDesign.Space.small)
+            .padding(.vertical, IrisDesign.Space.small)
+            .contentShape(Capsule())
+            .modifier(IrisDesign.Glass(shape: IrisDesign.Radius.capsule,
+                                       role: filled ? .prominent : .action, appearance: appearance))
+            .overlay {
+                if configuration.isPressed {
+                    IrisDesign.Radius.capsule.fill(appearance.press).allowsHitTesting(false)
+                }
+            }
+            .animation(appearance.motion(IrisDesign.Motion.press), value: configuration.isPressed)
     }
 }
 
 private extension View {
+    func settingsAction(_ appearance: IrisDesign.Appearance, prominent: Bool = false) -> some View {
+        buttonStyle(SettingsActionStyle(appearance: appearance, prominent: prominent))
+    }
+
     func settingsSearchAnchor(
         _ id: String,
         highlightedID: String?,
@@ -4017,24 +3647,167 @@ private extension View {
         isCard: Bool = false
     ) -> some View {
         let isHighlighted = (highlightedID == id)
-        let cornerRadius: CGFloat = isCard ? 13 : 8
-        let inset: CGFloat = isCard ? 5 : 4
+        let cornerRadius = isCard ? IrisDesign.Radius.large : IrisDesign.Radius.small
+        let inset = IrisDesign.Space.tight
         let accent = theme.palette.primary
 
         return self
             .id(id)
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(isHighlighted ? accent.opacity(isCard ? 0.09 : 0.12) : Color.clear)
+                    .fill(isHighlighted ? accent.opacity(IrisDesign.Settings.wash) : IrisDesign.clear)
                     .padding(-inset)
                     .allowsHitTesting(false)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(isHighlighted ? accent.opacity(0.85) : Color.clear, lineWidth: isHighlighted ? 1.8 : 0)
+                    .strokeBorder(isHighlighted ? accent.opacity(IrisDesign.Settings.strong) : IrisDesign.clear, lineWidth: isHighlighted ? IrisDesign.Settings.focus : IrisDesign.Space.zero)
                     .padding(-inset)
                     .allowsHitTesting(false)
             )
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isHighlighted)
+            .animation(reduceMotion ? nil : IrisDesign.Motion.transition, value: isHighlighted)
+    }
+}
+
+// MARK: - Inline 3-Ring Key Overlay (Triggered by Tapping the Living Iris)
+public struct LivingIrisRingKeyView: View {
+    private typealias Space = IrisDesign.Space
+    private typealias TypeStyle = IrisDesign.Typography
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var appearance: IrisDesign.Appearance {
+        .init(dark: isDark, theme: .biophilicSage, increasedContrast: contrast == .increased,
+              reduceTransparency: true, reduceMotion: true)
+    }
+
+    let displayStats: DailyStats
+    let isDark: Bool
+    let primaryText: Color
+    let secondaryText: Color
+    let onDismiss: () -> Void
+
+    public init(
+        displayStats: DailyStats,
+        isDark: Bool,
+        primaryText: Color,
+        secondaryText: Color,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.displayStats = displayStats
+        self.isDark = isDark
+        self.primaryText = primaryText
+        self.secondaryText = secondaryText
+        self.onDismiss = onDismiss
+    }
+
+    public var body: some View {
+        let compliancePct = Int((displayStats.breakComplianceRatio * 100.0).rounded())
+        let habitsCount = min(8, displayStats.wellnessCompleted)
+
+        VStack(alignment: .leading, spacing: Space.small) {
+            HStack {
+                HStack(spacing: Space.small) {
+                    Image(systemName: "eye.circle.fill")
+                        .font(TypeStyle.action)
+                        .foregroundStyle(appearance.habitMarker)
+                    Text("Inside the Living Iris")
+                        .font(TypeStyle.action)
+                        .foregroundStyle(primaryText)
+                }
+
+                Spacer()
+
+                Button(action: {
+                    HapticFeedbackService.shared.buttonTap()
+                    onDismiss()
+                }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(TypeStyle.action)
+                        .foregroundStyle(secondaryText)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close iris ring guide")
+            }
+
+            VStack(spacing: Space.small) {
+                ringLegendRow(
+                    shapeSymbol: "circle.fill",
+                    ringOrder: "Outer Ring",
+                    title: "Screen Score",
+                    value: displayStats.hasEnoughScreenTime ? "\(displayStats.eyeScore)%" : "--",
+                    detail: "100 pt daily baseline minus skips & overtime",
+                    color: appearance.scoreMarker
+                )
+                ringLegendRow(
+                    shapeSymbol: "triangle.fill",
+                    ringOrder: "Middle Ring",
+                    title: "Break Compliance",
+                    value: displayStats.totalBreaksScheduled > 0 ? "\(compliancePct)%" : "--",
+                    detail: displayStats.totalBreaksScheduled > 0
+                        ? "\(displayStats.breaksCompleted) of \(displayStats.totalBreaksScheduled) breaks taken"
+                        : "No breaks recorded yet",
+                    color: appearance.breakMarker
+                )
+                ringLegendRow(
+                    shapeSymbol: "diamond.fill",
+                    ringOrder: "Inner Ring",
+                    title: "Micro-Habits",
+                    value: "\(habitsCount)/8",
+                    detail: "+1 pt recovery per 2-second habit",
+                    color: appearance.habitMarker
+                )
+            }
+
+            Text("Scoring: +3 pts break completed • 1st snooze free (-2 pts after) • -4/-5 pts skip")
+                .font(TypeStyle.caption)
+                .foregroundStyle(secondaryText)
+                .padding(.top, Space.tight)
+        }
+        .padding(Space.small)
+        .background(appearance.settingsCanvas, in: IrisDesign.Settings.group)
+        .overlay(IrisDesign.Settings.group.strokeBorder(appearance.groupEdge, lineWidth: appearance.lineWidth)
+            .allowsHitTesting(false))
+    }
+
+    private func ringLegendRow(
+        shapeSymbol: String,
+        ringOrder: String,
+        title: String,
+        value: String,
+        detail: String,
+        color: Color
+    ) -> some View {
+        HStack(spacing: Space.small) {
+            Image(systemName: shapeSymbol)
+                .font(TypeStyle.caption)
+                .foregroundStyle(appearance.increasedContrast ? primaryText : color)
+                .frame(width: Space.regular)
+
+            VStack(alignment: .leading, spacing: Space.tight) {
+                HStack(spacing: Space.tight) {
+                    Text(title)
+                        .font(TypeStyle.action)
+                        .foregroundStyle(primaryText)
+                    Text("(\(ringOrder))")
+                        .font(TypeStyle.caption)
+                        .foregroundStyle(secondaryText)
+                }
+                Text(detail)
+                    .font(TypeStyle.caption)
+                    .foregroundStyle(secondaryText)
+            }
+
+            Spacer()
+
+            Text(value)
+                .font(TypeStyle.action)
+                .monospacedDigit()
+                .foregroundStyle(appearance.increasedContrast ? primaryText : color)
+        }
+        .padding(Space.small)
+        .background(
+            RoundedRectangle(cornerRadius: IrisDesign.Radius.small, style: .continuous)
+                .fill(appearance.settingsGroup)
+        )
+        .accessibilityElement(children: .combine)
     }
 }

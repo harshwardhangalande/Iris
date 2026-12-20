@@ -8,8 +8,8 @@ public enum ScreenScoreIndex: String, Codable, CaseIterable {
     case notEnoughData = "Calculating..."
     case optimal = "Optimal"
     case balanced = "Balanced"
-    case moderate = "Moderate Strain"
-    case fatigued = "High Eye Strain"
+    case moderate = "Some breaks missed"
+    case fatigued = "Time to rest"
 
     public var title: String { rawValue }
 
@@ -18,13 +18,13 @@ public enum ScreenScoreIndex: String, Codable, CaseIterable {
         case .notEnoughData:
             return "Not enough screen time to calculate the score."
         case .optimal:
-            return "Optimal eye care! Your break rhythm and compliance are excellent."
+            return "You’re keeping up with your break routine."
         case .balanced:
             return "Good screen balance. Keep taking scheduled breaks regularly."
         case .moderate:
-            return "Moderate digital eye strain detected. Take upcoming breaks to recover."
+            return "You missed some breaks. Try taking your next one."
         case .fatigued:
-            return "High eye strain! Multiple breaks were missed or snoozed. Step away now."
+            return "Several breaks were missed. Try a short rest when you’re ready."
         }
     }
 
@@ -440,7 +440,7 @@ public final class StatsManager: ObservableObject {
             self.completedPillarsToday = Set(rawPillars.compactMap { WellnessPillar(rawValue: $0) })
         }
 
-        // Load Rest Shields (Duolingo-inspired Streak Freeze, start with 1 free shield, max 2)
+        // Load Rest Shields (streak protection, start with 1 free shield, max 2)
         if defaults.object(forKey: shieldsCountKey) != nil {
             self.restShieldsCount = max(0, min(maxRestShields, defaults.integer(forKey: shieldsCountKey)))
         } else {
@@ -448,13 +448,6 @@ public final class StatsManager: ObservableObject {
             defaults.set(1, forKey: shieldsCountKey)
         }
         self.shieldedDates = Set(defaults.stringArray(forKey: shieldedDatesKey) ?? [])
-
-        // Periodically flush dirty stats to disk every 30 seconds
-        autoSaveTimer = Timer.publish(every: 30.0, on: .main, in: .common)
-            .autoconnect()
-            .sink { [weak self] _ in
-                self?.flushIfDirty()
-            }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
@@ -594,6 +587,13 @@ public final class StatsManager: ObservableObject {
         }
 
         isDirty = true
+        if autoSaveTimer == nil {
+            // A clean or stopped timer has no recurring disk-flush wake-ups.
+            autoSaveTimer = Timer.publish(every: 30, on: .main, in: .common)
+                .autoconnect()
+                .prefix(1)
+                .sink { [weak self] _ in self?.flushIfDirty() }
+        }
     }
 
     public var remainingSnoozesToday: Int {
@@ -702,6 +702,7 @@ public final class StatsManager: ObservableObject {
     }
 
     public func saveImmediate() {
+        autoSaveTimer = nil
         isDirty = false
         let key = todayStats.dateString
         if let data = try? JSONEncoder().encode(todayStats) {
@@ -911,45 +912,6 @@ public final class StatsManager: ObservableObject {
         }
 
         return monthsSet.compactMap { POSIXDateFormatters.yyyyMM.date(from: $0) }.sorted(by: >)
-    }
-
-    public func seedSampleMonthDataForTesting() {
-        let calendar = POSIXDateFormatters.gregorianCalendar
-        let now = Date()
-        let year = calendar.component(.year, from: now)
-        let month = calendar.component(.month, from: now)
-        let dayToday = calendar.component(.day, from: now)
-
-        for day in 1..<dayToday {
-            let dayKey = String(format: "%04d-%02d-%02d", year, month, day)
-            var st = DailyStats(dateString: dayKey)
-            let isWeekend = (day % 7 == 0 || day % 7 == 6)
-            if isWeekend {
-                st.workTimeSeconds = Double((day * 37) % 3600 + 1800)
-                for _ in 0..<2 { st.applyBreakCompleted() }
-                for _ in 0..<3 { st.applyWellnessCompleted() }
-            } else {
-                st.workTimeSeconds = Double(18000 + ((day * 713) % 10800))
-                let completedTarget = 12 + ((day * 3) % 8)
-                let snoozedTarget = (day % 3)
-                let wellnessTarget = 4 + (day % 5)
-                for _ in 0..<completedTarget { st.applyBreakCompleted() }
-                for _ in 0..<wellnessTarget { st.applyWellnessCompleted() }
-                for _ in 0..<snoozedTarget { st.applyBreakSnoozed() }
-                if day % 4 == 0 { st.applyBreakSkipped() }
-                if day % 5 == 0 { st.applyAdvanceSkip() }
-            }
-            if let data = try? JSONEncoder().encode(st) {
-                defaults.set(data, forKey: "\(statsKey)_\(dayKey)")
-            }
-            if !recordedDates.contains(dayKey) {
-                recordedDates.append(dayKey)
-            }
-        }
-        invalidateHistoricalCache()
-        recordedDates.sort(by: >)
-        defaults.set(recordedDates, forKey: allDatesKey)
-        objectWillChange.send()
     }
 
     public func resetSpecificDayScore(offset: Int) {

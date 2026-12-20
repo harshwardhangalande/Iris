@@ -123,6 +123,7 @@ public final class IdleDetector: ObservableObject {
             object: nil
         )
 
+        #if !IRIS_SANDBOX
         let distCenter = DistributedNotificationCenter.default()
         distCenter.addObserver(
             self,
@@ -136,6 +137,7 @@ public final class IdleDetector: ObservableObject {
             name: NSNotification.Name("com.apple.screenIsUnlocked"),
             object: nil
         )
+        #endif
     }
 
     private func runOnMain(_ work: @escaping () -> Void) {
@@ -318,10 +320,15 @@ public final class IdleDetector: ObservableObject {
     }
 
     public static func isSessionScreenLocked() -> Bool {
+        #if IRIS_SANDBOX
+        // Only rely on workspace sleep and session events in this configuration.
+        return false
+        #else
         guard let dict = CGSessionCopyCurrentDictionary() as? [String: Any] else {
             return false
         }
         return (dict["CGSSessionScreenIsLocked"] as? Bool) ?? false
+        #endif
     }
 
     public static func areAllDisplaysAsleep() -> Bool {

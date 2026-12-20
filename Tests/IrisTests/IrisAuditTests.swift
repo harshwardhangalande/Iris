@@ -191,28 +191,21 @@ struct IrisAuditTests {
     }
 
     @Test("StatsManager historical cache invalidates when a past day is reset")
-    func statsCachingInvalidatesAfterReset() {
-        let suiteName = "com.iris.tests.\(UUID().uuidString)"
-        let isolatedDefaults = UserDefaults(suiteName: suiteName)!
-        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+    func statsCachingInvalidatesAfterReset() throws {
+        let suite = "com.iris.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
 
-        let stats = StatsManager(defaults: isolatedDefaults)
-        stats.seedSampleMonthDataForTesting()
-
-        let cal = POSIXDateFormatters.gregorianCalendar
-        let day = cal.component(.day, from: Date())
-        guard day > 1 else { return }
-
-        let initialLifetime = stats.lifetimeRestActionsCount
-        #expect(initialLifetime > 0)
-
-        let yesterday = cal.date(byAdding: .day, value: -1, to: Date())!
-        let yesterdayKey = StatsManager.dateKey(for: yesterday)
-        let yesterdayStats = stats.stats(for: -1)
-        let yesterdayActions = yesterdayStats.breaksCompleted + yesterdayStats.wellnessCompleted
-
-        stats.resetSpecificDayScore(dateString: yesterdayKey)
-        #expect(stats.lifetimeRestActionsCount == initialLifetime - yesterdayActions)
+        let yesterday = POSIXDateFormatters.gregorianCalendar.date(byAdding: .day, value: -1, to: Date())!
+        let date = StatsManager.dateKey(for: yesterday)
+        var past = DailyStats(dateString: date)
+        past.applyBreakCompleted()
+        defaults.set(try JSONEncoder().encode(past), forKey: "iris_daily_stats_v2_\(date)")
+        defaults.set([date], forKey: "iris_recorded_dates_v1")
+        let stats = StatsManager(defaults: defaults)
+        #expect(stats.lifetimeRestActionsCount == 1)
+        stats.resetSpecificDayScore(dateString: date)
+        #expect(stats.lifetimeRestActionsCount == 0)
     }
 
     @Test("POSIX date formatters and multi-display coordinate conversion produce expected offsets")

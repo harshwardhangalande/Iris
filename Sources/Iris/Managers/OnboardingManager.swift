@@ -80,6 +80,9 @@ public final class OnboardingManager: ObservableObject {
             return false
         }
 
+        // An unfinished first run may already have a date index from StatsManager.
+        if defaults.object(forKey: Keys.lastStep) != nil { return true }
+
         // Existing users upgrading without onboarding version key should NOT be forced into setup.
         if Self.hasLegacyUserData(in: defaults) {
             defaults.set(Self.currentOnboardingVersion, forKey: Keys.completedVersion)
@@ -101,10 +104,14 @@ public final class OnboardingManager: ObservableObject {
             return false
         }
 
+        presentInitialSetup()
+        return true
+    }
+
+    func presentInitialSetup() {
         let savedStepRaw = defaults.integer(forKey: Keys.lastStep)
         let resumeStep = OnboardingStep(rawValue: savedStepRaw) ?? .welcome
         startFlow(at: resumeStep, replay: false)
-        return true
     }
 
     // MARK: - Tour Lifecycle

@@ -27,10 +27,14 @@ public struct PlannedBreak: Identifiable, Codable, Equatable {
         self.isEnabled = isEnabled
     }
 
-    public static let defaults: [PlannedBreak] = [
-        PlannedBreak(name: "Gym", timeString: "11:15", durationMinutes: 60, repeatDays: [2, 4, 6], icon: "dumbbell.fill"),
-        PlannedBreak(name: "Lunch Break", timeString: "13:00", durationMinutes: 60, repeatDays: [1, 2, 3, 4, 5, 6, 7], icon: "fork.knife"),
-        PlannedBreak(name: "Dinner Break", timeString: "19:30", durationMinutes: 30, repeatDays: [1, 2, 3, 4, 5, 6, 7], icon: "takeoutbag.and.cup.and.straw.fill"),
-        PlannedBreak(name: "Wind Down", timeString: "23:50", durationMinutes: 60, repeatDays: [1, 2, 3, 4, 5, 6, 7], icon: "moon.fill")
-    ]
+    static func normalizedTime(_ input: String) -> String? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.range(of: #"^([01]?[0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        return value.count == 4 ? "0" + value : value
+    }
+
+    // A fresh install has no fixed appointments. Users opt in by adding their own.
+    public static let defaults: [PlannedBreak] = []
 }

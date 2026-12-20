@@ -15,7 +15,8 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var settingsWindow: NSWindow?
     private var lastStatusIconKind: StatusIconKind?
-    private lazy var menuBarAppIcon: NSImage = Self.buildMenuBarTemplateIcon(widthPt: 19, heightPt: 18)
+    static let panelEmblem = buildMenuBarTemplateIcon(widthPt: 19, heightPt: 18)
+    private lazy var menuBarAppIcon = Self.panelEmblem.copy() as! NSImage
 
     override private init() {
         super.init()
@@ -83,7 +84,7 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         let newIconKind: StatusIconKind
         let accessibilityDesc: String
 
-        if !timer.isWorkModeActive {
+        if !timer.isWorkModeActive && !timer.isTakingBreak {
             rawTitle = ""
             newIconKind = .appIcon
             accessibilityDesc = "Iris (Stopped)"
@@ -227,10 +228,7 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
     }
 
     public func showPopover(tab: String? = nil) {
-        if let tab = tab {
-            PopoverViewModel.shared.selectedTab = tab
-        }
-        PopoverViewModel.shared.selectedDateOffset = 0
+        PopoverViewModel.shared.resetNavigation(tab: tab ?? "Now")
         guard let button = statusItem.button else { return }
         statusPanel?.show(relativeTo: button)
     }
@@ -298,45 +296,36 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         return .visible(frame: frame, screen: screen)
     }
 
-    // MARK: - Menu Actions (From Gear dropdown)
-    @objc public func toggleWorkModeFromMenu() {
-        TimerManager.shared.toggleWorkMode()
-    }
-
     @objc public func resetTodayStatsFromMenu() {
-        StatsManager.shared.resetTodayStats()
+        if confirmReset(day: "today") { StatsManager.shared.resetTodayStats() }
     }
 
     @objc public func resetAllStatsFromMenu() {
+        if confirmReset(day: nil) { StatsManager.shared.resetAllStats() }
+    }
+
+    func resetDay(_ date: String) {
+        if confirmReset(day: date) { StatsManager.shared.resetSpecificDayScore(dateString: date) }
+    }
+
+    private func confirmReset(day: String?) -> Bool {
+        statusPanel?.closePanel()
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Reset All Eye Health Scores & Stats?"
-        alert.informativeText = "This will permanently clear all recorded history, monthly reports, and all-time statistics back to clean baseline."
+        alert.messageText = day.map { "Reset activity for \($0)?" } ?? "Reset all history?"
+        alert.informativeText = day != nil ? "This removes this day’s activity and score. You can’t undo this." :
+            "This permanently removes all activity, scores and streaks. You can’t undo this."
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Reset All")
         alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn {
-            StatsManager.shared.resetAllStats()
-        }
+        alert.addButton(withTitle: "Reset").hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
-    @objc public func toggleStartAtLogin() {
-        LaunchAtLoginManager.shared.toggle()
+    #if !IRIS_SANDBOX
+    func openReleases() {
+        NSWorkspace.shared.open(IrisSupportLinks.githubURL.appendingPathComponent("releases/latest"))
     }
-
-    @objc public func toggleMenuBarTimerFromMenu() {
-        AppSettings.shared.showMenuBarTimer.toggle()
-    }
-
-    @objc public func toggleCrunchPauseFromMenu() {
-        AppSettings.shared.isCrunchPauseEnabled.toggle()
-    }
-
-    @objc public func openRoadmap() {
-        if let url = URL(string: "https://github.com/harshwardhangalande/Iris#roadmap") {
-            NSWorkspace.shared.open(url)
-        }
-    }
+    #endif
 
     @objc public func openDocs() {
         if let url = URL(string: "https://github.com/harshwardhangalande/Iris#readme") {
@@ -344,32 +333,10 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         }
     }
 
-    @objc public func openDiscord() {
+    @objc public func openDiscussions() {
         if let url = URL(string: "https://github.com/harshwardhangalande/Iris/discussions") {
             NSWorkspace.shared.open(url)
         }
-    }
-
-    @MainActor @objc public func openBuyMeACoffee() {
-        IrisSupportLinks.openBuyMeACoffee()
-    }
-
-    @MainActor @objc public func openWebsite() {
-        IrisSupportLinks.openWebsite()
-    }
-
-    @objc public func openAbout() {
-        NSApp.orderFrontStandardAboutPanel(nil)
-    }
-
-    @objc public func checkForUpdates() {
-        NSApp.activate(ignoringOtherApps: true)
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
-        let alert = NSAlert()
-        alert.messageText = "Iris is up to date"
-        alert.informativeText = "You are currently running version \(appVersion) (Biophilic Sage Edition)."
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
     }
 
     @objc public func openSettings() {
@@ -377,7 +344,6 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
 
         if let win = settingsWindow {
             SettingsViewModel.shared.isWindowOpen = true
-            win.level = .floating
             win.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -387,11 +353,10 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         let hostingController = NSHostingController(rootView: settingsView)
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Iris Settings"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.setContentSize(NSSize(width: 760, height: 650))
-        window.minSize = NSSize(width: 680, height: 540)
+        window.minSize = NSSize(width: 740, height: 520)
         window.center()
-        window.level = .floating
         window.isReleasedWhenClosed = false
         window.delegate = self
 
@@ -401,8 +366,22 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    public func windowDidMiniaturize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === settingsWindow {
+            SettingsViewModel.shared.isWindowOpen = false
+            VideoPlaybackDetector.shared.stopMonitoring()
+        }
+    }
+
+    public func windowDidDeminiaturize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === settingsWindow {
+            SettingsViewModel.shared.isWindowOpen = true
+        }
+    }
+
     public func windowWillClose(_ notification: Notification) {
         if let closedWindow = notification.object as? NSWindow, closedWindow === settingsWindow {
+            VideoPlaybackDetector.shared.stopMonitoring()
             SettingsViewModel.shared.isWindowOpen = false
             SettingsViewModel.shared.resetTransientSearchStateOnClose()
             settingsWindow = nil
@@ -421,24 +400,12 @@ final class MenuBarStatusPanel: NSPanel {
     private var closeGeneration: Int = 0
     private var lastDismissTime: Date = .distantPast
     private let viewModel: PopoverViewModel
-    private let visualEffectView: NSVisualEffectView
 
     init(contentViewController: NSViewController, viewModel: PopoverViewModel) {
         self.viewModel = viewModel
 
-        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 384, height: 316))
-        effect.material = .menu
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = 14
-        effect.layer?.masksToBounds = true
-        effect.layer?.borderWidth = 0.5
-        effect.layer?.borderColor = NSColor(white: 1.0, alpha: 0.14).cgColor
-        self.visualEffectView = effect
-
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 384, height: 316),
+            contentRect: NSRect(origin: .zero, size: PanelLayout.size),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -452,14 +419,8 @@ final class MenuBarStatusPanel: NSPanel {
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.animationBehavior = .none
 
-        contentViewController.view.frame = effect.bounds
-        contentViewController.view.autoresizingMask = [.width, .height]
-        contentViewController.view.wantsLayer = true
-        contentViewController.view.layer?.backgroundColor = NSColor.clear.cgColor
-        contentViewController.view.layer?.isOpaque = false
-
-        effect.addSubview(contentViewController.view)
-        self.contentView = effect
+        self.contentViewController = contentViewController
+        self.setContentSize(PanelLayout.size)
     }
 
     override var canBecomeKey: Bool {
@@ -477,6 +438,7 @@ final class MenuBarStatusPanel: NSPanel {
             if Date().timeIntervalSince(lastDismissTime) < 0.25 {
                 return
             }
+            viewModel.resetNavigation()
             show(relativeTo: button)
         }
     }
@@ -487,8 +449,8 @@ final class MenuBarStatusPanel: NSPanel {
         guard let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
 
         closeGeneration += 1
-        let panelWidth: CGFloat = 384
-        let panelHeight: CGFloat = 340
+        let panelWidth = PanelLayout.size.width
+        let panelHeight = PanelLayout.size.height
 
         var x = buttonFrame.midX - (panelWidth / 2)
         x = max(screen.visibleFrame.minX + 8, min(x, screen.visibleFrame.maxX - panelWidth - 8))
@@ -500,7 +462,6 @@ final class MenuBarStatusPanel: NSPanel {
         self.makeKey()
         self.invalidateShadow()
 
-        // Opens directly in place and slightly expands from top menu bar anchor with spring physics
         viewModel.selectedDateOffset = 0
         viewModel.isPanelOpen = true
         viewModel.triggerOpenAnimation()
@@ -519,7 +480,7 @@ final class MenuBarStatusPanel: NSPanel {
         stopMonitoring()
 
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.10
+            ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.10
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             self.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in

@@ -193,15 +193,17 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
 
     public func playTactilePop() {
         guard AppSettings.shared.tactileSoundDelightsEnabled && AppSettings.shared.soundEnabled else { return }
+        MeetingDetector.shared.checkStatus()
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
-        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
+        if AppSettings.shared.autoMuteSoundWhenVideoPlaying && VideoPlaybackDetector.shared.isVideoPlayingOnScreen() { return }
         playSound(named: "reminder-custom-touch", volume: AppSettings.shared.soundVolume * 0.55, force: true)
     }
 
     public func playTinyWinChime(step: Int = 1) {
         guard AppSettings.shared.tactileSoundDelightsEnabled && AppSettings.shared.soundEnabled else { return }
+        MeetingDetector.shared.checkStatus()
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
-        if VideoPlaybackDetector.shared.isVideoPlayingOnScreen() && AppSettings.shared.autoMuteSoundWhenVideoPlaying { return }
+        if AppSettings.shared.autoMuteSoundWhenVideoPlaying && VideoPlaybackDetector.shared.isVideoPlayingOnScreen() { return }
         // Subtle ascending pentatonic progression across sequential habits or constellation nodes
         let rates: [Float] = [1.0, 1.08, 1.16, 1.26, 1.38]
         let clampedIdx = max(0, min(rates.count - 1, step - 1))
@@ -210,6 +212,7 @@ public final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
 
     public func playShieldSaved() {
         guard AppSettings.shared.soundEnabled else { return }
+        MeetingDetector.shared.checkStatus()
         if MeetingDetector.shared.isMeetingOrRecordingActive { return }
         playSound(named: "reminder-custom-chime", volume: AppSettings.shared.soundVolume * 0.65, force: true)
     }

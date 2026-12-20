@@ -124,7 +124,9 @@ public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
         switch colorTheme {
         case .indigoApricot:
             return ("aurora", "Aurora Glow")
-        case .biophilicSage, .playfulMatcha:
+        case .biophilicSage:
+            return ("horizon", "Horizon")
+        case .playfulMatcha:
             return ("liquid-glass", "Liquid Glass")
         }
     }

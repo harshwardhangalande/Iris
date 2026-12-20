@@ -12,32 +12,32 @@ public enum StatsFlankStyle: String, CaseIterable, Identifiable {
 
     public var title: String {
         switch self {
-        case .breakdown: return "Ring Breakdown"
+        case .breakdown: return "Daily Summary"
         case .sparkline: return "7-Day Sparkline"
         case .legend: return "Activity Legend"
-        case .minimal: return "Minimal (None)"
+        case .minimal: return "Minimal"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .breakdown: return "Compliance & Habit counts"
+        case .breakdown: return "Breaks & habits"
         case .sparkline: return "7-day bars & weekly peak"
-        case .legend: return "Shape & color ring key"
-        case .minimal: return "Centered Living Iris only"
+        case .legend: return "Symbols & late intervals"
+        case .minimal: return "Score & flower"
         }
     }
 
     public var description: String {
         switch self {
         case .breakdown:
-            return "Flanks the Living Iris with large Break Compliance (%) and Micro-Habit counter cards."
+            return "See your screen score, the share of breaks taken and your daily habit count."
         case .sparkline:
-            return "Flanks the Living Iris with a 7-day trend bar chart and your weekly peak score & active-day summary."
+            return "See the last seven daily scores and your best score for that week beside the flower."
         case .legend:
-            return "Flanks the Living Iris with a color- and shape-coded metric key beside the gauge."
+            return "Show a symbol for each metric and the number of overtime intervals."
         case .minimal:
-            return "Displays only the centered Living Iris eye gauge with open Liquid Glass breathing room."
+            return "Keep just the score and Iris in Bloom above your daily totals."
         }
     }
 
@@ -456,6 +456,22 @@ public final class AppSettings: ObservableObject {
 
     @Published public var tactileSoundDelightsEnabled: Bool {
         didSet { defaults.set(tactileSoundDelightsEnabled, forKey: Keys.tactileSoundDelightsEnabled) }
+    }
+
+    // Persist only on a clean install. Older installations rely on the original
+    // implicit defaults even when a particular switch has never been touched.
+    static func prepareFirstRun(in defaults: UserDefaults) {
+        guard !defaults.bool(forKey: Keys.reminderAnimationMigratedV2),
+              defaults.object(forKey: OnboardingManager.Keys.completedVersion) == nil,
+              !OnboardingManager.hasLegacyUserData(in: defaults) else { return }
+        let optionalActions = [
+            Keys.blinkReminderEnabled, Keys.postureReminderEnabled, Keys.waterReminderEnabled,
+            Keys.stretchReminderEnabled, Keys.deepBreathReminderEnabled,
+            Keys.pauseMediaOnBreak, Keys.autoMuteAudioOnBreak
+        ]
+        for key in optionalActions where defaults.object(forKey: key) == nil {
+            defaults.set(false, forKey: key)
+        }
     }
 
     internal init(defaults d: UserDefaults = .standard) {

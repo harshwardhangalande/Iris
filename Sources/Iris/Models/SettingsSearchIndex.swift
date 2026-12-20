@@ -118,15 +118,15 @@ public enum SettingsSearchIndex {
         ),
         SettingsSearchItem(
             id: "general.statsFlankLayout",
-            title: "Popover Living Iris Flank Layout",
-            subtitle: "Menu bar popover ring stats flanking style",
-            keywords: ["popover", "living iris", "flank", "layout", "breakdown", "sparkline", "legend", "minimal", "gauge"],
+            title: "Stats Popover Layout",
+            subtitle: "Iris in Bloom and daily stats in the menu bar",
+            keywords: ["popover", "iris in bloom", "flower", "living iris", "flank", "layout", "breakdown", "sparkline", "legend", "minimal", "gauge"],
             target: SettingsSearchTarget(section: .general, anchorID: "general.statsFlankLayout")
         ),
         SettingsSearchItem(
             id: "general.restShields",
             title: "Rest Shields (Streak Protection)",
-            subtitle: "Habit Psychology & Rest Shields",
+            subtitle: "Streak protection",
             keywords: ["streak", "shield", "protection", "habit", "psychology", "save streak"],
             target: SettingsSearchTarget(section: .general, anchorID: "general.restShields")
         ),
@@ -154,37 +154,23 @@ public enum SettingsSearchIndex {
         SettingsSearchItem(
             id: "general.autoStartOnLaunch",
             title: "Automatically start counter on launch",
-            subtitle: "Begin 20-minute countdown immediately at launch",
+            subtitle: "Start your break timer when Iris opens",
             keywords: ["auto start", "autostart", "counter", "launch", "20 minute", "countdown"],
             target: SettingsSearchTarget(section: .general, anchorID: "general.autoStartOnLaunch")
-        ),
-        SettingsSearchItem(
-            id: "general.disciplineMode",
-            title: "Discipline Mode",
-            subtitle: "Gentle, Firm, or Strict break control",
-            keywords: ["discipline", "gentle", "firm", "strict", "enforcement", "hold to skip", "mode"],
-            target: SettingsSearchTarget(section: .general, anchorID: "general.disciplineMode")
-        ),
-        SettingsSearchItem(
-            id: "general.snoozeLimit",
-            title: "Max snoozes allowed per day",
-            subtitle: "Snooze Limits",
-            keywords: ["snooze", "limit", "daily", "quota", "delay", "5m"],
-            target: SettingsSearchTarget(section: .general, anchorID: "general.snoozeLimit")
         ),
 
         // MARK: - Screen Breaks (Main)
         SettingsSearchItem(
             id: "screenBreaks.shortBreakInterval",
             title: "Show breaks after",
-            subtitle: "Short break interval (20 min, 25 min, 30 min, Custom)",
+            subtitle: "Short break interval (1–720 min)",
             keywords: ["20-20-20", "interval", "cadence", "frequency", "every", "hours", "minutes", "work time", "schedule"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.shortBreakInterval", customizeBreakScreen: false)
         ),
         SettingsSearchItem(
             id: "screenBreaks.shortBreakDuration",
             title: "Break duration",
-            subtitle: "Short break length (15s to 2m)",
+            subtitle: "Short break length (5 seconds to 10 minutes)",
             keywords: ["duration", "length", "seconds", "20s", "short break", "rest time", "how long"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.shortBreakDuration", customizeBreakScreen: false)
         ),
@@ -201,20 +187,6 @@ public enum SettingsSearchIndex {
             subtitle: "Coffee break cadence & duration",
             keywords: ["long break", "coffee", "extended", "deep rest", "cadence"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.longBreaks", customizeBreakScreen: false)
-        ),
-        SettingsSearchItem(
-            id: "screenBreaks.pauseMedia",
-            title: "Pause background media on break",
-            subtitle: "Pause YouTube, video players & music during Look Away",
-            keywords: ["pause", "media", "youtube", "spotify", "music", "video", "playback", "resume"],
-            target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.pauseMedia", customizeBreakScreen: false)
-        ),
-        SettingsSearchItem(
-            id: "screenBreaks.autoMuteVideo",
-            title: "Auto-mute sound when video is playing",
-            subtitle: "Silence break chimes & reminder audio during video playback",
-            keywords: ["mute", "sound", "video", "movie", "stream", "silent", "chimes"],
-            target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.autoMuteVideo", customizeBreakScreen: false)
         ),
         SettingsSearchItem(
             id: "screenBreaks.edgeGlowEnabled",
@@ -250,8 +222,8 @@ public enum SettingsSearchIndex {
         SettingsSearchItem(
             id: "screenBreaks.enforcement",
             title: "Break enforcement",
-            subtitle: "Casual, Balanced, or Hardcore",
-            keywords: ["enforcement", "casual", "balanced", "hardcore", "strict", "discipline", "no skips"],
+            subtitle: "Gentle, Firm or Strict",
+            keywords: ["enforcement", "casual", "balanced", "hardcore", "gentle", "firm", "strict", "discipline", "no skips"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.enforcement", customizeBreakScreen: false)
         ),
         SettingsSearchItem(
@@ -264,21 +236,21 @@ public enum SettingsSearchIndex {
         SettingsSearchItem(
             id: "screenBreaks.doubleEscape",
             title: "Double escape action on break screen",
-            subtitle: "More · Snooze 5m, Skip break, or Do nothing",
+            subtitle: "Firm mode · Choose a double Escape action",
             keywords: ["escape", "esc", "double", "keyboard", "shortcut", "key", "snooze", "skip"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.doubleEscape", customizeBreakScreen: false)
         ),
         SettingsSearchItem(
             id: "screenBreaks.endBreakEarly",
             title: "Let me \"End break\" early if nearly done",
-            subtitle: "More · Early finish button on break overlay",
+            subtitle: "Allow ending a break in the final 5 seconds",
             keywords: ["end early", "early", "finish", "nearly done", "button", "end break"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.endBreakEarly", customizeBreakScreen: false)
         ),
         SettingsSearchItem(
             id: "screenBreaks.breathingGuide",
             title: "Show guided breathing & focus halo on breaks",
-            subtitle: "More · Breathing cue on full-screen overlay",
+            subtitle: "Breathing cue on the break screen",
             keywords: ["breathing", "halo", "focus", "inhale", "exhale", "guided", "relax"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.breathingGuide", customizeBreakScreen: false)
         ),
@@ -301,8 +273,8 @@ public enum SettingsSearchIndex {
         SettingsSearchItem(
             id: "customize.ambientBackground",
             title: "Ambient Background",
-            subtitle: "Customize Break Screen · Liquid Glass, Aurora, Waves, Fireflies, Minimal",
-            keywords: ["ambient", "aurora", "waves", "fireflies", "minimal", "liquid glass", "shader", "background"],
+            subtitle: "Horizon, Liquid Glass, Aurora, Waves, Fireflies and Minimal",
+            keywords: ["ambient", "horizon", "landscape", "lake", "aurora", "waves", "fireflies", "minimal", "liquid glass", "shader", "background"],
             target: SettingsSearchTarget(
                 section: .screenBreaks,
                 anchorID: "customize.ambientBackground",
@@ -346,15 +318,15 @@ public enum SettingsSearchIndex {
         // MARK: - Smart Pause
         SettingsSearchItem(
             id: "smartPause.cameraMic",
-            title: "Pause breaks when Camera or Mic is in use",
-            subtitle: "Auto-detect Zoom, Teams, Google Meet, FaceTime, Webex, Slack",
+            title: "During calls",
+            subtitle: "Active microphone or frontmost calling app",
             keywords: ["camera", "mic", "microphone", "zoom", "teams", "google meet", "facetime", "webex", "slack", "call", "meeting"],
             target: SettingsSearchTarget(section: .smartPause, anchorID: "smartPause.cameraMic")
         ),
         SettingsSearchItem(
             id: "smartPause.screenShare",
             title: "Pause breaks during Screen Sharing or Recording",
-            subtitle: "Suppress full-screen breaks for OBS, QuickTime & meetings",
+            subtitle: "Frontmost meeting or capture app",
             keywords: ["screen share", "screen sharing", "recording", "obs", "quicktime", "present", "presentation"],
             target: SettingsSearchTarget(section: .smartPause, anchorID: "smartPause.screenShare")
         ),
@@ -364,13 +336,6 @@ public enum SettingsSearchIndex {
             subtitle: "Background Media Control",
             keywords: ["pause", "media", "youtube", "audio", "video", "spotify", "resume", "playback"],
             target: SettingsSearchTarget(section: .smartPause, anchorID: "smartPause.pauseMedia")
-        ),
-        SettingsSearchItem(
-            id: "smartPause.autoMuteSound",
-            title: "Auto-mute sound when video is playing",
-            subtitle: "Silence chimes when IINA, VLC, QuickTime, YouTube or Netflix plays",
-            keywords: ["mute", "sound", "video", "iina", "vlc", "quicktime", "youtube", "netflix", "movie"],
-            target: SettingsSearchTarget(section: .smartPause, anchorID: "smartPause.autoMuteSound")
         ),
         SettingsSearchItem(
             id: "smartPause.autoMuteAudioOnBreak",
@@ -425,7 +390,7 @@ public enum SettingsSearchIndex {
         ),
         SettingsSearchItem(
             id: "wellness.motionPreview",
-            title: "SwiftUI Motion & Animation Preview",
+            title: "Animation preview",
             subtitle: "Interactive preview of Blink, Water, Posture, Breath & Stretch",
             keywords: ["motion", "animation", "preview", "chevrons", "canvas", "vectors"],
             target: SettingsSearchTarget(section: .wellness, anchorID: "wellness.motionPreview")
@@ -476,7 +441,7 @@ public enum SettingsSearchIndex {
         // MARK: - Stats
         SettingsSearchItem(
             id: "stats.todayScore",
-            title: "Today's Eye Health Score",
+            title: "Today’s screen score",
             subtitle: "Stats → Today · Living Iris, Streak & Daily Goal",
             keywords: ["today", "score", "eye health", "streak", "goal", "living iris", "ring key"],
             target: SettingsSearchTarget(section: .stats, anchorID: "stats.todayScore", statsSubTab: .today)
@@ -504,7 +469,7 @@ public enum SettingsSearchIndex {
         ),
         SettingsSearchItem(
             id: "stats.overallScore",
-            title: "Overall Eye Health Score",
+            title: "Overall screen score",
             subtitle: "Stats → Overall Score · Cumulative multi-day benchmark",
             keywords: ["overall", "all-time", "cumulative", "average", "lifetime"],
             target: SettingsSearchTarget(section: .stats, anchorID: "stats.overallScore", statsSubTab: .overall)
@@ -522,13 +487,6 @@ public enum SettingsSearchIndex {
             subtitle: "Stats → Month's Report · Calendar & monthly compliance",
             keywords: ["month", "monthly", "report", "calendar", "daily breakdown", "history"],
             target: SettingsSearchTarget(section: .stats, anchorID: "stats.monthlyReport", statsSubTab: .monthly)
-        ),
-        SettingsSearchItem(
-            id: "stats.monthlyDiagnostics",
-            title: "Monthly Testing & Diagnostics",
-            subtitle: "Stats → Month's Report · Generate sample month history",
-            keywords: ["sample", "generate", "diagnostics", "test data", "seed", "month"],
-            target: SettingsSearchTarget(section: .stats, anchorID: "stats.monthlyDiagnostics", statsSubTab: .monthly)
         ),
         SettingsSearchItem(
             id: "stats.scoringRules",
@@ -661,7 +619,13 @@ public enum SettingsSearchIndex {
             keywords: ["replay", "welcome", "tour", "onboarding", "intro", "walkthrough", "setup"],
             target: SettingsSearchTarget(section: .about, anchorID: "about.replayTour")
         )
-    ]
+    ].filter { item in
+        #if IRIS_SANDBOX
+        return item.target.section != .lockScreen && !["smartPause.pauseMedia", "smartPause.autoMuteAudioOnBreak"].contains(item.id)
+        #else
+        return true
+        #endif
+    }
 
     /// Normalizes text for case- and diacritic-insensitive matching.
     public static func normalize(_ text: String) -> String {

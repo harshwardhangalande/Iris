@@ -113,6 +113,15 @@ public final class PopoverViewModel: ObservableObject {
         selectedDateOffset += 1
     }
 
+    func resetNavigation(tab: String = "Now") {
+        selectedTab = tab
+        selectedDateOffset = 0
+        selectedCalendarMonthDate = Date()
+        showMonthCalendarView = false
+        showIdentityRankChart = false
+        showScreenScoreExplainer = false
+    }
+
     public func triggerOpenAnimation() {
         openCount &+= 1
     }
@@ -123,14 +132,14 @@ public struct VisualEffectBlur: NSViewRepresentable {
     public var material: NSVisualEffectView.Material = .menu
     public var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
     public var state: NSVisualEffectView.State = .active
-    public var cornerRadius: CGFloat = 14
+    public var cornerRadius: CGFloat = IrisDesign.legacyBlurRadius
     public var alpha: CGFloat = 1.0
 
     public init(
         material: NSVisualEffectView.Material = .menu,
         blendingMode: NSVisualEffectView.BlendingMode = .behindWindow,
         state: NSVisualEffectView.State = .active,
-        cornerRadius: CGFloat = 14,
+        cornerRadius: CGFloat = IrisDesign.legacyBlurRadius,
         alpha: CGFloat = 1.0
     ) {
         self.material = material
@@ -159,272 +168,6 @@ public struct VisualEffectBlur: NSViewRepresentable {
         nsView.layer?.cornerRadius = cornerRadius
         nsView.layer?.masksToBounds = true
         nsView.alphaValue = alpha
-    }
-}
-
-// Mathematically bounded semicircle arc shape that never overflows its bounding frame
-struct RainbowArc: Shape {
-    var radius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.addArc(
-            center: CGPoint(x: rect.midX, y: rect.maxY),
-            radius: radius,
-            startAngle: .degrees(180),
-            endAngle: .degrees(0),
-            clockwise: false
-        )
-        return p
-    }
-}
-
-// Sleek capsule shape with top speech-bubble notch pointing to rainbow arc
-struct SpeechBubbleNotchShape: Shape {
-    var cornerRadius: CGFloat = 13
-    var notchWidth: CGFloat = 14
-    var notchHeight: CGFloat = 5
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let r = cornerRadius
-        let nw = notchWidth
-        let nh = notchHeight
-
-        p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.midX - nw / 2, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.midX, y: rect.minY - nh))
-        p.addLine(to: CGPoint(x: rect.midX + nw / 2, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-
-        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
-        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-        p.closeSubpath()
-        return p
-    }
-}
-
-// MARK: - Animated Score Number (Real-time count up)
-struct AnimatedScoreText: View, Animatable {
-    var score: Double
-    var isDark: Bool
-
-    var animatableData: Double {
-        get { score }
-        set { score = newValue }
-    }
-
-    var body: some View {
-        let displayScore = min(100, max(0, Int(score.rounded())))
-        Text("\(displayScore)%")
-            .font(.system(size: 13.5, weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .foregroundColor(isDark ? .white : .black)
-    }
-}
-
-// MARK: - Rainbow Gauge View Model
-public final class RainbowGaugeViewModel: ObservableObject {
-    @Published public var outerProgress: CGFloat = 0.0
-    @Published public var middleProgress: CGFloat = 0.0
-    @Published public var innerProgress: CGFloat = 0.0
-    @Published public var animatedScore: Double = 0.0
-
-    private var lastSeenOpenCount: Int = -1
-
-    public init() {}
-
-    @MainActor
-    public func handleUpdate(
-        targetOuter: CGFloat,
-        targetMiddle: CGFloat,
-        targetInner: CGFloat,
-        targetScore: Double,
-        openCount: Int,
-        dateOffset: Int,
-        reduceMotion: Bool
-    ) {
-        if reduceMotion {
-            outerProgress = targetOuter
-            middleProgress = targetMiddle
-            innerProgress = targetInner
-            animatedScore = targetScore
-            lastSeenOpenCount = openCount
-            return
-        }
-
-        let isEntrance = (openCount != lastSeenOpenCount)
-        lastSeenOpenCount = openCount
-
-        let spring = Animation.easeInOut(duration: 0.55)
-
-        if isEntrance {
-            outerProgress = 0.0
-            middleProgress = 0.0
-            innerProgress = 0.0
-            animatedScore = 0.0
-
-            withAnimation(spring) {
-                outerProgress = targetOuter
-                animatedScore = targetScore
-            }
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                withAnimation(spring) {
-                    self?.middleProgress = targetMiddle
-                }
-            }
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) { [weak self] in
-                withAnimation(spring) {
-                    self?.innerProgress = targetInner
-                }
-            }
-        } else {
-            withAnimation(spring) {
-                outerProgress = targetOuter
-                middleProgress = targetMiddle
-                innerProgress = targetInner
-                animatedScore = targetScore
-            }
-        }
-    }
-}
-
-// MARK: - Animated Multi-Arc Rainbow Gauge
-public struct AnimatedRainbowGaugeView: View {
-    @ObservedObject var timerManager = TimerManager.shared
-    @ObservedObject var settings = AppSettings.shared
-    @StateObject private var vm = RainbowGaugeViewModel()
-
-    let currentDisplayStats: DailyStats
-    let isDark: Bool
-    let primaryText: Color
-    let openCount: Int
-    let dateOffset: Int
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    public init(
-        currentDisplayStats: DailyStats,
-        isDark: Bool,
-        primaryText: Color,
-        openCount: Int,
-        dateOffset: Int
-    ) {
-        self.currentDisplayStats = currentDisplayStats
-        self.isDark = isDark
-        self.primaryText = primaryText
-        self.openCount = openCount
-        self.dateOffset = dateOffset
-    }
-
-    private var targetOuter: CGFloat {
-        currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.eyeScore) / 100.0 : (timerManager.isWorkModeActive ? 0.0 : 1.0)
-    }
-
-    private var targetMiddle: CGFloat {
-        currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.breakComplianceRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0)
-    }
-
-    private var targetInner: CGFloat {
-        currentDisplayStats.hasEnoughScreenTime ? CGFloat(currentDisplayStats.wellnessRatio) : (timerManager.isWorkModeActive ? 0.0 : 1.0)
-    }
-
-    private var targetScore: Double {
-        currentDisplayStats.hasEnoughScreenTime ? Double(currentDisplayStats.eyeScore) : 0.0
-    }
-
-    public var body: some View {
-        ZStack(alignment: .bottom) {
-            // Background tracks (faint translucent tracks showing complete semicircle)
-            RainbowArc(radius: 56)
-                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 5.5, lineCap: .round))
-            RainbowArc(radius: 45)
-                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 5.5, lineCap: .round))
-            RainbowArc(radius: 34)
-                .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 5.5, lineCap: .round))
-
-            // Outer Violet Arc (Screen Score trim)
-            RainbowArc(radius: 56)
-                .trim(from: 0, to: min(1.0, max(0.0, vm.outerProgress)))
-                .stroke(
-                    LinearGradient(
-                        colors: [PlayfulColor.grape, PlayfulColor.grapeBevel],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
-                )
-                .opacity((vm.outerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
-
-            // Middle Amber Arc (Break compliance trim - Option A Warm Hearth Amber)
-            RainbowArc(radius: 45)
-                .trim(from: 0, to: min(1.0, max(0.0, vm.middleProgress)))
-                .stroke(
-                    LinearGradient(
-                        colors: [PlayfulColor.secondary, PlayfulColor.secondaryBevel],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
-                )
-                .opacity((vm.middleProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
-
-            // Inner Sage Emerald Arc (Wellness micro-habits trim - Option A Biophilic Primary)
-            RainbowArc(radius: 34)
-                .trim(from: 0, to: min(1.0, max(0.0, vm.innerProgress)))
-                .stroke(
-                    LinearGradient(
-                        colors: [PlayfulColor.primary, PlayfulColor.skyBlue],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
-                )
-                .opacity((vm.innerProgress > 0.005 ? 1.0 : 0.0) * (!timerManager.isWorkModeActive && !currentDisplayStats.hasEnoughScreenTime ? 0.40 : 1.0))
-
-            // Center Display: Clean score percentage when calculated, or "--" placeholder when not available
-            if currentDisplayStats.hasEnoughScreenTime {
-                AnimatedScoreText(score: vm.animatedScore, isDark: isDark)
-                    .padding(.bottom, 5)
-            } else {
-                Text("--")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundColor(isDark ? Color.white.opacity(0.55) : Color.black.opacity(0.45))
-                    .padding(.bottom, 4)
-            }
-        }
-        .frame(width: 124, height: 62)
-        .onAppear {
-            triggerUpdate()
-        }
-        .onChange(of: openCount) { _ in
-            triggerUpdate()
-        }
-        .onChange(of: dateOffset) { _ in
-            triggerUpdate()
-        }
-        .onChange(of: currentDisplayStats) { _ in
-            triggerUpdate()
-        }
-    }
-
-    private func triggerUpdate() {
-        vm.handleUpdate(
-            targetOuter: targetOuter,
-            targetMiddle: targetMiddle,
-            targetInner: targetInner,
-            targetScore: targetScore,
-            openCount: openCount,
-            dateOffset: dateOffset,
-            reduceMotion: reduceMotion
-        )
     }
 }
 
@@ -519,1841 +262,240 @@ public struct NextBreakRingPresentation {
     }
 }
 
+enum PanelLayout {
+    static let size = IrisDesign.Now.panel
+}
+
 public struct MenuBarPopoverView: View {
     @ObservedObject var vm: PopoverViewModel
+    // Keep the last visible stage while a closed panel has no active subscriptions.
+    @StateObject private var bloomMemory: BloomMemory
 
-    public init(vm: PopoverViewModel = .shared) {
+    let settings: AppSettings
+    let timer: TimerManager
+    let stats: StatsManager
+
+    public init(vm: PopoverViewModel = .shared, settings: AppSettings = .shared, timer: TimerManager = .shared, stats: StatsManager = .shared) {
         self.vm = vm
+        self.settings = settings
+        self.timer = timer
+        self.stats = stats
+        _bloomMemory = StateObject(wrappedValue: BloomMemory(stats.todayStats))
     }
 
     public var body: some View {
         Group {
+            // Remove timer subscriptions and both canvases when hidden.
             if vm.isPanelOpen {
-                MenuBarPopoverContentView(vm: vm)
+                PanelContent(vm: vm, settings: settings, timer: timer, stats: stats, bloomMemory: bloomMemory)
             } else {
-                Color.clear
+                IrisDesign.clear
             }
         }
-        .frame(width: 384, height: 340, alignment: .top)
-        .background(Color.clear)
+        .frame(width: PanelLayout.size.width, height: PanelLayout.size.height)
     }
 }
 
-private struct MenuBarPopoverContentView: View {
-    @ObservedObject var timerManager = TimerManager.shared
-    @ObservedObject var stats = StatsManager.shared
-    @ObservedObject var settings = AppSettings.shared
+private struct PanelContent: View {
     @ObservedObject var vm: PopoverViewModel
-
-    @Environment(\.colorScheme) var colorScheme
+    @ObservedObject var settings: AppSettings
+    let timer: TimerManager
+    let stats: StatsManager
+    let bloomMemory: BloomMemory
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let dayLetterFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEEE"
-        return formatter
-    }()
-
-    init(vm: PopoverViewModel) {
-        self.vm = vm
-    }
-
-    private var isDark: Bool {
-        colorScheme == .dark
-    }
-
-    private var primaryText: Color {
-        isDark ? .white : .black
-    }
-
-    private var secondaryText: Color {
-        isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.6)
-    }
-
-    private var mutedText: Color {
-        isDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45)
-    }
-
-    private var iconTint: Color {
-        isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75)
-    }
-
-    private var dividerColor: Color {
-        isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.1)
-    }
-
-    private var ringTrackColor: Color {
-        isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10)
-    }
-
-    private var tileSurfaceBg: Color {
-        isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.06)
-    }
-
-    private var tileBorderColor: Color {
-        isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
-    }
-
-    private var primaryButtonBg: Color {
-        isDark ? Color.white.opacity(0.92) : Color.black.opacity(0.9)
-    }
-
-    private var primaryButtonFg: Color {
-        isDark ? .black : .white
-    }
-
-    private var formattedRemainingTime: String {
-        let seconds = Int(timerManager.timeRemaining)
-        let m = seconds / 60
-        let s = seconds % 60
-        return String(format: "%02d:%02d", m, s)
-    }
-
-    @ViewBuilder
-    private func countdownDigitsText(_ text: String, size: CGFloat, weight: Font.Weight) -> some View {
-        let base = Text(text)
-            .font(.system(size: size, weight: weight, design: .rounded))
-            .monospacedDigit()
-            .foregroundColor(primaryText)
-
-        if #available(macOS 14.0, *) {
-            base
-                .contentTransition(.numericText(countsDown: true))
-                .animation(reduceMotion ? .none : .spring(response: 0.26, dampingFraction: 0.8), value: text)
+    var body: some View {
+        let appearance = IrisDesign.Appearance(
+            dark: scheme == .dark, theme: settings.colorTheme, increasedContrast: contrast == .increased,
+            reduceTransparency: reduceTransparency, reduceMotion: reduceMotion
+        )
+        if vm.selectedTab == "Now" && !vm.showIdentityRankChart {
+            NowPanel(vm: vm, timer: timer, settings: settings, stats: stats, appearance: appearance)
         } else {
-            base
+            PanelStats(vm: vm, settings: settings, stats: stats, timer: timer,
+                       appearance: appearance, bloomMemory: bloomMemory)
         }
     }
+}
 
-    public var body: some View {
-        VStack(spacing: 0) {
-            // Top Navigation Bar (Fixed in place)
-            topBar
-                .frame(height: 30)
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 2)
+struct PanelToolbar: View {
+    private typealias Layout = IrisDesign.Now
+    private typealias Space = IrisDesign.Space
+    let vm: PopoverViewModel
+    let timer: TimerManager
+    let settings: AppSettings
+    let appearance: IrisDesign.Appearance
+    var calendar: (() -> Void)?
 
-            // Tab Content Area (Sliding carousel)
-            GeometryReader { geo in
-                HStack(spacing: 0) {
-                    Group {
-                        if vm.showIdentityRankChart {
-                            IdentityRankChartView(
-                                lifetimeActions: stats.lifetimeRestActionsCount,
-                                isDark: isDark,
-                                compact: true
-                            ) {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    vm.showIdentityRankChart = false
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                        } else {
-                            nowTabView
-                        }
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-
-                    statsTabView
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+    var body: some View {
+        HStack(spacing: Space.tight) {
+            if let calendar {
+                Button(action: calendar) {
+                    Image(systemName: "calendar")
+                        .font(IrisDesign.Icon.toolbar)
+                        .frame(width: Layout.header, height: Layout.header)
+                        .contentShape(Rectangle())
                 }
-                .offset(x: vm.selectedTab == "Now" ? 0 : -geo.size.width)
-                .animation(
-                    reduceMotion ? .none : .spring(response: 0.35, dampingFraction: 0.78),
-                    value: vm.selectedTab
-                )
+                .buttonStyle(PanelNavigationStyle(appearance: appearance))
+                .accessibilityLabel("Monthly calendar")
+                .help("Monthly calendar")
             }
-            .mask(Rectangle().padding(.top, -22))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .frame(width: 384, height: 340, alignment: .top)
-        .background(Color.clear)
-    }
-
-    // MARK: - Top Navigation Bar
-    private var topBar: some View {
-        HStack {
-            topBarLeadingAccessory
-            Spacer()
-            topBarSegmentedTabs
-            Spacer()
-            topBarGearButton
-        }
-    }
-
-    private var topBarLeadingAccessory: some View {
-        let transitionAnim: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.2)
-        let toggleTransition: AnyTransition = reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.88))
-
-        return ZStack(alignment: .leading) {
-            if vm.selectedTab == "Stats" {
-                topBarCalendarButton
-                    .transition(toggleTransition)
-            } else {
-                BuyMeACoffeeButton(style: .popoverTile, isAnimating: vm.isPanelOpen)
-                    .transition(toggleTransition)
-            }
-        }
-        .frame(width: 88, height: 30, alignment: .leading)
-        .animation(transitionAnim, value: vm.selectedTab)
-    }
-
-    private var topBarCalendarButton: some View {
-        let active = vm.showMonthCalendarView
-        let bgFill: Color = active ? PlayfulColor.primary.opacity(0.16) : (isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
-        let border: Color = active ? PlayfulColor.primary.opacity(0.42) : (isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-        let openAnim: Animation? = reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80)
-        let scaleAnim: Animation? = reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72)
-
-        return Button(action: {
-            HapticFeedbackService.shared.buttonTap()
-            withAnimation(openAnim) {
-                vm.showScreenScoreExplainer = false
-                vm.showMonthCalendarView.toggle()
-                if vm.showMonthCalendarView {
-                    let cal = POSIXDateFormatters.gregorianCalendar
-                    vm.selectedCalendarMonthDate = cal.date(byAdding: .day, value: vm.selectedDateOffset, to: Date()) ?? Date()
-                }
-            }
-        }) {
-            Image(systemName: "calendar")
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundColor(active ? PlayfulColor.primary : iconTint)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).fill(bgFill))
-                .overlay(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).strokeBorder(border, lineWidth: active ? 0.9 : 0.5))
-                .contentShape(Rectangle())
-                .scaleEffect(active && !reduceMotion ? 1.04 : 1.0)
-        }
-        .buttonStyle(.plain)
-        .help(active ? "Close Monthly Calendar" : "View Monthly Insights Calendar")
-        .animation(scaleAnim, value: vm.showMonthCalendarView)
-    }
-
-    private var topBarSegmentedTabs: some View {
-        let thumbFill: Color = isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.11)
-        let thumbStroke: Color = Color.white.opacity(isDark ? 0.16 : 0.24)
-        let trackFill: Color = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
-        let trackStroke: Color = isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.08)
-        let slideAnim: Animation? = reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.74)
-
-        return ZStack(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                .fill(thumbFill)
-                .frame(width: 54, height: 23)
-                .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(thumbStroke, lineWidth: 0.5))
-                .offset(x: vm.selectedTab == "Now" ? 0 : 56)
-                .animation(slideAnim, value: vm.selectedTab)
-
-            HStack(spacing: 2) {
-                tabButton(title: "Now", isSelected: vm.selectedTab == "Now") {
-                    vm.selectedTab = "Now"
-                }
-
-                tabButton(title: "Stats", isSelected: vm.selectedTab == "Stats") {
-                    vm.selectedTab = "Stats"
-                }
-            }
-        }
-        .padding(3)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(trackFill))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(trackStroke, lineWidth: 0.5))
-    }
-
-    private var topBarGearButton: some View {
-        let bgFill: Color = isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
-        let border: Color = isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
-
-        return HStack {
-            Button(action: {
-                openGearMenu()
-            }) {
+            Button {
+                MenuBarManager.shared.openSettings()
+            } label: {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(iconTint)
-                    .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).fill(bgFill))
-                    .overlay(RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous).strokeBorder(border, lineWidth: 0.5))
-            }
-            .buttonStyle(.plain)
-            .help("Settings & Quick Actions")
-        }
-        .frame(width: 88, height: 30, alignment: .trailing)
-    }
-
-    private func tabButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: {
-            HapticFeedbackService.shared.tabSwitch()
-            action()
-        }) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundColor(isSelected ? primaryText : secondaryText)
-                .frame(width: 54)
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .satisfyingPopOnHover()
-    }
-
-    // MARK: - Now Tab
-    private var nowTabView: some View {
-        VStack(spacing: 0) {
-            if !timerManager.isWorkModeActive {
-                stoppedClassicNowView
-            } else {
-                runningNowView
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, timerManager.isWorkModeActive ? 6 : 2)
-        .padding(.bottom, timerManager.isWorkModeActive ? 14 : 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var stoppedClassicNowView: some View {
-        VStack(spacing: 12) {
-            Spacer(minLength: 6)
-
-            ZStack {
-                Circle()
-                    .stroke(isDark ? Color.white.opacity(0.4) : Color.black.opacity(0.35), lineWidth: 2)
-                    .frame(width: 28, height: 28)
-
-                Circle()
-                    .fill(isDark ? Color.white.opacity(0.7) : Color.black.opacity(0.65))
-                    .frame(width: 8, height: 8)
-            }
-
-            Text("Start Iris to enable screen breaks and\nwellness reminders")
-                .font(.system(size: 13, weight: .regular, design: .rounded))
-                .foregroundColor(secondaryText)
-                .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .padding(.horizontal, 20)
-
-            Button(action: {
-                HapticFeedbackService.shared.buttonTap()
-                timerManager.startWorkMode()
-            }) {
-                Text("Start Iris")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundColor(primaryButtonFg)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(Capsule().fill(primaryButtonBg))
-            }
-            .buttonStyle(.plain)
-            .satisfyingPopOnHover()
-            .padding(.horizontal, 16)
-
-            Spacer(minLength: 10)
-        }
-    }
-
-    private var runningNowView: some View {
-        let nowGoal = IrisGoalPresentation.format(completed: stats.todayStats.breaksCompleted, goal: settings.dailyBreakGoal)
-        let hasSnoozes = stats.remainingSnoozesToday > 0
-        let streakDays = stats.currentStreakDays
-        let streakValue = "\(streakDays) \(streakDays == 1 ? "day" : "days")"
-
-        return VStack(spacing: 12) {
-            nowHeroSection
-
-            nowActionsRow(hasSnoozes: hasSnoozes)
-
-            HStack(spacing: 8) {
-                nowStatTile(
-                    value: stats.todayStats.formattedWorkTime,
-                    caption: "Screen time",
-                    icon: "hourglass",
-                    iconColor: PlayfulColor.primary,
-                    showsGoalCheck: false,
-                    backgroundColor: tileSurfaceBg,
-                    borderColor: tileBorderColor,
-                    accessibilityText: "Screen time today: \(stats.todayStats.formattedWorkTime)"
-                )
-
-                nowStatTile(
-                    value: "\(stats.todayStats.breaksCompleted)/\(settings.dailyBreakGoal)",
-                    caption: "Breaks",
-                    icon: nowGoal.isGoalHit ? "checkmark.circle.fill" : "cup.and.saucer.fill",
-                    iconColor: nowGoal.isGoalHit ? PlayfulColor.primary : secondaryText,
-                    showsGoalCheck: nowGoal.isGoalHit,
-                    backgroundColor: nowGoal.isGoalHit
-                        ? PlayfulColor.primary.opacity(isDark ? 0.16 : 0.11)
-                        : tileSurfaceBg,
-                    borderColor: nowGoal.isGoalHit
-                        ? PlayfulColor.primary.opacity(0.36)
-                        : tileBorderColor,
-                    accessibilityText: "Breaks today: \(stats.todayStats.breaksCompleted) of \(settings.dailyBreakGoal)\(nowGoal.isGoalHit ? ", daily goal reached" : "")"
-                )
-
-                nowStatTile(
-                    value: streakValue,
-                    caption: "Streak",
-                    icon: "flame.fill",
-                    iconColor: streakDays > 0 ? PlayfulColor.secondary : secondaryText,
-                    showsGoalCheck: false,
-                    backgroundColor: streakDays > 0
-                        ? PlayfulColor.secondary.opacity(isDark ? 0.14 : 0.10)
-                        : tileSurfaceBg,
-                    borderColor: streakDays > 0
-                        ? PlayfulColor.secondary.opacity(0.32)
-                        : tileBorderColor,
-                    accessibilityText: "Current streak: \(streakValue)"
-                )
-            }
-
-            VStack(spacing: 8) {
-                Rectangle()
-                    .fill(dividerColor)
-                    .frame(height: 1)
-
-                HStack(spacing: 8) {
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        timerManager.advanceSkipUpcomingBreak()
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "forward.fill")
-                                .font(.system(size: 8.5, weight: .semibold))
-                            Text("Skip upcoming break (-4 pts)")
-                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                        }
-                        .foregroundColor(mutedText)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Skip upcoming break, costs 4 points")
-
-                    Spacer(minLength: 8)
-
-                    Button(action: {
-                        HapticFeedbackService.shared.buttonTap()
-                        timerManager.stopWorkMode()
-                    }) {
-                        Text("Stop Iris")
-                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                            .foregroundColor(mutedText)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Stop Iris break timer")
-                }
-            }
-        }
-    }
-
-    private var nowHeroSection: some View {
-        let remainingWholeSeconds = max(0, Int(timerManager.timeRemaining))
-        let ringProgress = NextBreakRingPresentation.progress(
-            timeRemaining: TimeInterval(remainingWholeSeconds),
-            totalInterval: max(timerManager.currentWorkInterval, timerManager.timeRemaining)
-        )
-        let ringColors: [Color] = [PlayfulColor.primary, PlayfulColor.skyBlue]
-        let ringGlow = PlayfulColor.primary.opacity(isDark ? 0.18 : 0.10)
-        let topCaption: String = {
-            switch timerManager.state {
-            case .working: return "Next break"
-            case .paused: return "Paused"
-            case .idle: return "Idle"
-            case .inBreak(let type): return type.title
-            }
-        }()
-        let subtitleCaption = NextBreakRingPresentation.breakTypeCaption(for: timerManager.nextBreakType, settings: settings)
-        let ringAccessibilityLabel = NextBreakRingPresentation.accessibleCountdownLabel(
-            secondsRemaining: timerManager.timeRemaining,
-            state: timerManager.state
-        )
-        let ringAccessibilityValue = NextBreakRingPresentation.accessibleBreakTypeLabel(
-            for: timerManager.nextBreakType,
-            settings: settings
-        )
-
-        return ZStack {
-            IrisProgressRingView(
-                diameter: 126,
-                lineWidth: 6.5,
-                progress: ringProgress,
-                colors: ringColors,
-                trackColor: ringTrackColor,
-                glowColor: ringGlow,
-                glowRadius: 4
-            )
-            .animation(
-                (reduceMotion || !vm.isPanelOpen) ? .none : .easeOut(duration: 0.30),
-                value: remainingWholeSeconds
-            )
-
-            VStack(spacing: 0) {
-                Text(topCaption)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-
-                countdownDigitsText(formattedRemainingTime, size: 40, weight: .semibold)
-                    .padding(.vertical, -2)
-
-                Text(subtitleCaption)
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.80)
-                    .frame(maxWidth: 94)
-            }
-        }
-        .frame(width: 126, height: 126)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ringAccessibilityLabel)
-        .accessibilityValue(ringAccessibilityValue)
-        .frame(maxWidth: .infinity)
-        .frame(height: 126)
-    }
-
-    private func nowActionsRow(hasSnoozes: Bool) -> some View {
-        let cornerRadius: CGFloat = 12
-        let snoozeTitle = hasSnoozes ? "Snooze 5m" : "No Snoozes"
-        let snoozeCaption = "\(stats.remainingSnoozesToday) left"
-
-        return HStack(spacing: 10) {
-            Button(action: {
-                HapticFeedbackService.shared.buttonTap()
-                timerManager.triggerBreak(type: timerManager.nextBreakType)
-            }) {
-                Text("Take Break Now")
-                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(primaryButtonFg)
-                    .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)
-                    .background(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(primaryButtonBg)
-                    )
-            }
-            .buttonStyle(.plain)
-            .satisfyingPopOnHover()
-            .accessibilityLabel("Take break now")
-
-            Button(action: {
-                HapticFeedbackService.shared.buttonTap()
-                timerManager.snoozeBreak(seconds: 300)
-            }) {
-                VStack(spacing: 1) {
-                    Text(snoozeTitle)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    Text(snoozeCaption)
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(secondaryText)
-                }
-                .foregroundColor(primaryText)
-                .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)
-                .background(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(tileSurfaceBg)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(tileBorderColor, lineWidth: 0.75)
-                )
-            }
-            .buttonStyle(.plain)
-            .disabled(!hasSnoozes)
-            .opacity(hasSnoozes ? 1.0 : 0.45)
-            .satisfyingPopOnHover()
-            .accessibilityLabel("Snooze 5 minutes, \(stats.remainingSnoozesToday) left today")
-        }
-    }
-
-    private func nowStatTile(
-        value: String,
-        caption: String,
-        icon: String,
-        iconColor: Color,
-        showsGoalCheck: Bool,
-        backgroundColor: Color,
-        borderColor: Color,
-        accessibilityText: String
-    ) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                if showsGoalCheck {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundColor(PlayfulColor.primary)
-                }
-                Text(value)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-
-            HStack(spacing: 3.5) {
-                Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundColor(iconColor)
-                Text(caption)
-                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
-        .padding(.horizontal, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(backgroundColor)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: 0.75)
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-    }
-
-    private func featureBadge(icon: String, text: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon)
-                .font(.system(size: 8.5))
-                .foregroundColor(PlayfulColor.mintGreen)
-            Text(text)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .foregroundColor(secondaryText.opacity(0.85))
-        }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(
-            Capsule()
-                .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-        )
-    }
-
-    // MARK: - Stats Tab (Screenshots 2 & 4)
-    private var statsTabView: some View {
-        ZStack(alignment: .top) {
-            if vm.showScreenScoreExplainer {
-                LivingIrisRingKeyView(
-                    displayStats: stats.stats(for: vm.selectedDateOffset),
-                    isDark: isDark,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText
-                ) {
-                    withAnimation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.82)) {
-                        vm.showScreenScoreExplainer = false
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 4)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .center)))
-            } else if vm.showMonthCalendarView {
-                monthCalendarView
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)).combined(with: .offset(y: -6)),
-                                removal: .opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading))
-                            )
-                    )
-            } else {
-                normalStatsView
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
-            }
-        }
-        .animation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80), value: vm.showMonthCalendarView)
-        .animation(reduceMotion ? .none : .spring(response: 0.30, dampingFraction: 0.82), value: vm.showScreenScoreExplainer)
-    }
-
-    // MARK: - Monthly Calendar Insights View (Inline 384x296)
-    private var monthCalendarView: some View {
-        let report = stats.monthlyReport(for: vm.selectedCalendarMonthDate)
-        let cal = POSIXDateFormatters.gregorianCalendar
-        let firstDate = cal.date(from: DateComponents(year: report.year, month: report.month, day: 1)) ?? Date()
-        let firstWeekday = cal.component(.weekday, from: firstDate) // 1 = Sun
-        let leadingSpaces = max(0, firstWeekday - 1)
-        let totalCells = leadingSpaces + report.daysInMonth
-        let weekRows = Int(ceil(Double(totalCells) / 7.0))
-        let cellHeight: CGFloat = weekRows >= 6 ? 19.0 : 22.0
-        let gridSpacing: CGFloat = weekRows >= 6 ? 2.5 : 3.5
-
-        return VStack(spacing: 5) {
-            monthCalendarHeaderBar(report: report)
-            monthCalendarInsightsStrip(report: report)
-            monthCalendarWeekdayRow
-            monthCalendarGrid(
-                report: report,
-                leadingSpaces: leadingSpaces,
-                cellHeight: cellHeight,
-                gridSpacing: gridSpacing
-            )
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.035))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
-        )
-        .padding(.horizontal, 14)
-        .padding(.top, 2)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private func monthCalendarHeaderBar(report: MonthStatsReport) -> some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Button(action: {
-                    HapticFeedbackService.shared.dateStep()
-                    withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
-                        vm.stepCalendarMonth(-1)
-                    }
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(secondaryText)
-                        .frame(width: 24, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Previous Month")
-
-                Text(report.monthTitle)
-                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                    .foregroundColor(primaryText)
-
-                Button(action: {
-                    if vm.canStepCalendarMonthForward {
-                        HapticFeedbackService.shared.dateStep()
-                        withAnimation(reduceMotion ? .none : .easeInOut(duration: 0.16)) {
-                            vm.stepCalendarMonth(1)
-                        }
-                    }
-                }) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(vm.canStepCalendarMonthForward ? secondaryText : secondaryText.opacity(0.25))
-                        .frame(width: 24, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .allowsHitTesting(vm.canStepCalendarMonthForward)
-                .help("Next Month")
-            }
-
-            Spacer()
-
-            if vm.canStepCalendarMonthForward || vm.selectedDateOffset != 0 {
-                Button(action: {
-                    HapticFeedbackService.shared.dateStep()
-                    withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                        vm.selectedCalendarMonthDate = Date()
-                        vm.selectedDateOffset = 0
-                        vm.showMonthCalendarView = false
-                    }
-                }) {
-                    Text("Today")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                        .foregroundColor(PlayfulColor.primary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                                .fill(PlayfulColor.primary.opacity(0.14))
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Jump to Today's Score")
-            }
-
-            Button(action: {
-                withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                    vm.showMonthCalendarView = false
-                }
-            }) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 13.5))
-                    .foregroundColor(secondaryText)
-                    .frame(width: 22, height: 22)
+                    .font(IrisDesign.Icon.toolbar)
+                    .frame(width: Layout.header, height: Layout.header)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .help("Back to Daily Stats")
+            .buttonStyle(PanelNavigationStyle(appearance: appearance))
+            .keyboardShortcut(",", modifiers: .command)
+            .accessibilityLabel("Settings")
+            .help("Settings")
+            PanelMenu(vm: vm, timer: timer, settings: settings)
         }
+        .padding(.horizontal, Space.tight)
+        .modifier(IrisDesign.Glass(shape: IrisDesign.Radius.capsule, role: .toolbar, appearance: appearance))
     }
+}
 
-    private func monthCalendarInsightsStrip(report: MonthStatsReport) -> some View {
-        HStack(spacing: 5) {
-            monthInsightChip(
-                value: report.averageEyeScore > 0 ? "\(report.averageEyeScore)%" : "--",
-                label: "Avg Score",
-                icon: "sparkles",
-                tint: report.averageEyeScore > 0 ? report.overallIndexLevel.accentColor : secondaryText
-            )
-            monthInsightChip(
-                value: report.formattedTotalWorkTime,
-                label: "\(report.activeDaysCount)d Active",
-                icon: "hourglass",
-                tint: PlayfulColor.primary
-            )
-            monthInsightChip(
-                value: "\(report.totalBreaksCompleted)",
-                label: "Rests",
-                icon: "cup.and.saucer.fill",
-                tint: PlayfulColor.secondary
-            )
-            monthInsightChip(
-                value: "\(report.totalWellnessCompleted)",
-                label: "Habits",
-                icon: "leaf.fill",
-                tint: PlayfulColor.primary
-            )
-        }
-    }
+struct PanelActionStyle: ButtonStyle {
+    let appearance: IrisDesign.Appearance
+    let primary: Bool
+    @Environment(\.isEnabled) private var enabled
 
-    private var monthCalendarWeekdayRow: some View {
-        let weekdaySymbols = ["S", "M", "T", "W", "T", "F", "S"]
-        return HStack(spacing: 4) {
-            ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, sym in
-                Text(sym)
-                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                    .foregroundColor(mutedText)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-    }
-
-    private func monthCalendarGrid(
-        report: MonthStatsReport,
-        leadingSpaces: Int,
-        cellHeight: CGFloat,
-        gridSpacing: CGFloat
-    ) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-        return LazyVGrid(columns: columns, spacing: gridSpacing) {
-            ForEach(0..<leadingSpaces, id: \.self) { _ in
-                Color.clear
-                    .frame(height: cellHeight)
-            }
-
-            ForEach(1...report.daysInMonth, id: \.self) { day in
-                monthCalendarDayCell(day: day, report: report, cellHeight: cellHeight)
-            }
-        }
-    }
-
-    private func monthCalendarDayCell(day: Int, report: MonthStatsReport, cellHeight: CGFloat) -> some View {
-        let dayOffset = PopoverViewModel.dayOffsetFromToday(year: report.year, month: report.month, day: day)
-        let isToday = (dayOffset == 0)
-        let isSelected = (dayOffset == vm.selectedDateOffset)
-        let isFuture = (dayOffset ?? 1) > 0
-        let dayStat: DailyStats = (day - 1 < report.dailyStats.count)
-            ? report.dailyStats[day - 1]
-            : DailyStats(dateString: String(format: "%04d-%02d-%02d", report.year, report.month, day))
-        let isActive = !isFuture && (dayStat.workTimeSeconds > 0 || dayStat.totalBreaksScheduled > 0)
-
-        let textWeight: Font.Weight = (isToday || isSelected) ? .heavy : (isActive ? .bold : .medium)
-        let textColor: Color = {
-            if isFuture { return mutedText.opacity(0.45) }
-            if isToday { return PlayfulColor.primary }
-            if isActive { return primaryText }
-            return secondaryText.opacity(0.72)
-        }()
-        let fillColor: Color = {
-            if dayStat.hasEnoughScreenTime && !isFuture {
-                return dayStat.indexLevel.accentColor.opacity(isDark ? 0.20 : 0.15)
-            }
-            if isActive {
-                return PlayfulColor.primary.opacity(isDark ? 0.12 : 0.09)
-            }
-            return isDark ? Color.white.opacity(0.035) : Color.black.opacity(0.025)
-        }()
-        let borderColor: Color = {
-            if isToday { return PlayfulColor.primary.opacity(0.85) }
-            if isSelected { return isDark ? Color.white.opacity(0.45) : Color.black.opacity(0.35) }
-            return Color.clear
-        }()
-        let helpText: String = {
-            if isFuture { return "Upcoming day" }
-            if dayStat.hasEnoughScreenTime {
-                return "\(dayStat.dateString): \(dayStat.eyeScore)% \(dayStat.indexLevel.title) · \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)"
-            }
-            if isActive {
-                return "\(dayStat.dateString): \(dayStat.breaksCompleted) rests · \(dayStat.formattedWorkTime)"
-            }
-            return "\(dayStat.dateString): No activity recorded"
-        }()
-
-        return Button(action: {
-            guard let offset = dayOffset, offset <= 0 else { return }
-            HapticFeedbackService.shared.dateStep()
-            withAnimation(reduceMotion ? .none : .spring(response: 0.34, dampingFraction: 0.80)) {
-                vm.selectedDateOffset = offset
-                vm.showMonthCalendarView = false
-            }
-        }) {
-            HStack(spacing: 2) {
-                Text("\(day)")
-                    .font(.system(size: 9.5, weight: textWeight, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(textColor)
-
-                if dayStat.hasEnoughScreenTime && !isFuture {
-                    Circle()
-                        .fill(dayStat.indexLevel.accentColor)
-                        .frame(width: 4, height: 4)
-                } else if isActive {
-                    Circle()
-                        .fill(PlayfulColor.primary.opacity(0.55))
-                        .frame(width: 3.5, height: 3.5)
+    func makeBody(configuration: Configuration) -> some View {
+        let ink = primary ? appearance.onAccent : (enabled ? appearance.primary : appearance.secondary)
+        configuration.label
+            .foregroundStyle(ink)
+            .modifier(IrisDesign.Glass(shape: IrisDesign.Radius.capsule, role: primary ? .prominent : .popoverAction,
+                                       appearance: appearance))
+            .overlay {
+                if configuration.isPressed {
+                    IrisDesign.Radius.capsule.fill(appearance.press).allowsHitTesting(false)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: cellHeight)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                    .fill(fillColor)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: (isToday || isSelected) ? 1.0 : 0.0)
-            )
-        }
-        .buttonStyle(.plain)
-        .disabled(isFuture)
-        .help(helpText)
+            .animation(appearance.motion(IrisDesign.Motion.press), value: configuration.isPressed)
     }
+}
 
-    private func monthInsightChip(value: String, label: String, icon: String, tint: Color) -> some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundColor(tint)
-                Text(value)
-                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+struct PanelNavigationStyle: ButtonStyle {
+    let appearance: IrisDesign.Appearance
+    private final class Hover: ObservableObject { @Published var active = false }
+    @StateObject private var hover = Hover()
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                if configuration.isPressed || hover.active {
+                    RoundedRectangle(cornerRadius: IrisDesign.Radius.small, style: .continuous)
+                        .fill(configuration.isPressed ? appearance.press : appearance.hover)
+                }
             }
-            Text(label)
-                .font(.system(size: 7.5, weight: .semibold, design: .rounded))
-                .foregroundColor(secondaryText)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 3.5)
-        .padding(.horizontal, 3)
-        .background(
-            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-        )
+            .animation(appearance.motion(IrisDesign.Motion.press), value: configuration.isPressed)
+            .animation(appearance.motion(IrisDesign.Motion.hover), value: hover.active)
+            .onHover { hover.active = $0 }
     }
+}
 
-    private var normalStatsView: some View {
-        let currentDisplayStats = stats.stats(for: vm.selectedDateOffset)
-        let irisMood = LivingIrisMood.from(stats: currentDisplayStats)
-        let goalInfo = IrisGoalPresentation.format(completed: currentDisplayStats.breaksCompleted, goal: settings.dailyBreakGoal)
+struct PanelMenu: View {
+    @ObservedObject var vm: PopoverViewModel
+    @ObservedObject var timer: TimerManager
+    @ObservedObject var settings: AppSettings
 
-        return VStack(spacing: 6) {
-            statsHeroSanctuaryCard(currentDisplayStats: currentDisplayStats, irisMood: irisMood)
-            statsStreakAndGoalRow(goalInfo: goalInfo)
+    var body: some View {
+        let target = IrisDesign.Now.header
+        Menu {
+            if timer.state == .working {
+                Menu("Pause timer") {
+                    ForEach([15, 30, 60], id: \.self) { minutes in
+                        Button("For \(minutes) minutes") { timer.pause(duration: Double(minutes * 60)) }
+                    }
+                    Button("Until I resume") { timer.pause() }
+                }
+                if settings.discipline != .strict {
+                    Button("Skip next break (−4 points)") { timer.advanceSkipUpcomingBreak() }
+                }
+            }
+            if !timer.isTakingBreak {
+                Button(timer.isWorkModeActive ? "Stop Iris" : "Start Iris") { timer.toggleWorkMode() }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+            }
+            Divider()
+            Button("View stats") { vm.resetNavigation(tab: "Stats") }
+            Button("Identity ranks") {
+                vm.resetNavigation()
+                vm.showIdentityRankChart = true
+            }
+            Toggle("Show timer in menu bar", isOn: $settings.showMenuBarTimer)
+            Toggle("Protect streak on days off", isOn: $settings.isCrunchPauseEnabled)
+            Menu("Reset history") {
+                Button("Reset today…") { MenuBarManager.shared.resetTodayStatsFromMenu() }
+                Button("Reset all history…") { MenuBarManager.shared.resetAllStatsFromMenu() }
+            }
+            Divider()
+            Button("About Iris") { MenuBarManager.shared.openSettingsTab(section: .about) }
+            Button("Help") { MenuBarManager.shared.openDocs() }
+            #if !IRIS_SANDBOX
+            Button("View latest release…") { MenuBarManager.shared.openReleases() }
+            #endif
+            Divider()
+            Button("Quit Iris") { MenuBarManager.shared.quitApp() }.keyboardShortcut("q")
+        } label: {
+            Image(systemName: "ellipsis").font(IrisDesign.Icon.toolbar)
+                .frame(width: target, height: target).contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More options")
+        .help("More options")
+    }
+}
 
-            if vm.selectedDateOffset == 0 && !timerManager.isWorkModeActive {
-                statsPausedPromptCard
+struct TimerReadout: Equatable {
+    let heading: String
+    let time: String
+    let caption: String
+    let spoken: String
+    let progress: CGFloat
+
+    init(timer: TimerManager, settings: AppSettings) {
+        let remaining = timer.isWorkModeActive || timer.isTakingBreak ? timer.timeRemaining : settings.shortBreakInterval
+        let seconds = max(0, Int(ceil(remaining)))
+        let type = timer.isWorkModeActive ? timer.nextBreakType : .shortBreak
+        let detail = NextBreakRingPresentation.breakTypeCaption(for: type, settings: settings)
+        time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
+        let total = timer.isTakingBreak ? timer.currentBreakDuration : timer.currentWorkInterval
+        progress = NextBreakRingPresentation.progress(timeRemaining: remaining, totalInterval: total)
+        let countdown = NextBreakRingPresentation.accessibleCountdownLabel(secondsRemaining: Double(seconds), state: timer.state)
+        switch timer.state {
+        case .inBreak(let active):
+            heading = "On a break"
+            caption = active.title
+            spoken = countdown
+        case .idle where !timer.isWorkModeActive:
+            heading = "Timer off"
+            caption = detail
+            spoken = "Timer off. Start a \(NextBreakRingPresentation.accessibleDuration(seconds: seconds)) interval. \(detail)"
+        case .idle:
+            heading = "Idle"
+            caption = "Resumes on activity"
+            spoken = countdown
+        case .paused(let reason):
+            heading = "Paused"
+            if let end = timer.resumeDate {
+                caption = "Resumes at \(end.formatted(date: .omitted, time: .shortened))"
             } else {
-                statsActivityColumnsRow(currentDisplayStats: currentDisplayStats)
+                caption = reason ?? "Until you resume"
             }
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 2)
-        .padding(.bottom, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private func statsHeroSanctuaryCard(currentDisplayStats: DailyStats, irisMood: LivingIrisMood) -> some View {
-        let cardFill: Color = isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.032)
-        let cardBorder: Color = isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
-
-        return VStack(spacing: 4) {
-            statsDateStepperPill
-            gaugeSectionWithFlanks(currentDisplayStats: currentDisplayStats)
-            statsMoodCaptionRow(irisMood: irisMood)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(cardFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(cardBorder, lineWidth: 0.6)
-        )
-    }
-
-    private var statsDateStepperPill: some View {
-        let pillFill: Color = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055)
-        let pillBorder: Color = isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.08)
-        let nextColor: Color = vm.canStepDayForward ? secondaryText.opacity(0.85) : secondaryText.opacity(0.22)
-        let stepAnimation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.15)
-
-        return HStack(spacing: 2) {
-            Button(action: {
-                HapticFeedbackService.shared.dateStep()
-                withAnimation(stepAnimation) {
-                    vm.stepDayBackward()
-                }
-            }) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundColor(secondaryText.opacity(0.85))
-                    .frame(width: 22, height: 18)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Previous day")
-            .help("Previous Day")
-
-            Text(vm.shortDateTitle(for: vm.selectedDateOffset))
-                .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                .foregroundColor(primaryText.opacity(0.92))
-                .frame(minWidth: 68)
-                .multilineTextAlignment(.center)
-
-            Button(action: {
-                guard vm.canStepDayForward else { return }
-                HapticFeedbackService.shared.dateStep()
-                withAnimation(stepAnimation) {
-                    vm.stepDayForward()
-                }
-            }) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundColor(nextColor)
-                    .frame(width: 22, height: 18)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .allowsHitTesting(vm.canStepDayForward)
-            .accessibilityLabel("Next day")
-            .help("Next Day")
-        }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 1)
-        .background(
-            Capsule(style: .continuous)
-                .fill(pillFill)
-        )
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(pillBorder, lineWidth: 0.5)
-        )
-    }
-
-    private func statsMoodCaptionRow(irisMood: LivingIrisMood) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: irisMood.iconName)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundColor(irisMood.accentColor)
-            Text(irisMood.title)
-                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                .foregroundColor(irisMood.accentColor)
-            Text("•")
-                .font(.system(size: 8))
-                .foregroundColor(mutedText.opacity(0.55))
-            Text(irisMood.statusLine)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .foregroundColor(secondaryText)
-                .lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func statsStreakAndGoalRow(goalInfo: IrisGoalPresentation) -> some View {
-        HStack(spacing: 8) {
-            statsStreakTile
-            statsDailyGoalTile(goalInfo: goalInfo)
-        }
-    }
-
-    private var statsStreakTile: some View {
-        let inactiveFill = isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04)
-        let inactiveBorder = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)
-
-        return HStack(spacing: 7) {
-            AnimatedStreakFlameView(
-                streakDays: stats.currentStreakDays,
-                isAnimating: vm.isPanelOpen,
-                isDark: isDark
-            )
-
-            VStack(alignment: .leading, spacing: 0.5) {
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(stats.currentStreakDays)")
-                        .font(.system(size: 15, weight: .black, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(primaryText)
-                    Text(stats.currentStreakDays == 1 ? "day" : "days")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundColor(stats.currentStreakDays > 0 ? PlayfulColor.secondary : secondaryText)
-                }
-                Text(stats.currentStreakDays > 0 ? "Daily Streak" : "Start Streak")
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .frame(width: 124)
-        .background(
-            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                .fill(stats.currentStreakDays > 0 ? PlayfulColor.secondary.opacity(isDark ? 0.12 : 0.10) : inactiveFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                .strokeBorder(stats.currentStreakDays > 0 ? PlayfulColor.secondary.opacity(0.32) : inactiveBorder, lineWidth: 0.8)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Streak: \(stats.currentStreakDays) days")
-    }
-
-    private func statsDailyGoalTile(goalInfo: IrisGoalPresentation) -> some View {
-        let accent: Color = goalInfo.isGoalHit ? PlayfulColor.primary : PlayfulColor.secondary
-        let inactiveFill = isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.04)
-        let inactiveBorder = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)
-        let barColors: [Color] = goalInfo.isGoalHit
-            ? [PlayfulColor.primary, PlayfulColor.skyBlue]
-            : [PlayfulColor.secondary, PlayfulColor.primary]
-
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                Image(systemName: goalInfo.isGoalHit ? "checkmark.seal.fill" : "target")
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundColor(accent)
-
-                Text(goalInfo.primaryLabel)
-                    .font(.system(size: 11, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .layoutPriority(1)
-
-                Spacer(minLength: 2)
-
-                Text(goalInfo.badgeLabel)
-                    .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
-                    .foregroundColor(accent)
-                    .padding(.horizontal, 5.5)
-                    .padding(.vertical, 1.5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(accent.opacity(0.16))
-                    )
-            }
-
-            GeometryReader { barGeo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: barColors,
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(6, barGeo.size.width * goalInfo.progressRatio))
-                }
-            }
-            .frame(height: 3.5)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                .fill(goalInfo.isGoalHit ? PlayfulColor.primary.opacity(isDark ? 0.11 : 0.08) : inactiveFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PlayfulRadius.medium, style: .continuous)
-                .strokeBorder(goalInfo.isGoalHit ? PlayfulColor.primary.opacity(0.30) : inactiveBorder, lineWidth: 0.8)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Daily break goal: \(goalInfo.primaryLabel), \(goalInfo.badgeLabel)")
-    }
-
-    private var statsPausedPromptCard: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "snowflake")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(iconTint)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Stats paused while stopped")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundColor(primaryText)
-                Text("Start Iris to track today's eye rhythm.")
-                    .font(.system(size: 9.5, design: .rounded))
-                    .foregroundColor(secondaryText)
-            }
-
-            Spacer()
-
-            Button(action: {
-                timerManager.startWorkMode()
-                vm.selectedTab = "Now"
-            }) {
-                Text("Start Iris")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundColor(primaryButtonFg)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 5.5)
-                    .background(Capsule().fill(primaryButtonBg))
-            }
-            .buttonStyle(.plain)
-            .satisfyingPopOnHover()
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.045) : Color.black.opacity(0.03))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-        )
-    }
-
-    private func statsActivityColumnsRow(currentDisplayStats: DailyStats) -> some View {
-        HStack(spacing: 6) {
-            statColumn(
-                label: "Taken",
-                value: "\(currentDisplayStats.breaksCompleted)",
-                subtext: "+3 pts",
-                icon: "checkmark.circle.fill",
-                accent: PlayfulColor.primary
-            )
-            statColumn(
-                label: "Snoozed",
-                value: "\(currentDisplayStats.breaksSnoozed)",
-                subtext: currentDisplayStats.breaksSnoozed > 1 ? "-2 pts" : "0 pts",
-                icon: "moon.zzz.fill",
-                accent: PlayfulColor.secondary
-            )
-            statColumn(
-                label: "Skipped",
-                value: "\(currentDisplayStats.breaksSkipped + currentDisplayStats.advanceSkips)",
-                subtext: currentDisplayStats.advanceSkips > 0 ? "-4 pts" : "-5 pts",
-                icon: "forward.fill",
-                accent: PlayfulColor.coral
-            )
-            statColumn(
-                label: "Focus",
-                value: currentDisplayStats.formattedWorkTime,
-                subtext: "screen",
-                icon: "hourglass",
-                accent: PlayfulColor.primary
-            )
-        }
-    }
-
-    private func statColumn(label: String, value: String, subtext: String, icon: String, accent: Color) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundColor(accent)
-                Text(label)
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText)
-            }
-
-            Text(value)
-                .font(.system(size: 14, weight: .black, design: .rounded))
-                .monospacedDigit()
-                .foregroundColor(primaryText.opacity(0.92))
-
-            Text(subtext)
-                .font(.system(size: 8, weight: .bold, design: .rounded))
-                .foregroundColor(
-                    subtext.contains("+")
-                        ? PlayfulColor.primary
-                        : (subtext.contains("-") ? PlayfulColor.coral : secondaryText.opacity(0.68))
-                )
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(
-                    RoundedRectangle(cornerRadius: PlayfulRadius.tiny, style: .continuous)
-                        .fill(
-                            subtext.contains("+")
-                                ? PlayfulColor.primary.opacity(0.12)
-                                : (subtext.contains("-") ? PlayfulColor.coral.opacity(0.12) : Color.clear)
-                        )
-                )
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
-        .padding(.horizontal, 2)
-        .background(
-            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .fill(isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.028))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                .strokeBorder(isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.055), lineWidth: 0.5)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(value), \(subtext)")
-    }
-
-    private var effectiveStatsFlankStyle: StatsFlankStyle {
-        settings.statsFlankStyle
-    }
-
-    // MARK: - Flanked Living Iris Gauge Section
-    @ViewBuilder
-    private func gaugeSectionWithFlanks(currentDisplayStats: DailyStats) -> some View {
-        HStack(alignment: .center, spacing: 0) {
-            if effectiveStatsFlankStyle != .minimal {
-                leftFlankView(currentDisplayStats: currentDisplayStats)
-                    .frame(width: 96, height: 96, alignment: .bottomLeading)
-            } else {
-                Spacer().frame(width: 96, height: 96)
-            }
-
-            Spacer(minLength: 4)
-
-            LivingIrisGaugeView(
-                displayStats: currentDisplayStats,
-                isDark: isDark,
-                openCount: vm.openCount,
-                isPanelOpen: vm.isPanelOpen,
-                breakCompletionToken: vm.breakCompletionBlinkToken,
-                lastBreakCompletedAt: vm.lastBreakCompletedAt
-            ) {
-                withAnimation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.82)) {
-                    vm.showScreenScoreExplainer = true
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            if effectiveStatsFlankStyle != .minimal {
-                rightFlankView(currentDisplayStats: currentDisplayStats)
-                    .frame(width: 96, height: 96, alignment: .bottomTrailing)
-            } else {
-                Spacer().frame(width: 96, height: 96)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder
-    private func leftFlankView(currentDisplayStats: DailyStats) -> some View {
-        switch effectiveStatsFlankStyle {
-        case .breakdown:
-            // 1. Ring Breakdown: Clear Larger Compliance Metric
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Image(systemName: "triangle.fill")
-                        .font(.system(size: 8.5, weight: .bold))
-                        .foregroundColor(PlayfulColor.secondary)
-                    Text("Compliance")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(secondaryText)
-                }
-
-                let hasScheduledBreaks = currentDisplayStats.totalBreaksScheduled > 0
-                Text(hasScheduledBreaks ? "\(Int((currentDisplayStats.breakComplianceRatio * 100.0).rounded()))%" : "--")
-                    .font(.system(size: 16, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-
-                Text("\(currentDisplayStats.breaksCompleted)/\(currentDisplayStats.totalBreaksScheduled) rests")
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundColor(secondaryText.opacity(0.88))
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .frame(width: 96, height: 64, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .combine)
-
-        case .sparkline:
-            // 3. 7-Day Rhythm Bars (Larger readable numerals & bars)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("7-Day Trend")
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-
-                HStack(alignment: .bottom, spacing: 4) {
-                    ForEach(-6...0, id: \.self) { offset in
-                        let dayStat = stats.stats(for: offset)
-                        let score = dayStat.hasEnoughScreenTime ? dayStat.eyeScore : 0
-                        let barHeight = max(4.0, CGFloat(score) / 100.0 * 22.0)
-                        let isToday = (offset == 0)
-
-                        VStack(spacing: 2) {
-                            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                .fill(isToday ? currentDisplayStats.indexLevel.accentColor : (isDark ? Color.white.opacity(score > 0 ? 0.38 : 0.14) : Color.black.opacity(score > 0 ? 0.38 : 0.14)))
-                                .frame(width: 6.5, height: barHeight)
-
-                            Text(dayLetter(for: offset))
-                                .font(.system(size: 8, weight: isToday ? .bold : .medium, design: .rounded))
-                                .foregroundColor(isToday ? primaryText : secondaryText.opacity(0.75))
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .frame(width: 96, height: 64, alignment: .center)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("7-day score trend")
-
-        case .legend:
-            // 4. Color+Shape Key (Left: Score & Breaks)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 5) {
-                    Image(systemName: "circle.fill")
-                        .font(.system(size: 7.5))
-                        .foregroundColor(PlayfulColor.grape)
-                    Text("Score")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(secondaryText)
-                    Spacer()
-                    Text(currentDisplayStats.hasEnoughScreenTime ? "\(currentDisplayStats.eyeScore)%" : "--")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(primaryText)
-                }
-                HStack(spacing: 5) {
-                    Image(systemName: "triangle.fill")
-                        .font(.system(size: 7.5))
-                        .foregroundColor(PlayfulColor.secondary)
-                    Text("Taken")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(secondaryText)
-                    Spacer()
-                    Text("\(currentDisplayStats.breaksCompleted)")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(primaryText)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
-            .frame(width: 96, height: 64)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-
-        case .minimal:
-            EmptyView()
-        }
-    }
-
-    @ViewBuilder
-    private func rightFlankView(currentDisplayStats: DailyStats) -> some View {
-        switch effectiveStatsFlankStyle {
-        case .breakdown:
-            // 1. Ring Breakdown: Clear Larger Micro-Habits Metric
-            VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("Habits")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(secondaryText)
-                    Image(systemName: "diamond.fill")
-                        .font(.system(size: 8.5, weight: .bold))
-                        .foregroundColor(PlayfulColor.primary)
-                }
-
-                Text("\(min(8, currentDisplayStats.wellnessCompleted))/8")
-                    .font(.system(size: 16, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-
-                Text("+\(min(8, currentDisplayStats.wellnessCompleted)) pts today")
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(PlayfulColor.primary)
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .frame(width: 96, height: 64, alignment: .trailing)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .combine)
-
-        case .sparkline:
-            // 3. Weekly Rhythm: Distinct 7-Day Peak & Active Days (Replaces redundant Week Avg!)
-            let activeStats = (-6...0).map { stats.stats(for: $0) }
-            let scoredDays = activeStats.filter { $0.hasEnoughScreenTime }
-            let peak = scoredDays.map(\.eyeScore).max() ?? 0
-            let totalRests = activeStats.reduce(0) { $0 + $1.breaksCompleted }
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("7-Day Best")
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-
-                Text(scoredDays.isEmpty ? "--" : "\(peak)%")
-                    .font(.system(size: 16, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(primaryText)
-
-                Text("\(totalRests) rests • \(scoredDays.count)/7d")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(PlayfulColor.primary)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .frame(width: 96, height: 64, alignment: .trailing)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("7-day peak score \(peak) percent across \(scoredDays.count) active days and \(totalRests) rests")
-
-        case .legend:
-            // 4. Color+Shape Key (Right: Habits & Overtime)
-            VStack(alignment: .trailing, spacing: 8) {
-                HStack(spacing: 5) {
-                    Text("\(min(8, currentDisplayStats.wellnessCompleted))/8")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(primaryText)
-                    Spacer()
-                    Text("Habits")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(secondaryText)
-                    Image(systemName: "diamond.fill")
-                        .font(.system(size: 7.5))
-                        .foregroundColor(PlayfulColor.primary)
-                }
-                HStack(spacing: 5) {
-                    Text("\(currentDisplayStats.overtimeIntervalsCount)×")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(primaryText)
-                    Spacer()
-                    Text("Overtime")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(secondaryText)
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 8))
-                        .foregroundColor(PlayfulColor.softAlert)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
-            .frame(width: 96, height: 64)
-            .background(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PlayfulRadius.icon, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-            )
-
-        case .minimal:
-            EmptyView()
-        }
-    }
-
-    private func dayLetter(for offset: Int) -> String {
-        let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
-        return Self.dayLetterFormatter.string(from: date)
-    }
-
-    // MARK: - Screen Score Explainer Card
-    private var screenScoreExplainerView: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: "info.circle.fill")
-                        .foregroundColor(Color(red: 0.10, green: 0.85, blue: 0.80))
-                    Text("How Screen Score Works")
-                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                        .foregroundColor(primaryText)
-                }
-
-                Spacer()
-
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        vm.showScreenScoreExplainer = false
-                    }
-                }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(secondaryText)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.bottom, 2)
-
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Benchmark: Starts at 100 points each day.")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundColor(secondaryText)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Deductions & Penalties:")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(Color.orange)
-                        Text("• Break Skipped: -5 pts during break prompt")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(secondaryText)
-                        Text("• Advance Skip: -4 pts before break starts")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(secondaryText)
-                        Text("• Repeated Snooze: -2 pts after 1st free snooze")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(secondaryText)
-                        Text("• Continuous Strain: -2 pts per 15m overtime")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(secondaryText)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Recovery Credits:")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(Color.teal)
-                        Text("• Break Completed: +3 pts recovery credit")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(secondaryText)
-                        Text("• Wellness Habit: +1 pt per micro-habit (up to 8/day)")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(secondaryText)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("3 Rainbow Gauge Rings:")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(primaryText)
-                        HStack(spacing: 5) {
-                            Circle().fill(PlayfulColor.grape).frame(width: 6, height: 6)
-                            Text("Outer Violet: Overall Screen Score (%)")
-                                .font(.system(size: 10, design: .rounded))
-                                .foregroundColor(secondaryText)
-                        }
-                        HStack(spacing: 5) {
-                            Circle().fill(PlayfulColor.secondary).frame(width: 6, height: 6)
-                            Text("Middle Amber: Break Compliance (taken / scheduled)")
-                                .font(.system(size: 10, design: .rounded))
-                                .foregroundColor(secondaryText)
-                        }
-                        HStack(spacing: 5) {
-                            Circle().fill(PlayfulColor.primary).frame(width: 6, height: 6)
-                            Text("Inner Teal: Micro-Habits (0–8 daily goal)")
-                                .font(.system(size: 10, design: .rounded))
-                                .foregroundColor(secondaryText)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Index Scale:")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(primaryText)
-                        Text("● 90–100%: Optimal  ● 75–89%: Balanced\n● 60–74%: Moderate  ● 0–59%: High Strain")
-                            .font(.system(size: 9.5, design: .rounded))
-                            .foregroundColor(mutedText)
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-
-            Button(action: {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    vm.showScreenScoreExplainer = false
-                }
-            }) {
-                Text("Back to Stats")
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(primaryButtonFg)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(primaryButtonBg))
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-        )
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-    }
-
-    // MARK: - Gear Context Menu (Screenshot 3)
-    private func openGearMenu() {
-        let menu = NSMenu()
-
-        // 1. Start / Stop Iris (⇧⌘R)
-        let toggleTitle = timerManager.isWorkModeActive ? "Stop Iris" : "Start Iris"
-        let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(MenuBarManager.shared.toggleWorkModeFromMenu), keyEquivalent: "R")
-        toggleItem.keyEquivalentModifierMask = [.command, .shift]
-        toggleItem.target = MenuBarManager.shared
-        menu.addItem(toggleItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        let resetDayItem = NSMenuItem(title: "Reset Today's Score", action: #selector(MenuBarManager.shared.resetTodayStatsFromMenu), keyEquivalent: "")
-        resetDayItem.target = MenuBarManager.shared
-        menu.addItem(resetDayItem)
-
-        let resetAllItem = NSMenuItem(title: "Reset All Scores & Stats...", action: #selector(MenuBarManager.shared.resetAllStatsFromMenu), keyEquivalent: "")
-        resetAllItem.target = MenuBarManager.shared
-        menu.addItem(resetAllItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        // Start at Login toggle item
-        let startAtLoginItem = NSMenuItem(title: "Start at Login", action: #selector(MenuBarManager.shared.toggleStartAtLogin), keyEquivalent: "")
-        startAtLoginItem.state = LaunchAtLoginManager.shared.isEnabled ? .on : .off
-        startAtLoginItem.target = MenuBarManager.shared
-        menu.addItem(startAtLoginItem)
-
-        // Show Timer in Menu Bar toggle item
-        let showTimerItem = NSMenuItem(title: "Show Timer in Menu Bar", action: #selector(MenuBarManager.shared.toggleMenuBarTimerFromMenu), keyEquivalent: "")
-        showTimerItem.state = AppSettings.shared.showMenuBarTimer ? .on : .off
-        showTimerItem.target = MenuBarManager.shared
-        menu.addItem(showTimerItem)
-
-        // Crunch / Weekend Pause toggle item (Protects Streak)
-        let crunchPauseItem = NSMenuItem(title: "Crunch Pause (Protect Streak)", action: #selector(MenuBarManager.shared.toggleCrunchPauseFromMenu), keyEquivalent: "")
-        crunchPauseItem.state = AppSettings.shared.isCrunchPauseEnabled ? .on : .off
-        crunchPauseItem.target = MenuBarManager.shared
-        menu.addItem(crunchPauseItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        // 2. Links
-        let roadmapItem = NSMenuItem(title: "Roadmap and Feedback", action: #selector(MenuBarManager.shared.openRoadmap), keyEquivalent: "")
-        roadmapItem.target = MenuBarManager.shared
-        menu.addItem(roadmapItem)
-
-        let docsItem = NSMenuItem(title: "Documentation", action: #selector(MenuBarManager.shared.openDocs), keyEquivalent: "")
-        docsItem.target = MenuBarManager.shared
-        menu.addItem(docsItem)
-
-        let discordItem = NSMenuItem(title: "Join Discord", action: #selector(MenuBarManager.shared.openDiscord), keyEquivalent: "")
-        discordItem.target = MenuBarManager.shared
-        menu.addItem(discordItem)
-
-        let coffeeItem = NSMenuItem(title: "Buy Me a Coffee ☕", action: #selector(MenuBarManager.shared.openBuyMeACoffee), keyEquivalent: "")
-        if let cupImage = NSImage(systemSymbolName: "cup.and.saucer.fill", accessibilityDescription: "Buy Me a Coffee") {
-            let tinted = cupImage.withSymbolConfiguration(.init(paletteColors: [NSColor(red: 1.0, green: 0.78, blue: 0.12, alpha: 1.0)]))
-            coffeeItem.image = tinted ?? cupImage
-        }
-        coffeeItem.target = MenuBarManager.shared
-        menu.addItem(coffeeItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        // 3. Version info
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.1.1"
-        let versionItem = NSMenuItem(title: "Version \(appVersion)", action: nil, keyEquivalent: "")
-        versionItem.isEnabled = false
-        menu.addItem(versionItem)
-
-        let aboutItem = NSMenuItem(title: "About...", action: #selector(MenuBarManager.shared.openAbout), keyEquivalent: "")
-        aboutItem.target = MenuBarManager.shared
-        menu.addItem(aboutItem)
-
-        let updateItem = NSMenuItem(title: "Check for updates...", action: #selector(MenuBarManager.shared.checkForUpdates), keyEquivalent: "")
-        updateItem.target = MenuBarManager.shared
-        menu.addItem(updateItem)
-
-        let settingsItem = NSMenuItem(title: "Settings...", action: #selector(MenuBarManager.shared.openSettings), keyEquivalent: ",")
-        settingsItem.target = MenuBarManager.shared
-        menu.addItem(settingsItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        // 4. Quit
-        let quitItem = NSMenuItem(title: "Quit", action: #selector(MenuBarManager.shared.quitApp), keyEquivalent: "q")
-        quitItem.target = MenuBarManager.shared
-        menu.addItem(quitItem)
-
-        // Position menu directly below the main popover window to prevent overlapping
-        if let panel = MenuBarManager.shared.statusPanel {
-            let menuX = panel.frame.maxX - 220
-            let menuY = panel.frame.minY - 4
-            menu.popUp(positioning: nil, at: NSPoint(x: menuX, y: menuY), in: nil)
-        } else if let window = NSApp.keyWindow {
-            let menuX = window.frame.maxX - 220
-            let menuY = window.frame.minY - 4
-            menu.popUp(positioning: nil, at: NSPoint(x: menuX, y: menuY), in: nil)
-        } else {
-            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            spoken = "\(countdown). \(caption)"
+        case .working:
+            heading = timer.isGraceWaitingForTyping ? "Finishing up" : "Next break in"
+            caption = detail
+            spoken = timer.isGraceWaitingForTyping ? "Waiting for a pause in typing" : "\(countdown). \(NextBreakRingPresentation.accessibleBreakTypeLabel(for: type, settings: settings))"
         }
     }
 }

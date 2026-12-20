@@ -31,6 +31,13 @@ public final class TimerManager: ObservableObject {
     @Published public private(set) var isGraceWaitingForTyping: Bool = false
     @Published public private(set) var isDemoBreak: Bool = false
 
+    public var isTakingBreak: Bool {
+        if case .inBreak = state { return true }
+        return false
+    }
+    public var isMeetingPause: Bool { isAutoPausedByMeeting }
+    var resumeDate: Date? { pauseResumeTime }
+
     public var onBreakStarted: ((BreakType) -> Void)?
     public var onBreakEnded: (() -> Void)?
 
@@ -72,9 +79,12 @@ public final class TimerManager: ObservableObject {
         self.timeRemaining = settings.shortBreakInterval
         self.currentWorkInterval = settings.shortBreakInterval
         self.currentBreakDuration = settings.shortBreakInterval
-        self.idleDetector = idleDetector ?? IdleDetector(thresholdProvider: {
-            settings.idleThreshold
-        })
+        // tick() samples this same probe. Keep workspace notifications active
+        // without a second one-second polling loop when the timer is stopped.
+        self.idleDetector = idleDetector ?? IdleDetector(
+            thresholdProvider: { settings.idleThreshold },
+            startMonitoringImmediately: false
+        )
 
         setupIdleCallbacks()
         if enableSystemEffects {
@@ -114,10 +124,20 @@ public final class TimerManager: ObservableObject {
     }
 
     private func setupPlannedBreakWatcher() {
-        // Runs independently every 30s so fixed scheduled breaks fire even when work mode is stopped
-        plannedBreakTicker = Timer.publish(every: 30.0, on: .main, in: .common)
-            .autoconnect()
+        // Active timers check appointments on tick. A stopped timer only
+        // needs a separate wake-up when the user has enabled appointments.
+        plannedBreakTicker = settings.$plannedBreaks
+            .combineLatest($isWorkModeActive)
+            .map { breaks, active in !active && breaks.contains(where: \.isEnabled) }
+            .removeDuplicates()
+            .map { needed -> AnyPublisher<Date, Never> in
+                guard needed else { return Empty().eraseToAnyPublisher() }
+                return Timer.publish(every: 30, on: .main, in: .common)
+                    .autoconnect().eraseToAnyPublisher()
+            }
+            .switchToLatest()
             .sink { [weak self] _ in
+                self?.idleDetector.refreshEnvironmentState()
                 self?.checkPlannedBreaks()
             }
     }
@@ -250,12 +270,15 @@ public final class TimerManager: ObservableObject {
         preIdleNextBreakType = nil
         ticker?.cancel()
         ticker = nil
+        statsManager.flushIfDirty()
         state = .idle
         updatePowerActivityAssertion()
         onBreakEnded?()
         if wasInBreak {
             if enableSystemEffects {
+                #if !IRIS_SANDBOX
                 MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+                #endif
             }
             notificationCenter.post(name: .irisBreakEnded, object: self)
             if enableSystemEffects {
@@ -320,21 +343,25 @@ public final class TimerManager: ObservableObject {
         }
     }
 
-    private var lastCheckedPlannedBreakMinute: String = ""
+    private var lastCheckedPlannedBreakMinute: Date?
 
     private func checkPlannedBreaks() {
         guard !idleDetector.isAwayFromScreen && !idleDetector.isUserIdle else { return }
+        guard settings.plannedBreaks.contains(where: \.isEnabled) else { return }
+        let now = nowProvider()
+        let calendar = POSIXDateFormatters.gregorianCalendar
+        if let last = lastCheckedPlannedBreakMinute, calendar.isDate(now, equalTo: last, toGranularity: .minute) { return }
+        // An appointment that falls during a pause or another break is skipped.
+        lastCheckedPlannedBreakMinute = now
         if enableSystemEffects && OnboardingManager.shared.isPresenting { return }
         if case .inBreak = state { return }
-        if settings.pauseOnCameraMic || settings.pauseOnScreenShare {
+        if case .paused = state { return }
+        if enableSystemEffects && (settings.pauseOnCameraMic || settings.pauseOnScreenShare) {
             MeetingDetector.shared.checkStatus()
             if MeetingDetector.shared.isMeetingOrRecordingActive { return }
         }
 
-        let now = nowProvider()
         let currentHM = POSIXDateFormatters.hhmm.string(from: now)
-        guard currentHM != lastCheckedPlannedBreakMinute else { return }
-        lastCheckedPlannedBreakMinute = currentHM
 
         let weekday = POSIXDateFormatters.gregorianCalendar.component(.weekday, from: now)
         let isoWeekday = weekday == 1 ? 7 : weekday - 1
@@ -375,7 +402,7 @@ public final class TimerManager: ObservableObject {
         }
 
         // Check meeting detector if smart pause is enabled
-        if settings.pauseOnCameraMic || settings.pauseOnScreenShare {
+        if enableSystemEffects {
             MeetingDetector.shared.checkStatus()
             if MeetingDetector.shared.isMeetingOrRecordingActive {
                 if case .working = state {
@@ -521,7 +548,9 @@ public final class TimerManager: ObservableObject {
         }
 
         if enableSystemEffects {
+            #if !IRIS_SANDBOX
             MediaPlaybackManager.shared.pauseMediaOnBreakStart()
+            #endif
             AudioPlayerService.shared.playBreakStart(theme: settings.soundTheme)
             HapticFeedbackService.shared.breakStarted()
         }
@@ -590,7 +619,9 @@ public final class TimerManager: ObservableObject {
         }
 
         if enableSystemEffects {
+            #if !IRIS_SANDBOX
             MediaPlaybackManager.shared.resumeMediaOnBreakEnd(resumePlayback: !completedWhileAway)
+            #endif
             if !completedWhileAway {
                 AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
                 HapticFeedbackService.shared.breakCompleted()
@@ -621,6 +652,7 @@ public final class TimerManager: ObservableObject {
                 lastWorkingTickDate = nil
                 nextBreakType = .shortBreak
                 timeRemaining = nextBreakInterval()
+                currentWorkInterval = timeRemaining
                 state = .idle
                 updatePowerActivityAssertion()
             } else {
@@ -654,7 +686,9 @@ public final class TimerManager: ObservableObject {
         }
 
         if enableSystemEffects {
+            #if !IRIS_SANDBOX
             MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+            #endif
         }
         if case .inBreak(let breakType) = state {
             statsManager.recordBreakSkipped()
@@ -678,6 +712,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func advanceSkipUpcomingBreak() {
+        guard state == .working, settings.discipline != .strict else { return }
         if enableSystemEffects {
             HapticFeedbackService.shared.buttonTap()
         }
@@ -691,9 +726,16 @@ public final class TimerManager: ObservableObject {
         startWorkTimer()
     }
 
+    var canSnooze: Bool {
+        // A standalone appointment must never start the recurring timer.
+        (state == .working || (isTakingBreak && wasWorkModeActiveBeforeBreak))
+            && !isDemoBreak && settings.discipline != .strict
+            && settings.dailySnoozeLimit > statsManager.snoozesUsedToday
+    }
+
     @discardableResult
     public func snoozeBreak(seconds: TimeInterval = 300) -> Bool {
-        guard statsManager.remainingSnoozesToday > 0 else {
+        guard canSnooze, seconds.isFinite, seconds > 0, seconds <= 86400 else {
             if enableSystemEffects {
                 HapticFeedbackService.shared.buttonTap()
             }
@@ -713,14 +755,14 @@ public final class TimerManager: ObservableObject {
         graceElapsedSeconds = 0
         statsManager.recordBreakSnoozed()
 
-        let wasInBreak: Bool
-        if case .inBreak = state {
-            wasInBreak = true
-        } else {
-            wasInBreak = false
+        let wasInBreak = isTakingBreak
+        if case .inBreak(let active) = state {
+            nextBreakType = active
         }
         if wasInBreak && enableSystemEffects {
+            #if !IRIS_SANDBOX
             MediaPlaybackManager.shared.resumeMediaOnBreakEnd()
+            #endif
         }
 
         onBreakEnded?()
@@ -736,21 +778,13 @@ public final class TimerManager: ObservableObject {
         state = .working
         updatePowerActivityAssertion()
 
-        if wasInBreak {
-            // When snoozing from a break overlay, add 5m to the initial break interval (e.g. 20m initial + 5m = 25m)
-            let total = nextBreakInterval() + seconds
-            timeRemaining = total
-            currentWorkInterval = total
+        // Retry the same break after the advertised delay, including during typing grace.
+        if wasInBreak || timeRemaining <= 0 {
+            timeRemaining = seconds
+            currentWorkInterval = seconds
         } else {
-            // When snoozing during active work, add +5m to current remaining time (e.g. 20m initial + 5m = 25m)
-            if timeRemaining > 0 {
-                timeRemaining += seconds
-                currentWorkInterval = max(currentWorkInterval + seconds, timeRemaining)
-            } else {
-                let total = nextBreakInterval() + seconds
-                timeRemaining = total
-                currentWorkInterval = total
-            }
+            timeRemaining += seconds
+            currentWorkInterval = max(currentWorkInterval + seconds, timeRemaining)
         }
 
         if enableSystemEffects {
@@ -765,6 +799,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func pause(duration: TimeInterval? = nil, reason: String? = nil) {
+        guard state == .working else { return }
         isAutoPausedByMeeting = false
         isGraceWaitingForTyping = false
         graceElapsedSeconds = 0
@@ -783,6 +818,7 @@ public final class TimerManager: ObservableObject {
     }
 
     public func resume() {
+        guard case .paused = state, !isAutoPausedByMeeting else { return }
         isAutoPausedByMeeting = false
         pauseResumeTime = nil
         lastWorkingTickDate = nowProvider()

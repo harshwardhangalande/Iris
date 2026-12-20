@@ -330,7 +330,7 @@ public struct BuyMeACoffeeButton: View {
                             .scaleEffect(state.isHovered && !reduceMotion ? 1.2 : 1.0)
                     }
 
-                    Text("Iris has zero subscriptions, zero telemetry, and stays free forever. If breaks keep your eyes fresh, consider buying a coffee.")
+                    Text("Iris is free and open source. If it makes your workday easier, you can support development with a coffee.")
                         .font(.system(size: 11.5, weight: .medium, design: .rounded))
                         .foregroundColor(PlayfulColor.secondaryText(for: colorScheme))
                         .lineSpacing(2)

@@ -36,12 +36,13 @@ public final class VideoPlaybackDetector: ObservableObject {
         "com.kagi.kagimacOS"
     ]
 
-    private init() {
-        startMonitoring()
-    }
+    private init() {}
+
+    // Audio cues check on demand. Only the visible sound settings need live status.
 
     public func startMonitoring() {
         checkTimer?.invalidate()
+        updateStatus()
         checkTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             self?.updateStatus()
         }
@@ -122,11 +123,14 @@ public final class VideoPlaybackDetector: ObservableObject {
             }
         }
 
+        #if !IRIS_SANDBOX
         // 2. Active MediaRemote playback only counts when audio is actually outputting
         if isOutputting && MediaPlaybackManager.shared.isMediaPlaying {
             let title = MediaPlaybackManager.shared.lastKnownPlayingTitle
             return (true, title.isEmpty ? "Media" : title)
         }
+
+        #endif
 
         // 3. Per-process CoreAudio output check detects browser videos even on secondary displays or background PiP
         if let audioBrowser = activeAudioApps.first(where: { Self.browserBundleIdentifiers.contains($0.bundleIdentifier) }) {

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-#if DEBUG
+#if DEBUG && !IRIS_SANDBOX
 final class IPCReceiver: NSObject {
     static let shared = IPCReceiver()
 
@@ -35,7 +35,6 @@ final class IPCReceiver: NSObject {
             ("com.iris.showPopoverYesterday", #selector(handleShowPopoverYesterday)),
             ("com.iris.openStatsOverall", #selector(handleOpenStatsOverall)),
             ("com.iris.openStatsMonthly", #selector(handleOpenStatsMonthly)),
-            ("com.iris.seedSampleStats", #selector(handleSeedSampleStats)),
             ("com.iris.advanceSkip", #selector(handleAdvanceSkip)),
             ("com.iris.snoozeBreak", #selector(handleSnoozeBreak)),
             ("com.iris.triggerBreak", #selector(handleTriggerBreak)),
@@ -239,9 +238,6 @@ final class IPCReceiver: NSObject {
             MenuBarManager.shared.openSettingsTab(section: .stats)
         }
     }
-    @objc private func handleSeedSampleStats() {
-        DispatchQueue.main.async { StatsManager.shared.seedSampleMonthDataForTesting() }
-    }
     @objc private func handleAdvanceSkip() {
         DispatchQueue.main.async { TimerManager.shared.advanceSkipUpcomingBreak() }
     }
@@ -377,30 +373,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Run as an accessory app (menu bar only, no dock icon, LSUIElement = true)
         NSApp.setActivationPolicy(.accessory)
 
+        // Stats initialization indexes today's date. Check for an existing installation first.
+        AppSettings.prepareFirstRun(in: .standard)
+        let onboarding = OnboardingManager.shared
+        let showingOnboarding = onboarding.shouldShowOnboardingOnLaunch()
+        #if IRIS_SANDBOX
+        SandboxSettingsItem.start()
+        #endif
+
         // Initialize core services
         _ = MenuBarManager.shared
         _ = BreakOverlayController.shared
         _ = WellnessManager.shared
-        _ = MeetingDetector.shared
         _ = ScreenEdgeGlowController.shared
+        #if !IRIS_SANDBOX
         _ = LockScreenWidgetController.shared
         _ = MediaPlaybackManager.shared
-        _ = VideoPlaybackDetector.shared
+        #endif
 
         // Show first-launch setup flow on clean install (or --reset-onboarding) before starting breaks
-        let showingOnboarding = OnboardingManager.shared.handleAppLaunch()
+        if showingOnboarding { onboarding.presentInitialSetup() }
 
         if !showingOnboarding && (AppSettings.shared.autoStartOnLaunch || LaunchAtLoginManager.shared.isEnabled) {
             TimerManager.shared.startWorkMode()
-            print("Iris started automatically: 20-minute countdown active towards next vision rest break.")
         }
 
-        #if DEBUG
+        #if DEBUG && !IRIS_SANDBOX
         // Debug-only test IPC listener (disabled in Release builds to block local IPC spoofing)
-        IPCReceiver.shared.startListening()
+        if CommandLine.arguments.contains("--enable-debug-ipc") { IPCReceiver.shared.startListening() }
         #endif
 
-        print("Iris initialized successfully in menu bar. No windows shown on launch.")
     }
 
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

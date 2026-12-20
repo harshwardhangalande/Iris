@@ -215,8 +215,8 @@ struct SettingsSearchTests {
     }
 
     @MainActor
-    @Test("Planned break add anchor falls back to Scheduled Breaks while form is open and Cmd+F expands collapsed sidebar")
-    func plannedBreakAndSidebarExpansion() {
+    @Test("Planned break add anchor falls back to Scheduled Breaks while editing and Cmd+F requests focus")
+    func plannedBreakAndSearchFocus() {
         let availability = SettingsSearchAvailability(
             soundEnabled: true,
             screenEdgeGlowEnabled: true,
@@ -231,8 +231,8 @@ struct SettingsSearchTests {
         #expect(vm.highlightedAnchorID == "plannedBreaks.scheduled")
         #expect(vm.pendingScrollRequest?.anchorID == "plannedBreaks.scheduled")
 
-        vm.columnVisibility = .detailOnly
+        let previousFocus = vm.focusSearchRequestToken
         vm.requestSearchFocus()
-        #expect(vm.columnVisibility == .all)
+        #expect(vm.focusSearchRequestToken != previousFocus)
     }
 }
