@@ -68,6 +68,7 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
             .store(in: &cancellables)
 
         AppSettings.shared.$showMenuBarTimer
+            .combineLatest(AppSettings.shared.$screenEdgeGlowEnabled, AppSettings.shared.$screenEdgeGlowLeadTime)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateStatusTitle()
@@ -75,7 +76,41 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
             .store(in: &cancellables)
     }
 
+    private var showingFlight = false
+
+    @MainActor
+    func showMenuFlight(_ reading: FlightReading?) {
+        guard let button = statusItem.button else { return }
+        guard let reading else {
+            if showingFlight {
+                showingFlight = false
+                lastStatusIconKind = nil
+                button.setAccessibilityLabel(nil)
+                updateStatusTitle()
+            }
+            return
+        }
+        showingFlight = true
+        let size = IrisDesign.Approach.menu
+        let workspace = NSWorkspace.shared
+        let renderer = ImageRenderer(content: FlightTrail(style: .menuBar, reading: reading,
+            reduced: workspace.accessibilityDisplayShouldReduceMotion,
+            contrast: workspace.accessibilityDisplayShouldIncreaseContrast)
+            .frame(width: size.width, height: size.height))
+        renderer.scale = button.window?.backingScaleFactor ?? 2
+        button.image = renderer.nsImage
+        let title = AppSettings.shared.showMenuBarTimer ? " \(reading.seconds)s" : ""
+        if button.title != title { button.title = title }
+        button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+        let label = "Iris, " + reading.announcement
+        if button.toolTip != label {
+            button.toolTip = label
+            button.setAccessibilityLabel(label)
+        }
+    }
+
     private func updateStatusTitle() {
+        guard !showingFlight else { return }
         guard let button = statusItem.button else { return }
         let timer = TimerManager.shared
         let showTimer = AppSettings.shared.showMenuBarTimer
@@ -92,9 +127,16 @@ public final class MenuBarManager: NSObject, NSWindowDelegate {
             switch timer.state {
             case .working:
                 let minutes = max(1, Int(ceil(timer.timeRemaining / 60.0)))
-                rawTitle = " \(minutes)m"
+                let settings = AppSettings.shared
+                if let reading = FlightReading.live(enabled: settings.screenEdgeGlowEnabled, state: timer.state,
+                                                    remaining: timer.timeRemaining, lead: settings.screenEdgeGlowLeadTime) {
+                    rawTitle = " \(reading.seconds)s"
+                    accessibilityDesc = "Iris, " + reading.announcement
+                } else {
+                    rawTitle = " \(minutes)m"
+                    accessibilityDesc = "Iris (\(minutes)m until break)"
+                }
                 newIconKind = .appIcon
-                accessibilityDesc = "Iris (\(minutes)m until break)"
             case .inBreak:
                 let seconds = Int(timer.timeRemaining)
                 rawTitle = " \(seconds)s"

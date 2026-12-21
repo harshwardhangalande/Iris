@@ -60,6 +60,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var newPlannedBreakDays: [Int] = [1, 2, 3, 4, 5]
     @Published var newPlannedBreakIcon: String = "dumbbell.fill"
     @Published var showCustomizeBreakScreen: Bool = false
+    @Published var editingLongScene = false
 
     // Edit Planned Break state
     @Published var editingPlannedBreakId: UUID? = nil
@@ -343,7 +344,7 @@ public struct SettingsView: View {
     #if !IRIS_SANDBOX
     @ObservedObject var lockScreenWidget = LockScreenWidgetController.shared
     #endif
-    @ObservedObject var glowController = ScreenEdgeGlowController.shared
+    @ObservedObject var approachController = BreakApproachController.shared
     @ObservedObject var videoDetector = VideoPlaybackDetector.shared
     @ObservedObject var vm: SettingsViewModel
 
@@ -854,27 +855,46 @@ public struct SettingsView: View {
                     Divider()
                     Toggle("Show the breathing guide during breaks", isOn: $settings.showBreathingGuide)
                         .settingsSearchAnchor("screenBreaks.breathingGuide", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                    Divider()
-                    Toggle("Light up screen edges before a break", isOn: $settings.screenEdgeGlowEnabled)
-                        .settingsSearchAnchor("screenBreaks.edgeGlowEnabled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                    if settings.screenEdgeGlowEnabled {
-                        HStack {
-                            Picker("Warning", selection: $settings.screenEdgeGlowLeadTime) {
-                                ForEach([5, 10, 15, 20, 30, 45, 60, 90, 120], id: \.self) { seconds in
-                                    Text("\(seconds) seconds before").tag(seconds)
-                                }
-                            }
-                            .settingsSearchAnchor("screenBreaks.edgeGlowLeadTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                            Button(glowController.isPreviewing ? "Stop preview" : "Preview") {
-                                if glowController.isPreviewing { glowController.cancelPreview() }
-                                else { glowController.previewGlow(duration: 4) }
-                            }
-                            .settingsSearchAnchor("screenBreaks.edgeGlowPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
-                        }
-                    }
                 }
+                approachSettings
             }
             .padding(Space.large)
+        }
+    }
+
+    private var approachSettings: some View {
+        settingsCard(title: "Break Approach") {
+            Toggle("Show Flight Path before a break", isOn: $settings.screenEdgeGlowEnabled)
+                .settingsSearchAnchor("screenBreaks.edgeGlowEnabled", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+            Divider()
+            Picker("Placement", selection: $settings.breakApproach) {
+                ForEach(BreakApproach.allCases, id: \.self) { style in
+                    Text(style.title).tag(style)
+                }
+            }
+            .accessibilityHint(settings.breakApproach.detail)
+            .settingsSearchAnchor("screenBreaks.approach", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+            Text(settings.breakApproach.detail)
+                .font(TypeStyle.caption)
+                .foregroundStyle(appearance.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Space.small) {
+                if settings.screenEdgeGlowEnabled {
+                    Picker("Warning", selection: $settings.screenEdgeGlowLeadTime) {
+                        ForEach([5, 10, 15, 20, 30, 45, 60, 90, 120], id: \.self) { seconds in
+                            Text("\(seconds) seconds before").tag(seconds)
+                        }
+                    }
+                    .settingsSearchAnchor("screenBreaks.edgeGlowLeadTime", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+                }
+                Spacer(minLength: Space.zero)
+                Button(approachController.isPreviewing ? "Stop preview" : "Preview") {
+                    if approachController.isPreviewing { approachController.cancelPreview() }
+                    else { approachController.preview() }
+                }
+                .accessibilityHint("Preview Flight Path without changing the work timer")
+                .settingsSearchAnchor("screenBreaks.edgeGlowPreview", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
+            }
         }
     }
 
@@ -894,7 +914,7 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Customize Break Screen View (Tactile Textures & Appearance)
+    // MARK: - Customize Break Screen View
     private var customizeBreakScreenView: some View {
         searchableScrollView(for: .screenBreaks, expectedCustomizeScreen: true) {
             VStack(alignment: .leading, spacing: Space.large) {
@@ -915,9 +935,13 @@ public struct SettingsView: View {
                     Spacer()
 
                     Button {
-                        TimerManager.shared.triggerBreak(type: .shortBreak)
+                        if settings.breakStyle == BreakScene.style {
+                            ScenePreview.shared.show(settings: settings, longBreak: vm.editingLongScene && settings.separateLongScene)
+                        } else {
+                            TimerManager.shared.triggerBreak(type: .shortBreak)
+                        }
                     } label: {
-                        Label("Show Preview", systemImage: "play.fill")
+                        Label(settings.breakStyle == BreakScene.style ? "Preview 5s" : "Show Preview", systemImage: "play.fill")
                     }
                     .settingsAction(appearance, prominent: true)
                     .settingsSearchAnchor("customize.previewBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
@@ -926,7 +950,7 @@ public struct SettingsView: View {
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Customize Break Screen")
                         .font(TypeStyle.title).accessibilityAddTraits(.isHeader)
-                    Text("Choose a background, texture and lighting for your breaks.")
+                    Text("Choose a scene or an ambient background for your breaks.")
                         .font(TypeStyle.body)
                         .foregroundStyle(appearance.secondary)
                 }
@@ -938,7 +962,7 @@ public struct SettingsView: View {
                             .font(TypeStyle.body)
                         Spacer()
                         Picker("Break style", selection: $settings.breakStyle) {
-                            Text("Split the screen ↕").tag("splitScreen")
+                            Text("Paper & Bloom").tag(BreakScene.style)
                             Text("Apple Liquid Glass").tag("liquidGlass")
                         }
                         .labelsHidden()
@@ -946,6 +970,10 @@ public struct SettingsView: View {
                     }
                 }
                 .settingsSearchAnchor("customize.backgroundStyle", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
+
+                if settings.breakStyle == BreakScene.style {
+                    BreakScenePicker(settings: settings, appearance: appearance, editingLong: $vm.editingLongScene)
+                }
 
                 // Ambient Visual Theme (when Apple Liquid Glass is selected)
                 if settings.breakStyle == "liquidGlass" {
@@ -963,207 +991,11 @@ public struct SettingsView: View {
                     .settingsSearchAnchor("customize.ambientBackground", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
                 }
 
-                // Tactile Textures Selector (Split Screen)
-                if settings.breakStyle == "splitScreen" {
-                    settingsCard(title: "Texture") {
-                        // Texture Cards Row (Linen, Leather, Cutting Mat, Brushed Metal)
-                        HStack(spacing: Space.small) {
-                            textureCard(id: "linen", title: "Linen") {
-                                LinenTextureView()
-                            }
-
-                            textureCard(id: "leather", title: "Leather") {
-                                LeatherTextureView(colorName: settings.textureColor)
-                            }
-
-                            textureCard(id: "cuttingmat", title: "Cutting Mat") {
-                                CuttingMatTextureView(colorName: settings.textureColor)
-                            }
-
-                            textureCard(id: "brushedmetal", title: "Brushed Metal") {
-                                BrushedMetalTextureView()
-                            }
-                        }
-                        .frame(height: Layout.preview)
-
-                        // Color variants for Leather & Cutting Mat
-                        if settings.screenTexture == "leather" {
-                            HStack(spacing: Space.small) {
-                                Text("Color")
-                                    .font(TypeStyle.body)
-                                    .foregroundStyle(appearance.secondary)
-
-                                Spacer()
-
-                                colorDot(name: "tan", color: Layout.sand)
-                                colorDot(name: "black", color: Layout.carbon)
-                                colorDot(name: "blue", color: Layout.ocean)
-                            }
-                            .padding(.top, Space.tight)
-                        } else if settings.screenTexture == "cuttingmat" {
-                            HStack(spacing: Space.small) {
-                                Text("Color")
-                                    .font(TypeStyle.body)
-                                    .foregroundStyle(appearance.secondary)
-
-                                Spacer()
-
-                                colorDot(name: "green", color: Layout.forest)
-                                colorDot(name: "gray", color: Layout.slate)
-                                colorDot(name: "purple", color: Layout.plum)
-                            }
-                            .padding(.top, Space.tight)
-                        }
-                    }
-                    .settingsSearchAnchor("customize.texture", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion, isCard: true)
-                }
-
-                // Screen Edge Glow Warning
-                settingsCard(title: "Screen Edge Glow Warning") {
-                    HStack(spacing: Space.small) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: Radius.small)
-                                .fill(appearance.accent)
-                                .frame(width: Layout.glyph, height: Layout.glyph)
-                            Image(systemName: "sparkles")
-                                .font(TypeStyle.caption)
-                                .foregroundStyle(Layout.white)
-                        }
-
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text("Screen edge glow warning")
-                                .font(TypeStyle.body)
-                                .foregroundStyle(appearance.primary)
-                            Text("Pulse an ambient cyan glow around the display edges before a break begins")
-                                .font(TypeStyle.caption)
-                                .foregroundStyle(appearance.secondary)
-                        }
-
-                        Spacer()
-
-                        Toggle("Screen edge glow", isOn: $settings.screenEdgeGlowEnabled)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .allowsHitTesting(false)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        settings.screenEdgeGlowEnabled.toggle()
-                    }
-
-                    if settings.screenEdgeGlowEnabled {
-                        Divider().padding(.vertical, Space.tight)
-
-                        HStack {
-                            VStack(alignment: .leading, spacing: Space.tight) {
-                                Text("Warning lead time")
-                                    .font(TypeStyle.body)
-                                Text("Start border glow ahead of each scheduled break")
-                                    .font(TypeStyle.caption)
-                                    .foregroundStyle(appearance.secondary)
-                            }
-
-                            Spacer()
-
-                            Picker("Glow lead time", selection: $settings.screenEdgeGlowLeadTime) {
-                                Text("5 seconds before").tag(5)
-                                Text("10 seconds before").tag(10)
-                                Text("15 seconds before").tag(15)
-                                Text("20 seconds before").tag(20)
-                                Text("30 seconds before (Default)").tag(30)
-                                Text("45 seconds before").tag(45)
-                                Text("1 minute before").tag(60)
-                                Text("90 seconds before").tag(90)
-                                Text("2 minutes before").tag(120)
-                            }
-                            .labelsHidden()
-                            .frame(width: Layout.picker)
-                        }
-
-                        Divider().padding(.vertical, Space.tight)
-
-                        HStack {
-                            VStack(alignment: .leading, spacing: Space.tight) {
-                                Text("Preview border glow")
-                                    .font(TypeStyle.body)
-                                Text("Test how the ambient edge glow appears on your display")
-                                    .font(TypeStyle.caption)
-                                    .foregroundStyle(appearance.secondary)
-                            }
-
-                            Spacer()
-
-                            Button(action: {
-                                if glowController.isPreviewing {
-                                    glowController.cancelPreview()
-                                } else {
-                                    glowController.previewGlow(duration: 4.0)
-                                }
-                            }) {
-                                HStack(spacing: Space.small) {
-                                    Image(systemName: glowController.isPreviewing ? "stop.fill" : "play.fill")
-                                    Text(glowController.isPreviewing ? "Hide Preview" : "Preview Glow")
-                                }
-                                .font(TypeStyle.body)
-                                .foregroundStyle(glowController.isPreviewing ? appearance.danger : appearance.accent)
-                                .padding(.horizontal, Space.small)
-                                .padding(.vertical, Space.tight)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Radius.small)
-                                        .fill(glowController.isPreviewing ? appearance.danger.opacity(Layout.wash) : appearance.accent.opacity(Layout.wash))
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
+                approachSettings
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Space.large)
         }
-    }
-
-    private func textureCard<V: View>(id: String, title: String, @ViewBuilder view: () -> V) -> some View {
-        let isSelected = settings.screenTexture.lowercased() == id.lowercased()
-
-        return Button(action: {
-            settings.screenTexture = id
-        }) {
-            VStack(spacing: Space.small) {
-                view()
-                    .frame(height: Layout.orb)
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.small))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Radius.small)
-                            .stroke(isSelected ? appearance.accent : Layout.white.opacity(Layout.wash), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
-                    )
-
-                Text(title)
-                    .font(isSelected ? TypeStyle.action : TypeStyle.body)
-                    .foregroundStyle(isSelected ? appearance.primary : appearance.secondary)
-            }
-        }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .buttonStyle(.plain)
-    }
-
-    private func colorDot(name: String, color: Color) -> some View {
-        let isSelected = settings.textureColor.lowercased() == name.lowercased()
-
-        return Button(action: {
-            settings.textureColor = name
-        }) {
-            Circle()
-                .fill(color)
-                .frame(width: Layout.icon, height: Layout.icon)
-                .overlay(
-                    Circle()
-                        .stroke(isSelected ? appearance.accent : Layout.white.opacity(Layout.shade), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
-                )
-        }
-        .accessibilityLabel(name.capitalized)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .buttonStyle(.plain)
     }
 
     // MARK: - 2. Planned Breaks Detail
@@ -3502,7 +3334,7 @@ public struct SettingsView: View {
 
     // MARK: - 9. About Detail
     private var aboutDetail: some View {
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.2.0"
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.3.0"
         return searchableScrollView(for: .about) {
             VStack(spacing: Space.regular) {
                 Spacer(minLength: Space.small)

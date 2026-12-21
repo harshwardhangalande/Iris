@@ -76,7 +76,7 @@ fi
 cp -R "$SPM_BUNDLE" "$RESOURCES/"
 ASSETS="$RESOURCES/Iris_Iris.bundle/Contents/Resources/Resources"
 if [ ! -d "$ASSETS" ]; then ASSETS="$RESOURCES/Iris_Iris.bundle/Resources"; fi
-for source in Sources/Iris/Resources/Sunbird.png Sources/Iris/Resources/Bloom/*.png Sources/Iris/Resources/Sounds/*.m4a Sources/Iris/Resources/Onboarding/finder_menubar.png; do
+for source in Sources/Iris/Resources/Scenes/*.png Sources/Iris/Resources/Bloom/*.png Sources/Iris/Resources/Sounds/*.m4a Sources/Iris/Resources/Onboarding/finder_menubar.png; do
     cmp "$source" "$ASSETS/${source#Sources/Iris/Resources/}"
 done
 plutil -lint "$CONTENTS/Info.plist"

@@ -14,6 +14,8 @@ struct SettingsSearchTests {
         #expect(Set(ids).count == ids.count)
 
         let idSet = Set(ids)
+        #expect(!idSet.contains("customize.texture"))
+        #expect(SettingsSearchIndex.searchGroups(query: "split screen").isEmpty)
         for section in SettingsSidebarSection.allCases {
             #expect(
                 items.contains(where: { $0.target.section == section }),
@@ -97,7 +99,7 @@ struct SettingsSearchTests {
         let hiddenState = SettingsSearchAvailability(
             soundEnabled: false,
             screenEdgeGlowEnabled: false,
-            breakStyle: "splitScreen"
+            breakStyle: BreakScene.style
         )
         let expandedState = SettingsSearchAvailability(
             soundEnabled: true,
@@ -108,10 +110,6 @@ struct SettingsSearchTests {
         let ambientItem = SettingsSearchIndex.allItems.first(where: { $0.id == "customize.ambientBackground" })!
         #expect(ambientItem.target.resolvedAnchorID(using: hiddenState) == "customize.backgroundStyle")
         #expect(ambientItem.target.resolvedAnchorID(using: expandedState) == "customize.ambientBackground")
-
-        let textureItem = SettingsSearchIndex.allItems.first(where: { $0.id == "customize.texture" })!
-        #expect(textureItem.target.resolvedAnchorID(using: hiddenState) == "customize.texture")
-        #expect(textureItem.target.resolvedAnchorID(using: expandedState) == "customize.backgroundStyle")
 
         let soundThemeItem = SettingsSearchIndex.allItems.first(where: { $0.id == "sounds.soundTheme" })!
         #expect(soundThemeItem.target.resolvedAnchorID(using: hiddenState) == "sounds.enableChimes")
@@ -220,7 +218,7 @@ struct SettingsSearchTests {
         let availability = SettingsSearchAvailability(
             soundEnabled: true,
             screenEdgeGlowEnabled: true,
-            breakStyle: "splitScreen"
+            breakStyle: BreakScene.style
         )
         let vm = SettingsViewModel()
         vm.isAddingPlannedBreak = true

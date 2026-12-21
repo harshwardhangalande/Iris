@@ -11,6 +11,8 @@ struct NowPanel: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var stats: StatsManager
     let appearance: IrisDesign.Appearance
+    private final class Wing: ObservableObject { @Published var unfolded = false }
+    @StateObject private var wing = Wing()
 
     var body: some View {
         let display = TimerReadout(timer: timer, settings: settings)
@@ -18,9 +20,8 @@ struct NowPanel: View {
         VStack(spacing: Space.regular) {
             VStack(spacing: Space.small) {
                 header.frame(height: Layout.header)
-                readout(display).frame(height: Layout.readout)
+                readout(display).frame(height: Layout.flightHeight)
             }
-            progress(display.progress)
             actionRow
             summary
         }
@@ -30,15 +31,12 @@ struct NowPanel: View {
         .font(Typography.body)
         .symbolRenderingMode(.monochrome)
         .foregroundStyle(appearance.primary)
+        .background {
+            shape.fill(RadialGradient(colors: [appearance.flightWash, IrisDesign.clear],
+                                      center: .trailing, startRadius: Space.zero, endRadius: Layout.panel.width))
+        }
         .background(IrisDesign.clear.modifier(IrisDesign.Glass(shape: shape, role: .popover, appearance: appearance)))
     }
-
-    // Decode once. The timer can update every second without rebuilding the illustration.
-    static let sunbird: Image? = {
-        guard let url = Bundle.module.url(forResource: "Sunbird", withExtension: "png", subdirectory: "Resources"),
-              let image = NSImage(contentsOf: url) else { return nil }
-        return Image(nsImage: image)
-    }()
 
     private var header: some View {
         HStack(spacing: Space.small) {
@@ -55,21 +53,32 @@ struct NowPanel: View {
     private func readout(_ display: TimerReadout) -> some View {
         ViewThatFits(in: .horizontal) {
             if !appearance.increasedContrast {
-                HStack(spacing: Space.regular) {
-                    digits(display).fixedSize(horizontal: true, vertical: false)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let bird = Self.sunbird {
-                        bird.resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: Layout.artwork.width, height: Layout.artwork.height)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                digits(display)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.trailing, Layout.artworkWidth + Space.regular)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: Layout.readout)
+                    .padding(.bottom, Space.regular + Layout.track)
+                    .background {
+                        PaperFlight(appearance: appearance,
+                                    active: timer.isWorkModeActive || timer.isTakingBreak,
+                                    progress: display.progress,
+                                    unfold: appearance.reduceMotion || wing.unfolded ? 1 : 0)
+                            .onAppear {
+                                withAnimation(appearance.motion(IrisDesign.Motion.unfold)) {
+                                    wing.unfolded = true
+                                }
+                            }
+                            .animation(appearance.motion(IrisDesign.Motion.transition), value: display.progress)
                     }
-                }
             }
-            // A long appointment or pause reason gets the full row before wrapping.
-            digits(display).frame(maxWidth: .infinity, alignment: .leading)
+            // Long messages and Increase Contrast keep the whole row for text.
+            VStack(spacing: Space.regular) {
+                digits(display)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: Layout.readout)
+                progress(display.progress)
+            }
         }
         .accessibilityRepresentation { Text(display.spoken) }
     }
@@ -170,15 +179,25 @@ struct NowPanel: View {
             vm.resetNavigation(tab: "Stats")
         } label: {
             HStack(spacing: Space.small) {
-                Image(systemName: count >= goal ? "checkmark.circle" : "chart.bar")
-                    .font(Icon.inline)
-                    .foregroundStyle(appearance.accent)
-                Text("Today")
-                Text("\(count) of \(goal) breaks")
+                if goal > 0 && goal <= Layout.maxDots && !appearance.increasedContrast {
+                    HStack(spacing: Space.tight) {
+                        ForEach(0..<goal, id: \.self) { index in
+                            Circle()
+                                .fill(index < count ? appearance.accent : appearance.track)
+                                .frame(width: Layout.dot, height: Layout.dot)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                } else {
+                    Image(systemName: count >= goal ? "checkmark.circle" : "chart.bar")
+                        .font(Icon.inline)
+                        .foregroundStyle(appearance.accent)
+                }
+                Text("\(count) of \(goal) breaks today")
                     .font(Typography.caption)
                     .foregroundStyle(appearance.secondary)
                 Spacer(minLength: Space.tight)
-                Text("Stats").foregroundStyle(appearance.secondary)
+                Text("Stats")
                 Image(systemName: "chevron.right").font(Icon.inline).foregroundStyle(appearance.secondary)
             }
             .font(Typography.action)

@@ -79,21 +79,15 @@ public final class OnboardingDraftSettings: ObservableObject {
 public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
     public let breakStyle: String
     public let ambientVisual: String
-    public let screenTexture: String
-    public let textureColor: String
     public let displayLabel: String
 
     public init(
         breakStyle: String,
         ambientVisual: String,
-        screenTexture: String,
-        textureColor: String,
         displayLabel: String
     ) {
         self.breakStyle = breakStyle
         self.ambientVisual = ambientVisual
-        self.screenTexture = screenTexture
-        self.textureColor = textureColor
         self.displayLabel = displayLabel
     }
 
@@ -101,19 +95,15 @@ public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
         resolve(colorTheme: draft.colorTheme)
     }
 
-    /// Picks the full-screen ambient break backdrop and matching palette texture
-    /// for the user's chosen Color Theme.
+    /// Picks the full-screen ambient break backdrop for the selected theme.
     public static func resolve(
         colorTheme: IrisColorTheme
     ) -> OnboardingBreakThemeRecommendation {
-        let fallbackTexture = matchedTactileFallback(for: colorTheme)
         let ambient = matchedAmbientVisual(colorTheme: colorTheme)
 
         return OnboardingBreakThemeRecommendation(
             breakStyle: "liquidGlass",
             ambientVisual: ambient.id,
-            screenTexture: fallbackTexture.texture,
-            textureColor: fallbackTexture.color,
             displayLabel: ambient.label
         )
     }
@@ -131,18 +121,6 @@ public struct OnboardingBreakThemeRecommendation: Equatable, Sendable {
         }
     }
 
-    private static func matchedTactileFallback(
-        for colorTheme: IrisColorTheme
-    ) -> (texture: String, color: String) {
-        switch colorTheme {
-        case .indigoApricot:
-            return ("leather", "blue")
-        case .playfulMatcha:
-            return ("cuttingmat", "purple")
-        case .biophilicSage:
-            return ("brushedmetal", "gray")
-        }
-    }
 }
 
 // MARK: - Localization-Ready Copy Table

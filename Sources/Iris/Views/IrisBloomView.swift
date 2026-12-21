@@ -67,12 +67,37 @@ enum BloomPart: String, CaseIterable {
             guard let url = Bundle.module.url(forResource: part.rawValue, withExtension: "png", subdirectory: "Resources/Bloom"),
                   let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
-            images[part] = Image(decorative: image, scale: 1)
+            images[part] = Image(decorative: part.litArtwork(image), scale: 1)
         }
         return images
     }()
 
     var image: Image? { Self.images[self] }
+
+    // Apply light in each petal's own coordinates once. The highlights then
+    // travel with the hinges, including when a side flower is mirrored.
+    private func litArtwork(_ image: CGImage) -> CGImage {
+        let intensity: CGFloat
+        switch self {
+        case .crown, .left, .right: intensity = 1
+        case .west, .east: intensity = 0.48
+        default: return image
+        }
+        let colors = IrisDesign.PaperAndBloom.petalLight.compactMap(\.cgColor)
+        guard colors.count == IrisDesign.PaperAndBloom.petalLight.count,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let gradient = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: nil),
+              let ctx = CGContext(data: nil, width: image.width, height: image.height,
+                                  bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
+        let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        ctx.draw(image, in: rect)
+        ctx.setBlendMode(.sourceAtop)
+        ctx.setAlpha(intensity)
+        ctx.drawLinearGradient(gradient, start: CGPoint(x: rect.midX, y: rect.maxY),
+                               end: CGPoint(x: rect.midX, y: rect.height * 0.2), options: [])
+        return ctx.makeImage() ?? image
+    }
 }
 
 /// Each interval between two integers is one completed habit.
@@ -115,11 +140,8 @@ private struct BloomDrawing: View, Animatable, Equatable {
             context.translateBy(x: size.width / 2, y: size.height / 2)
             context.scaleBy(x: scale, y: scale)
             context.translateBy(x: -640, y: -425)
-            if !appearance.opaque {
-                context.fill(Path(CGRect(x: 0, y: 0, width: 1280, height: 880)), with: .radialGradient(
-                    Gradient(colors: [appearance.bloomHalo, IrisDesign.clear]),
-                    center: CGPoint(x: 640, y: 416), startRadius: .zero, endRadius: IrisDesign.Stats.bloomHaloRadius))
-            }
+            context.artworkLight(in: CGRect(x: 0, y: 8, width: 1280, height: 810),
+                                 appearance: appearance, strength: 0.46 + 0.54 * progress / Double(BloomStage.goal))
             drawFoliage(context)
             flower(context, step: 6, x: 178, y: 463, turn: -23, width: 0.35, height: 0.329)
             flower(context, step: 7, x: 1104, y: 428, turn: 22, width: 0.351, height: 0.344)
@@ -223,7 +245,7 @@ private struct BloomDrawing: View, Animatable, Equatable {
         let finish = time.phase(8)
         guard finish > 0 else { return }
         ctx.part(.pollen, -237, -76, alpha: finish)
-        let stars = [(274.0, 245.0, 11.0), (894, 132, 17), (959, 207, 6.2)]
+        let stars = [(266.0, 201.0, 23.0), (947, 137, 30), (1060, 222, 12)]
         for (i, star) in stars.enumerated() {
             let t = time.phase(8, delay: 0.17 + 0.14 * Double(i), span: 0.53)
             let size = star.2 * (t + 0.5 * sin(.pi * t)) / 30

@@ -27,10 +27,7 @@ public struct SettingsSearchTarget: Equatable, Hashable {
         if anchorID == "customize.ambientBackground", availability.breakStyle != "liquidGlass" {
             return fallbackAnchorID ?? anchorID
         }
-        if anchorID == "customize.texture", availability.breakStyle != "splitScreen" {
-            return fallbackAnchorID ?? anchorID
-        }
-        if (anchorID == "screenBreaks.edgeGlowLeadTime" || anchorID == "screenBreaks.edgeGlowPreview"),
+        if anchorID == "screenBreaks.edgeGlowLeadTime",
            !availability.screenEdgeGlowEnabled {
             return fallbackAnchorID ?? anchorID
         }
@@ -177,7 +174,7 @@ public enum SettingsSearchIndex {
         SettingsSearchItem(
             id: "screenBreaks.customizeBreakScreen",
             title: "Customize break screen",
-            subtitle: "Background style, textures & ambient visuals",
+            subtitle: "Break scenes and ambient backgrounds",
             keywords: ["customize", "break screen", "appearance", "visuals", "overlay", "background"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.customizeBreakScreen", customizeBreakScreen: false)
         ),
@@ -190,15 +187,22 @@ public enum SettingsSearchIndex {
         ),
         SettingsSearchItem(
             id: "screenBreaks.edgeGlowEnabled",
-            title: "Screen edge glow warning",
-            subtitle: "Pulse an ambient cyan glow around display edges",
+            title: "Break Approach",
+            subtitle: "Show Flight Path before a break",
             keywords: ["glow", "edge", "border", "warning", "cyan", "pulse", "pre-break", "notice"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.edgeGlowEnabled", customizeBreakScreen: false)
         ),
         SettingsSearchItem(
+            id: "screenBreaks.approach",
+            title: "Flight Path placement",
+            subtitle: "Ultra-thin edge, menu bar, floating capsule or adaptive countdown",
+            keywords: ["cursor", "pointer", "crane", "warning", "adaptive flight path", "break approach"],
+            target: SettingsSearchTarget(section: .screenBreaks, anchorID: "screenBreaks.approach", customizeBreakScreen: false)
+        ),
+        SettingsSearchItem(
             id: "screenBreaks.edgeGlowLeadTime",
             title: "Warning lead time",
-            subtitle: "Screen Edge Glow Warning (5s to 2m before break)",
+            subtitle: "Start Flight Path 5 seconds to 2 minutes before a break",
             keywords: ["lead time", "glow", "seconds before", "warning", "ahead", "border"],
             target: SettingsSearchTarget(
                 section: .screenBreaks,
@@ -209,8 +213,8 @@ public enum SettingsSearchIndex {
         ),
         SettingsSearchItem(
             id: "screenBreaks.edgeGlowPreview",
-            title: "Preview border glow",
-            subtitle: "Test ambient edge glow on your display",
+            title: "Preview Flight Path",
+            subtitle: "Try your selected warning on this display",
             keywords: ["preview", "test", "glow", "edge", "border"],
             target: SettingsSearchTarget(
                 section: .screenBreaks,
@@ -266,8 +270,8 @@ public enum SettingsSearchIndex {
         SettingsSearchItem(
             id: "customize.backgroundStyle",
             title: "Background Style",
-            subtitle: "Customize Break Screen · Split the screen or Apple Liquid Glass",
-            keywords: ["break style", "split screen", "liquid glass", "wallpaper", "appearance"],
+            subtitle: "Paper & Bloom or Apple Liquid Glass",
+            keywords: ["break style", "liquid glass", "wallpaper", "appearance", "scene", "dynamic", "flight path", "daylight folds", "still water", "petal drift", "lunar thread", "ambient animation", "paper and bloom"],
             target: SettingsSearchTarget(section: .screenBreaks, anchorID: "customize.backgroundStyle", customizeBreakScreen: true)
         ),
         SettingsSearchItem(
@@ -278,18 +282,6 @@ public enum SettingsSearchIndex {
             target: SettingsSearchTarget(
                 section: .screenBreaks,
                 anchorID: "customize.ambientBackground",
-                fallbackAnchorID: "customize.backgroundStyle",
-                customizeBreakScreen: true
-            )
-        ),
-        SettingsSearchItem(
-            id: "customize.texture",
-            title: "Texture",
-            subtitle: "Customize Break Screen · Linen, Leather, Cutting Mat, Brushed Metal",
-            keywords: ["texture", "linen", "leather", "cutting mat", "brushed metal", "material", "tan", "green", "purple"],
-            target: SettingsSearchTarget(
-                section: .screenBreaks,
-                anchorID: "customize.texture",
                 fallbackAnchorID: "customize.backgroundStyle",
                 customizeBreakScreen: true
             )

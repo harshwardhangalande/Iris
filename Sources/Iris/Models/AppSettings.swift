@@ -79,9 +79,11 @@ public final class AppSettings: ObservableObject {
         static let dailySnoozeLimit = "iris_dailySnoozeLimit"
 
         // Tactile & Visual Features
-        static let breakStyle = "iris_breakStyle" // "liquidGlass" or "splitScreen"
-        static let screenTexture = "iris_screenTexture" // "leather", "linen", "cuttingMat", "brushedMetal"
-        static let textureColor = "iris_textureColor" // "tan", "black", "blue", "green", "purple"
+        static let breakStyle = "iris_breakStyle"
+        static let breakScene = "iris_breakScene"
+        static let longScene = "iris_longScene"
+        static let separateLongScene = "iris_separateLongScene"
+        static let sceneMotion = "iris_sceneMotion"
         static let reminderAnimation = "iris_reminderAnimation" // "glassPill" or "glassOrb"
         static let reminderAnimationMigratedV2 = "iris_reminderAnimationMigratedV2"
         static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
@@ -107,6 +109,7 @@ public final class AppSettings: ObservableObject {
         static let autoStartOnLaunch = "iris_autoStartOnLaunch"
         static let pauseMediaOnBreak = "iris_pauseMediaOnBreak"
         static let trackpadHapticsEnabled = "iris_trackpadHapticsEnabled"
+        static let breakApproach = "iris_breakApproach"
         static let screenEdgeGlowEnabled = "iris_screenEdgeGlowEnabled"
         static let screenEdgeGlowLeadTime = "iris_screenEdgeGlowLeadTime"
         static let autoMuteSoundWhenVideoPlaying = "iris_autoMuteSoundWhenVideoPlaying"
@@ -243,16 +246,21 @@ public final class AppSettings: ObservableObject {
     }
 
     // MARK: - Tactile & Visual Features
+    @Published var breakScene: BreakScene {
+        didSet { defaults.set(breakScene.rawValue, forKey: Keys.breakScene) }
+    }
+    @Published var longScene: BreakScene {
+        didSet { defaults.set(longScene.rawValue, forKey: Keys.longScene) }
+    }
+    @Published var separateLongScene: Bool {
+        didSet { defaults.set(separateLongScene, forKey: Keys.separateLongScene) }
+    }
+    @Published var sceneMotion: Bool {
+        didSet { defaults.set(sceneMotion, forKey: Keys.sceneMotion) }
+    }
+
     @Published public var breakStyle: String {
         didSet { defaults.set(breakStyle, forKey: Keys.breakStyle) }
-    }
-
-    @Published public var screenTexture: String {
-        didSet { defaults.set(screenTexture, forKey: Keys.screenTexture) }
-    }
-
-    @Published public var textureColor: String {
-        didSet { defaults.set(textureColor, forKey: Keys.textureColor) }
     }
 
     @Published public var reminderAnimation: String {
@@ -354,6 +362,10 @@ public final class AppSettings: ObservableObject {
 
     @Published public var trackpadHapticsEnabled: Bool {
         didSet { defaults.set(trackpadHapticsEnabled, forKey: Keys.trackpadHapticsEnabled) }
+    }
+
+    @Published var breakApproach: BreakApproach {
+        didSet { defaults.set(breakApproach.rawValue, forKey: Keys.breakApproach) }
     }
 
     @Published public var screenEdgeGlowEnabled: Bool {
@@ -464,6 +476,9 @@ public final class AppSettings: ObservableObject {
         guard !defaults.bool(forKey: Keys.reminderAnimationMigratedV2),
               defaults.object(forKey: OnboardingManager.Keys.completedVersion) == nil,
               !OnboardingManager.hasLegacyUserData(in: defaults) else { return }
+        if defaults.object(forKey: Keys.breakStyle) == nil && defaults.object(forKey: Keys.ambientVisual) == nil {
+            defaults.set(BreakScene.style, forKey: Keys.breakStyle)
+        }
         let optionalActions = [
             Keys.blinkReminderEnabled, Keys.postureReminderEnabled, Keys.waterReminderEnabled,
             Keys.stretchReminderEnabled, Keys.deepBreathReminderEnabled,
@@ -505,9 +520,16 @@ public final class AppSettings: ObservableObject {
         self.dailySnoozeLimit = Self.clampInt(d.object(forKey: Keys.dailySnoozeLimit) != nil ? d.integer(forKey: Keys.dailySnoozeLimit) : 5, min: 0, max: 20)
 
         // Tactile & Visual defaults
-        self.breakStyle = d.string(forKey: Keys.breakStyle) ?? "splitScreen"
-        self.screenTexture = d.string(forKey: Keys.screenTexture) ?? "leather"
-        self.textureColor = d.string(forKey: Keys.textureColor) ?? "tan"
+        self.breakScene = d.string(forKey: Keys.breakScene).flatMap(BreakScene.init) ?? .flight
+        self.longScene = d.string(forKey: Keys.longScene).flatMap(BreakScene.init) ?? .water
+        self.separateLongScene = d.bool(forKey: Keys.separateLongScene)
+        self.sceneMotion = d.object(forKey: Keys.sceneMotion) as? Bool ?? true
+        // Retire the old split layout without changing the user's saved scenes.
+        let savedStyle = d.string(forKey: Keys.breakStyle)
+        self.breakStyle = savedStyle == "liquidGlass" ? "liquidGlass" : BreakScene.style
+        if savedStyle == "splitScreen" {
+            d.set(BreakScene.style, forKey: Keys.breakStyle)
+        }
 
         let hasStoredStyleKey = d.object(forKey: Keys.reminderAnimation) != nil
         let alreadyMigrated = d.bool(forKey: Keys.reminderAnimationMigratedV2)
@@ -544,6 +566,7 @@ public final class AppSettings: ObservableObject {
         self.autoStartOnLaunch = d.object(forKey: Keys.autoStartOnLaunch) != nil ? d.bool(forKey: Keys.autoStartOnLaunch) : true
         self.pauseMediaOnBreak = d.object(forKey: Keys.pauseMediaOnBreak) != nil ? d.bool(forKey: Keys.pauseMediaOnBreak) : true
         self.trackpadHapticsEnabled = d.object(forKey: Keys.trackpadHapticsEnabled) != nil ? d.bool(forKey: Keys.trackpadHapticsEnabled) : true
+        self.breakApproach = d.string(forKey: Keys.breakApproach).flatMap(BreakApproach.init(rawValue:)) ?? .edge
         self.screenEdgeGlowEnabled = d.object(forKey: Keys.screenEdgeGlowEnabled) != nil ? d.bool(forKey: Keys.screenEdgeGlowEnabled) : true
         self.screenEdgeGlowLeadTime = Self.clampInt(d.object(forKey: Keys.screenEdgeGlowLeadTime) != nil ? d.integer(forKey: Keys.screenEdgeGlowLeadTime) : 30, min: 5, max: 120)
         self.autoMuteSoundWhenVideoPlaying = d.object(forKey: Keys.autoMuteSoundWhenVideoPlaying) != nil ? d.bool(forKey: Keys.autoMuteSoundWhenVideoPlaying) : true

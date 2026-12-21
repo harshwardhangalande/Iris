@@ -16,9 +16,9 @@ struct NowPanelDesignTests {
         #expect(height == PanelLayout.size.height)
         #expect(PanelLayout.size == CGSize(width: 364, height: 322))
         let available = Now.panel.width - 2 * Space.regular
-        #expect(available - Now.artwork.width - Space.regular == 172)
+        #expect(available - Now.artworkWidth - Space.regular == 160)
         #expect(available - Now.snooze - Space.small == 176)
-        #expect(Now.readout - Now.artwork.height == Space.tight)
+        #expect(Now.flightHeight == Now.readout + Space.regular + Now.track)
     }
 
     private func luminance(_ color: Color) throws -> CGFloat {
@@ -82,20 +82,33 @@ struct NowPanelDesignTests {
     }
 }
 
-@Suite("Sunbird illustration")
-struct SunbirdTests {
-    @Test("The native popover can load the transparent artwork without cropping")
-    @MainActor func resource() throws {
-        #expect(NowPanel.sunbird != nil)
-        let url = try #require(Bundle.module.url(forResource: "Sunbird", withExtension: "png", subdirectory: "Resources"))
-        let image = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
-        let artwork = IrisDesign.Now.artwork
-        #expect(CGFloat(image.pixelsWide) / CGFloat(image.pixelsHigh) == artwork.width / artwork.height)
-        #expect(image.hasAlpha)
-        for x in [0, image.pixelsWide - 1] {
-            for y in [0, image.pixelsHigh - 1] {
-                #expect(image.colorAt(x: x, y: y)?.alphaComponent == 0)
-            }
+@Suite("Paper Flight")
+struct PaperFlightTests {
+    @Test("Progress starts with an empty trail and stops at the last fold")
+    func endpoints() {
+        for value: CGFloat in [-1, 0, .nan] {
+            let trail = PaperFlight.trail(value)
+            #expect(trail.point == PaperFlight.start)
+            #expect(trail.path.isEmpty)
+        }
+        for value: CGFloat in [1, 2] {
+            let trail = PaperFlight.trail(value)
+            #expect(trail.point == PaperFlight.end)
+            #expect(trail.path == PaperFlight.route)
+        }
+    }
+
+    @Test("The marker stays inside the timer row and follows the loop without jumping")
+    func route() {
+        let bounds = CGRect(x: 0, y: 0, width: IrisDesign.Now.panel.width - 2 * IrisDesign.Space.regular,
+                            height: IrisDesign.Now.flightHeight)
+        let radius = IrisDesign.Flight.marker
+        var previous = PaperFlight.start
+        for i in 1...200 {
+            let tip = PaperFlight.trail(CGFloat(i) / 200).point
+            #expect(bounds.insetBy(dx: radius, dy: radius).contains(tip))
+            #expect(hypot(tip.x - previous.x, tip.y - previous.y) < 5)
+            previous = tip
         }
     }
 }

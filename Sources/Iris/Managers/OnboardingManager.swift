@@ -40,8 +40,6 @@ public final class OnboardingManager: ObservableObject {
     private var demoSnapshotDiscipline: DisciplineLevel?
     private var demoSnapshotBreakStyle: String?
     private var demoSnapshotAmbientVisual: String?
-    private var demoSnapshotScreenTexture: String?
-    private var demoSnapshotTextureColor: String?
     private var isReplaySession: Bool = false
 
     private convenience init() {
@@ -306,8 +304,6 @@ public final class OnboardingManager: ObservableObject {
         demoSnapshotDiscipline = settings.discipline
         demoSnapshotBreakStyle = settings.breakStyle
         demoSnapshotAmbientVisual = settings.ambientVisual
-        demoSnapshotScreenTexture = settings.screenTexture
-        demoSnapshotTextureColor = settings.textureColor
 
         // Apply chosen look/discipline + best-matched fullscreen ambient look for preview
         let recommendation = OnboardingBreakThemeRecommendation.resolve(for: draft)
@@ -335,10 +331,10 @@ public final class OnboardingManager: ObservableObject {
     }
 
     private func applyRecommendedBreakVisuals(_ rec: OnboardingBreakThemeRecommendation, to settings: AppSettings) {
+        // Paper & Bloom is independent of the interface theme.
+        guard settings.breakStyle != BreakScene.style else { return }
         settings.breakStyle = rec.breakStyle
         settings.ambientVisual = rec.ambientVisual
-        settings.screenTexture = rec.screenTexture
-        settings.textureColor = rec.textureColor
     }
 
     private func restoreDemoBreakSnapshotIfNeeded() {
@@ -358,14 +354,6 @@ public final class OnboardingManager: ObservableObject {
         if let ambient = demoSnapshotAmbientVisual {
             settings.ambientVisual = ambient
             demoSnapshotAmbientVisual = nil
-        }
-        if let texture = demoSnapshotScreenTexture {
-            settings.screenTexture = texture
-            demoSnapshotScreenTexture = nil
-        }
-        if let color = demoSnapshotTextureColor {
-            settings.textureColor = color
-            demoSnapshotTextureColor = nil
         }
     }
 

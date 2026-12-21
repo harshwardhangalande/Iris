@@ -180,16 +180,14 @@ struct OnboardingTests {
         #expect(OnboardingResourceLoader.finderMenuBarImage() != nil)
     }
 
-    @Test("Choice-matched demo break resolver picks optimal fullscreen ambient styles and avoids default tan leather")
+    @Test("Choice-matched demo break resolver picks optimal fullscreen ambient styles")
     func choiceMatchedBreakRecommendations() {
-        // Sage -> Horizon + brushedmetal fallback (never splitScreen/leather/tan)
+        // Sage -> Horizon
         let sageDefault = OnboardingBreakThemeRecommendation.resolve(
             colorTheme: .biophilicSage
         )
         #expect(sageDefault.breakStyle == "liquidGlass")
         #expect(sageDefault.ambientVisual == "horizon")
-        #expect(sageDefault.screenTexture == "brushedmetal")
-        #expect(sageDefault.textureColor == "gray")
 
         // Indigo -> Aurora Glow
         let indigoTheme = OnboardingBreakThemeRecommendation.resolve(
@@ -197,15 +195,12 @@ struct OnboardingTests {
         )
         #expect(indigoTheme.breakStyle == "liquidGlass")
         #expect(indigoTheme.ambientVisual == "aurora")
-        #expect(indigoTheme.textureColor == "blue")
 
-        // Matcha -> Liquid Glass + purple cutting mat fallback
+        // Matcha -> Liquid Glass
         let matchaTheme = OnboardingBreakThemeRecommendation.resolve(
             colorTheme: .playfulMatcha
         )
         #expect(matchaTheme.ambientVisual == "liquid-glass")
-        #expect(matchaTheme.screenTexture == "cuttingmat")
-        #expect(matchaTheme.textureColor == "purple")
     }
 
     @Test("Demo break applies choice-matched ambient visuals and cleanly restores previous settings")
@@ -215,22 +210,16 @@ struct OnboardingTests {
         let origDisc = settings.discipline
         let origBreakStyle = settings.breakStyle
         let origAmbient = settings.ambientVisual
-        let origTexture = settings.screenTexture
-        let origColor = settings.textureColor
 
         defer {
             settings.colorTheme = origTheme
             settings.discipline = origDisc
             settings.breakStyle = origBreakStyle
             settings.ambientVisual = origAmbient
-            settings.screenTexture = origTexture
-            settings.textureColor = origColor
         }
 
         // Simulate custom saved settings before demo preview
-        settings.breakStyle = "splitScreen"
-        settings.screenTexture = "leather"
-        settings.textureColor = "tan"
+        settings.breakStyle = "liquidGlass"
         settings.ambientVisual = "minimal"
 
         let defaults = makeIsolatedDefaults()
@@ -246,9 +235,7 @@ struct OnboardingTests {
 
         mgr.finishDemoBreak(skipped: false)
         #expect(mgr.isRunningDemoBreak == false)
-        #expect(settings.breakStyle == "splitScreen")
-        #expect(settings.screenTexture == "leather")
-        #expect(settings.textureColor == "tan")
+        #expect(settings.breakStyle == "liquidGlass")
         #expect(settings.ambientVisual == "minimal")
     }
 }

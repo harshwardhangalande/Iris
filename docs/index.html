@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Iris for Mac · A quiet break timer for your menu bar</title>
-  <meta name="description" content="Iris is a free, open-source Mac menu bar timer with searchable Settings and translucent Liquid Glass controls. Grow the Moonlit iris with daily habits, schedule 20-20-20 breaks and pause for calls.">
+  <meta name="description" content="Iris is a free, open-source Mac break timer. Pick one of four Flight Path warnings and five Paper &amp; Bloom scenes, or let Dynamic follow your day.">
   <meta name="author" content="Harshwardhan Galande">
   <meta name="theme-color" content="#0c0d12">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -13,13 +13,13 @@
   <link rel="sitemap" href="sitemap.xml" type="application/xml">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Iris · A little time away from the screen">
-  <meta property="og:description" content="Take a break and watch the Moonlit iris bloom with your daily habits in the Mac menu bar. Find controls in the new Settings sidebar. Your activity stays on your Mac.">
+  <meta property="og:description" content="Choose a Flight Path warning in Iris 3.3.0. Watch the Moonlit iris open with each daily habit. Choose from five full-screen scenes or let Dynamic follow your day. Your activity stays on your Mac.">
   <meta property="og:url" content="https://harshwardhangalande.github.io/Iris/">
   <meta property="og:image" content="https://harshwardhangalande.github.io/Iris/screenshots/mockup_break.jpg">
-  <meta property="og:image:alt" content="Iris showing a rest countdown over a mountain lake.">
+  <meta property="og:image:alt" content="Iris showing the Flight Path break countdown and origami crane.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Iris for Mac · A quiet break timer">
-  <meta name="twitter:description" content="Take short breaks and track your progress with a free, open-source Mac menu bar timer.">
+  <meta name="twitter:description" content="Try four Flight Path warnings and five Paper &amp; Bloom scenes in Iris 3.3.0 for Mac.">
   <meta name="twitter:image" content="https://harshwardhangalande.github.io/Iris/screenshots/mockup_break.jpg">
   <script type="application/ld+json">
   {
@@ -29,9 +29,9 @@
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "macOS 13 or later",
     "url": "https://harshwardhangalande.github.io/Iris/",
-    "softwareVersion": "3.2.0",
-    "downloadUrl": "https://github.com/harshwardhangalande/Iris/releases/latest",
-    "description": "A free Mac menu bar countdown with break controls, reminders and a daily progress summary.",
+    "softwareVersion": "3.3.0",
+    "downloadUrl": "https://github.com/harshwardhangalande/Iris/releases/tag/v3.3.0",
+    "description": "A free Mac menu bar timer with four Flight Path warnings and five full-screen break scenes.",
     "screenshot": "https://harshwardhangalande.github.io/Iris/screenshots/popover_now.png",
     "license": "https://github.com/harshwardhangalande/Iris/blob/main/LICENSE",
     "isAccessibleForFree": true,
@@ -163,15 +163,15 @@
   <main id="top">
     <section class="hero" aria-labelledby="hero-title">
       <div>
-        <p class="eyebrow">Iris 3.2.0 · Free for macOS</p>
+        <p class="eyebrow">Iris 3.3.0 · Free for macOS</p>
         <h1 id="hero-title">Give your eyes<br><span>a little time off.</span></h1>
         <p class="lead">Iris keeps track of your next screen break. Rest now, take five more minutes or pause reminders while you’re on a call.</p>
         <div class="links" id="download">
-          <a class="button" href="https://github.com/harshwardhangalande/Iris/releases/latest">
+          <a class="button" href="https://github.com/harshwardhangalande/Iris/releases/tag/v3.3.0">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
             </svg>
-            Get the latest release
+            Download Iris 3.3.0
           </a>
           <a href="https://github.com/harshwardhangalande/Iris#build-from-source">Build from source ↗</a>
         </div>
@@ -182,7 +182,7 @@
         <input class="sr" type="radio" name="panel" id="light">
         <input class="sr" type="radio" name="panel" id="stats">
         <div class="frame" aria-live="polite">
-          <div class="preview dark"><img src="screenshots/popover_now.png" width="816" height="732" alt="Dark Now panel with a compact toolbar, a hummingbird beside the timer and three of eight breaks completed"></div>
+          <div class="preview dark"><img src="screenshots/popover_now.png" width="816" height="732" alt="Dark Now panel with a compact toolbar, a peach and violet paper crane above a looping trail and one of eight breaks completed"></div>
           <div class="preview light"><img src="screenshots/popover_light.png" width="816" height="732" alt="Light timer with Take a break and Snooze 5m controls"></div>
           <div class="preview stats"><img src="screenshots/popover_stats.png" width="816" height="732" alt="Stats with three Moonlit irises in full bloom, eight completed habits, screen score and daily totals"></div>
         </div>
@@ -191,24 +191,25 @@
           <label for="light">Light</label>
           <label for="stats">Stats</label>
         </div>
-        <p class="fine">Iris 3.2.0 · Sample activity</p>
+        <p class="fine">Paper &amp; Bloom · Sample activity</p>
       </div>
     </section>
     <section class="showcase" id="showcase" aria-labelledby="break-heading">
       <h2 id="break-heading">A moment to look into the distance.</h2>
       <p>Try the 20-20-20 routine. Every 20 minutes, look at something about 20 feet away for 20 seconds. Iris counts down across your displays and lets you know when it’s time to return.</p>
-      <a href="screenshots/break_overlay.jpg"><img class="wide" loading="lazy" width="2648" height="1688" src="screenshots/mockup_break.jpg" alt="Horizon break background with a lake, a countdown and an optional breathing guide"></a>
+      <p>Iris offers two full-screen styles. Use Apple Liquid Glass for ambient backgrounds or <a href="screenshots/break_scenes.png">choose a Paper &amp; Bloom scene</a>. In Paper &amp; Bloom, Dynamic follows your day. Daylight Folds starts at 6 am, Still Water at 10 am, Flight Path at 4 pm, Petal Drift at 7 pm and Lunar Thread at 10 pm. Iris uses local time when the break starts and keeps the same scene across your displays.</p>
+      <a href="screenshots/break_overlay.jpg"><img class="wide" loading="lazy" width="2648" height="1688" src="screenshots/mockup_break.jpg" alt="Flight Path with a folded crane above a glowing trail, an iris and a rest countdown"></a>
     </section>
     <section class="feature" id="features" aria-labelledby="schedule-heading">
       <div>
         <h2 id="schedule-heading">Make it fit your day.</h2>
         <article>
           <h3>Check your next break</h3>
-          <p>Click the eye in the menu bar to see the countdown beside Sunbird, a violet and jade hummingbird. Take a break, snooze for five minutes or open Today to review your progress. The top-right toolbar groups Settings and the timer menu in a single capsule.</p>
+          <p>A dot follows a curved trail beneath a peach and violet origami crane. Each filled dot in the footer marks a break you took today. Take a break, snooze for five minutes or open Stats to review your progress. The top-right toolbar groups Settings and the timer menu in a single capsule.</p>
         </article>
         <article>
           <h3>Watch Iris in Bloom grow</h3>
-          <p>Open <a href="screenshots/popover_stats.png">Stats</a> to watch the Moonlit iris grow. The leaves lift, the central flower opens and two smaller blossoms follow. Your eighth habit adds dew and starlight. Use the arrows to revisit a day or the calendar to see a month. Detailed reports opens your full history in Settings.</p>
+          <p>Open <a href="screenshots/popover_stats.png">Stats</a> to watch the Moonlit iris grow. A lavender glow brightens as the leaves lift, the peach-tipped iris opens and two smaller blossoms follow. Your eighth habit adds dew and starlight. Use the arrows to revisit a day or the calendar to see a month. Detailed reports opens your full history in Settings.</p>
         </article>
         <article>
           <h3>Set your own intervals</h3>
@@ -220,17 +221,25 @@
         </article>
         <article>
           <h3>Choose the cues you want</h3>
-          <p>Try a screen edge glow, a chime or <a href="screenshots/haptics_settings.png">a tap on your trackpad</a>. Reminders for water, posture, blinking, stretching and breathing start turned off.</p>
+          <p>A paper crane travels along the bottom edge as a break approaches. It fades near your pointer. <a href="screenshots/flight_path.png">Compare all four placements</a> or try a chime or <a href="screenshots/haptics_settings.png">a tap on your trackpad</a>. Reminders for water, posture, blinking, stretching and breathing start turned off.</p>
         </article>
       </div>
-      <a href="screenshots/settings_edit_clean.png"><img class="wide" loading="lazy" width="1608" height="1728" src="screenshots/settings_edit_clean.png" alt="Searchable Screen Breaks settings with interval controls, a daily snooze limit and appearance options"></a>
+      <a href="screenshots/settings_edit_clean.png"><img class="wide" loading="lazy" width="1608" height="1936" src="screenshots/settings_edit_clean.png" alt="Screen Breaks settings with the Flight Path placement and warning time controls"></a>
     </section>
     <section class="faq" id="faq" aria-labelledby="faq-heading">
       <h2 id="faq-heading">Good to know.</h2>
       <div>
         <details>
           <summary>How do I install Iris?</summary>
-          <p>The download is ad hoc signed and has not been notarized by Apple. Open the disk image from <a href="https://github.com/harshwardhangalande/Iris/releases/latest">GitHub Releases</a> and drag Iris to Applications. Open it and look for the eye in your Mac’s menu bar. With Homebrew you can also run <code>brew install --cask harshwardhangalande/iris/iris</code>.</p>
+          <p>The download is ad hoc signed and has not been notarized by Apple. Open the disk image from <a href="https://github.com/harshwardhangalande/Iris/releases/tag/v3.3.0">GitHub Releases</a> and drag Iris to Applications. Open it and look for the eye in your Mac’s menu bar. With Homebrew you can also run <code>brew install --cask harshwardhangalande/iris/iris</code>.</p>
+        </details>
+        <details>
+          <summary>Can I keep my editor’s status bar clear?</summary>
+          <p>Open Settings → Screen Breaks → Break Approach. Choose Menu bar to keep warnings outside the editor. Ultra-thin edge is the default. Floating capsule appears near the top. Adaptive Flight Path adds a pointer countdown for the last ten seconds. Choose a lead time from 5 seconds to 2 minutes, then click Preview to try it without starting a break.</p>
+        </details>
+        <details>
+          <summary>How do I try a different break scene?</summary>
+          <p>Go to Settings → Screen Breaks → Customize Break Screen. Choose Paper &amp; Bloom under Break style. Click a scene and use Preview 5s to see it without starting a break or changing your score. Turn off “Use the same scene for all breaks” to pick a separate scene for long breaks. New installs start with Flight Path. Earlier split layouts move to Paper &amp; Bloom. Existing Apple Liquid Glass selections stay in place.</p>
         </details>
         <details>
           <summary>How do I pause or skip a break?</summary>
@@ -238,7 +247,7 @@
         </details>
         <details>
           <summary>How does the timer adapt to my display?</summary>
-          <p>Now, Stats and Settings follow light and dark appearances in all three themes. On macOS 26 and later, Now and Stats keep the background visible through a tinted centre with rounded Liquid Glass edges. The toolbar, Settings sidebar and primary actions use native Liquid Glass. Earlier versions use blur for panels and the sidebar. Settings groups stay solid for readability. Reduce Transparency makes the background solid. Increase Contrast hides the hummingbird and strengthens outlines.</p>
+          <p>Now, Stats and Settings follow light and dark appearances in all three themes. On macOS 26 and later, Now and Stats use frosted Liquid Glass with a fine outline and a consistent tint right to the corners. The toolbar, Settings sidebar and primary actions use native Liquid Glass. Earlier versions use blur for panels and the sidebar. Settings groups stay solid for readability. Reduce Transparency makes the background solid and turns off the lavender glow behind the crane and flowers. Increase Contrast replaces the crane with a straight progress bar. Reduce Motion keeps the crane still.</p>
         </details>
         <details>
           <summary>Why did the timer stop counting down?</summary>

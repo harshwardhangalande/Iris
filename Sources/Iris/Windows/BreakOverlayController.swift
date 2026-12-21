@@ -51,6 +51,7 @@ public final class BreakOverlayController {
     public func presentOverlay(for breakType: BreakType) {
         dismissOverlay(animated: false)
 
+        let started = Date()
         let primaryScreen = NSScreen.screens.first
         for screen in NSScreen.screens {
             let isPrimary = (screen == primaryScreen)
@@ -70,7 +71,8 @@ public final class BreakOverlayController {
             window.hasShadow = false
             window.alphaValue = 0.0
 
-            let contentView = BreakOverlayView(breakType: breakType, isPrimaryScreen: isPrimary)
+            let contentView = BreakOverlayView(breakType: breakType, isPrimaryScreen: isPrimary,
+                timer: .shared, settings: .shared, stats: .shared, started: started)
             window.contentView = NSHostingView(rootView: contentView)
 
             window.makeKeyAndOrderFront(nil)
@@ -78,7 +80,7 @@ public final class BreakOverlayController {
 
             // Animate fade in
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.5
+                context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.5
                 window.animator().alphaValue = 1.0
             }
         }
@@ -95,7 +97,7 @@ public final class BreakOverlayController {
             window.ignoresMouseEvents = true
         }
 
-        if animated {
+        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.25
                 for window in windowsToClose {

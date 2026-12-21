@@ -12,7 +12,9 @@ enum IrisDesign {
         static let zero: CGFloat = 0
         static let tight: CGFloat = 4
         static let small: CGFloat = 8
+        static let compact: CGFloat = 12
         static let regular: CGFloat = 16
+        static let medium: CGFloat = 20
         static let large: CGFloat = 24
         static let roomy: CGFloat = 32
         static let wide: CGFloat = 40
@@ -46,6 +48,7 @@ enum IrisDesign {
         static let press = Animation.easeOut(duration: 0.10)
         static let hover = Animation.easeOut(duration: 0.14)
         static let transition = Animation.easeInOut(duration: 0.20)
+        static let unfold = Animation.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.62)
         static let present = Animation.spring(response: 0.36, dampingFraction: 0.88)
         static let reflow = Animation.spring(response: 0.26, dampingFraction: 0.90)
 
@@ -120,12 +123,6 @@ enum IrisDesign {
         static let menu: CGFloat = 156
         static let banner: CGFloat = 160
         static let picker: CGFloat = 196
-        static let sand = Color(red: 0.62, green: 0.38, blue: 0.18)
-        static let carbon = Color(white: 0.15)
-        static let ocean = Color(red: 0.15, green: 0.25, blue: 0.40)
-        static let forest = Color(red: 0.10, green: 0.28, blue: 0.22)
-        static let slate = Color(white: 0.20)
-        static let plum = Color(red: 0.28, green: 0.18, blue: 0.35)
         static let night = Color(red: 0.08, green: 0.09, blue: 0.12)
         static let dusk = Color(red: 0.11, green: 0.13, blue: 0.16)
         static let glass = Color(red: 0.1, green: 0.1, blue: 0.4)
@@ -137,11 +134,57 @@ enum IrisDesign {
         static let danger = Color(red: 0.98, green: 0.35, blue: 0.35)
     }
 
+    enum PaperAndBloom {
+        static let champagne = Appearance.rgb(0xFFE5BD)
+        static let apricot = Appearance.rgb(0xFFA382)
+        static let petalLight = [champagne.opacity(0.85), apricot.opacity(0.52),
+                                 Appearance.rgb(0xF68AA9).opacity(0.24), clear]
+    }
+
+    enum Flight {
+        static let dotted = StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [1, 5])
+        static let solid = StrokeStyle(lineWidth: 2.5, lineCap: .round)
+        static let marker: CGFloat = 3.5
+        static let violet = [0xCAACFF, 0x8853D9, 0x492686].map(Appearance.rgb)
+        static let lilac = [0xF9E1FF, 0xBE8BFF, 0x8050D8].map(Appearance.rgb)
+        static let tail = [0xFFDEB9, 0xFF998F, 0xB35BD2].map(Appearance.rgb)
+        static let body = [0xB657C4, 0x8336BA, 0x58239D].map(Appearance.rgb)
+        static let peach = [PaperAndBloom.champagne, PaperAndBloom.apricot]
+        static let wing = [PaperAndBloom.champagne, Appearance.rgb(0xFFBC99), Appearance.rgb(0xC268C0)]
+        static let cream = [Appearance.rgb(0xFFF7E5), PaperAndBloom.champagne]
+        static let shadow = [0x8F49CE, 0x431379].map(Appearance.rgb)
+        static let crease = [0x9532B5, 0x6A2FA1].map(Appearance.rgb)
+    }
+
+    enum Approach {
+        static let edgeHeight = Space.medium
+        static let panelBackground = NSColor.clear
+        static let edgeCrane = CGSize(width: 12, height: 6)
+        static let fadeTime: TimeInterval = 0.14
+        static let crane = CGSize(width: 20, height: 12)
+        static let menu = CGSize(width: 76, height: 18)
+        static let trail = CGSize(width: 96, height: 20)
+        static let capsule = CGSize(width: 224, height: Space.wide)
+        static let cursor = CGSize(width: 144, height: Space.roomy)
+        static let pathWidth: CGFloat = 2
+        static let guide = StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 5])
+        static let dots = StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [1, 5])
+        static let ink = Appearance.rgb(0x291D44)
+        static let colors = [Appearance.rgb(0xB891FF), Appearance.rgb(0xF199BF), PaperAndBloom.apricot, PaperAndBloom.champagne]
+        static let guardWidth: CGFloat = 1
+        static let fadeDistance = Space.generous
+        static let curve: CGFloat = 1.5
+        static let bead: CGFloat = 2.5
+    }
+
     enum Now {
         static let panel = CGSize(width: 364, height: 322)
         static let header = Space.roomy
         static let readout: CGFloat = 112
-        static let artwork = CGSize(width: 144, height: 108)
+        static let artworkWidth: CGFloat = 156
+        static let flightHeight = readout + Space.regular + track
+        static let dot = Space.tight + Space.tight / 2
+        static let maxDots = 12
         static let track = Space.tight
         static let button = Space.wide
         static let snooze: CGFloat = 148
@@ -154,7 +197,6 @@ enum IrisDesign {
     enum Stats {
         static let hero = Now.readout + Space.large
         static let bloomWidth: CGFloat = 172
-        static let bloomHaloRadius: CGFloat = 448
         static let bloomHeight = Now.readout
         static let bloomLabel = Space.regular + Space.tight
         static let summary = Space.generous + Space.small
@@ -184,7 +226,7 @@ enum IrisDesign {
             Self.rgb(self.dark ? dark : light)
         }
 
-        private static func rgb(_ rgb: UInt32) -> Color {
+        fileprivate static func rgb(_ rgb: UInt32) -> Color {
             return Color(.sRGB, red: Double(rgb >> 16) / 255,
                          green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
         }
@@ -230,7 +272,11 @@ enum IrisDesign {
         var scoreMarker: Color { pair(0x6441BE, 0xC2AAFF) }
         var breakMarker: Color { warning }
         var habitMarker: Color { pair(0x026459, 0x69DECF) }
-        var bloomHalo: Color { pair(0xAA8AEF, 0x9780ED).opacity(opaque ? 0 : 0.16) }
+        var artworkLight: Gradient {
+            let lavender = pair(0x9565DB, 0xBB82FF)
+            return Gradient(colors: [lavender.opacity(dark ? 0.38 : 0.25),
+                                     lavender.opacity(dark ? 0.18 : 0.12), lavender.opacity(0)])
+        }
         var highlight: Color { accent.opacity(increasedContrast ? 0.18 : 0.12) }
         var unavailable: Color { increasedContrast ? secondary : primary.opacity(0.58) }
 
@@ -259,6 +305,13 @@ enum IrisDesign {
             case .playfulMatcha: return Self.rgb(0x1C4B29)
             }
         }
+        var flightGuide: Color { primary.opacity(0.52) }
+        var flightTip: Color { pair(0x8F370C, 0xFFDB99) }
+        var flightGradient: Gradient {
+            Gradient(colors: [pair(0x12507A, 0x82E3FF), pair(0x473482, 0xCEC3FF),
+                              pair(0x762447, 0xFFCFA4)])
+        }
+        var flightWash: Color { opaque ? clear : pair(0x785DE0, 0x9461DA).opacity(0.10) }
         var track: Color { increasedContrast ? primary.opacity(0.36) : separator }
         var control: Color { increasedContrast ? surface : primary.opacity(0.06) }
         var controlBorder: Color { increasedContrast ? primary : boundary.opacity(0.48) }
@@ -271,28 +324,24 @@ enum IrisDesign {
         func motion(_ animation: Animation) -> Animation? { reduceMotion ? nil : animation }
     }
 
-    enum GlassRole { case panel, popover, popoverAction, toolbar, action, prominent }
+    enum GlassRole { case panel, popover, popoverAction, sceneAction, toolbar, action, prominent }
 
-    // The clear window itself supplies the sharp, undistorted centre. Give
-    // native glass full strength at the edge and crossfade into that window.
+    // Carry the tint to the edge so the glass never exposes a band of untinted backdrop.
     private enum Lens {
-        static let depth: CGFloat = 8
-        static let feather: CGFloat = 3.5
         static let rim: CGFloat = 0.85
-        static let centre = 0.34
         static let gleam = AngularGradient(
             colors: [.white.opacity(0.1), .white.opacity(0.86), .white.opacity(0.12),
                      .black.opacity(0.23), .white.opacity(0.16), .white.opacity(0.96),
                      .white.opacity(0.18), .black.opacity(0.25), .white.opacity(0.1)],
             center: .center)
-        static let caustic = LinearGradient(
-            colors: [.white.opacity(0.38), clear, clear, .white.opacity(0.29)],
-            startPoint: .top, endPoint: .bottom)
-        static let fringe = LinearGradient(
-            colors: [.cyan.opacity(0.24), clear, .orange.opacity(0.2)],
-            startPoint: .topLeading, endPoint: .bottomTrailing)
+        static let hairline: CGFloat = 0.5
+        static func outline(dark: Bool) -> LinearGradient {
+            let ink = dark ? Color.white : Color.black
+            return LinearGradient(colors: [ink.opacity(0.28), ink.opacity(0.09), ink.opacity(0.17)],
+                                  startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
         static func tint(dark: Bool) -> Color {
-            dark ? Color.black.opacity(0.69) : Color.white.opacity(0.67)
+            dark ? Color.black.opacity(0.78) : Color.white.opacity(0.76)
         }
     }
 
@@ -313,23 +362,13 @@ enum IrisDesign {
                     if role == .popover {
                         content
                             .glassEffect(.clear, in: shape)
-                            .mask {
-                                shape.fill(.white.opacity(Lens.centre))
-                                    .overlay(shape.strokeBorder(.white, lineWidth: Lens.depth)
-                                        .blur(radius: Lens.feather))
-                            }
                             .overlay {
-                                shape.inset(by: Lens.depth * 0.75)
-                                    .fill(Lens.tint(dark: appearance.dark))
-                                    .blur(radius: Lens.feather)
-                                    .overlay(shape.strokeBorder(Lens.caustic, lineWidth: Lens.depth / 2)
-                                        .blur(radius: Lens.feather))
-                                    .clipShape(shape)
-                                    .overlay(shape.strokeBorder(Lens.fringe, lineWidth: Lens.rim * 2))
-                                    .overlay(shape.strokeBorder(Lens.gleam, lineWidth: Lens.rim))
+                                shape.fill(Lens.tint(dark: appearance.dark))
+                                    .overlay(shape.strokeBorder(Lens.outline(dark: appearance.dark),
+                                                                lineWidth: Lens.hairline))
                                     .allowsHitTesting(false)
                             }
-                    } else if role == .toolbar || role == .popoverAction {
+                    } else if role == .toolbar || role == .popoverAction || role == .sceneAction {
                         content
                             .background(shape.fill(Lens.tint(dark: appearance.dark).opacity(0.28)))
                             .glassEffect(.clear.interactive(enabled && appearance.interactive), in: shape)
@@ -357,19 +396,34 @@ enum IrisDesign {
         }
 
         @ViewBuilder private var fallback: some View {
-            if (role == .panel || role == .popover) && !appearance.opaque {
+            if (role == .panel || role == .popover || role == .sceneAction) && !appearance.opaque {
                 shape.fill(.regularMaterial)
                     .overlay(shape.fill(appearance.glassWash))
                     .overlay(shape.strokeBorder(appearance.separator, lineWidth: appearance.lineWidth))
             } else if role == .prominent {
                 shape.fill(appearance.accent)
             } else {
-                let panel = role == .panel || role == .popover
+                let panel = role == .panel || role == .popover || role == .sceneAction
                 shape.fill(panel ? appearance.surface : appearance.control)
                     .overlay(shape.strokeBorder(panel ? appearance.boundary : appearance.controlBorder,
                                                 lineWidth: appearance.lineWidth))
             }
         }
+    }
+}
+
+extension GraphicsContext {
+    /// The light falls to zero inside the artwork so it never reaches the panel rim.
+    func artworkLight(in bounds: CGRect, appearance: IrisDesign.Appearance, strength: Double = 1) {
+        guard !appearance.opaque else { return }
+        var light = self
+        light.opacity *= strength
+        light.translateBy(x: bounds.midX, y: bounds.midY)
+        light.scaleBy(x: 1, y: bounds.height / bounds.width)
+        let radius = bounds.width / 2
+        let area = CGRect(x: -radius, y: -radius, width: bounds.width, height: bounds.width)
+        light.fill(Path(ellipseIn: area), with: .radialGradient(
+            appearance.artworkLight, center: .zero, startRadius: .zero, endRadius: radius))
     }
 }
 
@@ -380,5 +434,66 @@ extension IrisColorTheme {
         case .indigoApricot: return Color(red: 0.68, green: 0.76, blue: 1)
         case .playfulMatcha: return Color(red: 0.65, green: 0.91, blue: 0.61)
         }
+    }
+}
+
+extension IrisDesign {
+    // Keep the original palette and typography of saved break styles.
+    enum ClassicBreak {
+        static let ink = Color.white
+        static let shade = Color.black
+        static let horizon = Color(red: 0.045, green: 0.09, blue: 0.105)
+        static let haloStart = Color(red: 0.10, green: 0.85, blue: 0.80)
+        static let haloEnd = Color(red: 0.20, green: 0.95, blue: 0.70)
+        static let card = Color(red: 0.05, green: 0.10, blue: 0.12)
+        static let pill = Color(red: 0.13, green: 0.13, blue: 0.15)
+        static let reveal = Animation.spring(response: 0.56, dampingFraction: 0.86)
+        static let tick = Animation.spring(response: 0.25, dampingFraction: 0.8)
+        static let progress = Animation.linear(duration: 1.0)
+        static let demoIcon = Font.system(size: 11, weight: .bold)
+        static let demoText = Font.system(size: 12, weight: .semibold, design: .rounded)
+        static let label = Font.system(size: 11, weight: .bold, design: .rounded)
+        static let title = Font.system(size: 34, weight: .medium, design: .rounded)
+        static let time = Font.system(size: 40, weight: .semibold, design: .rounded)
+        static let caption = Font.system(size: 11, weight: .medium, design: .rounded)
+        static let guidance = Font.system(size: 15, weight: .regular, design: .rounded)
+        static let notification = Font.system(size: 13, weight: .medium, design: .rounded)
+        static let secondaryLabel = Font.system(size: 12, weight: .bold, design: .rounded)
+        static let secondaryTime = Font.system(size: 64, weight: .bold, design: .rounded)
+        static let secondaryGuidance = Font.system(size: 16, weight: .medium, design: .rounded)
+        static let cue = Font.system(size: 11, weight: .semibold, design: .rounded)
+    }
+
+    /// Design coordinates for the 16:10 break canvas, scaled at the display boundary.
+    enum Scene {
+        static let width: CGFloat = 1600
+        static let height: CGFloat = 1000
+        static let label = Font.system(size: 24, weight: .semibold)
+        static let heading = Font.system(size: 60, weight: .semibold)
+        static let digits = Font.system(size: 168, weight: .medium, design: .rounded).monospacedDigit()
+        static let guidance = Font.system(size: 32)
+        static let action = Font.system(size: 24, weight: .semibold)
+        static let tracking: CGFloat = 6
+        static let column: CGFloat = 660
+        static let thumbnail: CGFloat = 76
+        static let hero: CGFloat = 144
+        static let travel = Animation.easeInOut(duration: 0.85)
+        static let arrival = Animation.easeOut(duration: 1.32)
+        static let previewSeconds = 5
+        static let plum = Appearance.rgb(0x361432)
+        static let night = Appearance.rgb(0x09091A)
+        static let paper = Appearance.rgb(0xFAE7D4)
+        static let violet = Appearance.rgb(0x884AAF)
+        static let gold = Appearance.rgb(0xFFDA92)
+        static let amber = Appearance.rgb(0xBD5709)
+        static let mint = Appearance.rgb(0x79E7CF)
+        static let rose = Appearance.rgb(0xEE8D98)
+        static let orchid = Appearance.rgb(0xBF8DF9)
+        static let trail = Gradient(colors: [Appearance.rgb(0x84D9F7), orchid, gold])
+        static let fold = Gradient(colors: [gold, rose, violet])
+        static let shadow = Color.black.opacity(0.24)
+        static let speck = Color.white
+        static let selection = Color.black.opacity(0.74)
+        static func ink(_ scene: BreakScene) -> Color { scene == .daylight ? plum : .white }
     }
 }

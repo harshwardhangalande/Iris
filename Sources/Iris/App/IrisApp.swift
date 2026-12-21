@@ -288,12 +288,12 @@ final class IPCReceiver: NSObject {
     }
     @objc private func handlePreviewGlow() {
         DispatchQueue.main.async {
-            ScreenEdgeGlowController.shared.previewGlow(duration: 4.0)
+            BreakApproachController.shared.preview()
         }
     }
     @objc private func handleCancelGlow() {
         DispatchQueue.main.async {
-            ScreenEdgeGlowController.shared.cancelPreview()
+            BreakApproachController.shared.cancelPreview()
         }
     }
     @objc private func handleShowRankChart() {
@@ -385,7 +385,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = MenuBarManager.shared
         _ = BreakOverlayController.shared
         _ = WellnessManager.shared
-        _ = ScreenEdgeGlowController.shared
+        _ = BreakApproachController.shared
         #if !IRIS_SANDBOX
         _ = LockScreenWidgetController.shared
         _ = MediaPlaybackManager.shared
