@@ -14,7 +14,7 @@ struct FlightTrail: View {
             let bead = style == .adaptive
             let inset = bead ? Style.bead : IrisDesign.Space.compact
             let span = max(0, size.width - 2 * inset)
-            let y = edge ? size.height - Style.pathWidth : size.height * 0.65
+            let y = edge ? size.height - Style.pathWidth / 2 : size.height * 0.65
             let bow = edge || reduced ? 0 : Style.curve
             let start = CGPoint(x: inset, y: y)
             var path = Path()
@@ -38,14 +38,14 @@ struct FlightTrail: View {
             }
             if bead {
                 if reading.duration - reading.remaining >= min(10, reading.duration / 3) {
-                    let center = CGPoint(x: point.x, y: point.y - Style.guardWidth)
+                    let center = CGPoint(x: point.x, y: size.height - Style.bead - border)
                     let circle = Path(ellipseIn: CGRect(origin: center, size: .zero)
                         .insetBy(dx: -Style.bead, dy: -Style.bead))
                     context.stroke(circle, with: .color(Style.ink), lineWidth: border * 2)
                     context.fill(circle, with: .color(IrisDesign.PaperAndBloom.champagne))
                 }
             } else {
-                // Keep even the highest wing inside the bottom six points of an editor status bar.
+                // Keep even the highest wing inside the bottom six points of the display.
                 let bird = edge ? Style.edgeCrane : Style.crane
                 let center = CGPoint(x: point.x, y: edge ? size.height - bird.height / 2 : size.height / 2)
                 Self.crane(&context, at: center, size: bird, time: reduced ? nil : reading.remaining)

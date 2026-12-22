@@ -43,6 +43,13 @@ struct FlightReading: Equatable {
         Self(remaining: max(0.001, remaining - min(0.999, max(0, delta))), duration: duration)
     }
 
+    /// AppKit screen coordinates use the lower left as the origin. The visible
+    /// work area can start well above it or be narrower when the Dock is on a side.
+    static func edgeFrame(display: CGRect) -> CGRect {
+        CGRect(x: display.minX, y: display.minY, width: display.width,
+               height: IrisDesign.Approach.edgeHeight)
+    }
+
     static func cursorOrigin(pointer: CGPoint, size: CGSize, bounds: CGRect) -> CGPoint {
         let gap = IrisDesign.Space.regular
         let x = pointer.x + gap + size.width <= bounds.maxX

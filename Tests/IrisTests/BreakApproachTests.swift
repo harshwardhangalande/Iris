@@ -54,6 +54,19 @@ struct BreakApproachTests {
         #expect(FlightReading(remaining: 1, duration: 5).interpolated(by: 1).seconds == 1)
     }
 
+    @Test("The trail uses the full display width and its actual bottom on offset monitors")
+    func edgePlacement() {
+        for screen in [CGRect(x: 0, y: 0, width: 1440, height: 900),
+                       CGRect(x: -1920, y: -180, width: 1920, height: 1080),
+                       CGRect(x: 250, y: 900, width: 1280, height: 720)] {
+            let edge = FlightReading.edgeFrame(display: screen)
+            #expect(edge.minY == screen.minY)
+            #expect(edge.minX == screen.minX)
+            #expect(edge.maxX == screen.maxX)
+            #expect(edge.height == IrisDesign.Approach.edgeHeight)
+        }
+    }
+
     @Test("Cursor countdown avoids the bottom controls and stays on secondary screens")
     func placement() {
         let size = IrisDesign.Approach.cursor

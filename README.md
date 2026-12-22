@@ -9,11 +9,11 @@ Iris is a free, open-source break timer that lives in the Mac menu bar. See how 
   <img src="docs/screenshots/popover_light.png" width="46%" alt="Light Now panel with pill-shaped Take a break and Snooze 5m buttons">
 </p>
 
-## Paper & Bloom in Iris 3.3.0
+## Paper & Bloom in Iris 3.3.1
 
 The peach and violet folds of the Paper Flight crane echo the petals of the Moonlit iris. A dot follows the curved trail beneath the crane as your next break approaches. Open **Stats** to see the iris bloom as you complete habits. The same crane unfolds on the full-screen break countdown, with five scenes to choose from.
 
-The screenshots use sample activity. [Read the release notes](https://github.com/harshwardhangalande/Iris/releases/tag/v3.3.0) for installation details.
+The screenshots use sample activity. [Read the release notes](https://github.com/harshwardhangalande/Iris/releases/tag/v3.3.1) for installation details.
 
 ## Get started
 
@@ -32,7 +32,7 @@ The welcome tour lets you choose a theme, try a five-second break and decide how
 - **One glance at the timer.** Click the eye in the menu bar to see the countdown and your progress along the flight path. Choose **Take a break** or **Snooze 5m**. The toolbar groups Settings and the **…** menu in the top right.
 - **Iris in Bloom.** Open **Stats** to watch the peach-tipped Moonlit iris unfold over your first eight daily habits. Select the flower for a score breakdown or use the calendar to revisit a day.
 - **Two full-screen styles.** Choose Paper & Bloom for five illustrated scenes and Dynamic mode, or Apple Liquid Glass for ambient backgrounds.
-- **Flight Path warnings.** A small crane travels along the bottom edge before a break. It fades when your pointer approaches. Choose from four placements and preview them in Settings.
+- **Flight Path warnings.** A small crane follows the very bottom of your display, even with the Dock visible. It fades when your pointer approaches. Choose from four placements and preview them in Settings.
 - **A quiet first run.** New installs start without fixed appointments, extra wellness reminders, playback control or automatic output muting. Add what you need later. Existing saved preferences and schedules are retained.
 - **Breaks that fit your day.** Start with a 20-second rest every 20 minutes. Set a separate interval and duration for long breaks, or add a specific time and weekdays for lunch.
 - **Searchable Settings.** Open the gear and press **⌘F** to find a control across nine sections. The sidebar follows your theme, and grouped controls stay on a solid background.
@@ -52,7 +52,7 @@ Open **Settings → Screen Breaks → Break Approach**. Choose when to show Flig
 | Ultra-thin edge (default) | A miniature crane on a narrow trail. Move your pointer near the bottom edge to hide it. |
 | Menu bar | The trail temporarily replaces the Iris eye in the menu bar. Click it to open Iris as usual. |
 | Floating capsule | A top-centre capsule folds down to a crane and opens for the final countdown. |
-| Adaptive Flight Path | A bottom trail and a countdown beside your pointer for the last ten seconds. |
+| Adaptive Flight Path | A trail at the same screen edge and a countdown beside your pointer for the last ten seconds. |
 
 [<img src="docs/screenshots/flight_path.png" width="530" alt="Comparison of the menu bar, floating capsule, pointer countdown and default trail over a sample editor status bar">](docs/screenshots/flight_path.png)
 
@@ -114,6 +114,8 @@ Open the calendar in the toolbar to see monthly totals and choose a day. **Detai
 
 ## FAQ
 
+**Where does the trail appear when the Dock is visible?** Ultra-thin edge and Adaptive Flight Path both follow the physical bottom of the display. Move your pointer down to hide the trail. Clicks pass through to the Dock.
+
 **Can I keep the bottom of my editor clear?** Choose **Menu bar** in Break Approach. To turn off advance warnings, uncheck **Show Flight Path before a break**. The break timer keeps running.
 
 **Can I turn off the glass in Settings?** Yes. In macOS System Settings, open **Accessibility → Display** and turn on **Reduce transparency**. Iris switches to a solid popover and sidebar and turns off the lavender glow behind the artwork. **Increase contrast** also strengthens the group outlines.
@@ -148,7 +150,7 @@ swift test
 open ".build/Iris.noindex/Iris Dev.app"
 ```
 
-Development builds replace the same copy in `.build/Iris.noindex/`, outside Spotlight search. Iris Dev has a separate bundle identifier, an ad hoc signature by default and login registration disabled. SwiftUI draws the [Paper Flight artwork](Sources/Iris/Views/PaperFlight.swift) directly, including the miniature warning crane. After building, use **Screen Breaks → Break Approach → Preview** to try it. Swift Package Manager bundles the five backgrounds from `Sources/Iris/Resources/Scenes` and the 29 Moonlit layers from `Sources/Iris/Resources/Bloom`. Iris adds warm highlights when it loads the petals, so the build needs no extra artwork tools. The packaging script verifies the signature and checks all five scene backgrounds, Bloom artwork, sounds and onboarding files against the source assets.
+Development builds replace the same copy in `.build/Iris.noindex/`, outside Spotlight search. Iris Dev has a separate bundle identifier, an ad hoc signature by default and login registration disabled. SwiftUI draws the [Paper Flight artwork](Sources/Iris/Views/PaperFlight.swift) directly, including the miniature warning crane. After building, use **Screen Breaks → Break Approach → Preview** to check both edge styles with the Dock visible. Swift Package Manager bundles the five backgrounds from `Sources/Iris/Resources/Scenes` and the 29 Moonlit layers from `Sources/Iris/Resources/Bloom`. Iris adds warm highlights when it loads the petals, so the build needs no extra artwork tools. The packaging script verifies the signature and checks all five scene backgrounds, Bloom artwork, sounds and onboarding files against the source assets.
 
 Run `./bundle.sh` to install the release at `/Applications/Iris.app`. This requires write access to Applications. The script replaces the verified app in one step and reopens it if it was running. Use `CI=true ./bundle.sh` to package the release in `.build/Iris.noindex/` without installing it, or `swift build -c release` to check only the optimized executable.
 

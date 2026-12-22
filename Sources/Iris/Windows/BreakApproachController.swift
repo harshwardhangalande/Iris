@@ -6,10 +6,14 @@ private final class FlightPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    init() {
+    init(atDisplayEdge: Bool = false) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        level = .floating
+        // Paint the bottom pixels even when the Dock is visible. Keep the capsule
+        // and pointer countdown at the normal floating level.
+        level = atDisplayEdge
+            ? NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
+            : .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         backgroundColor = IrisDesign.Approach.panelBackground
         isOpaque = false
@@ -151,7 +155,7 @@ final class BreakApproachController: ObservableObject {
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         let bounds = screen.visibleFrame
-        let panel = strip ?? FlightPanel()
+        let panel = strip ?? FlightPanel(atDisplayEdge: style == .edge || style == .adaptive)
         strip = panel
         let frame: CGRect
         if style == .capsule {
@@ -159,8 +163,8 @@ final class BreakApproachController: ObservableObject {
                            y: bounds.maxY - Style.capsule.height - IrisDesign.Space.small,
                            width: Style.capsule.width, height: Style.capsule.height)
         } else {
-            frame = CGRect(origin: bounds.origin, size: CGSize(width: bounds.width, height: Style.edgeHeight))
-            let hidden = pointer.y - bounds.minY < Style.fadeDistance
+            frame = FlightReading.edgeFrame(display: screen.frame)
+            let hidden = pointer.y - frame.minY < Style.fadeDistance
             if panel.isVisible && stripHidden != hidden {
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = reduced ? 0 : Style.fadeTime
