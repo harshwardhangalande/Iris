@@ -9,15 +9,17 @@ Iris is a free, open-source break timer that lives in the Mac menu bar. See how 
   <img src="docs/screenshots/popover_light.png" width="46%" alt="Light Now panel with pill-shaped Take a break and Snooze 5m buttons">
 </p>
 
-## Paper & Bloom in Iris 3.3.1
+## Rose Glass in Iris 3.4.0
+
+Five animated orbs give each wellness reminder a distinct cue. Open **Settings → Wellness Reminders → Rose Glass** to preview them and choose a Rose or Coral glow. Your schedules and confirmation preferences carry over.
 
 The peach and violet folds of the Paper Flight crane echo the petals of the Moonlit iris. A dot follows the curved trail beneath the crane as your next break approaches. Open **Stats** to see the iris bloom as you complete habits. The same crane unfolds on the full-screen break countdown, with five scenes to choose from.
 
-The screenshots use sample activity. [Read the release notes](https://github.com/harshwardhangalande/Iris/releases/tag/v3.3.1) for installation details.
+The screenshots use sample activity. [Read the release notes](https://github.com/harshwardhangalande/Iris/releases/tag/v3.4.0) for installation details.
 
 ## Get started
 
-Download Iris from [GitHub Releases](https://github.com/harshwardhangalande/Iris/releases/latest), open the disk image and drag Iris to Applications. Open Iris and look for the eye in the menu bar. The downloadable build requires Apple silicon and macOS 13 or later. It is ad hoc signed and has not been notarized by Apple.
+[Download Iris 3.4.0 for Apple silicon](https://github.com/harshwardhangalande/Iris/releases/download/v3.4.0/Iris-v3.4.0.dmg), open the disk image and drag Iris to Applications. Open Iris and look for the eye in the menu bar. The downloadable build requires Apple silicon and macOS 13 or later. It is ad hoc signed and has not been notarized by Apple.
 
 If you use Homebrew, the project also has a cask.
 
@@ -123,7 +125,7 @@ Open the calendar in the toolbar to see monthly totals and choose a day. **Detai
 
 ## FAQ
 
-**What happens to my existing reminders?** The latest source build uses Rose Glass for all five habits. It keeps your schedules and confirmation preference. You can [preview an orb in Settings](docs/screenshots/wellness_settings.png).
+**What happens to my existing reminders?** Iris 3.4.0 uses Rose Glass for all five habits. It keeps your schedules and confirmation preference. You can [preview an orb in Settings](docs/screenshots/wellness_settings.png).
 
 **Where does the trail appear when the Dock is visible?** Ultra-thin edge and Adaptive Flight Path both follow the physical bottom of the display. Move your pointer down to hide the trail. Clicks pass through to the Dock.
 

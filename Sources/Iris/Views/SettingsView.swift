@@ -3231,7 +3231,7 @@ public struct SettingsView: View {
 
     // MARK: - 9. About Detail
     private var aboutDetail: some View {
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.3.1"
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.4.0"
         return searchableScrollView(for: .about) {
             VStack(spacing: Space.regular) {
                 Spacer(minLength: Space.small)
