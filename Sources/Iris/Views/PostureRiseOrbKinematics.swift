@@ -9,15 +9,15 @@ public enum OrbColorPreset: String, CaseIterable, Identifiable, Equatable, Senda
 
     public var title: String {
         switch self {
-        case .irisTheme: return "Iris Theme"
-        case .reference: return "Reference"
+        case .irisTheme: return "Rose"
+        case .reference: return "Coral"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .irisTheme: return "Active Iris color palette"
-        case .reference: return "Magenta-coral-orange reference"
+        case .irisTheme: return "Cool rose glow"
+        case .reference: return "Warm coral glow"
         }
     }
 }

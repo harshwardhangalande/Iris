@@ -310,11 +310,11 @@ public final class PostureRiseOrbClockController: ObservableObject {
 
 // MARK: - Live Posture Rise & Meaning-Matched Glass Orb View
 public struct PostureRiseOrbView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var envReduceMotion
     @Environment(\.accessibilityReduceTransparency) private var envReduceTransparency
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @ObservedObject var glassManager = LiquidGlassIntensityManager.shared
-    @ObservedObject var settings = AppSettings.shared
 
     let item: WellnessReminderItem
     let orbDiameter: CGFloat
@@ -364,17 +364,15 @@ public struct PostureRiseOrbView: View {
     }
 
     private var activeTravel: CGFloat {
-        (item.kind == "posture" && !reduceMotion) ? travelDistance : 0.0
+        reduceMotion || RoseOrbMotion.travelFraction(item.kind) == 0 ? 0 : travelDistance
     }
 
     private var frameHeight: CGFloat {
-        let headRoom = orbDiameter * 1.44
-        let raw = headRoom + activeTravel
-        return activeTravel > 0 ? max(raw, orbDiameter * 2.68) : raw
+        orbDiameter * 1.44 + activeTravel
     }
 
     private var frameWidth: CGFloat {
-        max(48.0, orbDiameter * 1.48)
+        max(IrisDesign.Reminder.minimumOrbWidth, orbDiameter * 1.92)
     }
 
     public var body: some View {
@@ -400,48 +398,47 @@ public struct PostureRiseOrbView: View {
     @ViewBuilder
     private func renderFrame(t: TimeInterval) -> some View {
         let state = PostureRiseOrbKinematics.state(at: t, kind: item.kind, reduceMotion: reduceMotion)
-        let palette = OrbVisualPalette.resolve(
-            preset: preset,
-            colorTheme: colorTheme,
-            kind: item.kind,
-            reduceTransparency: reduceTransparency,
-            increaseContrast: increaseContrast
-        )
-
-        let topRestY = orbDiameter * 0.72
-        let currentCenterY = topRestY + activeTravel * (1.0 - state.orbYNormalized)
-
-        let isStretchedCapsule = (item.kind == "posture") && !reduceMotion && state.capsuleLengthFactor > (state.capsuleWidthFactor + 0.01)
-        let bodyWidth = orbDiameter * (isStretchedCapsule ? state.capsuleWidthFactor : state.discScale)
-        let bodyHeight = orbDiameter * (isStretchedCapsule ? state.capsuleLengthFactor : state.discScale)
-        let bodyCenterY = currentCenterY - (bodyWidth * 0.5) + (bodyHeight * 0.5)
-
-        let hitHeight = max(36.0, bodyHeight)
-        let hitWidth = max(36.0, bodyWidth)
+        let motion = RoseOrbMotion(kind: item.kind, state: state, diameter: orbDiameter,
+                                   travel: activeTravel, reduced: reduceMotion)
+        let hitHeight = max(IrisDesign.Reminder.minimumHit, motion.height)
+        let hitWidth = max(IrisDesign.Reminder.minimumHit, motion.width)
+        let bodyCenterY = motion.bodyY
+        let ink = reduceTransparency && scheme == .light ? IrisDesign.Reminder.smokedInk : IrisDesign.Reminder.mask
 
         ZStack {
-            // 1. Dark glass body trailing below orb during Posture rise (or concentric circular ring)
-            if state.discOpacity > 0.004 && bodyWidth > 1.0 && bodyHeight > 1.0 {
-                darkGlassBody(width: bodyWidth, height: bodyHeight, palette: palette)
+            if state.discOpacity > 0.004 && motion.width > 1 && motion.height > 1 {
+                darkGlassBody(width: motion.width, height: motion.height)
+                    .overlay {
+                        if !reduceTransparency && !increaseContrast {
+                            illumination(motion)
+                        }
+                    }
                     .opacity(state.discOpacity)
                     .position(x: frameWidth * 0.5, y: bodyCenterY)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
 
-            // 2. Glowing gradient inner orb + meaning-matched icon
+            if !reduceMotion {
+                ripples(t: t, motion: motion, ink: ink)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
             if state.orbOpacity > 0.004 && state.orbScale > 0.01 {
-                innerOrbContent(state: state, palette: palette)
+                iconView(state: state, motion: motion, ink: ink)
                     .scaleEffect(state.orbScale)
                     .opacity(state.orbOpacity)
-                    .position(x: frameWidth * 0.5, y: currentCenterY)
+                    .position(x: frameWidth * 0.5, y: motion.iconY)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
 
             // 3. Localized click target on the orb/capsule only (keeps rest of panel pass-through; no hover-to-expand)
             if fixedTime == nil && !isExternalExpanded && state.discOpacity > 0.05 {
                 Button(action: onClickExpand) {
                     Capsule(style: .continuous)
-                        .fill(Color.clear)
+                        .fill(IrisDesign.clear)
                         .frame(width: hitWidth, height: hitHeight)
                         .contentShape(Capsule(style: .continuous))
                 }
@@ -457,92 +454,63 @@ public struct PostureRiseOrbView: View {
     }
 
     @ViewBuilder
-    private func darkGlassBody(width: CGFloat, height: CGFloat, palette: OrbVisualPalette) -> some View {
-        let borderWidth: CGFloat = increaseContrast ? 1.4 : 0.75
-        let glassFill = Capsule(style: .continuous)
-            .fill(palette.darkGlassOverlayColor)
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(palette.glassHairlineBorder, lineWidth: borderWidth)
-            )
+    private func darkGlassBody(width: CGFloat, height: CGFloat) -> some View {
+        let lens = GlassPillPalette.resolve(preset: preset, colorTheme: colorTheme, kind: item.kind,
+                                            colorScheme: scheme, reduceTransparency: reduceTransparency,
+                                            increaseContrast: increaseContrast)
+        Capsule()
+            .fill(reduceTransparency ? IrisDesign.clear : IrisDesign.Reminder.roseWash)
             .frame(width: width, height: height)
+            .modifier(IrisDesign.ReminderGlass(shape: Capsule(), palette: lens,
+                                               native: IrisDesign.Reminder.supportsGlass(opaque: reduceTransparency),
+                                               opaque: reduceTransparency, contrast: increaseContrast,
+                                               reduceMotion: reduceMotion, rimOpacity: 0.72))
+    }
 
-        let fallbackLayer = ZStack {
-            VisualEffectBlur(
-                material: .hudWindow,
-                blendingMode: .behindWindow,
-                cornerRadius: width * 0.5,
-                alpha: 0.72
-            )
-            .frame(width: width, height: height)
-            .clipShape(Capsule(style: .continuous))
+    private func illumination(_ motion: RoseOrbMotion) -> some View {
+        let light = preset == .reference ? IrisDesign.Reminder.roseWarm : IrisDesign.Reminder.roseLight
+        let strength = 0.44 + 0.12 * motion.emphasis
+        return Capsule()
+            .fill(RadialGradient(colors: [light.opacity(strength), light.opacity(strength * 0.42), IrisDesign.clear],
+                                 center: UnitPoint(x: 0.5, y: (motion.height - motion.tail) / (2 * motion.height)),
+                                 startRadius: 0, endRadius: orbDiameter * 0.59))
+    }
 
-            glassFill
-        }
-        .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2.5)
-
-        if reduceTransparency || fixedTime != nil {
-            glassFill
-                .shadow(color: Color.black.opacity(0.26), radius: 5, x: 0, y: 2)
-        } else {
-            #if compiler(>=6.2)
-            if #available(macOS 26.0, *) {
-                ZStack {
-                    Capsule(style: .continuous)
-                        .fill(Color.clear)
-                        .frame(width: width, height: height)
-                        .glassEffect(.clear.tint(palette.darkGlassOverlayColor).interactive(), in: .capsule)
-                    glassFill
+    @ViewBuilder
+    private func ripples(t: TimeInterval, motion: RoseOrbMotion, ink: Color) -> some View {
+        let edge = reduceTransparency || increaseContrast ? ink : IrisDesign.Reminder.rose
+        if item.kind == "water" {
+            ForEach(0..<2, id: \.self) { index in
+                let u = RoseOrbMotion.ripple(at: t, index: index)
+                if u > 0 && u < 1 {
+                    let span = orbDiameter * (0.87 + 0.94 * (1 - pow(1 - u, 3)))
+                    Ellipse()
+                        .stroke(edge, lineWidth: IrisDesign.Reminder.hairline)
+                        .frame(width: span, height: span * 0.22)
+                        .opacity(min(1, u * 9) * (1 - u) * 0.94)
+                        .position(x: frameWidth / 2, y: orbDiameter * (1.21 + u * 0.06) + activeTravel)
                 }
-                .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2.5)
-            } else {
-                fallbackLayer
             }
-            #else
-            fallbackLayer
-            #endif
-        }
-    }
-
-    @ViewBuilder
-    private func innerOrbContent(state: PostureRiseOrbState, palette: OrbVisualPalette) -> some View {
-        ZStack {
+        } else if item.kind == "breath" && motion.emphasis > 0 {
+            let span = orbDiameter * (1.19 + 0.47 * motion.emphasis)
             Circle()
-                .fill(
-                    LinearGradient(
-                        colors: palette.orbGradientStops,
-                        startPoint: .bottomLeading,
-                        endPoint: .topTrailing
-                    )
-                )
-                .overlay(
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [Color.white.opacity(0.18), .clear],
-                                center: UnitPoint(x: 0.72, y: 0.24),
-                                startRadius: 1,
-                                endRadius: orbDiameter * 0.62
-                            )
-                        )
-                )
-                .frame(width: orbDiameter, height: orbDiameter)
-
-            iconView(state: state, palette: palette)
+                .stroke(edge, lineWidth: IrisDesign.Reminder.hairline)
+                .frame(width: span, height: span)
+                .opacity(0.44 * motion.emphasis)
+                .position(x: frameWidth / 2, y: motion.iconY)
         }
-        .frame(width: orbDiameter, height: orbDiameter)
     }
 
     @ViewBuilder
-    private func iconView(state: PostureRiseOrbState, palette: OrbVisualPalette) -> some View {
+    private func iconView(state: PostureRiseOrbState, motion: RoseOrbMotion, ink: Color) -> some View {
         let iconBoxSide = orbDiameter * 0.54
-        let strokeWidth = max(1.6, orbDiameter * 0.10)
+        let strokeWidth = max(IrisDesign.Reminder.minStroke, orbDiameter * 0.10)
 
         switch item.kind {
         case "posture":
             MorphablePostureArrowShape(morphProgress: state.iconMorphProgress)
                 .stroke(
-                    palette.iconInk,
+                    ink,
                     style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round, lineJoin: .round)
                 )
                 .frame(width: iconBoxSide, height: iconBoxSide)
@@ -551,41 +519,61 @@ public struct PostureRiseOrbView: View {
             BlinkOrbIconView(
                 eyeState: state.blinkState,
                 orbDiameter: orbDiameter,
-                inkColor: palette.iconInk,
+                inkColor: ink,
                 reduceMotion: reduceMotion
             )
 
         case "water":
-            WaterFillOrbIconView(
-                fillLevel: state.waterFillLevel,
-                iconSize: orbDiameter * 0.50,
-                inkColor: palette.iconInk
-            )
+            Image(systemName: "drop.fill")
+                .font(.system(size: orbDiameter * 0.49, weight: .medium))
+                .foregroundStyle(ink)
+                .scaleEffect(x: 1 + 0.08 * motion.impact, y: 1 - 0.14 * motion.impact)
 
         case "breath":
+            let ring = orbDiameter * (0.39 + 0.25 * motion.emphasis)
+            let core = orbDiameter * (0.21 + 0.06 * motion.emphasis)
             ZStack {
                 Circle()
-                    .stroke(palette.iconInk.opacity(0.38), lineWidth: max(1.4, orbDiameter * 0.065))
-                    .frame(width: orbDiameter * 0.46, height: orbDiameter * 0.46)
-                    .scaleEffect(state.breathScale)
-                Circle()
-                    .fill(palette.iconInk)
-                    .frame(width: orbDiameter * 0.24, height: orbDiameter * 0.24)
-                    .scaleEffect(0.88 + 0.14 * state.breathScale)
+                    .stroke(ink.opacity(increaseContrast ? 1 : 0.53 + 0.2 * motion.emphasis),
+                            lineWidth: max(IrisDesign.Reminder.minStroke, orbDiameter * 0.065))
+                    .frame(width: ring, height: ring)
+                Circle().fill(ink).frame(width: core, height: core)
             }
 
         case "stretch":
-            StretchReachOrbIconView(
-                reachProgress: state.stretchReach,
-                iconSize: orbDiameter * 0.54,
-                inkColor: palette.iconInk
-            )
+            RoseReach(reach: motion.reach, lift: motion.lift)
+                .stroke(ink, style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round, lineJoin: .round))
+                .frame(width: orbDiameter, height: orbDiameter)
 
         default:
             Image(systemName: WellnessPopupCategorySpec.forKind(item.kind).actionSymbol)
                 .font(.system(size: orbDiameter * 0.48, weight: .bold))
-                .foregroundColor(palette.iconInk)
+                .foregroundColor(ink)
         }
+    }
+}
+
+private struct RoseReach: Shape {
+    let reach: CGFloat
+    let lift: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let d = rect.width
+        let shoulder = CGPoint(x: rect.midX, y: rect.midY - d * 0.036 * lift)
+        let angle = 0.91 * (1 - reach) * (1 - lift) - 1.04 * lift
+        let length = d * (0.21 + 0.12 * reach - 0.07 * lift)
+        var path = Path()
+        let head = CGPoint(x: shoulder.x, y: shoulder.y - d * 0.16)
+        path.move(to: head)
+        path.addLine(to: CGPoint(x: head.x, y: head.y + d * 0.013))
+        path.move(to: shoulder)
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.midY + d * 0.22))
+        let span = d * 0.05 + length * cos(angle)
+        for sign: CGFloat in [-1, 1] {
+            path.move(to: shoulder)
+            path.addLine(to: CGPoint(x: shoulder.x + sign * span, y: shoulder.y + length * sin(angle)))
+        }
+        return path
     }
 }
 

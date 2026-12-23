@@ -53,7 +53,7 @@ public struct GlassPillGeometry: Equatable, Sendable {
         let orbDiameter = max(28.0, round(baseH * 0.50 * 2.0) / 2.0)
         self.parkedOrbDiameter = orbDiameter
         self.parkedOrbIconWidth = max(12.0, round(orbDiameter * 0.46 * 2.0) / 2.0)
-        self.stackPitch = round(baseH * 1.55)
+        self.stackPitch = IrisDesign.Reminder.pillPitch * metrics.scaleFactor
         self.stackCollapseSlide = round(baseH * 0.85)
     }
 
@@ -653,7 +653,7 @@ public enum GlassPillKinematics {
         return CGPoint(x: x, y: y)
     }
 
-    /// Center-to-center vertical slot offset (`1.55h` pitch) centered cleanly around `0`.
+    /// Center-to-center vertical slot offset for the selected style centered cleanly around `0`.
     public static func stackRowOffsetY(index: Int, count: Int, geometry: GlassPillGeometry) -> CGFloat {
         guard count > 1 else { return 0 }
         return (CGFloat(index) - CGFloat(count - 1) * 0.5) * geometry.stackPitch
@@ -676,10 +676,11 @@ public enum GlassPillKinematics {
         return deltaY * (1.0 - easeOutCubic(u))
     }
 
-    /// Aggregate settled height required for `count` visible stacked pills spaced `1.55h` center-to-center.
+    /// Aggregate settled height required for `count` visible rows at the selected pitch.
     public static func settledStackContentHeight(visibleCount: Int, geometry: GlassPillGeometry) -> CGFloat {
         let clamped = max(1, min(maxVisibleStackCount, visibleCount))
-        return geometry.h + CGFloat(clamped - 1) * geometry.stackPitch + 16
+        let height = geometry.h
+        return height + CGFloat(clamped - 1) * geometry.stackPitch + IrisDesign.Space.regular
     }
 
     /// Analytic critically damped / ease-out curve matching the reference storyboard timestamps:

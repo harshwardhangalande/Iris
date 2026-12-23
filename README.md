@@ -33,6 +33,7 @@ The welcome tour lets you choose a theme, try a five-second break and decide how
 - **Iris in Bloom.** Open **Stats** to watch the peach-tipped Moonlit iris unfold over your first eight daily habits. Select the flower for a score breakdown or use the calendar to revisit a day.
 - **Two full-screen styles.** Choose Paper & Bloom for five illustrated scenes and Dynamic mode, or Apple Liquid Glass for ambient backgrounds.
 - **Flight Path warnings.** A small crane follows the very bottom of your display, even with the Dock visible. It fades when your pointer approaches. Choose from four placements and preview them in Settings.
+- **Rose Glass reminders.** Each of the five habits has its own animated orb. Click the orb to see the reminder and confirm it.
 - **A quiet first run.** New installs start without fixed appointments, extra wellness reminders, playback control or automatic output muting. Add what you need later. Existing saved preferences and schedules are retained.
 - **Breaks that fit your day.** Start with a 20-second rest every 20 minutes. Set a separate interval and duration for long breaks, or add a specific time and weekdays for lunch.
 - **Searchable Settings.** Open the gear and press **⌘F** to find a control across nine sections. The sidebar follows your theme, and grouped controls stay on a solid background.
@@ -57,6 +58,14 @@ Open **Settings → Screen Breaks → Break Approach**. Choose when to show Flig
 [<img src="docs/screenshots/flight_path.png" width="530" alt="Comparison of the menu bar, floating capsule, pointer countdown and default trail over a sample editor status bar">](docs/screenshots/flight_path.png)
 
 The comparison shows all four placements together. Iris uses one at a time. The edge and floating warnings let clicks through to the app underneath.
+
+## Wellness reminders
+
+Blink closes twice. Water drops and sends out two ripples. Posture rises from below, Stretch reaches out and up, and Breathe gently expands and settles. With Reduce Motion on, the orbs fade in and out in place.
+
+In **Settings → Wellness Reminders → Rose Glass**, choose a Rose or Coral glow. Preview a single habit or **All 5 Orbs** before enabling a schedule. Adjust the size, position and duration to suit your workspace. Click an orb to reveal its message and checkmark. Enable **Hold to confirm** if you prefer a deliberate press.
+
+[<img src="docs/screenshots/wellness_reminders.png" width="574" alt="Rose Glass orbs for blinking, drinking water, posture, stretching and breathing">](docs/screenshots/wellness_reminders.png)
 
 ## Breaks and reminders
 
@@ -114,6 +123,8 @@ Open the calendar in the toolbar to see monthly totals and choose a day. **Detai
 
 ## FAQ
 
+**What happens to my existing reminders?** The latest source build uses Rose Glass for all five habits. It keeps your schedules and confirmation preference. You can [preview an orb in Settings](docs/screenshots/wellness_settings.png).
+
 **Where does the trail appear when the Dock is visible?** Ultra-thin edge and Adaptive Flight Path both follow the physical bottom of the display. Move your pointer down to hide the trail. Clicks pass through to the Dock.
 
 **Can I keep the bottom of my editor clear?** Choose **Menu bar** in Break Approach. To turn off advance warnings, uncheck **Show Flight Path before a break**. The break timer keeps running.
@@ -140,7 +151,7 @@ Open the calendar in the toolbar to see monthly totals and choose a day. **Detai
 
 Use macOS 13 or later with a Swift 6 toolchain that includes Swift Testing and the macOS SDK. The app uses SwiftUI, AppKit and Swift Package Manager with no external package dependencies.
 
-Build with Swift 6.2 or later and the macOS 26 SDK or later to enable interactive Liquid Glass controls on supported Macs. The same build enables glass in the Settings sidebar and primary actions. Earlier toolchains and macOS versions use a regular blur material for panels and the Settings sidebar, with solid action controls.
+Build with Swift 6.2 or later and the macOS 26 SDK or later to enable interactive Liquid Glass controls on supported Macs. The same build enables glass in the Settings sidebar, primary actions and Rose Glass reminders. Earlier toolchains and macOS versions use a blur material for panels, reminders and the Settings sidebar, with solid action controls.
 
 ```sh
 git clone https://github.com/harshwardhangalande/Iris.git

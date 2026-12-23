@@ -66,7 +66,7 @@ public struct WellnessReminderFloatingView: View {
     public static let horizontalInset: CGFloat = 18
     public static let verticalInset: CGFloat = 18
     public static var panelWidth: CGFloat {
-        panelWidth(for: .glassPill, metrics: WellnessPopupSize.medium.metrics)
+        panelWidth(for: .glassOrb, metrics: WellnessPopupSize.medium.metrics)
     }
 
     public static func panelWidth(for style: ReminderAnimationStyle, popupSize: WellnessPopupSize) -> CGFloat {
@@ -74,11 +74,8 @@ public struct WellnessReminderFloatingView: View {
     }
 
     public static func panelWidth(for style: ReminderAnimationStyle, metrics: WellnessPopupMetrics) -> CGFloat {
-        let contentWidth: CGFloat
-        switch style {
-        case .glassPill, .glassOrb:
-            contentWidth = metrics.pillMaxWidth + metrics.confirmButtonDiameter + 20
-        }
+        // Leave room for the confirmation controls when the orb expands.
+        let contentWidth = metrics.pillMaxWidth + metrics.confirmButtonDiameter + 20
         return contentWidth + (horizontalInset * 2)
     }
 
@@ -133,18 +130,11 @@ public struct WellnessReminderFloatingView: View {
     }
 
     public var body: some View {
-        ZStack {
-            switch settings.reminderStyle {
-            case .glassOrb:
-                glassOrbHost
-            case .glassPill:
-                glassPillHost(startsCollapsedAsOrb: false)
-            }
-        }
-        .frame(maxWidth: settings.reminderStyle == .glassPill ? nil : .infinity, alignment: .center)
+        glassOrbHost
+        .frame(maxWidth: .infinity, alignment: .center)
         .background(
             GeometryReader { geo in
-                Color.clear.preference(key: WellnessPanelHeightPreferenceKey.self, value: ceil(geo.size.height))
+                IrisDesign.clear.preference(key: WellnessPanelHeightPreferenceKey.self, value: ceil(geo.size.height))
             }
         )
         .onPreferenceChange(WellnessPanelHeightPreferenceKey.self) { height in
@@ -193,7 +183,6 @@ public struct WellnessReminderFloatingView: View {
                     }
                 }
         )
-        .id(settings.reminderStyle.rawValue)
     }
 
     private var effectivePositionPinned: Bool {
@@ -372,96 +361,6 @@ public struct WellnessReminderFloatingView: View {
         }
     }
 
-    // MARK: - Unified Glass Pill & Orb Host (with Timed Collapse & Automatic Stack Support)
-    private func glassPillHost(startsCollapsedAsOrb: Bool) -> some View {
-        let item = items.first ?? WellnessReminderItem(title: "Slow blink ×3 softly", icon: "eye.fill", kind: "blink")
-        let hasMoreInSequence = items.count > 1
-        let activeDuration = settings.wellnessPopupDuration
-        let pinned = effectivePositionPinned
-
-        func startPillTimer(_ duration: TimeInterval) {
-            if hasMoreInSequence {
-                let stepDuration: TimeInterval = isPreview ? min(duration, 4.2) : duration
-                countdown.start(duration: stepDuration, initialPause: false) {
-                    onComplete(item)
-                }
-            } else if !pinned {
-                countdown.start(duration: duration, initialPause: false) {
-                    if !startsCollapsedAsOrb {
-                        WellnessManager.shared.parkUnattendedPillAndAdvanceQueue(item)
-                    } else {
-                        onAutoDismiss()
-                    }
-                }
-            } else {
-                countdown.stop()
-            }
-        }
-
-        let pillTravel = (pinned || reduceMotion)
-            ? 0
-            : GlassPillGeometry(metrics: WellnessPopupMetrics(scale: settings.wellnessPopupScale)).riseTravel
-
-        return LiquidGlassPillView(
-            items: items,
-            batchTotal: batchTotal,
-            holdToConfirm: settings.holdToConfirmEnabled,
-            startsCollapsedAsOrb: startsCollapsedAsOrb,
-            popupScale: settings.wellnessPopupScale,
-            onScreenDuration: activeDuration,
-            countdownProgress: countdown.remainingFraction,
-            isPreview: isPreview,
-            isPositionPinned: pinned,
-            entranceEdgeOffset: entranceEdgeOffset,
-            riseTravelDistance: pillTravel,
-            onHoverChanged: { hovering in
-                if !pinned {
-                    countdown.setPaused(hovering || vm.isSwipingHorizontally)
-                }
-            },
-            onConfirmBegin: {
-                if !hasMoreInSequence {
-                    countdown.stop()
-                }
-                AudioPlayerService.shared.playBreakEnd(theme: settings.soundTheme)
-                HapticFeedbackService.shared.buttonTap()
-            },
-            onConfirmCurrent: { confirmed in
-                guard !vm.isSwipingHorizontally && !vm.isDismissing else { return }
-                if !hasMoreInSequence {
-                    countdown.stop()
-                }
-                WellnessManager.shared.completeTinyWin(confirmed, immediateWindowClose: !hasMoreInSequence)
-            },
-            onDismissAll: {
-                guard !vm.isDismissing else { return }
-                countdown.stop()
-                WellnessManager.shared.dismissBySwipingRight(fromDragOffset: 0)
-            }
-        )
-        .padding(.horizontal, Self.horizontalInset)
-        .padding(.vertical, Self.verticalInset)
-        .onChange(of: items.first?.id) { _ in
-            startPillTimer(settings.wellnessPopupDuration)
-        }
-        .onChange(of: settings.wellnessPopupDuration) { newDuration in
-            guard !pinned else { return }
-            startPillTimer(newDuration)
-        }
-        .onChange(of: wellness.isPositionPreviewPinned) { nowPinned in
-            if nowPinned {
-                countdown.stop()
-            } else {
-                startPillTimer(settings.wellnessPopupDuration)
-            }
-        }
-        .onAppear {
-            startPillTimer(activeDuration)
-        }
-        .onDisappear {
-            countdown.stop()
-        }
-    }
 }
 
 #if DEBUG

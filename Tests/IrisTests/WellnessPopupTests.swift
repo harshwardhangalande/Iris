@@ -66,12 +66,12 @@ struct WellnessPopupTests {
         #expect(seenVerbs.count == 5)
     }
 
-    @Test("Removed Glass Card style aliases normalize cleanly to Glass Pill")
+    @Test("Legacy Glass Card aliases normalize cleanly to Glass Orb")
     func removedCardAliasesResolveToPill() {
-        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassPill)
-        #expect(ReminderAnimationStyle.fromStoredValue("glassCard") == .glassPill)
-        #expect(ReminderAnimationStyle.fromStoredValue("pill") == .glassPill)
-        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb])
+        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassOrb)
+        #expect(ReminderAnimationStyle.fromStoredValue("glassCard") == .glassOrb)
+        #expect(ReminderAnimationStyle.fromStoredValue("pill") == .glassOrb)
+        #expect(ReminderAnimationStyle.allCases == [.glassOrb])
     }
 
     @Test("Notch and multi-display computeWindowFrame stays strictly inside visibleFrame")

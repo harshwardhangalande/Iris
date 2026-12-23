@@ -141,6 +141,86 @@ enum IrisDesign {
                                  Appearance.rgb(0xF68AA9).opacity(0.24), clear]
     }
 
+    enum Reminder {
+        static let hairline: CGFloat = 0.75
+        static let pillPitch = Space.wide * 2
+        static let badgeHeight: CGFloat = 2
+        static let mask = Color.white
+        static let shadow = Color.black.opacity(0.19)
+        static let smokedInk = Appearance.rgb(0x0C0912)
+        static let rose = Appearance.rgb(0xFFA2B9)
+        static let panelBackground = NSColor.clear
+        static let roseLight = Appearance.rgb(0xFF82A4)
+        static let roseWarm = Appearance.rgb(0xFF967F)
+        static let roseWash = smokedInk.opacity(0.30)
+        static let minimumHit: CGFloat = Space.roomy + Space.tight
+        static let minimumOrbWidth: CGFloat = Space.generous
+        static let minStroke: CGFloat = 1.5
+        static let orbRim = [Color.white.opacity(0.46), clear, PaperAndBloom.champagne.opacity(0.23)]
+        static let vapor = LinearGradient(colors: [smokedInk.opacity(0.54), smokedInk.opacity(0.50),
+                                                   smokedInk.opacity(0.25)], startPoint: .top, endPoint: .bottom)
+        static let rim = LinearGradient(stops: [
+            .init(color: mask.opacity(0.58), location: 0),
+            .init(color: mask.opacity(0.06), location: 0.27),
+            .init(color: clear, location: 0.57),
+            .init(color: PaperAndBloom.champagne.opacity(0.50), location: 1)
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+        static func supportsGlass(opaque: Bool) -> Bool {
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) { return !opaque }
+            #endif
+            return false
+        }
+    }
+
+    /// The same glass surface follows the expanded reminder, checkmark and orb as they resize.
+    /// Place the readability wash inside the shape so the edges can still refract.
+    struct ReminderGlass<S: InsettableShape>: ViewModifier {
+        let shape: S
+        let palette: GlassPillPalette
+        let native: Bool
+        let opaque: Bool
+        let contrast: Bool
+        let reduceMotion: Bool
+        var secondary = false
+        var rimOpacity = 1.0
+
+        @ViewBuilder
+        func body(content: Content) -> some View {
+            let outlined = content.overlay {
+                if contrast || opaque {
+                    shape.strokeBorder(palette.textInk.opacity(contrast ? 0.88 : 0.28),
+                                       lineWidth: Reminder.hairline * (contrast ? 2 : 1))
+                        .allowsHitTesting(false)
+                } else {
+                    shape.strokeBorder(Reminder.rim, lineWidth: Reminder.hairline)
+                        .opacity(rimOpacity).allowsHitTesting(false)
+                }
+            }
+            let fill = secondary ? palette.checkBodyColor : palette.pillBodyColor
+            Group {
+                if opaque {
+                    outlined.background(shape.fill(fill))
+                } else {
+                    #if compiler(>=6.2)
+                    if #available(macOS 26.0, *), native {
+                        let tint = secondary ? palette.checkLiquidGlassTint : palette.liquidGlassTint
+                        outlined
+                            .background(shape.fill(Reminder.vapor))
+                            .glassEffect(.clear.tint(tint).interactive(!reduceMotion), in: shape)
+                    } else {
+                        outlined.background(shape.fill(fill)).background(.regularMaterial, in: shape)
+                    }
+                    #else
+                    outlined.background(shape.fill(fill)).background(.regularMaterial, in: shape)
+                    #endif
+                }
+            }
+            .shadow(color: Reminder.shadow, radius: Space.small, y: Space.tight)
+        }
+    }
+
     enum Flight {
         static let dotted = StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [1, 5])
         static let solid = StrokeStyle(lineWidth: 2.5, lineCap: .round)

@@ -64,12 +64,7 @@ public struct ParkedOrbMiniBadgeView: View {
         (colorSchemeContrast == .increased) || glassManager.systemIncreaseContrast
     }
 
-    private var usesNativeGlass: Bool {
-        if #available(macOS 26.0, *) {
-            return !reduceTransparency
-        }
-        return false
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public var body: some View {
         let d = geometry.parkedOrbDiameter
@@ -84,21 +79,21 @@ public struct ParkedOrbMiniBadgeView: View {
 
         let orbCore = orbBodyView(diameter: d, palette: palette)
             .frame(width: d, height: d)
-            .scaleEffect(isHovered ? 1.10 : 1.0)
+            .scaleEffect(isHovered && !reduceMotion ? 1.10 : 1.0)
             .overlay(alignment: .topTrailing) {
                 if overflowCount > 0 {
                     Text("+\(overflowCount)")
                         .font(.system(size: max(9, d * 0.30), weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 4.5)
-                        .padding(.vertical, 1.5)
+                        .foregroundColor(IrisDesign.Reminder.mask)
+                        .padding(.horizontal, IrisDesign.Space.tight)
+                        .padding(.vertical, IrisDesign.Reminder.badgeHeight)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(Color(red: 0.10, green: 0.10, blue: 0.14).opacity(0.92))
+                                .fill(IrisDesign.Reminder.smokedInk.opacity(0.92))
                         )
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.7)
+                                .strokeBorder(IrisDesign.Reminder.mask.opacity(0.35), lineWidth: 0.7)
                         )
                         .offset(x: 6, y: -5)
                 }
@@ -117,7 +112,7 @@ public struct ParkedOrbMiniBadgeView: View {
                             stops: [
                                 .init(color: palette.innerGlowSecondaryColor.opacity(isHovered ? 0.90 : 0.65), location: 0.0),
                                 .init(color: palette.innerGlowColor, location: 0.55),
-                                .init(color: .clear, location: 1.0)
+                                .init(color: IrisDesign.clear, location: 1.0)
                             ],
                             center: UnitPoint(x: 0.5, y: 0.68),
                             startRadius: 1,
@@ -134,53 +129,12 @@ public struct ParkedOrbMiniBadgeView: View {
             .shadow(color: palette.innerGlowSecondaryColor.opacity(0.75), radius: 2.5, x: 0, y: 0)
         }
 
-        let hairlineRim = Circle()
-            .strokeBorder(
-                LinearGradient(
-                    colors: [palette.topSpecularRimColor, .clear, palette.lowerLavenderRimColor],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: increaseContrast ? 1.4 : 0.85
-            )
-
-        let prismaticRim = Circle()
-            .strokeBorder(
-                AngularGradient(
-                    gradient: Gradient(colors: palette.prismaticColors),
-                    center: .center,
-                    angle: .degrees(-24)
-                ),
-                lineWidth: increaseContrast ? 1.5 : 0.95
-            )
-            .opacity(reduceTransparency ? 0 : (increaseContrast ? 0.58 : 0.34))
-
-        let opticalOrbFallback = ZStack {
-            if !reduceTransparency {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: d * 0.5, alpha: 1.0)
-                    .clipShape(Circle())
-            }
-            Circle()
-                .fill(palette.checkBodyColor)
-            glowAndIcon
-            prismaticRim
-            hairlineRim
-        }
-        .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.38 : 0.16), radius: 5, x: 0, y: 2)
-
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *), usesNativeGlass {
-            glowAndIcon
-                .overlay(prismaticRim.allowsHitTesting(false))
-                .overlay(hairlineRim.allowsHitTesting(false))
-                .glassEffect(.clear.tint(palette.checkLiquidGlassTint).interactive(), in: .circle)
-                .shadow(color: Color.black.opacity(0.20), radius: 5, x: 0, y: 2)
-        } else {
-            opticalOrbFallback
-        }
-        #else
-        opticalOrbFallback
-        #endif
+        glowAndIcon
+            .frame(width: d, height: d)
+            .modifier(IrisDesign.ReminderGlass(shape: Circle(), palette: palette,
+                                              native: IrisDesign.Reminder.supportsGlass(opaque: reduceTransparency),
+                                              opaque: reduceTransparency, contrast: increaseContrast,
+                                              reduceMotion: reduceMotion, secondary: true))
     }
 }
 
@@ -343,7 +297,7 @@ public final class ParkedOrbWindowController: ObservableObject {
         panel.setFrameAutosaveName("")
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.backgroundColor = .clear
+        panel.backgroundColor = IrisDesign.Reminder.panelBackground
         panel.isOpaque = false
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
@@ -491,7 +445,7 @@ public final class ParkedOrbWindowController: ObservableObject {
         panel.setFrameAutosaveName("")
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 2)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.backgroundColor = .clear
+        panel.backgroundColor = IrisDesign.Reminder.panelBackground
         panel.isOpaque = false
         panel.hasShadow = false
         panel.contentView = NSHostingView(rootView: view)
@@ -687,7 +641,7 @@ private struct ParkedOrbDockHostView: View {
             }
         }
 
-        VStack(spacing: 5) {
+        VStack(spacing: IrisDesign.Space.tight) {
             #if compiler(>=6.2)
             if #available(macOS 26.0, *), !reduceTransparency {
                 GlassEffectContainer(spacing: GlassPillKinematics.parkedOrbStackSpacing + 4) {
@@ -703,21 +657,21 @@ private struct ParkedOrbDockHostView: View {
             if overflow > 0 {
                 Text("+\(overflow)")
                     .font(.system(size: max(10, geometry.parkedOrbDiameter * 0.34), weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
+                    .foregroundColor(IrisDesign.Reminder.mask)
+                    .padding(.horizontal, IrisDesign.Space.small)
+                    .padding(.vertical, IrisDesign.Reminder.badgeHeight)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(Color(red: 0.09, green: 0.09, blue: 0.13).opacity(0.88))
+                            .fill(IrisDesign.Reminder.smokedInk.opacity(0.88))
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                            .strokeBorder(IrisDesign.Reminder.mask.opacity(0.28), lineWidth: 0.75)
                     )
                     .help("\(overflow) more parked reminder\(overflow == 1 ? "" : "s") queued")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, IrisDesign.Space.regular)
+        .padding(.vertical, IrisDesign.Space.compact)
     }
 }

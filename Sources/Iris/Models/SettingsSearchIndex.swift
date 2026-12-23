@@ -340,23 +340,23 @@ public enum SettingsSearchIndex {
         // MARK: - Wellness Reminders
         SettingsSearchItem(
             id: "wellness.animationStyle",
-            title: "Reminder Animation Style",
-            subtitle: "Choose Glass Pill or Glass Orb reminders",
-            keywords: ["glass pill", "glass orb", "pill", "orb", "animation", "style", "popup"],
+            title: "Rose Glass",
+            subtitle: "Preview and customize your reminder orbs",
+            keywords: ["glass orb", "orb", "animation", "style", "popup"],
             target: SettingsSearchTarget(section: .wellness, anchorID: "wellness.animationStyle")
         ),
         SettingsSearchItem(
             id: "wellness.holdToConfirm",
             title: "Hold to confirm",
-            subtitle: "Press & hold confirm button on Glass Pill",
-            keywords: ["hold", "confirm", "long press", "button", "glass pill"],
+            subtitle: "Hold the checkmark to confirm a reminder",
+            keywords: ["hold", "confirm", "long press", "button", "glass orb"],
             target: SettingsSearchTarget(section: .wellness, anchorID: "wellness.holdToConfirm")
         ),
         SettingsSearchItem(
             id: "wellness.orbColorPreset",
-            title: "Glass Pill & Orb palette",
-            subtitle: "Match Iris color theme or Reference palette",
-            keywords: ["palette", "preset", "orb", "pill", "color", "reference", "theme"],
+            title: "Reminder palette",
+            subtitle: "Choose a rose or coral glow",
+            keywords: ["palette", "preset", "orb", "color", "reference", "theme"],
             target: SettingsSearchTarget(section: .wellness, anchorID: "wellness.orbColorPreset")
         ),
         SettingsSearchItem(

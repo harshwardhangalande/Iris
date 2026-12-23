@@ -128,33 +128,6 @@ struct PillDropletBridgeShape: Shape {
     }
 }
 
-// MARK: - Smoky Dark Liquid Glass Tokens (Preserved Public Test Compatibility Wrapper)
-struct GlassPillStyleTokens {
-    static let darkSmokyTint = RGBAColorSpec(0.14, 0.155, 0.195, 0.82)
-    static let darkSolidFallback = Color(.sRGB, red: 0.14, green: 0.155, blue: 0.195, opacity: 1.0)
-    static let warmRoseGlow = Color(.sRGB, red: 0.94, green: 0.40, blue: 0.56, opacity: 0.25)
-    static let lightSolidFallback = Color(nsColor: .windowBackgroundColor)
-
-    static func foregroundInk(colorScheme: ColorScheme, reduceTransparency: Bool, increaseContrast: Bool) -> Color {
-        if reduceTransparency && colorScheme == .light {
-            return increaseContrast ? Color.black : Color(.sRGB, red: 0.08, green: 0.10, blue: 0.14, opacity: 1.0)
-        }
-        return Color.white
-    }
-
-    static func pillBorderColor(colorScheme: ColorScheme, reduceTransparency: Bool, increaseContrast: Bool) -> Color {
-        if increaseContrast {
-            return (reduceTransparency && colorScheme == .light)
-                ? Color.black.opacity(0.60)
-                : Color.white.opacity(0.62)
-        }
-        if reduceTransparency && colorScheme == .light {
-            return Color.black.opacity(0.18)
-        }
-        return Color.white.opacity(colorScheme == .light ? 0.26 : 0.18)
-    }
-}
-
 // MARK: - Deterministic Shared Glass Pill Renderer (Shared Across Live Overlay & Storyboard Previews)
 
 public struct GlassPillSurfaceView: View {
@@ -176,6 +149,10 @@ public struct GlassPillSurfaceView: View {
     let glassNamespace: Namespace.ID
     let stepBadge: String?
     var prismaticAngleDegrees: Double = 0
+    private var rimLight: Double {
+        0.9 + 0.1 * cos(prismaticAngleDegrees * .pi / 180)
+    }
+
     let onPillTap: () -> Void
     let onCheckTap: () -> Void
     let onCheckPressChanged: (Bool) -> Void
@@ -264,13 +241,10 @@ public struct GlassPillSurfaceView: View {
             let totalCanvasW = fullPillWidth + geometry.checkGap + geometry.checkDiameter + 24
 
             ZStack {
-                opticalSurfaceShell(
-                    in: metaballShape,
-                    cornerRadius: scaledH * 0.5,
-                    glowWidth: scaledPillW,
-                    glowHeight: scaledH,
-                    skipBehindWindowBlur: false
-                )
+                IrisDesign.clear
+                    .modifier(IrisDesign.ReminderGlass(shape: metaballShape, palette: palette, native: false,
+                                                     opaque: reduceTransparency, contrast: increaseContrast,
+                                                     reduceMotion: reduceMotion))
                 .frame(width: totalCanvasW, height: scaledH)
 
                 pillLabelRow(width: scaledPillW, height: scaledH)
@@ -283,7 +257,6 @@ public struct GlassPillSurfaceView: View {
                         .offset(x: checkCenterX)
                 }
             }
-            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.30 : 0.14), radius: 9 * geometry.scaleFactor, x: 0, y: 3.5 * geometry.scaleFactor)
             .allowsHitTesting(false)
         } else {
             let opticalLayer = ZStack {
@@ -347,7 +320,7 @@ public struct GlassPillSurfaceView: View {
         let activeIconSize = iconVisualSize + (parkedIconSize - iconVisualSize) * frameState.iconCenterBlend
 
         if frameState.iconCenterBlend > 0.35 {
-            WellnessReminderGlyphView(kind: item.kind, size: activeIconSize, tintColor: palette.textInk)
+            glyph(size: activeIconSize)
                 .shadow(color: palette.innerGlowSecondaryColor.opacity(0.75), radius: 3.5 * geometry.scaleFactor, x: 0, y: 0)
                 .frame(width: activeIconSize, height: activeIconSize)
                 .scaleEffect(frameState.iconScale)
@@ -368,7 +341,7 @@ public struct GlassPillSurfaceView: View {
                 .opacity(frameState.textOpacity)
 
             HStack(spacing: geometry.iconToTextGap) {
-                WellnessReminderGlyphView(kind: item.kind, size: iconVisualSize, tintColor: palette.textInk)
+                glyph(size: iconVisualSize)
                     .shadow(color: palette.innerGlowSecondaryColor.opacity(0.65), radius: 3.5 * geometry.scaleFactor, x: 0, y: 0)
                     .frame(width: geometry.iconWidth, height: iconVisualSize)
                     .scaleEffect(frameState.iconScale)
@@ -380,9 +353,9 @@ public struct GlassPillSurfaceView: View {
                             let reveal = frameState.textRevealProgress
                             LinearGradient(
                                 stops: [
-                                    .init(color: .white, location: 0.0),
-                                    .init(color: .white, location: min(1.0, reveal)),
-                                    .init(color: .clear, location: min(1.0, reveal + 0.14))
+                                    .init(color: IrisDesign.Reminder.mask, location: 0.0),
+                                    .init(color: IrisDesign.Reminder.mask, location: min(1.0, reveal)),
+                                    .init(color: IrisDesign.clear, location: min(1.0, reveal + 0.14))
                                 ],
                                 startPoint: .leading,
                                 endPoint: .trailing
@@ -398,8 +371,8 @@ public struct GlassPillSurfaceView: View {
                     Text(stepBadge)
                         .font(.system(size: max(9, geometry.textFontSize * 0.78), weight: .bold, design: .rounded))
                         .foregroundColor(palette.textInk.opacity(0.74))
-                        .padding(.horizontal, max(5, 6 * geometry.scaleFactor))
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, IrisDesign.Space.small * geometry.scaleFactor)
+                        .padding(.vertical, IrisDesign.Reminder.badgeHeight)
                         .background(Capsule().fill(palette.textInk.opacity(0.14)))
                 }
             }
@@ -410,131 +383,56 @@ public struct GlassPillSurfaceView: View {
         }
     }
 
+    private func silhouette(height: CGFloat) -> RoundedRectangle {
+        let radius = height / 2
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
+    }
+
+    private func glyph(size: CGFloat) -> some View {
+        let symbol = WellnessPopupCategorySpec.forKind(item.kind).actionSymbol
+        return Image(systemName: symbol)
+            .font(.system(size: size, weight: .medium))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(palette.textInk)
+            .accessibilityHidden(true)
+    }
+
     @ViewBuilder
     private func pillCapsuleBody(width: CGFloat, height: CGFloat, rimFade: Double) -> some View {
-        let cornerRadius = height * 0.5
+        let shape = silhouette(height: height)
         let spec = WellnessPopupCategorySpec.forKind(item.kind)
-
-        let clickablePill = Button(action: onPillTap) {
-            ZStack {
-                if !reduceTransparency {
-                    Capsule(style: .continuous)
-                        .fill(
-                            RadialGradient(
-                                stops: [
-                                    .init(color: palette.innerGlowSecondaryColor, location: 0.0),
-                                    .init(color: palette.innerGlowColor, location: 0.45),
-                                    .init(color: .clear, location: 1.0)
-                                ],
-                                center: UnitPoint(x: 0.44, y: 0.80),
-                                startRadius: 2,
-                                endRadius: max(width * 0.46, height * 1.0)
-                            )
-                        )
-                        .allowsHitTesting(false)
+        let surface = Button(action: onPillTap) {
+            pillLabelRow(width: width, height: height)
+                .frame(width: width, height: height)
+                .background {
+                    if !reduceTransparency && !increaseContrast {
+                        Ellipse()
+                            .fill(RadialGradient(colors: [IrisDesign.Reminder.rose.opacity(0.25), palette.innerGlowColor, IrisDesign.clear],
+                                                 center: .center, startRadius: 0, endRadius: width / 2))
+                            .frame(width: width, height: height * 0.72)
+                            .blur(radius: height * 0.13)
+                            .allowsHitTesting(false)
+                    }
                 }
-
-                pillLabelRow(width: width, height: height)
-            }
+                .clipShape(shape)
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(spec.categoryLabel): \(item.title)")
+        .accessibilityLabel("\(spec.categoryLabel.capitalized), \(item.title)")
         .accessibilityHint(holdToConfirm ? "Hold the confirm button to complete, or press Return" : "Click to confirm or swipe right to dismiss")
-
-        let opticalFallbackPill = clickablePill
-            .background(
-                opticalSurfaceShell(
-                    in: Capsule(style: .continuous),
-                    cornerRadius: cornerRadius,
-                    glowWidth: width,
-                    glowHeight: height,
-                    skipBehindWindowBlur: false
-                )
-            )
-            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
+        .modifier(IrisDesign.ReminderGlass(shape: shape, palette: palette, native: usesNativeGlass,
+                                         opaque: reduceTransparency, contrast: increaseContrast,
+                                         reduceMotion: reduceMotion, rimOpacity: rimFade * rimLight))
 
         #if compiler(>=6.2)
-        if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
-            clickablePill
-                .overlay(
-                    rimOverlay(in: Capsule(style: .continuous))
-                        .opacity(rimFade)
-                        .allowsHitTesting(false)
-                )
-                .glassEffect(.clear.tint(palette.liquidGlassTint).interactive(), in: .capsule)
-                .glassEffectID("glass_pill_main_\(item.id.uuidString)", in: glassNamespace)
-                .glassEffectTransition(.matchedGeometry)
-                .shadow(color: Color.black.opacity(0.16), radius: 7 * geometry.scaleFactor, x: 0, y: 2.5 * geometry.scaleFactor)
+        if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency, !reduceMotion {
+            surface.glassEffectID(item.id, in: glassNamespace).glassEffectTransition(.matchedGeometry)
         } else {
-            opticalFallbackPill
+            surface
         }
         #else
-        opticalFallbackPill
+        surface
         #endif
-    }
-
-    @ViewBuilder
-    private func rimOverlay<S: InsettableShape>(in shape: S) -> some View {
-        let hairlineWidth: CGFloat = increaseContrast ? 1.45 : 0.85
-        let prismaticWidth: CGFloat = increaseContrast ? 1.75 : 1.15
-
-        ZStack {
-            if !reduceTransparency {
-                shape.strokeBorder(
-                    AngularGradient(
-                        colors: palette.prismaticColors,
-                        center: .center,
-                        angle: .degrees(prismaticAngleDegrees)
-                    ),
-                    lineWidth: prismaticWidth
-                )
-            }
-
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [palette.topSpecularRimColor, palette.topSpecularRimColor.opacity(0.08), palette.lowerLavenderRimColor],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: hairlineWidth
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func opticalSurfaceShell<S: InsettableShape>(
-        in shape: S,
-        cornerRadius: CGFloat,
-        glowWidth: CGFloat,
-        glowHeight: CGFloat,
-        skipBehindWindowBlur: Bool
-    ) -> some View {
-        ZStack {
-            if !reduceTransparency && !skipBehindWindowBlur {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: cornerRadius, alpha: 1.0)
-                    .clipShape(shape)
-            }
-
-            shape.fill(palette.pillBodyColor)
-
-            if !reduceTransparency {
-                shape.fill(
-                    RadialGradient(
-                        stops: [
-                            .init(color: palette.innerGlowSecondaryColor, location: 0.0),
-                            .init(color: palette.innerGlowColor, location: 0.45),
-                            .init(color: .clear, location: 1.0)
-                        ],
-                        center: UnitPoint(x: 0.44, y: 0.78),
-                        startRadius: 2,
-                        endRadius: max(glowWidth * 0.48, glowHeight * 1.1)
-                    )
-                )
-            }
-
-            rimOverlay(in: shape)
-        }
-        .allowsHitTesting(false)
     }
 
     private func checkGlyphPathView() -> some View {
@@ -598,40 +496,18 @@ public struct GlassPillSurfaceView: View {
         .accessibilityLabel(holdToConfirm ? "Hold to confirm \(spec.categoryLabel.lowercased())" : "Confirm \(spec.actionVerb.lowercased())")
         .accessibilityHint(holdToConfirm ? "Press and hold briefly, or press Return to confirm immediately" : spec.accessibilityHint)
 
-        let opticalCircleBg = ZStack {
-            if !reduceTransparency {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: diameter * 0.5, alpha: 1.0)
-                    .clipShape(shape)
-            }
-            shape.fill(palette.checkBodyColor)
-            if !reduceTransparency && holdProgress > 0.01 {
-                shape.fill(palette.holdProgressColor.opacity(0.14 * holdProgress))
-            }
-            rimOverlay(in: shape)
-        }
-        .allowsHitTesting(false)
-
-        let opticalCircleFallback = buttonBody
-            .background(opticalCircleBg)
-            .shadow(color: Color.black.opacity(palette.usesDarkGlassSurface ? 0.28 : 0.14), radius: 8 * geometry.scaleFactor, x: 0, y: 3 * geometry.scaleFactor)
-
+        let surface = buttonBody
+            .modifier(IrisDesign.ReminderGlass(shape: shape, palette: palette, native: usesNativeGlass,
+                                             opaque: reduceTransparency, contrast: increaseContrast,
+                                             reduceMotion: reduceMotion, secondary: true, rimOpacity: rimFade * rimLight))
         #if compiler(>=6.2)
-        if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency {
-            buttonBody
-                .overlay(
-                    rimOverlay(in: shape)
-                        .opacity(rimFade)
-                        .allowsHitTesting(false)
-                )
-                .glassEffect(.clear.tint(palette.checkLiquidGlassTint).interactive(), in: .circle)
-                .glassEffectID("glass_pill_confirm_\(item.id.uuidString)", in: glassNamespace)
-                .glassEffectTransition(.matchedGeometry)
-                .shadow(color: Color.black.opacity(0.16), radius: 7 * geometry.scaleFactor, x: 0, y: 2.5 * geometry.scaleFactor)
+        if #available(macOS 26.0, *), usesNativeGlass, !reduceTransparency, !reduceMotion {
+            surface.glassEffectID("confirm-\(item.id)", in: glassNamespace).glassEffectTransition(.matchedGeometry)
         } else {
-            opticalCircleFallback
+            surface
         }
         #else
-        opticalCircleFallback
+        surface
         #endif
     }
 }
@@ -917,7 +793,7 @@ public struct LiquidGlassPillView: View {
         let activeTravel = (reduceMotion || isPositionPinned) ? 0 : riseTravelDistance
         let settledStackHeight = max(
             GlassPillKinematics.settledStackContentHeight(visibleCount: displayRowCount, geometry: geom),
-            maxComputedPillHeight + 16
+            maxComputedPillHeight + IrisDesign.Space.regular
         )
         let isTimelineRunning = clock.isTimelineActive
         let timelineInterval: TimeInterval? = clock.isAmbientRimOnly ? (1.0 / 24.0) : nil
@@ -1096,10 +972,7 @@ public struct LiquidGlassPillView: View {
                         reduceMotion: reduceMotion,
                         reduceTransparency: reduceTransparency,
                         increaseContrast: increaseContrast,
-                        usesNativeGlass: {
-                            if #available(macOS 26.0, *) { return !reduceTransparency }
-                            return false
-                        }(),
+                        usesNativeGlass: IrisDesign.Reminder.supportsGlass(opaque: reduceTransparency),
                         glassNamespace: glassMorphNamespace,
                         stepBadge: nil,
                         prismaticAngleDegrees: prismaticAngle,
@@ -1132,7 +1005,7 @@ public struct LiquidGlassPillView: View {
                     )
                     .offset(y: rowSlotY + (index == 0 ? slideDeltaY : 0))
                     .onHover { inside in
-                        withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.24, dampingFraction: 0.78)) {
+                        withAnimation(reduceMotion ? nil : IrisDesign.Motion.reflow) {
                             vm.hoveredRowId = inside ? rowItem.id : (vm.hoveredRowId == rowItem.id ? nil : vm.hoveredRowId)
                         }
                     }

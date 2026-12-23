@@ -942,6 +942,8 @@ public struct SettingsView: View {
                         }
                     } label: {
                         Label(settings.breakStyle == BreakScene.style ? "Preview 5s" : "Show Preview", systemImage: "play.fill")
+                            .labelStyle(.titleAndIcon)
+                            .fixedSize()
                     }
                     .settingsAction(appearance, prominent: true)
                     .settingsSearchAnchor("customize.previewBreak", highlightedID: vm.highlightedAnchorID, theme: settings.colorTheme, reduceMotion: reduceMotion)
@@ -1368,14 +1370,12 @@ public struct SettingsView: View {
                         .foregroundStyle(appearance.secondary)
                 }
 
-                // 2-Style Reminder Animation Selector (Glass Pill, Glass Orb)
-                settingsCard(title: "Reminder Animation Style") {
+                settingsCard(title: "Rose Glass") {
                     VStack(alignment: .leading, spacing: Space.small) {
-                        HStack(spacing: Space.small) {
-                            ForEach(ReminderAnimationStyle.allCases) { style in
-                                reminderStyleTile(style: style)
-                            }
-                        }
+                        Text("Click an orb to see the reminder and confirm it.")
+                            .font(TypeStyle.body)
+                            .foregroundStyle(appearance.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
                         Divider().opacity(Layout.shade)
 
@@ -1383,7 +1383,7 @@ public struct SettingsView: View {
                             VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Hold to confirm")
                                     .font(TypeStyle.body)
-                                Text("Require pressing and holding the circular confirm button briefly instead of clicking once (used by Glass Pill)")
+                                Text("Hold the checkmark briefly to log a reminder.")
                                     .font(TypeStyle.caption)
                                     .foregroundStyle(appearance.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -1397,9 +1397,9 @@ public struct SettingsView: View {
 
                         HStack(spacing: Space.small) {
                             VStack(alignment: .leading, spacing: Space.tight) {
-                                Text("Glass Pill & Orb palette")
+                                Text("Reminder palette")
                                     .font(TypeStyle.body)
-                                Text("Uses your Iris color theme by default, or switch to Reference for side-by-side comparison")
+                                Text("Choose a cool rose or warm coral glow.")
                                     .font(TypeStyle.caption)
                                     .foregroundStyle(appearance.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -1439,15 +1439,15 @@ public struct SettingsView: View {
                                 Text("Popup size")
                                     .font(TypeStyle.body)
                                 Spacer()
-                                Text("\(Int(round(currentMetrics.pillHeight)))pt pill · \(Int(round(settings.wellnessPopupScale * 100)))% · \(Int(round(currentMetrics.orbDiameter)))pt orb")
+                                Text("\(Int(round(currentMetrics.orbDiameter))) pt · \(Int(round(settings.wellnessPopupScale * 100)))%")
                                     .font(TypeStyle.caption)
                                     .foregroundStyle(appearance.accent)
                             }
 
                             Picker("Preset", selection: $settings.wellnessPopupSize) {
-                                Text("Small (44)").tag(WellnessPopupSize.small)
-                                Text("Medium (52)").tag(WellnessPopupSize.medium)
-                                Text("Large (64)").tag(WellnessPopupSize.large)
+                                Text("Small").tag(WellnessPopupSize.small)
+                                Text("Medium").tag(WellnessPopupSize.medium)
+                                Text("Large").tag(WellnessPopupSize.large)
                             }
                             .pickerStyle(.segmented)
                             .labelsHidden()
@@ -1521,7 +1521,7 @@ public struct SettingsView: View {
 
                         // Quick Test Strip for All 5 Actions
                         VStack(alignment: .leading, spacing: Space.small) {
-                            Text("Preview popup in \(settings.reminderStyle.title):")
+                            Text("Preview an orb")
                                 .font(TypeStyle.caption)
                                 .foregroundStyle(appearance.secondary)
 
@@ -1530,7 +1530,7 @@ public struct SettingsView: View {
                                 Button {
                                     wellness.triggerAllRemindersPreview()
                                 } label: {
-                                    Label("All 5 Popups", systemImage: "sparkles")
+                                    Label("All 5 Orbs", systemImage: "sparkles")
                                 }
                                 Button {
                                     wellness.triggerWaterReminder(isPreview: true)
@@ -1858,109 +1858,6 @@ public struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Space.large)
-        }
-    }
-
-    private func reminderStyleTile(style: ReminderAnimationStyle) -> some View {
-        let isSelected = settings.reminderStyle == style
-
-        return Button(action: {
-            HapticFeedbackService.shared.buttonTap()
-            settings.reminderStyle = style
-        }) {
-            VStack(spacing: Space.small) {
-                reminderStyleMiniaturePreview(style: style)
-                    .frame(height: Layout.sample)
-
-                VStack(spacing: Space.tight) {
-                    Text(style.title)
-                        .font(isSelected ? TypeStyle.action : TypeStyle.body)
-                        .foregroundStyle(isSelected ? appearance.primary : appearance.secondary)
-                    Text(style.subtitle)
-                        .font(TypeStyle.caption)
-                        .foregroundStyle(appearance.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .minimumScaleFactor(0.85)
-                }
-            }
-            .padding(.horizontal, Space.small)
-            .padding(.vertical, Space.small)
-            .frame(maxWidth: .infinity, minHeight: Layout.tile)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                    .fill(isSelected ? appearance.settingsGroup : appearance.control)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                    .stroke(isSelected ? appearance.accent : Layout.white.opacity(Layout.wash), lineWidth: isSelected ? Layout.focus : appearance.lineWidth)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private func reminderStyleMiniaturePreview(style: ReminderAnimationStyle) -> some View {
-        switch style {
-        case .glassPill:
-            HStack(spacing: Space.tight) {
-                Capsule(style: .continuous)
-                    .fill(Layout.dusk)
-                    .frame(width: Layout.innerDial, height: Layout.glyph)
-                    .overlay(
-                        HStack(spacing: Space.tight) {
-                            Circle()
-                                .fill(Layout.white.opacity(Layout.strong))
-                                .frame(width: Layout.dot, height: Layout.dot)
-                            Circle()
-                                .fill(Layout.white.opacity(Layout.strong))
-                                .frame(width: Layout.dot, height: Layout.dot)
-                            RoundedRectangle(cornerRadius: Radius.small)
-                                .fill(Layout.white.opacity(Layout.muted))
-                                .frame(width: Layout.row, height: Layout.hair)
-                        }
-                    )
-                    .overlay(Capsule(style: .continuous).stroke(Layout.white.opacity(Layout.tinted), lineWidth: appearance.lineWidth))
-
-                Circle()
-                    .fill(Layout.dusk)
-                    .frame(width: Layout.badge, height: Layout.badge)
-                    .overlay(
-                        Image(systemName: "checkmark")
-                            .font(TypeStyle.caption)
-                            .foregroundStyle(Layout.white)
-                    )
-                    .overlay(Circle().stroke(Layout.white.opacity(Layout.shade), lineWidth: appearance.lineWidth))
-            }
-
-        case .glassOrb:
-            let miniPalette = OrbVisualPalette.resolve(
-                preset: settings.orbColorPreset,
-                colorTheme: settings.colorTheme,
-                kind: "posture",
-                reduceTransparency: false,
-                increaseContrast: false
-            )
-            Circle()
-                .fill(miniPalette.darkGlassOverlayColor)
-                .frame(width: Layout.miniOrb, height: Layout.miniOrb)
-                .overlay(
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: miniPalette.orbGradientStops,
-                                startPoint: .bottomLeading,
-                                endPoint: .topTrailing
-                            )
-                        )
-                        .frame(width: Layout.thumbnail, height: Layout.thumbnail)
-                        .overlay(
-                            MorphablePostureArrowShape(morphProgress: 1.0)
-                                .stroke(miniPalette.iconInk, style: StrokeStyle(lineWidth: Layout.focus, lineCap: .round, lineJoin: .round))
-                                .frame(width: Layout.orbCore, height: Layout.orbCore)
-                        )
-                )
-                .overlay(Circle().stroke(Layout.white.opacity(Layout.shade), lineWidth: appearance.lineWidth))
-                .shadow(color: Layout.black.opacity(Layout.shade), radius: Layout.orbBlur, y: Layout.orbLift)
         }
     }
 
@@ -3455,8 +3352,16 @@ private struct SettingsActionStyle: ButtonStyle {
             .padding(.horizontal, prominent ? IrisDesign.Space.regular : IrisDesign.Space.small)
             .padding(.vertical, IrisDesign.Space.small)
             .contentShape(Capsule())
-            .modifier(IrisDesign.Glass(shape: IrisDesign.Radius.capsule,
-                                       role: filled ? .prominent : .action, appearance: appearance))
+            // Keep text and symbols outside the glass layer when a scroll view swaps pages.
+            .background {
+                IrisDesign.clear
+                    .modifier(IrisDesign.Glass(shape: IrisDesign.Radius.capsule,
+                                               role: .action, appearance: appearance))
+                    .overlay {
+                        if filled { IrisDesign.Radius.capsule.fill(appearance.actionWash) }
+                    }
+                    .allowsHitTesting(false)
+            }
             .overlay {
                 if configuration.isPressed {
                     IrisDesign.Radius.capsule.fill(appearance.press).allowsHitTesting(false)

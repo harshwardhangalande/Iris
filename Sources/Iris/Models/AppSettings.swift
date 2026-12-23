@@ -84,7 +84,7 @@ public final class AppSettings: ObservableObject {
         static let longScene = "iris_longScene"
         static let separateLongScene = "iris_separateLongScene"
         static let sceneMotion = "iris_sceneMotion"
-        static let reminderAnimation = "iris_reminderAnimation" // "glassPill" or "glassOrb"
+        static let reminderAnimation = "iris_reminderAnimation" // ReminderAnimationStyle raw value
         static let reminderAnimationMigratedV2 = "iris_reminderAnimationMigratedV2"
         static let holdToConfirmEnabled = "iris_holdToConfirmEnabled"
         static let orbColorPreset = "iris_orbColorPreset"
@@ -272,7 +272,7 @@ public final class AppSettings: ObservableObject {
     }
 
     public var reminderStyle: ReminderAnimationStyle {
-        get { ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassPill }
+        get { ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassOrb }
         set { reminderAnimation = newValue.rawValue }
     }
 

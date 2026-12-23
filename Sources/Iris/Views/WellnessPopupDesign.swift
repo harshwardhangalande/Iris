@@ -1,26 +1,12 @@
 import SwiftUI
 import AppKit
 
-// MARK: - Canonical 2-Style Reminder Architecture & Legacy Migration
+// MARK: - Canonical Reminder Architecture & Legacy Migration
 public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatable, Sendable {
-    case glassPill = "glassPill"
     case glassOrb = "glassOrb"
 
     public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .glassPill: return "Glass Pill"
-        case .glassOrb: return "Glass Orb"
-        }
-    }
-
-    public var subtitle: String {
-        switch self {
-        case .glassPill: return "Smoky droplet pill & auto-stack"
-        case .glassOrb: return "Tiny blinking droplet that expands"
-        }
-    }
+    public var title: String { "Glass Orb" }
 
     public static func fromStoredValue(_ raw: String?) -> ReminderAnimationStyle? {
         guard let normalized = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
@@ -30,9 +16,7 @@ public enum ReminderAnimationStyle: String, CaseIterable, Identifiable, Equatabl
         switch normalized {
         case "glasspill", "glass_pill", "glass-pill", "held", "combined",
              "glasscard", "glass_card", "glass-card", "mascotcard", "mascot_card", "mascot-card",
-             "auto", "playful", "pill":
-            return .glassPill
-        case "glassorb", "glass_orb", "glass-orb", "orb":
+             "auto", "playful", "pill", "detailcard", "glassorb", "glass_orb", "glass-orb", "orb":
             return .glassOrb
         default:
             return nil
@@ -51,59 +35,14 @@ public struct ReminderStyleMigration: Equatable, Sendable {
         alreadyMigrated: Bool,
         currentHoldToConfirm: Bool
     ) -> ReminderStyleMigration {
-        // Fresh installs default to Glass Pill with Hold-to-confirm off.
-        guard hasStoredKey else {
-            return ReminderStyleMigration(
-                style: .glassPill,
-                holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: true
-            )
-        }
-
-        let normalized = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-
-        if alreadyMigrated {
-            let parsed = ReminderAnimationStyle.fromStoredValue(normalized)
-            let resolved = parsed ?? .glassPill
-            return ReminderStyleMigration(
-                style: resolved,
-                holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: parsed == nil || resolved.rawValue.lowercased() != normalized
-            )
-        }
-
-        switch normalized {
-        case "auto", "playful", "pill", "mascotcard", "glasscard":
-            return ReminderStyleMigration(
-                style: .glassPill,
-                holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: true
-            )
-        case "orb", "glassorb":
-            return ReminderStyleMigration(
-                style: .glassOrb,
-                holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: true
-            )
-        case "held":
-            return ReminderStyleMigration(
-                style: .glassPill,
-                holdToConfirmEnabled: true,
-                shouldPersistMigration: true
-            )
-        case "combined", "glasspill":
-            return ReminderStyleMigration(
-                style: .glassPill,
-                holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: true
-            )
-        default:
-            return ReminderStyleMigration(
-                style: .glassPill,
-                holdToConfirmEnabled: currentHoldToConfirm,
-                shouldPersistMigration: true
-            )
-        }
+        // A legacy held reminder encoded its confirmation preference in the style.
+        let legacyHeld = hasStoredKey && !alreadyMigrated &&
+            rawValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "held"
+        return ReminderStyleMigration(
+            style: .glassOrb,
+            holdToConfirmEnabled: legacyHeld || currentHoldToConfirm,
+            shouldPersistMigration: !hasStoredKey || !alreadyMigrated || rawValue != ReminderAnimationStyle.glassOrb.rawValue
+        )
     }
 }
 

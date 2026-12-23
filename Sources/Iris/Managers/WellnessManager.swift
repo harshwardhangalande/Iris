@@ -18,16 +18,17 @@ final class WellnessReminderPanel: NSPanel {
     }
 }
 
-/// Filters pointer hits out of the transparent rise headroom below settled floating pills
-/// so clicks underneath pass straight through to underlying desktop windows.
+/// Keep the transparent travel area outside the resting orb out of the hit region.
 final class PassthroughWellnessHostingView<Content: View>: NSHostingView<Content> {
     var settledBandHeight: CGFloat = 0
+    var extraSpaceAbove = false
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         if settledBandHeight > 0 {
             let local = convert(point, from: superview)
-            let activeMinY = max(0, bounds.height - settledBandHeight)
-            if local.y < activeMinY {
+            let fromTop = isFlipped ? local.y : bounds.height - local.y
+            let distance = extraSpaceAbove ? bounds.height - fromTop : fromTop
+            if distance > settledBandHeight {
                 return nil
             }
         }
@@ -300,7 +301,7 @@ public final class WellnessManager: ObservableObject {
         }
     }
 
-    /// Pure, testable queue/stack insertion helper: Glass Pill & Glass Orb stack co-due reminders automatically;
+    /// Pure, testable queue/stack insertion helper: Orbs stack co-due reminders automatically;
     /// overflow > 5 or non-stacking presentation queues sequentially behind `pendingQueue`.
     public static func enqueueReminder(
         _ item: WellnessReminderItem,
@@ -375,7 +376,7 @@ public final class WellnessManager: ObservableObject {
 
         showFloatingWindow()
 
-        // Card, Pill & Glass Orb hosts own their hover-pausable countdown timers.
+        // Orb reminders own their hover-pausable countdown timers.
         dismissTimer?.invalidate()
         dismissTimer = nil
         if isPreviewActive {
@@ -420,43 +421,6 @@ public final class WellnessManager: ObservableObject {
         activeReminders.removeAll { $0.id == item.id }
         if activeReminders.isEmpty {
             finishCurrentAndAdvanceQueue(immediateWindowClose: immediateWindowClose)
-        } else {
-            showFloatingWindow()
-        }
-    }
-
-    public func parkUnattendedPillAndAdvanceQueue(_ item: WellnessReminderItem) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.parkUnattendedPillAndAdvanceQueue(item)
-            }
-            return
-        }
-        let metrics = WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale)
-        let geom = GlassPillGeometry(metrics: metrics)
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let pillScreenCenter: CGPoint?
-        if let win = reminderWindow {
-            pillScreenCenter = CGPoint(
-                x: win.frame.midX,
-                y: win.frame.maxY - WellnessReminderFloatingView.verticalInset - 8 - (geom.h * 0.5)
-            )
-        } else {
-            pillScreenCenter = nil
-        }
-
-        ParkedOrbWindowController.shared.flyAndPark(
-            item: item,
-            fromScreenPoint: pillScreenCenter,
-            screen: reminderWindow?.screen,
-            metrics: metrics,
-            isPreview: isPreviewActive,
-            reduceMotion: reduceMotion
-        )
-
-        activeReminders.removeAll { $0.id == item.id }
-        if activeReminders.isEmpty {
-            finishCurrentAndAdvanceQueue(immediateWindowClose: true)
         } else {
             showFloatingWindow()
         }
@@ -677,8 +641,7 @@ public final class WellnessManager: ObservableObject {
             return
         }
         if isPreviewActive && reminderWindow != nil {
-            let style = ReminderAnimationStyle.fromStoredValue(AppSettings.shared.reminderAnimation) ?? .glassPill
-            if style == .glassOrb && gracefulOrbExitToken == nil {
+            if gracefulOrbExitToken == nil {
                 isPositionPreviewPinned = false
                 gracefulOrbExitToken = UUID()
             } else {
@@ -707,19 +670,14 @@ public final class WellnessManager: ObservableObject {
             ParkedOrbWindowController.shared.repositionDockIfVisible()
             return
         }
-        let anim = AppSettings.shared.reminderAnimation
         let metrics = WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale)
-        let insets = Self.frameInsets(for: anim)
+        let insets = Self.frameInsets
         let activeKind = activeReminders.first?.kind ?? "blink"
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: anim, scale: AppSettings.shared.wellnessPopupScale)
+        let panelSize = Self.panelSize(for: win.contentView, scale: AppSettings.shared.wellnessPopupScale)
 
-        let style = ReminderAnimationStyle.fromStoredValue(anim) ?? .glassPill
-        let glassPillTravel = (style == .glassPill && !reduceMotion && !isPositionPreviewPinned)
-            ? GlassPillGeometry(metrics: metrics).riseTravel
-            : 0
         let targetFrame: NSRect
-        if style == .glassOrb && activeKind == "posture" && !reduceMotion && panelSize.height > (metrics.orbDiameter * 1.5 + 36) {
+        if RoseOrbMotion.travelFraction(activeKind) > 0 && !reduceMotion && panelSize.height > (metrics.orbDiameter * 1.5 + 36) {
             let settledSize = NSSize(width: panelSize.width, height: max(84, WellnessReminderFloatingView.verticalInset * 2 + metrics.orbDiameter * 1.44))
             let settledFrame = Self.computeWindowFrame(
                 visibleFrame: screen.visibleFrame,
@@ -738,24 +696,9 @@ public final class WellnessManager: ObservableObject {
             )
             targetFrame = NSRect(
                 x: settledFrame.origin.x,
-                y: settledFrame.origin.y - travel,
+                y: settledFrame.origin.y - (RoseOrbMotion.usesSpaceAbove(activeKind) ? 0 : travel),
                 width: settledFrame.width,
                 height: settledSize.height + travel
-            )
-        } else if style == .glassPill && glassPillTravel > 0 && panelSize.height > glassPillTravel + 40 {
-            let settledHeight = max(84, panelSize.height - glassPillTravel)
-            let settledFrame = Self.computeWindowFrame(
-                visibleFrame: screen.visibleFrame,
-                windowSize: NSSize(width: panelSize.width, height: settledHeight),
-                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
-                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
-                cardInsets: insets
-            )
-            targetFrame = NSRect(
-                x: settledFrame.origin.x,
-                y: settledFrame.origin.y - glassPillTravel,
-                width: panelSize.width,
-                height: panelSize.height
             )
         } else {
             targetFrame = Self.computeWindowFrame(
@@ -795,38 +738,8 @@ public final class WellnessManager: ObservableObject {
               let win = reminderWindow,
               let screen = Self.resolveTargetScreen(preferred: win.screen) else { return }
 
-        let style = ReminderAnimationStyle.fromStoredValue(AppSettings.shared.reminderAnimation) ?? .glassPill
-        let metrics = WellnessPopupMetrics(scale: AppSettings.shared.wellnessPopupScale)
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let glassPillTravel = (style == .glassPill && !reduceMotion && !isPositionPreviewPinned)
-            ? GlassPillGeometry(metrics: metrics).riseTravel
-            : 0
-
         let targetHeight = max(84, ceil(height))
-        let insets = Self.frameInsets(for: AppSettings.shared.reminderAnimation)
-        if style == .glassPill {
-            let panelSize = Self.panelSize(for: win.contentView, reminderAnimation: AppSettings.shared.reminderAnimation, scale: AppSettings.shared.wellnessPopupScale)
-            let targetWidth = panelSize.width
-            guard abs(win.frame.height - targetHeight) > 1.0 || abs(win.frame.width - targetWidth) > 1.0 else { return }
-            let settledH = max(84, targetHeight - glassPillTravel)
-            let settledFrame = Self.computeWindowFrame(
-                visibleFrame: screen.visibleFrame,
-                windowSize: NSSize(width: targetWidth, height: settledH),
-                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
-                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
-                cardInsets: insets
-            )
-            let updatedFrame = NSRect(
-                x: settledFrame.origin.x,
-                y: settledFrame.origin.y - glassPillTravel,
-                width: targetWidth,
-                height: settledH + glassPillTravel
-            )
-            baseWindowOrigin = updatedFrame.origin
-            win.setFrame(updatedFrame, display: true, animate: false)
-            return
-        }
-
+        let insets = Self.frameInsets
         guard abs(win.frame.height - targetHeight) > 1.0 else { return }
 
         let clearLeft = max(0, Self.visualCardEdgeMargin - insets.left)
@@ -836,14 +749,11 @@ public final class WellnessManager: ObservableObject {
 
         let visible = screen.visibleFrame
         let clampedTop = min(win.frame.maxY, visible.maxY - clearTop)
-        let clampedY: CGFloat
-        if style == .glassPill && glassPillTravel > 0 {
-            let settledH = max(84, targetHeight - glassPillTravel)
-            let settledMinY = max(visible.minY + clearBottom, clampedTop - settledH)
-            clampedY = settledMinY - glassPillTravel
-        } else {
-            clampedY = max(visible.minY + clearBottom, clampedTop - targetHeight)
-        }
+        // A falling orb reserves space above the final position. Keep its bottom
+        // anchored when toggling between the orb and its confirmation controls.
+        let above = RoseOrbMotion.usesSpaceAbove(activeReminders.first?.kind ?? "")
+        let originY = above ? min(win.frame.minY, visible.maxY - clearTop - targetHeight) : clampedTop - targetHeight
+        let clampedY = max(visible.minY + clearBottom, originY)
         let clampedX = min(
             max(visible.minX + clearLeft, win.frame.origin.x),
             max(visible.minX + clearLeft, visible.maxX - win.frame.width - clearRight)
@@ -910,10 +820,12 @@ public final class WellnessManager: ObservableObject {
             right: WellnessReminderFloatingView.horizontalInset
         )
     ) -> CGFloat {
-        guard kind == "posture", !reduceMotion else { return 0 }
-        let bottomClearance = max(0, visualCardEdgeMargin - cardInsets.bottom)
-        let availableBelow = max(0, settledFrame.minY - (visibleFrame.minY + bottomClearance))
-        return floor(min(desiredTravelDistance, availableBelow))
+        guard !reduceMotion else { return 0 }
+        let above = RoseOrbMotion.usesSpaceAbove(kind)
+        let clearance = max(0, visualCardEdgeMargin - (above ? cardInsets.top : cardInsets.bottom))
+        let space = above ? visibleFrame.maxY - settledFrame.maxY : settledFrame.minY - visibleFrame.minY
+        let desired = desiredTravelDistance * RoseOrbMotion.travelFraction(kind)
+        return floor(max(0, min(desired, space - clearance)))
     }
 
     /// Computes initial spring entrance offset from the nearest screen edge toward the target panel frame.
@@ -945,7 +857,7 @@ public final class WellnessManager: ObservableObject {
         return min(max((raw - 0.02) / span, 0.0), 1.0)
     }
 
-    private static func frameInsets(for reminderAnimation: String) -> NSEdgeInsets {
+    private static var frameInsets: NSEdgeInsets {
         return NSEdgeInsets(
             top: WellnessReminderFloatingView.verticalInset,
             left: WellnessReminderFloatingView.horizontalInset,
@@ -956,20 +868,15 @@ public final class WellnessManager: ObservableObject {
 
     private static func panelSize(
         for contentView: NSView?,
-        reminderAnimation: String,
         scale: Double = AppSettings.shared.wellnessPopupScale
     ) -> NSSize {
-        let style = ReminderAnimationStyle.fromStoredValue(reminderAnimation) ?? .glassPill
         let metrics = WellnessPopupMetrics(scale: scale)
-        let maxTargetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
+        let maxTargetWidth = WellnessReminderFloatingView.panelWidth(for: .glassOrb, metrics: metrics)
         if let hosting = contentView {
             let fitting = hosting.fittingSize
-            let targetWidth: CGFloat = (style == .glassPill && fitting.width > 40)
-                ? min(maxTargetWidth, max(160, ceil(fitting.width)))
-                : maxTargetWidth
             let targetHeight: CGFloat = max(72, ceil(fitting.height))
             if fitting.height > 20 {
-                return NSSize(width: targetWidth, height: targetHeight)
+                return NSSize(width: maxTargetWidth, height: targetHeight)
             }
         }
         return NSSize(width: maxTargetWidth, height: 102)
@@ -979,16 +886,14 @@ public final class WellnessManager: ObservableObject {
         guard let screen = Self.resolveTargetScreen() else { return }
         windowToken = UUID()
 
-        let anim = AppSettings.shared.reminderAnimation
-        let style = ReminderAnimationStyle.fromStoredValue(anim) ?? .glassPill
         let popupScale = AppSettings.shared.wellnessPopupScale
         let metrics = WellnessPopupMetrics(scale: popupScale)
-        let insets = Self.frameInsets(for: anim)
+        let insets = Self.frameInsets
         let activeKind = activeReminders.first?.kind ?? "blink"
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let baseOrbHeight = ceil(WellnessReminderFloatingView.verticalInset * 2 + metrics.orbDiameter * 1.44)
-        let settledProbeHeight: CGFloat = (style == .glassOrb) ? max(84, baseOrbHeight) : 102
-        let targetWidth = WellnessReminderFloatingView.panelWidth(for: style, metrics: metrics)
+        let settledProbeHeight: CGFloat = max(84, baseOrbHeight)
+        let targetWidth = WellnessReminderFloatingView.panelWidth(for: .glassOrb, metrics: metrics)
         let settledProbeFrame = Self.computeWindowFrame(
             visibleFrame: screen.visibleFrame,
             windowSize: NSSize(width: targetWidth, height: settledProbeHeight),
@@ -996,16 +901,14 @@ public final class WellnessManager: ObservableObject {
             verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
             cardInsets: insets
         )
-        let orbTravel = (style == .glassOrb)
-            ? Self.computeOrbTravelDistance(
-                settledFrame: settledProbeFrame,
-                visibleFrame: screen.visibleFrame,
-                kind: activeKind,
-                reduceMotion: reduceMotion,
-                desiredTravelDistance: metrics.postureRiseTravelDistance,
-                cardInsets: insets
-            )
-            : 0.0
+        let orbTravel = Self.computeOrbTravelDistance(
+            settledFrame: settledProbeFrame,
+            visibleFrame: screen.visibleFrame,
+            kind: activeKind,
+            reduceMotion: reduceMotion,
+            desiredTravelDistance: metrics.postureRiseTravelDistance,
+            cardInsets: insets
+        )
 
         let contentView = WellnessReminderFloatingView(
             items: activeReminders,
@@ -1021,8 +924,7 @@ public final class WellnessManager: ObservableObject {
                 self?.completeReminder(item)
             },
             onAutoDismiss: { [weak self] in
-                let closeImmediately = (style == .glassOrb)
-                self?.autoDismissCurrentReminder(immediateWindowClose: closeImmediately)
+                self?.autoDismissCurrentReminder(immediateWindowClose: true)
             },
             onDismissAll: { [weak self] in
                 self?.dismissAll()
@@ -1034,12 +936,9 @@ public final class WellnessManager: ObservableObject {
 
         let hostingView = PassthroughWellnessHostingView(rootView: contentView)
         hostingView.layoutSubtreeIfNeeded()
-        let panelSize = Self.panelSize(for: hostingView, reminderAnimation: anim, scale: popupScale)
-        let glassPillTravel = (style == .glassPill && !reduceMotion && !isPositionPreviewPinned)
-            ? GlassPillGeometry(metrics: metrics).riseTravel
-            : 0
+        let panelSize = Self.panelSize(for: hostingView, scale: popupScale)
         let targetFrame: NSRect
-        if style == .glassOrb && orbTravel > 0 {
+        if orbTravel > 0 {
             let settledHeight = max(84, panelSize.height - orbTravel)
             let settledFrame = Self.computeWindowFrame(
                 visibleFrame: screen.visibleFrame,
@@ -1050,27 +949,12 @@ public final class WellnessManager: ObservableObject {
             )
             targetFrame = NSRect(
                 x: settledFrame.origin.x,
-                y: settledFrame.origin.y - orbTravel,
+                y: settledFrame.origin.y - (RoseOrbMotion.usesSpaceAbove(activeKind) ? 0 : orbTravel),
                 width: panelSize.width,
                 height: panelSize.height
             )
+            hostingView.extraSpaceAbove = RoseOrbMotion.usesSpaceAbove(activeKind)
             hostingView.settledBandHeight = settledHeight + 16
-        } else if style == .glassPill && glassPillTravel > 0 && panelSize.height > glassPillTravel + 40 {
-            let settledHeight = max(84, panelSize.height - glassPillTravel)
-            let settledFrame = Self.computeWindowFrame(
-                visibleFrame: screen.visibleFrame,
-                windowSize: NSSize(width: panelSize.width, height: settledHeight),
-                horizontalPosition: Self.normalizedHorizontalSlider(AppSettings.shared.wellnessHorizontalPosition),
-                verticalPosition: Self.normalizedVerticalSlider(AppSettings.shared.wellnessVerticalPosition),
-                cardInsets: insets
-            )
-            targetFrame = NSRect(
-                x: settledFrame.origin.x,
-                y: settledFrame.origin.y - glassPillTravel,
-                width: panelSize.width,
-                height: panelSize.height
-            )
-            hostingView.settledBandHeight = settledHeight + 24
         } else {
             targetFrame = Self.computeWindowFrame(
                 visibleFrame: screen.visibleFrame,
@@ -1084,32 +968,16 @@ public final class WellnessManager: ObservableObject {
         updateBaseOriginIfNeeded(targetFrame.origin)
 
         if let win = reminderWindow {
-            let preserveStackHeightDuringCollapse = (
-                style == .glassPill
-                    && !reduceMotion
-                    && win.frame.height > targetFrame.height + 8
-                    && !activeReminders.isEmpty
-            )
             if let existingHost = win.contentView as? PassthroughWellnessHostingView<WellnessReminderFloatingView> {
                 existingHost.rootView = contentView
-                if !preserveStackHeightDuringCollapse {
-                    existingHost.settledBandHeight = hostingView.settledBandHeight
-                }
+                existingHost.settledBandHeight = hostingView.settledBandHeight
+                existingHost.extraSpaceAbove = hostingView.extraSpaceAbove
             } else {
                 win.contentView = hostingView
             }
-            if preserveStackHeightDuringCollapse {
-                win.orderFrontRegardless()
-                win.alphaValue = 1.0
-                DispatchQueue.main.asyncAfter(deadline: .now() + GlassPillKinematics.stackCollapseSlideDuration + 0.06) { [weak self] in
-                    guard let self, self.reminderWindow === win else { return }
-                    self.updateWindowPosition(animated: false)
-                }
-            } else {
-                win.setFrame(targetFrame, display: true, animate: false)
-                win.orderFrontRegardless()
-                win.alphaValue = 1.0
-            }
+            win.setFrame(targetFrame, display: true, animate: false)
+            win.orderFrontRegardless()
+            win.alphaValue = 1.0
             return
         }
 

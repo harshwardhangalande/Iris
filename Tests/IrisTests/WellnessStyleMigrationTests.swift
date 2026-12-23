@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Reminder Style Trim & Legacy Migration Tests", .serialized)
 struct WellnessStyleMigrationTests {
-    @Test("Fresh installs default to Glass Pill with hold-to-confirm disabled")
+    @Test("Fresh installs default to Glass Orb with hold-to-confirm disabled")
     func freshInstallDefaults() {
         let result = ReminderStyleMigration.migrate(
             rawValue: nil,
@@ -12,67 +12,67 @@ struct WellnessStyleMigrationTests {
             alreadyMigrated: false,
             currentHoldToConfirm: false
         )
-        #expect(result.style == .glassPill)
+        #expect(result.style == .glassOrb)
         #expect(!result.holdToConfirmEnabled)
         #expect(result.shouldPersistMigration)
     }
 
-    @Test("All legacy reminder styles migrate deterministically to 2 canonical styles")
+    @Test("All legacy reminder styles migrate deterministically to the orb")
     func legacyMigrationMatrix() {
         let autoRes = ReminderStyleMigration.migrate(rawValue: "auto", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(autoRes.style == .glassPill)
+        #expect(autoRes.style == .glassOrb)
         #expect(!autoRes.holdToConfirmEnabled)
 
         let playfulRes = ReminderStyleMigration.migrate(rawValue: "playful", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(playfulRes.style == .glassPill)
+        #expect(playfulRes.style == .glassOrb)
 
         let pillRes = ReminderStyleMigration.migrate(rawValue: "pill", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(pillRes.style == .glassPill)
+        #expect(pillRes.style == .glassOrb)
 
         let legacyCardRes = ReminderStyleMigration.migrate(rawValue: "glassCard", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
-        #expect(legacyCardRes.style == .glassPill)
+        #expect(legacyCardRes.style == .glassOrb)
         #expect(legacyCardRes.shouldPersistMigration)
 
         let legacyMascotCard = ReminderStyleMigration.migrate(rawValue: "mascotCard", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
-        #expect(legacyMascotCard.style == .glassPill)
+        #expect(legacyMascotCard.style == .glassOrb)
         #expect(legacyMascotCard.shouldPersistMigration)
 
         let orbRes = ReminderStyleMigration.migrate(rawValue: "orb", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
         #expect(orbRes.style == .glassOrb)
 
         let heldRes = ReminderStyleMigration.migrate(rawValue: "held", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(heldRes.style == .glassPill)
+        #expect(heldRes.style == .glassOrb)
         #expect(heldRes.holdToConfirmEnabled)
 
         let stackRes = ReminderStyleMigration.migrate(rawValue: "combined", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(stackRes.style == .glassPill)
+        #expect(stackRes.style == .glassOrb)
         #expect(!stackRes.holdToConfirmEnabled)
     }
 
     @Test("Unknown and post-migration values handle safely without overriding user hold toggle")
     func unknownAndPostMigrationSafety() {
         let unknownRes = ReminderStyleMigration.migrate(rawValue: "unexpectedStyle_v99", hasStoredKey: true, alreadyMigrated: false, currentHoldToConfirm: false)
-        #expect(unknownRes.style == .glassPill)
+        #expect(unknownRes.style == .glassOrb)
         #expect(!unknownRes.holdToConfirmEnabled)
 
         let postMig = ReminderStyleMigration.migrate(rawValue: "glassPill", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: false)
-        #expect(postMig.style == .glassPill)
+        #expect(postMig.style == .glassOrb)
         #expect(!postMig.holdToConfirmEnabled)
-        #expect(!postMig.shouldPersistMigration)
+        #expect(postMig.shouldPersistMigration)
 
         let emptyRes = ReminderStyleMigration.migrate(rawValue: "   ", hasStoredKey: true, alreadyMigrated: true, currentHoldToConfirm: true)
-        #expect(emptyRes.style == .glassPill)
+        #expect(emptyRes.style == .glassOrb)
         #expect(emptyRes.holdToConfirmEnabled)
         #expect(emptyRes.shouldPersistMigration)
     }
 
-    @Test("ReminderAnimationStyle exposes exactly 2 user-facing cases")
-    func canonicalTwoStyles() {
-        #expect(ReminderAnimationStyle.allCases == [.glassPill, .glassOrb])
-        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassPill)
-        #expect(ReminderAnimationStyle.fromStoredValue("mascotCard") == .glassPill)
-        #expect(ReminderAnimationStyle.fromStoredValue("glassCard") == .glassPill)
-        #expect(ReminderAnimationStyle.fromStoredValue("held") == .glassPill)
+    @Test("ReminderAnimationStyle exposes only the orb")
+    func canonicalStyles() {
+        #expect(ReminderAnimationStyle.allCases == [.glassOrb])
+        #expect(ReminderAnimationStyle.fromStoredValue("auto") == .glassOrb)
+        #expect(ReminderAnimationStyle.fromStoredValue("mascotCard") == .glassOrb)
+        #expect(ReminderAnimationStyle.fromStoredValue("glassCard") == .glassOrb)
+        #expect(ReminderAnimationStyle.fromStoredValue("held") == .glassOrb)
         #expect(ReminderAnimationStyle.fromStoredValue("orb") == .glassOrb)
         #expect(ReminderAnimationStyle.fromStoredValue("unknown") == nil)
     }
@@ -93,7 +93,7 @@ struct WellnessStyleMigrationTests {
         #expect(WellnessManager.edgeEntranceVector(for: nearLeft, in: visible) == CGSize(width: -42, height: 0))
     }
 
-    @Test("Glass Pill stacks co-due reminders automatically while deduplicating identical non-front kinds")
+    @Test("Orb stacks co-due reminders automatically while deduplicating identical non-front kinds")
     func automaticStackingLogic() {
         var active = [WellnessReminderItem(title: "Hydration", icon: "drop.fill", kind: "water")]
         var batch = 1
@@ -198,6 +198,48 @@ struct WellnessStyleMigrationTests {
                 #expect(secondaryDisplay.maxX - visiblePopupRight >= 17.5)
                 #expect(secondaryDisplay.maxY - visiblePopupTop >= 17.5)
                 #expect(frame.minX >= secondaryDisplay.minX)
+            }
+        }
+    }
+}
+
+@Suite("Orb presentation")
+struct OrbPresentationTests {
+    @Test("Previously selected styles restore as orbs and keep confirmation preferences")
+    func restoreOrb() {
+        for oldStyle in ["glassPill", "glassCard", "detailCard", "glassOrb"] {
+            let name = "Iris.Tests.Orb." + UUID().uuidString
+            let defaults = UserDefaults(suiteName: name)!
+            defer { defaults.removePersistentDomain(forName: name) }
+            let settings = AppSettings(defaults: defaults)
+            settings.holdToConfirmEnabled = true
+            settings.reminderAnimation = oldStyle
+            let restored = AppSettings(defaults: defaults)
+            #expect(restored.reminderStyle == .glassOrb)
+            #expect(restored.holdToConfirmEnabled)
+            #expect(defaults.string(forKey: "iris_reminderAnimation") == "glassOrb")
+        }
+    }
+
+    @Test("Orb migration is idempotent")
+    func idempotentMigration() {
+        let next = ReminderStyleMigration.migrate(rawValue: "glassOrb", hasStoredKey: true,
+                                                  alreadyMigrated: true, currentHoldToConfirm: false)
+        #expect(!next.shouldPersistMigration)
+        #expect(!next.holdToConfirmEnabled)
+    }
+
+    @Test("Expanded orb confirmations fit the scaled row grid")
+    func stackedConfirmations() {
+        for scale in [0.75, 1.0, 1.25, 1.5, 2.0] {
+            let row = GlassPillGeometry(metrics: WellnessPopupMetrics(scale: scale))
+            #expect(row.stackPitch == 80 * CGFloat(scale))
+            for count in 1...3 {
+                let size = GlassPillKinematics.settledStackContentHeight(visibleCount: count, geometry: row)
+                for index in 0..<count {
+                    let y = GlassPillKinematics.stackRowOffsetY(index: index, count: count, geometry: row)
+                    #expect(abs(y) + row.h / 2 <= size / 2)
+                }
             }
         }
     }
